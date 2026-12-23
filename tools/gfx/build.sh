@@ -12,4 +12,6 @@ sed -i 's/{TITLE}/OpenGFX/g; s/{[A-Z_]*VERSION}/1/g' lang/*.lng
 gcc -E -C -nostdinc -x c-header -o base.nml ogfx1_base.pnml
 nmlc -n -p DOS -l lang --nfo=base.nfo base.nml
 python3 "$here/extract.py" . base.nfo "$here/../../Assets/Resources/OpenGFX"
+python3 "$here/houses.py"
+python3 "$here/vehicles.py"
 rm -rf "$work"
