@@ -135,7 +135,9 @@ Unity creates `.meta` files the first time it opens the project. Commit them.
 
 ## Graphics
 
-`Assets/Resources/OpenGFX` holds the temperate OpenGFX sprites and the 3D models built from them. Ground, houses, trees, road vehicles, trains and the coal mine, power station, forest and sawmill are drawn with these; see `tools/gfx`.
+`Assets/Resources/OpenGFX` holds the temperate OpenGFX sprites and the 3D models built from them. The ground is drawn with these; see `tools/gfx`.
+
+`Assets/Resources/Models` holds the textured 3D models of the houses, trees, road vehicles, trains and the coal mine, power station, forest and sawmill, each designed after its OpenGFX sprite. They are written as Python in `tools/models`: change one there, look at it beside its sprite with `preview.py`, then run `build.py`. Where a sprite number has no such model, the game falls back to the one cut from the sprite.
 
 [docs/GRAPHICS.md](docs/GRAPHICS.md) has the rules and lessons for making models, mostly learned from SovietGFX.
 

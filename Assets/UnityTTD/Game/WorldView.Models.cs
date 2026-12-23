@@ -5,7 +5,7 @@ using UnityTTD.Core;
 namespace UnityTTD.Game
 {
     /// <summary>
-    /// Chooses which OpenGFX model stands for what. Numbers are OpenTTD sprite numbers.
+    /// Chooses which model stands for what. Numbers are OpenTTD sprite numbers.
     /// Everything here returns false or null without the graphics, and the plain shapes are used.
     /// </summary>
     public partial class WorldView
@@ -68,7 +68,7 @@ namespace UnityTTD.Game
         private static readonly int[] Conifers = { 1600, 1642, 1663, 1670 };
 
         /// <summary>Added to a piece's number for the open ironwork on top of it.</summary>
-        private const int Ironwork = 100000;
+        internal const int Ironwork = 100000;
 
         private bool DrawIndustryModels(Industry industry)
         {
@@ -147,7 +147,8 @@ namespace UnityTTD.Game
             if (name.Contains("Jubilee") || name.Contains("8P")) return 2905;
             if (name.Contains("A4")) return 2913;
             if (name.Contains("Kirby")) return 2921;
-            return 2929; // the diesels
+            if (name.Contains("37")) return 2933;
+            return 2929; // the other diesels
         }
     }
 }

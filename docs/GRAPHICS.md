@@ -14,6 +14,11 @@ wirpy's rule: every model is designed after its OpenGFX / OpenTTD sprite, with t
 colours. It is modelled cleanly and finished on every side. SovietGFX shows how to model; its Soviet
 designs do not go into the game in place of OpenGFX's.
 
+wirpy chose textured models over plain colours: small, sharp pixel textures in the sprite's own colours.
+They are built by the scripts in `tools/models`. `kit.py` has the shapes, `textures.py` the patterns, and
+`buildings.py`, `industries.py`, `vehicles.py` and `trees.py` the models. `build.py` writes what the game reads.
+What a truck or wagon carries is always a separate model.
+
 ## What we could reuse
 
 SovietGFX is GPL version 2, like this repository, so its models and scripts may be used here if we
@@ -67,10 +72,10 @@ To bring a model into the game:
 ## Things to check in our game
 
 - **Shimmer when zoomed out.** They needed calm, separate water pictures for distant views. Our grass and
-  water have mipmaps (smaller copies for distance) with point filtering; the model atlases have none, so
-  houses and vehicles may still sparkle far away.
-- **Light from the wrong side.** PR 7's houses and vehicles show the light painted into the sprites, so it
-  stays put when they or the camera turn. Models with plain colours can use Unity's own light.
+  water have mipmaps (smaller copies for distance) with point filtering. The textured models fade to each
+  texture's average colour far away (`Painted.shader`); check that this is enough.
+- **Light on the models.** `Painted.shader` uses the scene's sun and adds a little light to shaded sides
+  (`_Fill`). Check the brightness beside the ground, and that see-through leaves cast proper shadows.
 - **Flat surfaces fighting.** Ground, ballast, road and rails need clearly different heights.
 
 ## What does not apply
