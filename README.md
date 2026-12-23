@@ -93,6 +93,8 @@ If the file has a mistake, the game says what is wrong in the panel.
 | `Assets/UnityTTD/Game` | Drawing, camera and on-screen panel. |
 | `Assets/UnityTTD/Tests` | Game logic tests. Run them in Unity's Test Runner, or with `dotnet test tools/CoreTests`. |
 
+`tools/unity-check.sh` compiles all the C# against Unity's own libraries without Unity or a licence, which catches compile errors but runs and draws nothing. It needs Linux x86-64, and its first run downloads about 5 GB.
+
 Unity creates `.meta` files the first time it opens the project. Commit them.
 
 ## Licence
