@@ -20,5 +20,21 @@ namespace UnityTTD.Tests
                 Assert.AreEqual(4, simulation.Cargo.Industries.Count, $"seed {seed}");
             }
         }
+
+        [Test]
+        public void ManyIndustriesFitOnTheBiggestMap()
+        {
+            var path = Path.Combine(TestContext.CurrentContext.TestDirectory, "content.json");
+            var options = new JsonSerializerOptions { IncludeFields = true };
+            for (int seed = 1; seed <= 10; seed++)
+            {
+                var content = JsonSerializer.Deserialize<Content>(File.ReadAllText(path), options);
+                var settings = new GameSettings();
+                new NewGameChoices { MapSize = 3, Industries = 3, Seed = seed }.Apply(settings, content);
+                int wanted = 0;
+                foreach (var industry in content.industries) wanted += industry.count;
+                Assert.AreEqual(wanted, new Simulation(settings, content).Cargo.Industries.Count, $"seed {seed}");
+            }
+        }
     }
 }

@@ -6,7 +6,7 @@ A transport game in Unity, modelled on how OpenTTD plays. It has its own C# code
 
 1. In Unity Hub, choose **Add > Add project from disk** and pick this folder (Unity 6.3 LTS).
 2. If asked about the editor version, pick your installed 6.3.
-3. Press **Play**. The game builds itself, so the empty scene is fine.
+3. Press **Play**. The game builds itself, so the empty scene is fine. A start menu appears: pick **New game**.
 
 You should see two towns, a road and a red bus that earns money. Right-drag turns, scroll zooms, WASD moves.
 
@@ -23,6 +23,14 @@ Pick a tool in the panel, then click the map:
 - **Truck stop**: click a road within 3 tiles of an industry or houses.
 - **Truck**: click the stop to load at, then the stop to deliver to.
 - **Road depot**: click open ground next to a road. Buying a bus or truck needs a depot connected by road; one is there from the start.
+
+## Menu and sound
+
+The start menu has **New game** (map size, terrain, how many industries, starting year, vehicle breakdowns and map number), **Options** (sound volume and which sounds play) and **Quit**. During a game, press **Esc** or the **Menu** button; the game waits while the menu is open. What you pick on the new game screen replaces those values in `settings.json`.
+
+All sounds are made by the game's own code (`Core/Audio/SoundSynth.cs`), so there are no sound files or extra licences. To use your own, put an audio file in `Assets/Resources/Sounds/` named after the sound, for example `Cash.wav`; the names are in `Core/Audio/SoundId.cs`. There is no music yet.
+
+The game's name is set in one place, `Core/GameInfo.cs`.
 
 ## Cargo and industries
 
