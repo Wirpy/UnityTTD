@@ -34,6 +34,38 @@ namespace UnityTTD.Core
             set => tiles[c.Y * Size + c.X] = value;
         }
 
+        /// <summary>
+        /// The tiles that the road on this tile leads to, straight or diagonally. Two road tiles
+        /// that touch at a corner join only if neither tile beside that corner is road, so an
+        /// ordinary bend stays a bend. The other arguments ask "what if": one more road tile,
+        /// or one fewer.
+        /// </summary>
+        public IEnumerable<TileCoord> RoadLinks(TileCoord c, TileCoord? added = null, TileCoord? removed = null)
+        {
+            bool IsRoad(TileCoord t) =>
+                Contains(t) && !t.Equals(removed) && (this[t] == TileType.Road || t.Equals(added));
+
+            for (int dy = -1; dy <= 1; dy++)
+            {
+                for (int dx = -1; dx <= 1; dx++)
+                {
+                    if (dx == 0 && dy == 0) continue;
+                    var next = c.Offset(dx, dy);
+                    if (!IsRoad(next)) continue;
+                    if (dx != 0 && dy != 0 && (IsRoad(c.Offset(dx, 0)) || IsRoad(c.Offset(0, dy)))) continue;
+                    yield return next;
+                }
+            }
+        }
+
+        /// <summary>No bend or junction here: at most two links, pointing opposite ways.</summary>
+        public bool IsStraightRoad(TileCoord c, TileCoord? added = null, TileCoord? removed = null)
+        {
+            var links = new List<TileCoord>(RoadLinks(c, added, removed));
+            if (links.Count < 2) return true;
+            return links.Count == 2 && links[0].X + links[1].X == 2 * c.X && links[0].Y + links[1].Y == 2 * c.Y;
+        }
+
         public IEnumerable<TileCoord> Neighbours(TileCoord c)
         {
             TileCoord[] candidates = { c.Offset(1, 0), c.Offset(-1, 0), c.Offset(0, 1), c.Offset(0, -1) };

@@ -23,6 +23,7 @@ Pick a tool in the panel, then click the map:
 Built to behave like OpenTTD, with our own code:
 
 - A stop reaches 3 tiles in each direction and must be on straight road.
+- Unlike OpenTTD, road can also run diagonally: drag the Road tool across the grid. Stops fit on straight diagonal stretches too.
 - Nobody queues at a stop until a bus has called there.
 - Stops have a rating that rises with frequent pickups, short queues and new buses. It decides how many people travel.
 - Buses load a few people at a time, carry 31 and drive about a tile a second.

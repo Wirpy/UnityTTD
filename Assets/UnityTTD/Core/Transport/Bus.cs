@@ -64,8 +64,7 @@ namespace UnityTTD.Core
             }
 
             float end = route.Count - 1;
-            float step = settings.busTilesPerSecond * seconds;
-            Position = forward ? Math.Min(end, Position + step) : Math.Max(0f, Position - step);
+            Drive(settings.busTilesPerSecond * seconds);
 
             if (forward ? Position < end : Position > 0f) return 0;
 
@@ -75,6 +74,28 @@ namespace UnityTTD.Core
             atStop = true;
             untilLoad = settings.busLoadStepSeconds;
             return fare;
+        }
+
+        /// <summary>Moves along the route. A diagonal step is longer, so it takes longer.</summary>
+        private void Drive(float distance)
+        {
+            float end = route.Count - 1;
+            while (distance > 0f && (forward ? Position < end : Position > 0f))
+            {
+                int index = forward ? (int)Position : (int)Math.Ceiling(Position) - 1;
+                float length = PathFinder.StepLength(route[index], route[index + 1]);
+                float left = (forward ? index + 1 - Position : Position - index) * length;
+                if (distance >= left)
+                {
+                    Position = forward ? index + 1 : index;
+                    distance -= left;
+                }
+                else
+                {
+                    Position += (forward ? distance : -distance) / length;
+                    distance = 0f;
+                }
+            }
         }
 
         /// <summary>Takes people on a few at a time, and leaves when full or nobody is left.</summary>

@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 using UnityTTD.Core;
 
@@ -125,9 +126,29 @@ namespace UnityTTD.Game
             if ((!down && !drag) || e.button != 0 || tool == Tool.Look || Panel.Contains(e.mousePosition)) return;
             if (showFinances && FinancePanel.Area.Contains(e.mousePosition)) return;
             if (drag && tool != Tool.Road && tool != Tool.Remove) return;
-            if (!TileUnder(e.mousePosition, out var tile) || (drag && tile.Equals(lastTile))) return;
+            if (!TileUnder(e.mousePosition, out var tile, out var fromCentre) || (drag && tile.Equals(lastTile))) return;
+            // While dragging, ignore the edges of tiles, so a diagonal drag does not catch the corners.
+            if (drag && fromCentre > 0.4f) return;
+
+            if (drag)
+            {
+                // A fast drag skips tiles, so fill in the line from the last one.
+                var step = lastTile;
+                while (!step.Equals(tile))
+                {
+                    step = step.Offset(Math.Sign(tile.X - step.X), Math.Sign(tile.Y - step.Y));
+                    Apply(step);
+                }
+                lastTile = tile;
+                return;
+            }
             lastTile = tile;
 
+            Apply(tile);
+        }
+
+        private void Apply(TileCoord tile)
+        {
             CommandResult result;
             if (tool == Tool.Road) result = simulation.BuildRoad(tile);
             else if (tool == Tool.Remove) result = simulation.RemoveRoad(tile);
@@ -150,17 +171,20 @@ namespace UnityTTD.Game
             }
 
             message = result.Error ?? "";
-            if (result.Ok) world.DrawTile(tile);
+            if (result.Ok) world.DrawAround(tile);
         }
 
         /// <summary>The map tile under a point given in IMGUI coordinates (origin top left).</summary>
-        private bool TileUnder(Vector2 point, out TileCoord tile)
+        private bool TileUnder(Vector2 point, out TileCoord tile, out float fromCentre)
         {
+            fromCentre = 0f;
             var ray = Camera.main.ScreenPointToRay(new Vector3(point.x, Screen.height - point.y, 0f));
             tile = default;
             if (!new Plane(Vector3.up, Vector3.zero).Raycast(ray, out var distance)) return false;
             var hit = ray.GetPoint(distance);
             tile = new TileCoord(Mathf.FloorToInt(hit.x), Mathf.FloorToInt(hit.z));
+            float dx = hit.x - tile.X - 0.5f, dz = hit.z - tile.Y - 0.5f;
+            fromCentre = Mathf.Sqrt(dx * dx + dz * dz);
             return simulation.Map.Contains(tile);
         }
     }
