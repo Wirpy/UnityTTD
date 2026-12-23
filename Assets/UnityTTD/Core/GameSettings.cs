@@ -9,6 +9,12 @@ namespace UnityTTD.Core
         public int mapSize = 48;
         public int seed = 1;
         public int startMoney = 10000;
+        public int startLoan = 10000;
+        public int maxLoan = 30000;
+        public int loanStep = 1000;
+        public float loanInterestPercentPerYear = 2f;
+        public int startYear = 1950;
+        public float secondsPerDay = 2f;
         public int housesPerTown = 24;
         public int busCapacity = 30;
         public float busTilesPerSecond = 3f;

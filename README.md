@@ -16,9 +16,11 @@ Pick a tool in the panel, then click the map:
 - **Stop**: click a road.
 - **Bus**: click two stops that a road connects.
 
+**Finances** shows what each year earned and cost, and lets you borrow or repay money. Loan interest is charged every month.
+
 ## Change numbers without code
 
-Edit `Assets/Resources/settings.json` (bus speed, fares, map seed and so on), then press Play again.
+Edit `Assets/Resources/settings.json` (bus speed, fares, loan interest, map seed and so on), then press Play again.
 
 ## Layout
 
