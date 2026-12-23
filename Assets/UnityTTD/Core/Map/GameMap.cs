@@ -17,7 +17,7 @@ namespace UnityTTD.Core
     }
 
     /// <summary>Owns what is on every tile.</summary>
-    public class GameMap
+    public partial class GameMap
     {
         private readonly TileType[] tiles;
         private readonly TrackPieces[] track;
@@ -30,6 +30,7 @@ namespace UnityTTD.Core
             Size = size;
             tiles = new TileType[size * size];
             track = new TrackPieces[size * size];
+            heights = new int[(size + 1) * (size + 1)];
         }
 
         public bool Contains(TileCoord c) => c.X >= 0 && c.Y >= 0 && c.X < Size && c.Y < Size;

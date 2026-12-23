@@ -32,6 +32,7 @@ namespace UnityTTD.Core
             if (!Map.Contains(tile)) return CommandResult.Fail("That is outside the map.");
             var type = Map[tile];
             if (type != TileType.Grass && type != TileType.Trees) return CommandResult.Fail("A depot needs open ground.");
+            if (!Map.IsFlat(tile)) return CommandResult.Fail(NeedsFlat);
 
             var door = Side.South;
             bool found = false;

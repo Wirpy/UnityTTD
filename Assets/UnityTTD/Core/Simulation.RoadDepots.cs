@@ -25,6 +25,7 @@ namespace UnityTTD.Core
             if (!Map.Contains(tile)) return CommandResult.Fail("That is outside the map.");
             var type = Map[tile];
             if (type != TileType.Grass && type != TileType.Trees) return CommandResult.Fail("A depot needs open ground.");
+            if (!Map.IsFlat(tile)) return CommandResult.Fail(NeedsFlat);
             if (!RoadDepotEntrance(tile, out _)) return CommandResult.Fail("A depot has to be next to a road without a stop or level crossing.");
             var result = Pay(Settings.roadDepotCost + (type == TileType.Trees ? Settings.clearTreesCost : Settings.clearGrassCost));
             if (result.Ok) AddRoadDepot(tile);

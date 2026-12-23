@@ -40,6 +40,8 @@ namespace UnityTTD.Core
             else if (type == TileType.Grass) cost += Settings.clearGrassCost;
             else return CommandResult.Fail("You can only lay track on open ground.");
 
+            if (type == TileType.Road && !Map.IsFlat(tile)) return CommandResult.Fail(NeedsFlat);
+            if (!TrackFitsSlope(tile, piece)) return CommandResult.Fail(WrongSlope);
             var result = Pay(cost);
             if (!result.Ok) return result;
             Map.SetTrack(tile, existing | piece);
@@ -155,6 +157,7 @@ namespace UnityTTD.Core
             foreach (var tile in all)
             {
                 var type = Map[tile];
+                if (!Map.IsFlat(tile) || Map.TileHeight(tile) != Map.TileHeight(all[0])) return CommandResult.Fail(NeedsFlat);
                 cost += Settings.stationCost;
                 if (type == TileType.Rail && Map.TrackAt(tile) == axis && RailStationAt(tile) == null && !signals.ContainsKey(tile))
                 {
