@@ -71,11 +71,12 @@ namespace UnityTTD.Tests
             Assert.IsTrue(simulation.BuyBus(from, to).Ok);
             Assert.IsTrue(simulation.SellBus().Ok);
             Assert.IsTrue(simulation.BuildStop(from.Tile.Offset(1, 0)).Ok);
+            simulation.Step(); // The bus has not left the depot yet, so it is sold at once.
 
             var year = simulation.Company.ThisYear;
             Assert.AreEqual(0, year[FinanceCategory.Vehicles], "a new bus sells for what it cost");
             Assert.AreEqual(-150, year[FinanceCategory.Construction]);
-            Assert.AreEqual(0, year[FinanceCategory.RunningCosts]);
+            Assert.Less(year[FinanceCategory.RunningCosts], 0, "one step of the other bus");
         }
 
         [Test]

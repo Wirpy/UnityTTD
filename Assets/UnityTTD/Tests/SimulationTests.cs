@@ -41,8 +41,9 @@ namespace UnityTTD.Tests
             {
                 simulation.Step();
                 simulation.Buses[0].GetSegment(out var from, out var to, out var fraction);
-                Assert.AreEqual(TileType.Road, simulation.Map[from]);
-                Assert.AreEqual(TileType.Road, simulation.Map[to]);
+                // It may turn off to a depot to be serviced.
+                Assert.That(simulation.Map[from], Is.EqualTo(TileType.Road).Or.EqualTo(TileType.RoadDepot));
+                Assert.That(simulation.Map[to], Is.EqualTo(TileType.Road).Or.EqualTo(TileType.RoadDepot));
                 Assert.AreEqual(1, from.ManhattanDistance(to));
                 Assert.That(fraction, Is.InRange(0f, 1f));
                 Assert.That(simulation.Buses[0].Passengers, Is.InRange(0, simulation.Settings.busCapacity));
@@ -96,9 +97,13 @@ namespace UnityTTD.Tests
             foreach (var tile in row) Assert.IsTrue(simulation.BuildRoad(tile).Ok);
             Assert.IsTrue(simulation.BuildStop(row[0]).Ok);
             Assert.IsTrue(simulation.BuildStop(row[4]).Ok);
+            Assert.IsFalse(simulation.BuyBus(simulation.StopAt(row[0]), simulation.StopAt(row[4])).Ok, "No depot yet.");
+            var spot = row[2].Offset(0, 1);
+            if (simulation.Map[spot] != TileType.Grass) spot = row[2].Offset(0, -1);
+            Assert.IsTrue(simulation.BuildRoadDepot(spot).Ok);
             Assert.IsTrue(simulation.BuyBus(simulation.StopAt(row[0]), simulation.StopAt(row[4])).Ok);
             Assert.AreEqual(2, simulation.Buses.Count);
-            Assert.AreEqual(100000 - 5 * (142 + 15) - 2 * 150 - 4921, simulation.Company.Money);
+            Assert.AreEqual(100000 - 5 * (142 + 15) - 2 * 150 - (375 + 15) - 4921, simulation.Company.Money);
         }
 
         [Test]
@@ -127,6 +132,8 @@ namespace UnityTTD.Tests
             simulation.Buses[0].GetSegment(out _, out var next, out _);
             Assert.IsFalse(simulation.RemoveRoad(next).Ok);
             Assert.IsTrue(simulation.SellBus().Ok);
+            Run(simulation, 120f);
+            Assert.AreEqual(0, simulation.Buses.Count);
             Assert.IsTrue(simulation.RemoveRoad(next).Ok);
         }
 
@@ -222,6 +229,9 @@ namespace UnityTTD.Tests
             var road = BuildDiagonal(simulation, 4);
             Assert.IsTrue(simulation.BuildStop(road[0]).Ok);
             Assert.IsTrue(simulation.BuildStop(road[2]).Ok);
+            bool depot = false;
+            foreach (var side in simulation.Map.Neighbours(road[3])) depot = depot || simulation.BuildRoadDepot(side).Ok;
+            Assert.IsTrue(depot);
             Assert.IsTrue(simulation.BuyBus(simulation.StopAt(road[0]), simulation.StopAt(road[2])).Ok);
 
             var bus = simulation.Buses[1];
@@ -229,6 +239,9 @@ namespace UnityTTD.Tests
             {
                 simulation.Step();
                 bus.GetSegment(out var from, out var to, out _);
+                // Skip the short drive out of the depot.
+                if (simulation.Map[from] == TileType.RoadDepot || simulation.Map[to] == TileType.RoadDepot) continue;
+                if (from.Equals(road[3]) || to.Equals(road[3])) continue;
                 Assert.AreEqual(1, System.Math.Abs(from.X - to.X));
                 Assert.AreEqual(1, System.Math.Abs(from.Y - to.Y));
             }

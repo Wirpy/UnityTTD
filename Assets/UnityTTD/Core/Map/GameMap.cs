@@ -12,6 +12,8 @@ namespace UnityTTD.Core
         Road,
         Rail,
         RailDepot,
+        Industry,
+        RoadDepot,
     }
 
     /// <summary>Owns what is on every tile.</summary>

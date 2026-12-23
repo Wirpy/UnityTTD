@@ -51,6 +51,67 @@ namespace UnityTTD.Core
             return town;
         }
 
+        /// <summary>Scatters industries on open ground, well away from towns and from each other.</summary>
+        public static void AddIndustries(GameMap map, CargoNetwork cargo, int seed, IReadOnlyList<Town> towns)
+        {
+            // Its own random numbers, so that editing the industry list does not reshape the rest of the map.
+            var random = new Random(unchecked(seed * 31 + 7));
+            foreach (var type in cargo.Content.industries)
+            {
+                for (int n = 0; n < type.count; n++) TryAddIndustry(map, cargo, random, type, towns);
+            }
+        }
+
+        /// <summary>Builds one industry somewhere it fits. False if no place was found.</summary>
+        public static bool TryAddIndustry(GameMap map, CargoNetwork cargo, Random random, IndustryType type, IReadOnlyList<Town> towns)
+        {
+            for (int attempt = 0; attempt < 5000; attempt++)
+            {
+                var shape = IndustryShape.Parse(type.shapes[random.Next(type.shapes.Length)]);
+                if (shape == null) return false;
+
+                int width = 0, depth = 0;
+                foreach (var cell in shape)
+                {
+                    width = Math.Max(width, cell.X + 1);
+                    depth = Math.Max(depth, cell.Y + 1);
+                }
+                var corner = new TileCoord(random.Next(2, map.Size - 1 - width), random.Next(2, map.Size - 1 - depth));
+                if (!IsOpen(map, corner, shape) || !FarFrom(corner, width, depth, towns, cargo)) continue;
+
+                foreach (var cell in shape) map[corner.Offset(cell.X, cell.Y)] = TileType.Industry;
+                cargo.Add(type, corner, shape);
+                return true;
+            }
+            return false;
+        }
+
+        private static bool IsOpen(GameMap map, TileCoord corner, List<TileCoord> shape)
+        {
+            foreach (var cell in shape)
+            {
+                if (map[corner.Offset(cell.X, cell.Y)] != TileType.Grass) return false;
+            }
+            return true;
+        }
+
+        /// <summary>Clear of the towns, and far enough from other industries that no stop reaches both.</summary>
+        private static bool FarFrom(TileCoord corner, int width, int depth, IReadOnlyList<Town> towns, CargoNetwork cargo)
+        {
+            foreach (var town in towns)
+            {
+                if (Gap(corner.X, width, town.Centre.X - 3, 7) < 2 && Gap(corner.Y, depth, town.Centre.Y - 3, 7) < 2) return false;
+            }
+            foreach (var other in cargo.Industries)
+            {
+                if (Gap(corner.X, width, other.Tile.X, other.Width) < 6 && Gap(corner.Y, depth, other.Tile.Y, other.Depth) < 6) return false;
+            }
+            return true;
+        }
+
+        /// <summary>Free tiles between two spans along one axis.</summary>
+        private static int Gap(int a, int aLength, int b, int bLength) => Math.Max(0, Math.Max(b - (a + aLength), a - (b + bLength)));
+
         public static void AddTrees(GameMap map, Random random)
         {
             for (int i = 0; i < map.Size * map.Size / 12; i++)

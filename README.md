@@ -17,9 +17,29 @@ Pick a tool in the panel, then click the map:
 - **Bus**: click two stops that a road connects.
 - **Rail**: drag across open ground, straight or diagonally. Track can cross a straight road at a right angle.
 - **Station**: drag a line for one platform (up to 12 tiles), or a rectangle for several side by side. A stop or platform built right beside another is the same station. A train loads much more slowly at a platform shorter than it is. **Remove** takes a whole station with its track.
-- **Depot**: click next to the end of a track.
+- **Rail depot**: click next to the end of a track.
 - **Signal**: click plain track. Click again to turn it; yellow is one-way, white two-way.
 - **Train**: click a depot, pick an engine and carriages and buy. Press **Add orders** and click stations or depots, then **Start**. Trains cannot turn 90 degrees. Without signals a whole line between stations takes one train at a time.
+- **Truck stop**: click a road within 3 tiles of an industry or houses.
+- **Truck**: click the stop to load at, then the stop to deliver to.
+- **Road depot**: click open ground next to a road. Buying a bus or truck needs a depot connected by road; one is there from the start.
+
+## Cargo and industries
+
+Trucks take coal from the coal mine to the power station, wood from the forest to the sawmill, and goods from the sawmill to a town. The sawmill only makes goods from wood you deliver.
+
+It works the way OpenTTD does, in our own code:
+
+- An industry sends nothing to a stop until a truck has visited it, so the first trip leaves empty unless **wait for a full load** is ticked.
+- Each stop has a rating. Frequent visits and little waiting cargo raise it, and a better rated stop is sent more. Neglected cargo is lost.
+- Pay grows with distance and drops if the cargo is slow.
+
+- Raw industries raise or cut output now and then, more often raising it if you carry most of it away. One that sinks to almost nothing closes, and so can a sawmill nobody supplies for five years.
+- Vehicles are bought through a road depot and drive out of it. Selling one sends it back there first.
+- Vehicles queue behind one that is loading or unloading at a stop.
+
+- New industries open over time, mostly to replace closed ones on a map this small.
+- Vehicles lose reliability and can break down. About every 90 days each one visits a depot to be serviced. In `settings.json`, `vehicleBreakdowns` is 0 (off), 1 (reduced) or 2 (normal).
 
 **Finances** shows what each year earned and cost, and lets you borrow or repay money. Loan interest is charged every month. Money amounts and prices follow OpenTTD's default low-cost settings.
 
@@ -57,6 +77,13 @@ Still different:
 ## Change numbers without code
 
 Edit `Assets/Resources/settings.json` (bus speed, fares, loan interest, map seed and so on), then press Play again.
+
+Edit `Assets/Resources/content.json` to change cargo and industries, or to add your own:
+
+- To add a **cargo**, copy a line in `cargo` and give it a new `id`, `name` and `basePayment` (higher pays more).
+- To add an **industry**, copy a line in `industries`. `produces` is a cargo id or `""`. `accepts` is a list of cargo ids. An industry with both turns deliveries into its product. `unitsPerBatch` is how much it makes about every 7 seconds. `shapes` lists its possible ground plans: rows separated by `/`, with `X` for building and `.` for open ground. `count` is how many appear on the map.
+
+If the file has a mistake, the game says what is wrong in the panel.
 
 ## Layout
 

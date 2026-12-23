@@ -37,6 +37,17 @@ namespace UnityTTD.Core
         public int removeRoadCost = 60;
         public int stopCost = 150;
         public int busCost = 4921;
+        public int truckCapacity = 20;
+        public float truckTilesPerSecond = 0.87f;
+        public float truckRunningCostPerYear = 421f;
+        public int truckStopCost = 150;
+        public int roadDepotCost = 375;
+        /// <summary>0 off, 1 reduced, 2 normal.</summary>
+        public int vehicleBreakdowns = 1;
+        /// <summary>Days between visits to a depot for servicing. 0 turns servicing off.</summary>
+        public int serviceIntervalDays = 90;
+        public float newIndustriesPerDecade = 3.5f;
+        public int truckCost = 4429;
         public int railCost = 75;
         public int railRefund = 52;
         public int stationCost = 150;

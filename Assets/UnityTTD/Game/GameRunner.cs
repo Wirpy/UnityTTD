@@ -16,9 +16,9 @@ namespace UnityTTD.Game
         private float pending;
         private float speed = 1f;
 
-        private enum Tool { Look, Road, Remove, Stop, Bus, Rail, Station, Signal, Depot, Train }
-        private static readonly string[] ToolNames = { "Look", "Road", "Remove", "Stop", "Bus", "Rail", "Station", "Signal", "Depot", "Train" };
-        private static readonly Rect Panel = new Rect(10, 10, 300, 500);
+        private enum Tool { Look, Road, Remove, Stop, Bus, Rail, Station, Signal, Depot, Train, TruckStop, Truck, RoadDepot }
+        private static readonly string[] ToolNames = { "Look", "Road", "Remove", "Bus stop", "Bus", "Rail", "Station", "Signal", "Rail depot", "Train", "Truck stop", "Truck", "Road depot" };
+        private static readonly Rect Panel = new Rect(10, 10, 300, 600);
         private Tool tool;
         private bool showFinances;
         private BusStop busFrom;
@@ -39,14 +39,15 @@ namespace UnityTTD.Game
             var file = Resources.Load<TextAsset>("settings");
             if (file != null) JsonUtility.FromJsonOverwrite(file.text, settings);
 
-            simulation = new Simulation(settings);
+            simulation = new Simulation(settings, LoadContent());
             world = new GameObject("World").AddComponent<WorldView>();
             world.transform.SetParent(transform);
             world.Build(simulation);
             pending = 0f;
             busFrom = null;
+            truckFrom = null;
             ResetTrainPanel();
-            message = "";
+            message = contentProblem;
 
             var camera = Camera.main;
             if (camera == null)
@@ -82,7 +83,8 @@ namespace UnityTTD.Game
         {
             GUILayout.BeginArea(Panel, GUI.skin.box);
             GUILayout.Label($"{simulation.Calendar.Date:d MMM yyyy}");
-            GUILayout.Label($"Money: {simulation.Company.Money:N0}   Buses: {simulation.Buses.Count}   Trains: {simulation.Trains.Count}");
+            GUILayout.Label($"Money: {simulation.Company.Money:N0}");
+            GUILayout.Label($"Buses: {simulation.Buses.Count}   Trucks: {simulation.Trucks.Count}   Trains: {simulation.Trains.Count}");
             foreach (var town in simulation.Towns)
             {
                 int waiting = 0, rating = 0, count = 0;
@@ -102,11 +104,13 @@ namespace UnityTTD.Game
             {
                 tool = picked;
                 busFrom = null;
+                truckFrom = null;
                 ResetTrainPanel();
                 drag.Clear();
                 message = tool == Tool.Bus ? "Click the first stop." : tool == Tool.Rail ? "Drag to lay track."
                     : tool == Tool.Station ? "Drag along the platforms." : tool == Tool.Depot ? "Click next to a track end."
-                    : tool == Tool.Signal ? "Click track. Click again to turn the signal." : "";
+                    : tool == Tool.Signal ? "Click track. Click again to turn the signal."
+                    : tool == Tool.Truck ? "Click the truck stop to load at." : "";
             }
 
             GUILayout.BeginHorizontal();
@@ -114,14 +118,19 @@ namespace UnityTTD.Game
             if (GUILayout.Button("1x")) speed = 1f;
             if (GUILayout.Button("4x")) speed = 4f;
             GUILayout.EndHorizontal();
-            if (GUILayout.Button("Sell newest bus")) message = simulation.SellBus().Error ?? "Bus sold.";
+            if (GUILayout.Button("Sell newest bus (via depot)")) message = simulation.SellBus().Error ?? "Bus heading to a depot to be sold.";
+            fullLoad = GUILayout.Toggle(fullLoad, "New trucks wait for a full load");
+            if (GUILayout.Button("Sell newest truck (via depot)")) message = simulation.SellTruck().Error ?? "Truck heading to a depot to be sold.";
             if (GUILayout.Button(showFinances ? "Hide finances" : "Finances")) showFinances = !showFinances;
             if (GUILayout.Button("Restart")) NewGame();
             GUILayout.Label(message);
+            var news = simulation.Cargo.News;
+            if (news.Count > 0) GUILayout.Label($"News: {news[news.Count - 1]}");
             GUILayout.Label("Right-drag: turn. Scroll: zoom. WASD: move.");
             GUILayout.EndArea();
             DrawTrainPanel();
 
+            DrawCargoLabels();
             if (showFinances) message = FinancePanel.Draw(simulation) ?? message;
 
             HandleMapClick(Event.current);
@@ -170,9 +179,17 @@ namespace UnityTTD.Game
             {
                 var station = simulation.RailStationAt(tile);
                 if (station != null) changed.AddRange(station.Tiles);
-                result = simulation.Map[tile] == TileType.Road ? simulation.RemoveRoad(tile) : simulation.RemoveRail(tile);
+                result = simulation.Map[tile] == TileType.Road || simulation.Map[tile] == TileType.RoadDepot
+                    ? simulation.RemoveRoad(tile) : simulation.RemoveRail(tile);
             }
             else if (tool == Tool.Stop) result = simulation.BuildStop(tile);
+            else if (tool == Tool.TruckStop) result = simulation.BuildTruckStop(tile);
+            else if (tool == Tool.RoadDepot) result = simulation.BuildRoadDepot(tile);
+            else if (tool == Tool.Truck)
+            {
+                PickTruckStop(tile);
+                return;
+            }
             else if (tool == Tool.Signal) result = simulation.BuildSignal(tile);
             else if (tool == Tool.Depot) result = simulation.BuildDepot(tile);
             else if (tool == Tool.Train)
@@ -198,6 +215,7 @@ namespace UnityTTD.Game
             }
 
             message = result.Error ?? "";
+            if (result.Ok) world.Refresh();
             foreach (var t in changed) world.DrawAround(t);
         }
 

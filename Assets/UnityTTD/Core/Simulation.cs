@@ -21,9 +21,10 @@ namespace UnityTTD.Core
         /// <summary>For each house, the stops and stations within reach of it.</summary>
         private readonly List<List<Station>> houseStops = new List<List<Station>>();
 
-        public Simulation(GameSettings settings)
+        public Simulation(GameSettings settings, Content content = null)
         {
             Settings = settings;
+            breakdownRandom = new Random(unchecked(settings.seed * 101 + 11));
             var random = new Random(settings.seed);
             Map = new GameMap(Math.Max(32, settings.mapSize));
             Calendar = new Calendar(settings.startYear, settings.daySeconds);
@@ -38,6 +39,8 @@ namespace UnityTTD.Core
                 t => Map[t] != TileType.Water && Map[t] != TileType.House);
             if (road == null) throw new InvalidOperationException("No road can be built between the towns.");
             foreach (var tile in road) Map[tile] = TileType.Road;
+            CreateIndustries(content);
+            AddStartingRoadDepot(road);
             MapGenerator.AddTrees(Map, random);
 
             var westStop = AddStop(road.Find(t => Map.IsStraightRoad(t)));
@@ -50,21 +53,28 @@ namespace UnityTTD.Core
         {
             if (Calendar.Step())
             {
-                foreach (var bus in buses) bus.AgeOneDay();
+                foreach (var vehicle in RoadVehicles) vehicle.AgeOneDay();
                 if (Calendar.Date.Day == 1) StartMonth();
             }
 
             GeneratePassengers(StepSeconds);
             TickStations();
 
-            foreach (var bus in buses)
+            for (int i = 0; i < buses.Count; i++)
             {
+                var bus = buses[i];
+                if (bus.TileClosed == null) bus.TileClosed = CrossingClosed;
                 double yearsPerStep = StepSeconds / (Settings.daySeconds * 365.0);
                 Company.Spend(Settings.busRunningCostPerYear * yearsPerStep, FinanceCategory.RunningCosts);
-                Company.Earn(bus.Tick(StepSeconds, Settings));
+                Company.Earn(bus.Tick(StepSeconds, Settings, RoadVehicles, breakdownRandom));
+                if (bus.WantsService(Settings)) SendForService(bus);
+                if (!bus.InDepot) continue;
+                buses.RemoveAt(i--);
+                Company.Earn(bus.Value, FinanceCategory.Vehicles);
             }
 
             StepTrains();
+            StepCargo();
         }
 
         public BusStop StopAt(TileCoord tile) => stops.Find(s => s.Tile.Equals(tile));
@@ -84,7 +94,7 @@ namespace UnityTTD.Core
             else if (type != TileType.Grass && type != TileType.Trees) return CommandResult.Fail("You can only build road on open ground.");
             if (JoinsCrossingAlongTrack(tile)) return CommandResult.Fail("Road cannot run along the track at a level crossing.");
             if (BendsIntoCrossing(tile, added: tile)) return CommandResult.Fail("Road can only cross track straight, not diagonally.");
-            if (stops.Exists(s => !Map.IsStraightRoad(s.Tile, added: tile))) return CommandResult.Fail("A drive-through stop needs straight road.");
+            if (StopBends(added: tile)) return CommandResult.Fail("A drive-through stop needs straight road.");
             var result = Pay(Settings.roadCost + (type == TileType.Trees ? Settings.clearTreesCost : Settings.clearGrassCost));
             if (result.Ok) Map[tile] = TileType.Road;
             return result;
@@ -92,10 +102,12 @@ namespace UnityTTD.Core
 
         public CommandResult RemoveRoad(TileCoord tile)
         {
+            if (Map.Contains(tile) && Map[tile] == TileType.RoadDepot) return RemoveRoadDepot(tile);
             if (!Map.Contains(tile) || Map[tile] != TileType.Road) return CommandResult.Fail("There is no road there.");
-            if (StopAt(tile) != null) return CommandResult.Fail("A bus stop is in the way.");
+            if (StopAt(tile) != null || TruckStopAt(tile) != null) return CommandResult.Fail("A stop is in the way.");
             if (buses.Exists(b => b.Uses(tile))) return CommandResult.Fail("A bus uses that road.");
-            if (stops.Exists(s => !Map.IsStraightRoad(s.Tile, removed: tile))) return CommandResult.Fail("That would leave a stop on a bend.");
+            if (trucks.Exists(t => t.Uses(tile))) return CommandResult.Fail("A truck uses that road.");
+            if (StopBends(removed: tile)) return CommandResult.Fail("That would leave a stop on a bend.");
             if (BendsIntoCrossing(tile, removed: tile)) return CommandResult.Fail("That would bend the road into a level crossing.");
             var result = Pay(Settings.removeRoadCost);
             if (result.Ok) Map[tile] = Map.TrackAt(tile) == TrackPieces.None ? TileType.Grass : TileType.Rail;
@@ -105,7 +117,7 @@ namespace UnityTTD.Core
         public CommandResult BuildStop(TileCoord tile)
         {
             if (!Map.Contains(tile) || Map[tile] != TileType.Road) return CommandResult.Fail("A bus stop has to be on a road.");
-            if (StopAt(tile) != null) return CommandResult.Fail("There is already a stop there.");
+            if (StopAt(tile) != null || TruckStopAt(tile) != null) return CommandResult.Fail("There is already a stop there.");
             if (Map.TrackAt(tile) != TrackPieces.None) return CommandResult.Fail("A stop cannot go on a level crossing.");
             if (!Map.IsStraightRoad(tile)) return CommandResult.Fail("A stop cannot go on a corner or junction.");
             var result = Pay(Settings.stopCost);
@@ -118,20 +130,20 @@ namespace UnityTTD.Core
             if (from == null || to == null || from == to) return CommandResult.Fail("Pick two different stops.");
             var route = PathFinder.FindRoad(Map, from.Tile, to.Tile);
             if (route == null) return CommandResult.Fail("No road connects those stops.");
+            var lead = PathFromDepot(from.Tile);
+            if (lead == null) return CommandResult.Fail("No road depot is connected to the first stop.");
             var result = Pay(Settings.busCost, FinanceCategory.Vehicles);
-            if (result.Ok) buses.Add(new Bus(route, from, to, Settings.busCost));
+            if (result.Ok)
+            {
+                var bus = new Bus(route, from, to, Settings.busCost);
+                bus.StartFrom(lead);
+                buses.Add(bus);
+            }
             return result;
         }
 
-        /// <summary>Sells the most recently bought bus for what it is still worth. Its passengers are lost.</summary>
-        public CommandResult SellBus()
-        {
-            if (buses.Count == 0) return CommandResult.Fail("You have no buses.");
-            var bus = buses[buses.Count - 1];
-            buses.RemoveAt(buses.Count - 1);
-            Company.Earn(bus.Value, FinanceCategory.Vehicles);
-            return CommandResult.Success;
-        }
+        /// <summary>Sends the newest bus to a depot, to be sold for what it is still worth. Its passengers are lost.</summary>
+        public CommandResult SellBus() => SendNewestHome(buses, "bus");
 
         /// <summary>Borrows one loan step, or with <paramref name="all"/> everything the bank still allows.</summary>
         public CommandResult Borrow(bool all = false)
@@ -170,6 +182,11 @@ namespace UnityTTD.Core
 
             if (Calendar.Date.Month == 1) Company.StartYear(Calendar.Date.Year);
         }
+
+        /// <summary>Whether adding or removing this road tile would put any bus or truck stop on a bend.</summary>
+        private bool StopBends(TileCoord? added = null, TileCoord? removed = null) =>
+            stops.Exists(s => !Map.IsStraightRoad(s.Tile, added, removed)) ||
+            truckStops.Exists(s => !Map.IsStraightRoad(s.Tile, added, removed));
 
         private CommandResult Pay(int cost, FinanceCategory category = FinanceCategory.Construction)
         {

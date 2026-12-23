@@ -303,6 +303,42 @@ namespace UnityTTD.Tests
         }
 
         [Test]
+        public void BusesWaitAtAClosedCrossing()
+        {
+            // A train out of the depot keeps this crossing closed however far off it is.
+            var simulation = new Simulation(new GameSettings { startMoney = 1000000, crossingClosesTilesAhead = 100 });
+            var at = OpenBlock(simulation, 9, 5);
+            var line = Row(at.Offset(1, 2), 8);
+            var crossing = at.Offset(5, 2);
+            for (int dy = 0; dy < 5; dy++) Assert.IsTrue(simulation.BuildRoad(at.Offset(5, dy)).Ok);
+            Assert.IsTrue(simulation.BuildRailLine(line).Ok);
+            Assert.IsFalse(simulation.BuildTruckStop(crossing).Ok);
+            Assert.IsTrue(simulation.BuildDepot(at.Offset(0, 2)).Ok);
+            Assert.IsTrue(simulation.BuildRailStation(line[6], line[7]).Ok);
+            Assert.IsTrue(simulation.BuildStop(at.Offset(5, 0)).Ok);
+            Assert.IsTrue(simulation.BuildStop(at.Offset(5, 4)).Ok);
+            Assert.IsTrue(simulation.BuildRoadDepot(at.Offset(4, 1)).Ok);
+
+            Start(simulation, at.Offset(0, 2), line[7]);
+            Assert.IsTrue(simulation.BuyBus(simulation.StopAt(at.Offset(5, 0)), simulation.StopAt(at.Offset(5, 4))).Ok);
+            var bus = simulation.Buses[simulation.Buses.Count - 1];
+            simulation.Step();
+            Assert.IsTrue(simulation.CrossingClosed(crossing));
+            Assert.IsTrue(bus.TileClosed(crossing), "The bus is told about the crossing.");
+
+            // Hold it closed, to see the bus wait for as long as that lasts.
+            bus.TileClosed = tile => tile.Equals(crossing);
+            for (int i = 0; i < 1200; i++)
+            {
+                simulation.Step();
+                bus.GetSegment(out var from, out var to, out var fraction);
+                Assert.IsFalse(to.Equals(crossing) && fraction > 0.5f, "Drove onto a closed crossing.");
+                Assert.AreNotEqual(crossing, from);
+            }
+            Assert.IsTrue(bus.Stopped);
+        }
+
+        [Test]
         public void DiagonalRoadDoesNotCrossTrack()
         {
             var simulation = Rich();

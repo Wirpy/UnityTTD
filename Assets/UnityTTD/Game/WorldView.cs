@@ -5,7 +5,7 @@ using UnityTTD.Core;
 namespace UnityTTD.Game
 {
     /// <summary>Draws the simulation with simple shapes. One tile is one unit.</summary>
-    public class WorldView : MonoBehaviour
+    public partial class WorldView : MonoBehaviour
     {
         private readonly Dictionary<Color, Material> materials = new Dictionary<Color, Material>();
         private Simulation simulation;
@@ -24,6 +24,7 @@ namespace UnityTTD.Game
             {
                 for (int x = 0; x < map.Size; x++) DrawTile(new TileCoord(x, y));
             }
+            BuildIndustries();
             Refresh();
         }
 
@@ -57,6 +58,7 @@ namespace UnityTTD.Game
                 Shape(PrimitiveType.Sphere, at + Vector3.up * 0.3f, new Vector3(0.5f, 0.6f, 0.5f), new Color(0.15f, 0.36f, 0.16f));
             }
 
+            if (type == TileType.RoadDepot) DrawRoadDepot(tile, at);
             DrawTrack(tile, at);
 
             if (simulation.Depots.TryGetValue(tile, out var door)) DrawDepot(at, door);
@@ -238,11 +240,17 @@ namespace UnityTTD.Game
 
             for (int i = 0; i < buses.Count; i++)
             {
-                simulation.Buses[i].GetSegment(out var from, out var to, out var fraction);
-                Place(buses[i], from, to, fraction, 0.18f);
+                Place(buses[i], simulation.Buses[i]);
             }
 
             RefreshTrains();
+            RefreshCargo();
+        }
+
+        private static void Place(Transform shape, RoadVehicle vehicle)
+        {
+            vehicle.GetSegment(out var from, out var to, out var fraction);
+            Place(shape, from, to, fraction, 0.18f);
         }
 
         private static Vector3 Centre(TileCoord tile) => new Vector3(tile.X + 0.5f, 0f, tile.Y + 0.5f);
