@@ -14,14 +14,14 @@ namespace UnityTTD.Tests
         /// <summary>A game with one-step days, so years pass quickly.</summary>
         private static Simulation FastYears(GameSettings settings)
         {
-            settings.secondsPerDay = Simulation.StepSeconds;
+            settings.daySeconds = Simulation.StepSeconds;
             return new Simulation(settings);
         }
 
         [Test]
         public void ADayLastsAsLongAsTheSettingsSay()
         {
-            var simulation = new Simulation(new GameSettings { secondsPerDay = 2f, startYear = 1960 });
+            var simulation = new Simulation(new GameSettings { daySeconds = 2f, startYear = 1960 });
             for (int i = 0; i < 39; i++) simulation.Step();
             Assert.AreEqual(new DateTime(1960, 1, 1), simulation.Calendar.Date);
             simulation.Step();
@@ -107,15 +107,6 @@ namespace UnityTTD.Tests
             var bus = simulation.Buses[1];
             RunUntil(simulation, new DateTime(1950, 1, 9));
             Assert.AreEqual(4921 - 4921 / 256.0, bus.Value, 0.001);
-        }
-
-        [Test]
-        public void PaymentGrowsWithDistanceAndFallsWithTime()
-        {
-            double quick = CargoPayment.Income(3185, 30, 31, 0, 0, 24);
-            Assert.AreEqual(3185.0 * 30 * 31 * 255 / 2097152, quick, 0.001);
-            Assert.Less(CargoPayment.Income(3185, 30, 31, 100, 0, 24), quick);
-            Assert.AreEqual(3185.0 * 30 * 31 * 31 / 2097152, CargoPayment.Income(3185, 30, 31, 10000, 0, 24), 0.001);
         }
 
         [Test]

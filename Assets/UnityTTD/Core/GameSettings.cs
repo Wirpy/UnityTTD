@@ -15,15 +15,19 @@ namespace UnityTTD.Core
         public float loanInterestPercentPerYear = 2f;
         public int companyFeePerMonth = 25;
         public int startYear = 1950;
-        public float secondsPerDay = 2f;
+        /// <summary>Game days are this long.</summary>
+        public float daySeconds = 2f;
         public int housesPerTown = 24;
         public int busCapacity = 31;
-        public float busTilesPerSecond = 3f;
-        public float busLoadSeconds = 1.5f;
-        public int passengerPayment = 3185;
+        public float busTilesPerSecond = 1f;
+        public int busLoadAmount = 5;
+        public float busLoadStepSeconds = 0.54f;
+        public float passengerPayment = 3185f;
+        /// <summary>One cargo ageing period. Station ratings also update this often.</summary>
+        public float periodSeconds = 5f;
         public int busRunningCostPerYear = 426;
-        public float passengersPerHousePerSecond = 0.05f;
-        public int maxWaitingPassengers = 120;
+        public float passengersPerHousePerSecond = 0.036f;
+        public int maxWaitingPassengers = 4096;
         public int stopCatchmentTiles = 3;
         public int roadCost = 142;
         public int clearGrassCost = 15;

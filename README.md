@@ -18,6 +18,28 @@ Pick a tool in the panel, then click the map:
 
 **Finances** shows what each year earned and cost, and lets you borrow or repay money. Loan interest is charged every month. Money amounts and prices follow OpenTTD's default low-cost settings.
 
+## Compared with OpenTTD
+
+Built to behave like OpenTTD, with our own code:
+
+- A stop reaches 3 tiles in each direction and must be on straight road.
+- Nobody queues at a stop until a bus has called there.
+- Stops have a rating that rises with frequent pickups, short queues and new buses. It decides how many people travel.
+- Buses load a few people at a time, carry 31 and drive about a tile a second.
+- Fares grow with distance and shrink with travel time.
+- Loans, monthly interest (also on an overdraft), the monthly company fee and prices use OpenTTD's default amounts.
+
+Still different:
+
+- The map is flat, with one lake, two towns that do not grow, and a starter road and bus.
+- Buses need no depot or orders, and can be sold anywhere for their current value.
+- Road joins its neighbours by itself, and towns do not object to what you build.
+- Bus speed gives no rating bonus, and people waiting at a badly rated stop do not give up.
+- Adjacent stops do not merge into one station.
+- Finances do not split fares and running costs by vehicle type.
+- Only the default low-cost price level exists, with no inflation or recessions.
+- The starter bus is free, so it sells for nothing.
+
 ## Change numbers without code
 
 Edit `Assets/Resources/settings.json` (bus speed, fares, loan interest, map seed and so on), then press Play again.

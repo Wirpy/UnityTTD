@@ -18,13 +18,15 @@ namespace UnityTTD.Core
 
         private readonly List<BusStop> stops = new List<BusStop>();
         private readonly List<Bus> buses = new List<Bus>();
+        /// <summary>For each house, the stops within reach of it.</summary>
+        private readonly List<List<BusStop>> houseStops = new List<List<BusStop>>();
 
         public Simulation(GameSettings settings)
         {
             Settings = settings;
             var random = new Random(settings.seed);
             Map = new GameMap(Math.Max(32, settings.mapSize));
-            Calendar = new Calendar(settings.startYear, settings.secondsPerDay);
+            Calendar = new Calendar(settings.startYear, settings.daySeconds);
             Company = new Company(settings.startMoney, settings.startLoan, Calendar.Date.Year);
 
             MapGenerator.AddLake(Map, random);
@@ -38,10 +40,10 @@ namespace UnityTTD.Core
             foreach (var tile in road) Map[tile] = TileType.Road;
             MapGenerator.AddTrees(Map, random);
 
-            var westStop = AddStop(west.Centre);
-            var eastStop = AddStop(east.Centre);
-            foreach (var stop in stops) stop.Generate(settings.busCapacity, settings.maxWaitingPassengers);
-            buses.Add(new Bus(road, westStop, eastStop, settings.busCapacity));
+            var westStop = AddStop(road.Find(IsStraightRoad));
+            var eastStop = AddStop(road.FindLast(IsStraightRoad));
+            var route = PathFinder.Find(Map, westStop.Tile, eastStop.Tile, t => Map[t] == TileType.Road);
+            buses.Add(new Bus(route, westStop, eastStop));
         }
 
         public void Step()
@@ -52,14 +54,12 @@ namespace UnityTTD.Core
                 if (Calendar.Date.Day == 1) StartMonth();
             }
 
-            foreach (var stop in stops)
-            {
-                stop.Generate(stop.Demand * StepSeconds, Settings.maxWaitingPassengers);
-            }
+            GeneratePassengers(StepSeconds);
+            foreach (var stop in stops) stop.Tick(StepSeconds, Settings);
 
             foreach (var bus in buses)
             {
-                double yearsPerStep = StepSeconds / (Settings.secondsPerDay * 365.0);
+                double yearsPerStep = StepSeconds / (Settings.daySeconds * 365.0);
                 Company.Spend(Settings.busRunningCostPerYear * yearsPerStep, FinanceCategory.RunningCosts);
                 Company.Earn(bus.Tick(StepSeconds, Settings));
             }
@@ -72,6 +72,10 @@ namespace UnityTTD.Core
             if (!Map.Contains(tile)) return CommandResult.Fail("That is outside the map.");
             var type = Map[tile];
             if (type != TileType.Grass && type != TileType.Trees) return CommandResult.Fail("You can only build road on open ground.");
+            foreach (var next in Map.Neighbours(tile))
+            {
+                if (StopAt(next) != null && !IsStraight(next, tile)) return CommandResult.Fail("A drive-through stop needs straight road.");
+            }
             var result = Pay(Settings.roadCost + (type == TileType.Trees ? Settings.clearTreesCost : Settings.clearGrassCost));
             if (result.Ok) Map[tile] = TileType.Road;
             return result;
@@ -91,6 +95,7 @@ namespace UnityTTD.Core
         {
             if (!Map.Contains(tile) || Map[tile] != TileType.Road) return CommandResult.Fail("A bus stop has to be on a road.");
             if (StopAt(tile) != null) return CommandResult.Fail("There is already a stop there.");
+            if (!IsStraightRoad(tile)) return CommandResult.Fail("A stop cannot go on a corner or junction.");
             var result = Pay(Settings.stopCost);
             if (result.Ok) AddStop(tile);
             return result;
@@ -102,7 +107,7 @@ namespace UnityTTD.Core
             var route = PathFinder.Find(Map, from.Tile, to.Tile, t => Map[t] == TileType.Road);
             if (route == null) return CommandResult.Fail("No road connects those stops.");
             var result = Pay(Settings.busCost, FinanceCategory.Vehicles);
-            if (result.Ok) buses.Add(new Bus(route, from, to, Settings.busCapacity, Settings.busCost));
+            if (result.Ok) buses.Add(new Bus(route, from, to, Settings.busCost));
             return result;
         }
 
@@ -171,32 +176,63 @@ namespace UnityTTD.Core
 
             var stop = new BusStop(town, tile);
             stops.Add(stop);
-            UpdateDemand();
+            UpdateHousesInReach();
             return stop;
         }
 
-        /// <summary>Each house sends its passengers to the stops in reach, shared equally.</summary>
-        private void UpdateDemand()
+        /// <summary>Road that does not turn or branch here, so a drive-through stop fits.</summary>
+        private bool IsStraightRoad(TileCoord tile) => IsStraight(tile, null);
+
+        /// <summary>Whether the road at a tile would be straight, counting one extra road tile if given.</summary>
+        private bool IsStraight(TileCoord tile, TileCoord? extra)
         {
-            foreach (var stop in stops) stop.Demand = 0f;
-            var inReach = new List<BusStop>();
+            bool alongX = false, alongY = false;
+            foreach (var next in Map.Neighbours(tile))
+            {
+                if (Map[next] != TileType.Road && !next.Equals(extra)) continue;
+                if (next.Y == tile.Y) alongX = true;
+                else alongY = true;
+            }
+            return !(alongX && alongY);
+        }
+
+        private void UpdateHousesInReach()
+        {
+            houseStops.Clear();
             for (int y = 0; y < Map.Size; y++)
             {
                 for (int x = 0; x < Map.Size; x++)
                 {
-                    var tile = new TileCoord(x, y);
-                    if (Map[tile] != TileType.House) continue;
+                    if (Map[new TileCoord(x, y)] != TileType.House) continue;
 
-                    inReach.Clear();
-                    foreach (var stop in stops)
-                    {
-                        if (Math.Abs(stop.Tile.X - x) <= Settings.stopCatchmentTiles && Math.Abs(stop.Tile.Y - y) <= Settings.stopCatchmentTiles)
-                        {
-                            inReach.Add(stop);
-                        }
-                    }
+                    var inReach = stops.FindAll(s =>
+                        Math.Abs(s.Tile.X - x) <= Settings.stopCatchmentTiles && Math.Abs(s.Tile.Y - y) <= Settings.stopCatchmentTiles);
+                    if (inReach.Count > 0) houseStops.Add(inReach);
+                }
+            }
+        }
 
-                    foreach (var stop in inReach) stop.Demand += Settings.passengersPerHousePerSecond / inReach.Count;
+        /// <summary>
+        /// As in OpenTTD, the best rated stop in reach decides how many of a house's people travel,
+        /// and the stops share them by rating.
+        /// </summary>
+        private void GeneratePassengers(float seconds)
+        {
+            foreach (var inReach in houseStops)
+            {
+                int best = 0, total = 0;
+                foreach (var stop in inReach)
+                {
+                    if (!stop.Served) continue;
+                    best = Math.Max(best, stop.Rating);
+                    total += stop.Rating;
+                }
+                if (total == 0) continue;
+
+                float travelling = Settings.passengersPerHousePerSecond * seconds * best / StationRating.Maximum;
+                foreach (var stop in inReach)
+                {
+                    if (stop.Served) stop.Generate(travelling * stop.Rating / total, Settings.maxWaitingPassengers);
                 }
             }
         }

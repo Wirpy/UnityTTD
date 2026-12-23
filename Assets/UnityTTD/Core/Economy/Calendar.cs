@@ -10,10 +10,10 @@ namespace UnityTTD.Core
 
         public DateTime Date { get; private set; }
 
-        public Calendar(int startYear, float secondsPerDay)
+        public Calendar(int startYear, float daySeconds)
         {
             Date = new DateTime(Math.Max(1, Math.Min(9000, startYear)), 1, 1);
-            stepsPerDay = Math.Max(1, (int)Math.Round(secondsPerDay / Simulation.StepSeconds));
+            stepsPerDay = Math.Max(1, (int)Math.Round(daySeconds / Simulation.StepSeconds));
         }
 
         /// <summary>Counts one step. Returns true when it starts a new day.</summary>
