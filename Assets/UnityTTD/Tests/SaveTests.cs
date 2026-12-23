@@ -304,6 +304,12 @@ namespace UnityTTD.Tests
                 seen.Add(a, b);
             }
 
+            if (a is HashSet<(TileCoord, TrackPieces)> laid)
+            {
+                Assert.IsTrue(laid.SetEquals((HashSet<(TileCoord, TrackPieces)>)b), path);
+                return;
+            }
+
             if (a is IEnumerable items)
             {
                 var left = items.Cast<object>().ToList();
