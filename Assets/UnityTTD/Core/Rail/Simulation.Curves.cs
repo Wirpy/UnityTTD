@@ -1,0 +1,311 @@
+using System;
+using System.Collections.Generic;
+
+namespace UnityTTD.Core
+{
+    /// <summary>Wide curves, speed in bends, and the smooth shape trains and track follow.</summary>
+    public partial class Simulation
+    {
+        private readonly List<TrackCurve> curves = new List<TrackCurve>();
+
+        public IReadOnlyList<TrackCurve> Curves => curves;
+
+        public bool OnCurve(TileCoord tile) => curves.Exists(c => Covers(c, tile));
+
+        /// <summary>Whether a piece of track is only there as part of a wide curve.</summary>
+        public bool IsCurveTrack(TileCoord tile, TrackPieces piece) => curves.Exists(c => c.Added.Contains((tile, piece)));
+
+        private static bool Covers(TrackCurve curve, TileCoord tile)
+        {
+            foreach (var leg in curve.Legs)
+            {
+                if (leg.Tile.Equals(tile)) return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// Lays a wide curve that starts on a tile, heading one way, and turns a quarter circle to
+        /// the left or right. All of it is built, or none.
+        /// </summary>
+        public CommandResult BuildCurve(TileCoord start, Side heading, bool left, int size)
+        {
+            if (Array.IndexOf(TrackCurve.Sizes, size) < 0) return CommandResult.Fail("There is no curve of that size.");
+            var curve = TrackCurve.Plan(start, heading, left, size);
+
+            int cost = 0, fresh = 0;
+            foreach (var leg in curve.Legs)
+            {
+                if (!Map.Contains(leg.Tile)) return CommandResult.Fail("The curve would leave the map.");
+                var type = Map[leg.Tile];
+                if (type != TileType.Grass && type != TileType.Trees && type != TileType.Rail)
+                {
+                    return CommandResult.Fail("A curve needs open ground all the way round.");
+                }
+                if (RailStationAt(leg.Tile) != null) return CommandResult.Fail("A station is in the way.");
+                if (signals.ContainsKey(leg.Tile)) return CommandResult.Fail("Remove the signal first.");
+                if ((Map.TrackAt(leg.Tile) & leg.Piece) != 0) continue;
+
+                fresh++;
+                cost += Settings.railCost;
+                if (type == TileType.Trees) cost += Settings.clearTreesCost;
+                else if (type == TileType.Grass) cost += Settings.clearGrassCost;
+            }
+            if (fresh == 0) return CommandResult.Fail("There is already track there.");
+
+            var result = Pay(cost);
+            if (!result.Ok) return result;
+            foreach (var leg in curve.Legs)
+            {
+                if ((Map.TrackAt(leg.Tile) & leg.Piece) != 0) continue;
+                Map.SetTrack(leg.Tile, Map.TrackAt(leg.Tile) | leg.Piece);
+                Map[leg.Tile] = TileType.Rail;
+                curve.Added.Add((leg.Tile, leg.Piece));
+            }
+            curves.Add(curve);
+            return result;
+        }
+
+        /// <summary>
+        /// Lays the curve that a drag across the grid describes: it starts where the drag starts,
+        /// goes on from track already leading there or else the way the drag first moved, and
+        /// turns towards where the drag ends. The further the drag, the wider the curve.
+        /// </summary>
+        public CommandResult BuildCurveByDrag(IReadOnlyList<TileCoord> drag)
+        {
+            if (drag.Count < 2) return CommandResult.Fail("Drag from the start of the curve towards its end.");
+            var start = drag[0];
+            var end = drag[drag.Count - 1];
+            var heading = Track.Toward(start, drag[1]);
+            foreach (var side in Track.Sides)
+            {
+                if (Map.Contains(start) && LeadsInto(start, side)) heading = Track.Opposite(side);
+            }
+
+            Track.Offset(heading, out int ux, out int uy);
+            int dx = end.X - start.X, dy = end.Y - start.Y;
+            int ahead = dx * ux + dy * uy;
+            int aside = dy * ux - dx * uy;
+            if (ahead <= 0 || aside == 0) return CommandResult.Fail("Drag ahead and to one side to make a curve.");
+
+            int reach = Math.Max(ahead, Math.Abs(aside)) + 1;
+            int size = reach <= 2 ? 2 : reach <= 3 ? 3 : 5;
+            return BuildCurve(start, heading, aside > 0, size);
+        }
+
+        /// <summary>Lifts a whole curve. Track another curve shares stays.</summary>
+        private CommandResult RemoveCurve(TrackCurve curve)
+        {
+            foreach (var leg in curve.Legs)
+            {
+                if (trains.Exists(t => t.Uses(leg.Tile))) return CommandResult.Fail("A train uses that track.");
+                if (signals.ContainsKey(leg.Tile)) return CommandResult.Fail("Remove the signal first.");
+            }
+
+            curves.Remove(curve);
+            int lifted = 0;
+            foreach (var (tile, piece) in curve.Added)
+            {
+                var other = curves.Find(c => Uses(c, tile, piece));
+                if (other != null)
+                {
+                    other.Added.Add((tile, piece));
+                    continue;
+                }
+                Map.SetTrack(tile, Map.TrackAt(tile) & ~piece);
+                if (Map.TrackAt(tile) == TrackPieces.None) Map[tile] = TileType.Grass;
+                lifted++;
+            }
+            Company.Spend(-lifted * Settings.railRefund);
+            return CommandResult.Success;
+        }
+
+        private static bool Uses(TrackCurve curve, TileCoord tile, TrackPieces piece)
+        {
+            foreach (var leg in curve.Legs)
+            {
+                if (leg.Tile.Equals(tile) && leg.Piece == piece) return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// The curve a train is following at one leg of its path, and where along the curve that
+        /// leg is. A train only follows a curve if its path goes on along it.
+        /// </summary>
+        private bool Follows(IReadOnlyList<RailLeg> path, int index, out TrackCurve curve, out int step, out bool forward)
+        {
+            var leg = path[index];
+            foreach (var candidate in curves)
+            {
+                var legs = candidate.Legs;
+                for (int i = 0; i < legs.Count; i++)
+                {
+                    if (!legs[i].Tile.Equals(leg.Tile) || legs[i].Piece != leg.Piece) continue;
+
+                    bool ahead = leg.In == legs[i].In;
+                    int inward = i == 0 ? 1 : i - 1;
+                    // The neighbouring leg of the curve has to be next to this one on the path.
+                    // Where the path has been let go behind the train, look the other way.
+                    int beside = index + ((inward > i) == ahead ? 1 : -1);
+                    int other = inward;
+                    if (beside < 0 || beside >= path.Count)
+                    {
+                        beside = index - (beside - index);
+                        other = i - (inward - i);
+                    }
+                    if (beside >= 0 && beside < path.Count && other >= 0 && other < legs.Count
+                        && (!path[beside].Tile.Equals(legs[other].Tile) || path[beside].Piece != legs[other].Piece)) continue;
+
+                    curve = candidate;
+                    step = i;
+                    forward = ahead;
+                    return true;
+                }
+            }
+
+            curve = null;
+            step = 0;
+            forward = true;
+            return false;
+        }
+
+        /// <summary>The fastest a train can go with every part of it on the bends it is on now.</summary>
+        public float BendSpeedLimit(Train train)
+        {
+            var path = train.Path;
+            float limit = float.MaxValue;
+            if (path.Count == 0) return limit;
+
+            int rear = Math.Max(0, (int)(train.Head - train.Length));
+            int front = Math.Min(path.Count - 1, (int)train.Head);
+            for (int i = rear; i <= front; i++)
+            {
+                if (Follows(path, i, out var curve, out _, out _))
+                {
+                    limit = Math.Min(limit, curve.Size >= 5 ? Settings.wideCurveSpeed
+                        : curve.Size >= 3 ? Settings.mediumCurveSpeed : Settings.smallCurveSpeed);
+                    continue;
+                }
+
+                int turn = Turn(path, i);
+                if (turn == 0) continue;
+                // Two bends the same way close together make a tight corner.
+                bool tight = Turn(path, i - 1) == turn || Turn(path, i + 1) == turn
+                    || Turn(path, i - 2) == turn || Turn(path, i + 2) == turn;
+                limit = Math.Min(limit, tight ? Settings.tightBendSpeed : Settings.shortBendSpeed);
+            }
+            return limit;
+        }
+
+        /// <summary>Whether the path bends left (1), right (-1) or not at all on entering a leg.</summary>
+        private int Turn(IReadOnlyList<RailLeg> path, int index)
+        {
+            if (index < 1 || index >= path.Count || Follows(path, index, out _, out _, out _)) return 0;
+            Heading(path[index - 1].In, path[index - 1].Out, out float ax, out float ay);
+            Heading(path[index].In, path[index].Out, out float bx, out float by);
+            float cross = ax * by - ay * bx;
+            return cross > 0.1f ? 1 : cross < -0.1f ? -1 : 0;
+        }
+
+        /// <summary>
+        /// Where the middle of a train's car is and which way it points, in tiles, with whole
+        /// numbers at tile centres. False while the car is in a depot.
+        /// </summary>
+        public bool CarPosition(Train train, int car, out float x, out float y, out float alongX, out float alongY)
+        {
+            x = y = alongX = alongY = 0f;
+            if (!train.GetCar(car, out var leg, out var fraction)) return false;
+
+            int index = train.Path.IndexOf(leg);
+            if (index >= 0 && Follows(train.Path, index, out var curve, out int step, out bool forward))
+            {
+                float t = (step + (forward ? fraction : 1f - fraction)) / curve.Legs.Count;
+                curve.Point(t, out x, out y, out alongX, out alongY);
+                if (!forward)
+                {
+                    alongX = -alongX;
+                    alongY = -alongY;
+                }
+                return true;
+            }
+
+            TrackPoint(leg, fraction, out x, out y, out alongX, out alongY);
+            return true;
+        }
+
+        /// <summary>
+        /// A point on one leg of track, bent so that it runs smoothly into the track on either
+        /// side. Short bends next to each other then look like one curve.
+        /// </summary>
+        public void TrackPoint(RailLeg leg, float t, out float x, out float y, out float alongX, out float alongY)
+        {
+            Heading(leg.In, leg.Out, out float dx, out float dy);
+            Tangent(leg.Tile, leg.In, dx, dy, out float ax, out float ay);
+            // Seen from the far end the track runs the other way.
+            Tangent(leg.Tile, leg.Out, -dx, -dy, out float bx, out float by);
+            bx = -bx;
+            by = -by;
+
+            Track.Offset(leg.In, out int inX, out int inY);
+            Track.Offset(leg.Out, out int outX, out int outY);
+            float x0 = leg.Tile.X + inX * 0.5f, y0 = leg.Tile.Y + inY * 0.5f;
+            float x1 = leg.Tile.X + outX * 0.5f, y1 = leg.Tile.Y + outY * 0.5f;
+            float chord = (float)Math.Sqrt((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0));
+
+            float t2 = t * t, t3 = t2 * t;
+            float h0 = 2 * t3 - 3 * t2 + 1, m0 = (t3 - 2 * t2 + t) * chord;
+            float h1 = -2 * t3 + 3 * t2, m1 = (t3 - t2) * chord;
+            x = h0 * x0 + m0 * ax + h1 * x1 + m1 * bx;
+            y = h0 * y0 + m0 * ay + h1 * y1 + m1 * by;
+
+            float d0 = 6 * t2 - 6 * t, n0 = (3 * t2 - 4 * t + 1) * chord;
+            float d1 = -d0, n1 = (3 * t2 - 2 * t) * chord;
+            alongX = d0 * x0 + n0 * ax + d1 * x1 + n1 * bx;
+            alongY = d0 * y0 + n0 * ay + d1 * y1 + n1 * by;
+        }
+
+        private static void Heading(Side entry, Side exit, out float x, out float y)
+        {
+            Track.Offset(entry, out int inX, out int inY);
+            Track.Offset(exit, out int outX, out int outY);
+            float dx = outX - inX, dy = outY - inY;
+            float length = (float)Math.Sqrt(dx * dx + dy * dy);
+            x = dx / length;
+            y = dy / length;
+        }
+
+        /// <summary>
+        /// The way track should point where it crosses a side of a tile: halfway between the two
+        /// pieces that meet there. At a junction each piece keeps its own direction.
+        /// </summary>
+        private void Tangent(TileCoord tile, Side side, float inwardX, float inwardY, out float x, out float y)
+        {
+            x = inwardX;
+            y = inwardY;
+            var next = Track.Next(tile, side);
+            if (!Map.Contains(next) || !Only(tile, side, out _) || !Only(next, Track.Opposite(side), out var far)) return;
+
+            // The neighbour's track, followed towards this tile.
+            Heading(far, Track.Opposite(side), out float nx, out float ny);
+            if (nx * inwardX + ny * inwardY <= 0.1f) return;
+            float sx = nx + inwardX, sy = ny + inwardY;
+            float length = (float)Math.Sqrt(sx * sx + sy * sy);
+            x = sx / length;
+            y = sy / length;
+        }
+
+        /// <summary>Whether just one piece on a tile reaches a side, and where that piece leads.</summary>
+        private bool Only(TileCoord tile, Side side, out Side other)
+        {
+            int found = 0;
+            other = side;
+            foreach (var exit in Track.Exits(Map.TrackAt(tile), side))
+            {
+                found++;
+                other = exit;
+            }
+            return found == 1;
+        }
+    }
+}

@@ -11,6 +11,7 @@ namespace UnityTTD.Game
         private Simulation simulation;
         private readonly List<Transform> buses = new List<Transform>();
         private readonly Dictionary<Train, Transform[]> trains = new Dictionary<Train, Transform[]>();
+        private readonly Dictionary<TrackCurve, Transform> curves = new Dictionary<TrackCurve, Transform>();
         private Transform[] tiles;
         private Transform parent;
 
@@ -91,28 +92,73 @@ namespace UnityTTD.Game
             }
         }
 
-        /// <summary>Draws each piece of track on a tile, from the middle of one side to another.</summary>
+        /// <summary>Draws each piece of track on a tile. Wide curves are drawn as a whole instead.</summary>
         private void DrawTrack(TileCoord tile, Vector3 at)
+        {
+            foreach (var piece in Track.All)
+            {
+                if ((simulation.Map.TrackAt(tile) & piece) == 0 || simulation.IsCurveTrack(tile, piece)) continue;
+                Track.Ends(piece, out var a, out var b);
+                var leg = new RailLeg(tile, a, b);
+                DrawRun(t =>
+                {
+                    simulation.TrackPoint(leg, t, out float x, out float y, out _, out _);
+                    return new Vector3(x + 0.5f, 0f, y + 0.5f);
+                }, 3);
+            }
+        }
+
+        /// <summary>Adds and removes the drawings of wide curves as they are built and lifted.</summary>
+        private void RefreshCurves()
+        {
+            var lifted = new List<TrackCurve>();
+            foreach (var curve in curves.Keys)
+            {
+                bool there = false;
+                foreach (var other in simulation.Curves) there |= other == curve;
+                if (!there) lifted.Add(curve);
+            }
+            foreach (var curve in lifted)
+            {
+                Destroy(curves[curve].gameObject);
+                curves.Remove(curve);
+            }
+
+            foreach (var curve in simulation.Curves)
+            {
+                if (curves.ContainsKey(curve)) continue;
+                var holder = new GameObject("Curve").transform;
+                holder.SetParent(transform, false);
+                curves.Add(curve, holder);
+                parent = holder;
+                var drawn = curve;
+                DrawRun(t =>
+                {
+                    drawn.Point(t, out float x, out float y, out _, out _);
+                    return new Vector3(x + 0.5f, 0f, y + 0.5f);
+                }, curve.Legs.Count * 3);
+            }
+        }
+
+        /// <summary>Lays sleepers and rails in short straight steps along a line.</summary>
+        private void DrawRun(System.Func<float, Vector3> point, int steps)
         {
             var sleeper = new Color(0.35f, 0.25f, 0.18f);
             var steel = new Color(0.72f, 0.72f, 0.76f);
-            foreach (var piece in Track.All)
+            for (int i = 0; i < steps; i++)
             {
-                if ((simulation.Map.TrackAt(tile) & piece) == 0) continue;
-                Track.Ends(piece, out var a, out var b);
-                var start = at + Edge(a);
-                var end = at + Edge(b);
+                var start = point(i / (float)steps);
+                var end = point((i + 1) / (float)steps);
                 var along = end - start;
                 var across = Vector3.Cross(Vector3.up, along.normalized);
+                var middle = Vector3.Lerp(start, end, 0.5f);
 
-                foreach (float part in new[] { 0.15f, 0.5f, 0.85f })
-                {
-                    Bar(Vector3.Lerp(start, end, part) + Vector3.up * 0.015f, along, new Vector3(0.5f, 0.03f, 0.09f), sleeper);
-                }
+                Bar(middle + Vector3.up * 0.015f, along, new Vector3(0.5f, 0.03f, 0.09f), sleeper);
                 foreach (float offset in new[] { -0.14f, 0.14f })
                 {
-                    Bar(Vector3.Lerp(start, end, 0.5f) + across * offset + Vector3.up * 0.045f, along,
-                        new Vector3(0.04f, 0.04f, along.magnitude), steel);
+                    // Slightly long, so that the outer rail has no gaps.
+                    Bar(middle + across * offset + Vector3.up * 0.045f, along,
+                        new Vector3(0.04f, 0.04f, along.magnitude * 1.15f), steel);
                 }
             }
         }
@@ -204,14 +250,11 @@ namespace UnityTTD.Game
 
                 for (int car = 0; car < cars.Length; car++)
                 {
-                    bool visible = train.GetCar(car, out var leg, out var fraction);
+                    bool visible = simulation.CarPosition(train, car, out float x, out float y, out float dx, out float dy);
                     cars[car].gameObject.SetActive(visible);
                     if (!visible) continue;
-                    var at = Centre(leg.Tile);
-                    var start = at + Edge(leg.In);
-                    var end = at + Edge(leg.Out);
-                    cars[car].position = Vector3.Lerp(start, end, fraction) + Vector3.up * 0.22f;
-                    cars[car].rotation = Quaternion.LookRotation(end - start);
+                    cars[car].position = new Vector3(x + 0.5f, 0.22f, y + 0.5f);
+                    cars[car].rotation = Quaternion.LookRotation(new Vector3(dx, 0f, dy));
                 }
             }
         }
@@ -243,6 +286,7 @@ namespace UnityTTD.Game
                 Place(buses[i], simulation.Buses[i]);
             }
 
+            RefreshCurves();
             RefreshTrains();
             RefreshCargo();
         }

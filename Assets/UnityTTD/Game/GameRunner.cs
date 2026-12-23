@@ -16,8 +16,8 @@ namespace UnityTTD.Game
         private float pending;
         private float speed = 1f;
 
-        private enum Tool { Look, Road, Remove, Stop, Bus, Rail, Station, Signal, Depot, Train, TruckStop, Truck, RoadDepot }
-        private static readonly string[] ToolNames = { "Look", "Road", "Remove", "Bus stop", "Bus", "Rail", "Station", "Signal", "Rail depot", "Train", "Truck stop", "Truck", "Road depot" };
+        private enum Tool { Look, Road, Remove, Stop, Bus, Rail, Station, Signal, Depot, Train, TruckStop, Truck, RoadDepot, Curve }
+        private static readonly string[] ToolNames = { "Look", "Road", "Remove", "Bus stop", "Bus", "Rail", "Station", "Signal", "Rail depot", "Train", "Truck stop", "Truck", "Road depot", "Curve" };
         private static readonly Rect Panel = new Rect(10, 10, 300, 600);
         private Tool tool;
         private bool showFinances;
@@ -107,7 +107,7 @@ namespace UnityTTD.Game
                 truckFrom = null;
                 ResetTrainPanel();
                 drag.Clear();
-                message = tool == Tool.Bus ? "Click the first stop." : tool == Tool.Rail ? "Drag to lay track."
+                message = tool == Tool.Bus ? "Click the first stop." : tool == Tool.Rail ? "Drag to lay track." : tool == Tool.Curve ? "Drag ahead and to one side."
                     : tool == Tool.Station ? "Drag along the platforms." : tool == Tool.Depot ? "Click next to a track end."
                     : tool == Tool.Signal ? "Click track. Click again to turn the signal."
                     : tool == Tool.Truck ? "Click the truck stop to load at." : "";
@@ -139,7 +139,7 @@ namespace UnityTTD.Game
         private void HandleMapClick(Event e)
         {
             if (e.button != 0) return;
-            if (tool == Tool.Rail || tool == Tool.Station)
+            if (tool == Tool.Rail || tool == Tool.Station || tool == Tool.Curve)
             {
                 HandleDrag(e);
                 return;
@@ -177,6 +177,10 @@ namespace UnityTTD.Game
             if (tool == Tool.Road) result = simulation.BuildRoad(tile);
             else if (tool == Tool.Remove)
             {
+                foreach (var curve in simulation.Curves)
+                {
+                    foreach (var leg in curve.Legs) changed.Add(leg.Tile);
+                }
                 var station = simulation.RailStationAt(tile);
                 if (station != null) changed.AddRange(station.Tiles);
                 result = simulation.Map[tile] == TileType.Road || simulation.Map[tile] == TileType.RoadDepot
@@ -233,9 +237,16 @@ namespace UnityTTD.Game
             }
             else if (e.type == EventType.MouseUp && drag.Count > 0)
             {
-                var result = tool == Tool.Rail ? simulation.BuildRailLine(drag) : simulation.BuildRailStation(drag[0], drag[drag.Count - 1]);
+                var result = tool == Tool.Rail ? simulation.BuildRailLine(drag)
+                    : tool == Tool.Curve ? simulation.BuildCurveByDrag(drag)
+                    : simulation.BuildRailStation(drag[0], drag[drag.Count - 1]);
                 message = result.Error ?? "";
-                foreach (var t in drag) world.DrawTile(t);
+                foreach (var t in drag) world.DrawAround(t);
+                // A curve covers tiles the mouse never crossed.
+                if (tool == Tool.Curve && result.Ok)
+                {
+                    foreach (var leg in simulation.Curves[simulation.Curves.Count - 1].Legs) world.DrawAround(leg.Tile);
+                }
                 if (tool == Tool.Station && result.Ok)
                 {
                     foreach (var station in simulation.RailStations)

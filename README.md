@@ -16,6 +16,7 @@ Pick a tool in the panel, then click the map:
 - **Stop**: click a road.
 - **Bus**: click two stops that a road connects.
 - **Rail**: drag across open ground, straight or diagonally. Track can cross a straight road at a right angle.
+- **Curve**: drag from where the curve starts, ahead and to one side. It builds a quarter circle 2, 3 or 5 tiles wide. **Remove** takes the whole curve. The wider it is, the faster trains take it.
 - **Station**: drag a line for one platform (up to 12 tiles), or a rectangle for several side by side. A stop or platform built right beside another is the same station. A train loads much more slowly at a platform shorter than it is. **Remove** takes a whole station with its track.
 - **Rail depot**: click next to the end of a track.
 - **Signal**: click plain track. Click again to turn it; yellow is one-way, white two-way.
@@ -57,6 +58,7 @@ Built to behave like OpenTTD, with our own code:
 - Track crosses straight road at level crossings.
 - Stations have platforms, reach 4 tiles and share ratings with bus stops.
 - Trains turn round with the engine leading, and are slowed by short platforms.
+- Unlike OpenTTD, there are also wide curve pieces, and short bends are drawn as smooth curves.
 - Path signals, one-way and two-way. Without signals a second train waits until the line is free.
 - Trains are bought in depots and follow orders, with full load. Engines appear in their year.
 - Adjacent stops and platforms make one station.
@@ -69,7 +71,6 @@ Still different:
 - Buses need no depot or orders, and can be sold anywhere for their current value.
 - Road joins its neighbours by itself, and towns do not object to what you build.
 - Trains have no acceleration, breakdowns or crashes, and only path signals. Remove takes a whole station, or all track on a tile.
-- Road vehicles do not yet wait at level crossings; that comes with the cargo work.
 - Finances do not split fares and running costs by vehicle type.
 - Only the default low-cost price level exists, with no inflation or recessions.
 - The starter bus is free, so it sells for nothing.
