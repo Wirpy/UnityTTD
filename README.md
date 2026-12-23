@@ -95,6 +95,10 @@ If the file has a mistake, the game says what is wrong in the panel.
 
 Unity creates `.meta` files the first time it opens the project. Commit them.
 
+## Graphics guide
+
+[docs/GRAPHICS.md](docs/GRAPHICS.md) has the rules and lessons for making models, mostly learned from SovietGFX.
+
 ## Licence
 
 GPL version 2.
