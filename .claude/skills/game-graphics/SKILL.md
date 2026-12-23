@@ -9,8 +9,9 @@ Read `docs/GRAPHICS.md` first. If `tools/gfx` exists, read the notes at the top 
 
 ## Before you model
 1. Look up how OpenTTD draws and places the thing. Do not copy or translate its source code.
-2. Look for an existing shape to build on: this repository first, then SovietGFX's `tools/sgfx/models`.
-3. Keep to the look wirpy has chosen. Ask before changing it.
+2. Open its OpenGFX sprite, in every view there is. The model follows that sprite's shape, parts and colours.
+3. Look for parts to build on in this repository. SovietGFX's `tools/sgfx/models` shows technique only:
+   do not put its designs in the game.
 
 ## While you model
 - Write models as scripts, so they can be rebuilt.
@@ -22,6 +23,7 @@ Read `docs/GRAPHICS.md` first. If `tools/gfx` exists, read the notes at the top 
 
 ## Before you call it done
 - Look at it from all four sides, up close and zoomed out.
+- Put it next to its original sprite, from the same angle.
 - Compare it with what it replaces. If it is not clearly better, keep the old one.
 - Check what applies: vehicles in their lane and facing forward, rails meeting at crossings and
   bridges, signals facing the train they protect, smoke at the chimney, slopes readable, no shimmer.
