@@ -10,6 +10,7 @@ namespace UnityTTD.Game
         private readonly Dictionary<Color, Material> materials = new Dictionary<Color, Material>();
         private Simulation simulation;
         private readonly List<Transform> buses = new List<Transform>();
+        private readonly Dictionary<Train, Transform[]> trains = new Dictionary<Train, Transform[]>();
         private Transform[] tiles;
         private Transform parent;
 
@@ -56,6 +57,17 @@ namespace UnityTTD.Game
                 Shape(PrimitiveType.Sphere, at + Vector3.up * 0.3f, new Vector3(0.5f, 0.6f, 0.5f), new Color(0.15f, 0.36f, 0.16f));
             }
 
+            DrawTrack(tile, at);
+
+            if (simulation.Depots.TryGetValue(tile, out var door)) DrawDepot(at, door);
+            if (simulation.Signals.TryGetValue(tile, out var signal)) DrawSignal(at, signal);
+
+            if (simulation.RailStationAt(tile) != null)
+            {
+                Shape(PrimitiveType.Cube, at + new Vector3(0.38f, 0.06f, 0.38f), new Vector3(0.24f, 0.12f, 0.24f), Color.gray);
+                Shape(PrimitiveType.Cube, at + new Vector3(0.38f, 0.3f, 0.38f), new Vector3(0.22f, 0.36f, 0.22f), new Color(0.2f, 0.35f, 0.7f));
+            }
+
             if (simulation.StopAt(tile) != null)
             {
                 var post = at + new Vector3(0.4f, 0f, 0.4f);
@@ -73,6 +85,32 @@ namespace UnityTTD.Game
                 {
                     var near = tile.Offset(dx, dy);
                     if (simulation.Map.Contains(near)) DrawTile(near);
+                }
+            }
+        }
+
+        /// <summary>Draws each piece of track on a tile, from the middle of one side to another.</summary>
+        private void DrawTrack(TileCoord tile, Vector3 at)
+        {
+            var sleeper = new Color(0.35f, 0.25f, 0.18f);
+            var steel = new Color(0.72f, 0.72f, 0.76f);
+            foreach (var piece in Track.All)
+            {
+                if ((simulation.Map.TrackAt(tile) & piece) == 0) continue;
+                Track.Ends(piece, out var a, out var b);
+                var start = at + Edge(a);
+                var end = at + Edge(b);
+                var along = end - start;
+                var across = Vector3.Cross(Vector3.up, along.normalized);
+
+                foreach (float part in new[] { 0.15f, 0.5f, 0.85f })
+                {
+                    Bar(Vector3.Lerp(start, end, part) + Vector3.up * 0.015f, along, new Vector3(0.5f, 0.03f, 0.09f), sleeper);
+                }
+                foreach (float offset in new[] { -0.14f, 0.14f })
+                {
+                    Bar(Vector3.Lerp(start, end, 0.5f) + across * offset + Vector3.up * 0.045f, along,
+                        new Vector3(0.04f, 0.04f, along.magnitude), steel);
                 }
             }
         }
@@ -98,6 +136,92 @@ namespace UnityTTD.Game
             if (linked && onlyDiagonal) middle.rotation = Quaternion.Euler(0f, 45f, 0f);
         }
 
+        private void Bar(Vector3 position, Vector3 along, Vector3 size, Color colour) =>
+            Shape(PrimitiveType.Cube, position, size, colour).rotation = Quaternion.LookRotation(along);
+
+        /// <summary>From the middle of a tile to the middle of one of its sides.</summary>
+        private static Vector3 Edge(Side side)
+        {
+            Track.Offset(side, out int x, out int y);
+            return new Vector3(x * 0.5f, 0f, y * 0.5f);
+        }
+
+        /// <summary>A shed, open on the side the door faces.</summary>
+        private void DrawDepot(Vector3 at, Side door)
+        {
+            var wall = new Color(0.55f, 0.35f, 0.25f);
+            var front = Edge(door);
+            var across = new Vector3(front.z, 0f, front.x);
+            Bar(at - front * 0.8f + Vector3.up * 0.25f, front, new Vector3(0.8f, 0.5f, 0.12f), wall);
+            foreach (float side in new[] { -0.75f, 0.75f })
+            {
+                Bar(at + across * side + Vector3.up * 0.25f, front, new Vector3(0.12f, 0.5f, 0.9f), wall);
+            }
+            Bar(at + Vector3.up * 0.55f, front, new Vector3(0.9f, 0.1f, 0.95f), new Color(0.3f, 0.3f, 0.35f));
+        }
+
+        /// <summary>A post beside the track, on the right of the trains it faces. White if two-way.</summary>
+        private void DrawSignal(Vector3 at, Signal signal)
+        {
+            var ahead = Edge(signal.Facing);
+            var right = Vector3.Cross(Vector3.up, ahead.normalized);
+            var post = at + right * 0.36f;
+            Shape(PrimitiveType.Cylinder, post + Vector3.up * 0.25f, new Vector3(0.06f, 0.25f, 0.06f), Color.gray);
+            Shape(PrimitiveType.Sphere, post + Vector3.up * 0.55f - ahead * 0.2f, new Vector3(0.16f, 0.16f, 0.16f),
+                signal.OneWay ? Color.yellow : Color.white);
+        }
+
+        private void RefreshTrains()
+        {
+            var sold = new List<Train>();
+            foreach (var train in trains.Keys)
+            {
+                bool owned = false;
+                foreach (var other in simulation.Trains) owned |= other == train;
+                if (!owned) sold.Add(train);
+            }
+            foreach (var train in sold)
+            {
+                foreach (var car in trains[train]) Destroy(car.gameObject);
+                trains.Remove(train);
+            }
+
+            foreach (var train in simulation.Trains)
+            {
+                if (!trains.TryGetValue(train, out var cars))
+                {
+                    parent = transform;
+                    cars = new Transform[train.Cars];
+                    for (int i = 0; i < cars.Length; i++)
+                    {
+                        var colour = i == 0 ? new Color(0.12f, 0.2f, 0.55f) : new Color(0.85f, 0.85f, 0.8f);
+                        cars[i] = Shape(PrimitiveType.Cube, Vector3.zero, new Vector3(0.28f, 0.3f, 0.4f), colour);
+                    }
+                    trains.Add(train, cars);
+                }
+
+                for (int car = 0; car < cars.Length; car++)
+                {
+                    bool visible = train.GetCar(car, out var leg, out var fraction);
+                    cars[car].gameObject.SetActive(visible);
+                    if (!visible) continue;
+                    var at = Centre(leg.Tile);
+                    var start = at + Edge(leg.In);
+                    var end = at + Edge(leg.Out);
+                    cars[car].position = Vector3.Lerp(start, end, fraction) + Vector3.up * 0.22f;
+                    cars[car].rotation = Quaternion.LookRotation(end - start);
+                }
+            }
+        }
+
+        private static void Place(Transform vehicle, TileCoord from, TileCoord to, float fraction, float height)
+        {
+            var start = Centre(from);
+            var end = Centre(to);
+            vehicle.position = Vector3.Lerp(start, end, fraction) + Vector3.up * height;
+            vehicle.rotation = Quaternion.LookRotation(end - start);
+        }
+
         /// <summary>Moves the buses, adding or removing shapes as they are bought and sold.</summary>
         public void Refresh()
         {
@@ -115,11 +239,10 @@ namespace UnityTTD.Game
             for (int i = 0; i < buses.Count; i++)
             {
                 simulation.Buses[i].GetSegment(out var from, out var to, out var fraction);
-                var start = Centre(from);
-                var end = Centre(to);
-                buses[i].position = Vector3.Lerp(start, end, fraction) + Vector3.up * 0.18f;
-                buses[i].rotation = Quaternion.LookRotation(end - start);
+                Place(buses[i], from, to, fraction, 0.18f);
             }
+
+            RefreshTrains();
         }
 
         private static Vector3 Centre(TileCoord tile) => new Vector3(tile.X + 0.5f, 0f, tile.Y + 0.5f);

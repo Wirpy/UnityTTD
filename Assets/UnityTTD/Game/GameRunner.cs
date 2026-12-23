@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityTTD.Core;
 
@@ -8,19 +9,20 @@ namespace UnityTTD.Game
     /// Starts the game when Play is pressed, in any scene. Everything is created from code,
     /// so there is no scene to set up.
     /// </summary>
-    public class GameRunner : MonoBehaviour
+    public partial class GameRunner : MonoBehaviour
     {
         private Simulation simulation;
         private WorldView world;
         private float pending;
         private float speed = 1f;
 
-        private enum Tool { Look, Road, Remove, Stop, Bus }
-        private static readonly string[] ToolNames = { "Look", "Road", "Remove", "Stop", "Bus" };
-        private static readonly Rect Panel = new Rect(10, 10, 300, 380);
+        private enum Tool { Look, Road, Remove, Stop, Bus, Rail, Station, Signal, Depot, Train }
+        private static readonly string[] ToolNames = { "Look", "Road", "Remove", "Stop", "Bus", "Rail", "Station", "Signal", "Depot", "Train" };
+        private static readonly Rect Panel = new Rect(10, 10, 300, 500);
         private Tool tool;
         private bool showFinances;
         private BusStop busFrom;
+        private readonly List<TileCoord> drag = new List<TileCoord>();
         private TileCoord lastTile;
         private string message = "";
 
@@ -43,6 +45,7 @@ namespace UnityTTD.Game
             world.Build(simulation);
             pending = 0f;
             busFrom = null;
+            ResetTrainPanel();
             message = "";
 
             var camera = Camera.main;
@@ -79,27 +82,31 @@ namespace UnityTTD.Game
         {
             GUILayout.BeginArea(Panel, GUI.skin.box);
             GUILayout.Label($"{simulation.Calendar.Date:d MMM yyyy}");
-            GUILayout.Label($"Money: {simulation.Company.Money:N0}   Buses: {simulation.Buses.Count}");
+            GUILayout.Label($"Money: {simulation.Company.Money:N0}   Buses: {simulation.Buses.Count}   Trains: {simulation.Trains.Count}");
             foreach (var town in simulation.Towns)
             {
                 int waiting = 0, rating = 0, count = 0;
-                foreach (var stop in simulation.Stops)
+                foreach (var station in simulation.Stations)
                 {
-                    if (stop.Town != town) continue;
-                    waiting += stop.Waiting;
-                    rating += stop.Rating;
+                    if (station.Town != town) continue;
+                    waiting += station.Waiting;
+                    rating += station.Rating;
                     count++;
                 }
                 string liked = count > 0 ? $", rating {rating * 100 / (count * StationRating.Maximum)}%" : "";
                 GUILayout.Label($"{town.Name}: {waiting} waiting{liked}");
             }
 
-            var picked = (Tool)GUILayout.Toolbar((int)tool, ToolNames);
+            var picked = (Tool)GUILayout.SelectionGrid((int)tool, ToolNames, 4);
             if (picked != tool)
             {
                 tool = picked;
                 busFrom = null;
-                message = tool == Tool.Bus ? "Click the first stop." : "";
+                ResetTrainPanel();
+                drag.Clear();
+                message = tool == Tool.Bus ? "Click the first stop." : tool == Tool.Rail ? "Drag to lay track."
+                    : tool == Tool.Station ? "Drag along the platforms." : tool == Tool.Depot ? "Click next to a track end."
+                    : tool == Tool.Signal ? "Click track. Click again to turn the signal." : "";
             }
 
             GUILayout.BeginHorizontal();
@@ -113,6 +120,7 @@ namespace UnityTTD.Game
             GUILayout.Label(message);
             GUILayout.Label("Right-drag: turn. Scroll: zoom. WASD: move.");
             GUILayout.EndArea();
+            DrawTrainPanel();
 
             if (showFinances) message = FinancePanel.Draw(simulation) ?? message;
 
@@ -121,16 +129,22 @@ namespace UnityTTD.Game
 
         private void HandleMapClick(Event e)
         {
-            bool down = e.type == EventType.MouseDown;
-            bool drag = e.type == EventType.MouseDrag;
-            if ((!down && !drag) || e.button != 0 || tool == Tool.Look || Panel.Contains(e.mousePosition)) return;
-            if (showFinances && FinancePanel.Area.Contains(e.mousePosition)) return;
-            if (drag && tool != Tool.Road && tool != Tool.Remove) return;
-            if (!TileUnder(e.mousePosition, out var tile, out var fromCentre) || (drag && tile.Equals(lastTile))) return;
-            // While dragging, ignore the edges of tiles, so a diagonal drag does not catch the corners.
-            if (drag && fromCentre > 0.4f) return;
+            if (e.button != 0) return;
+            if (tool == Tool.Rail || tool == Tool.Station)
+            {
+                HandleDrag(e);
+                return;
+            }
 
-            if (drag)
+            bool down = e.type == EventType.MouseDown;
+            bool dragged = e.type == EventType.MouseDrag;
+            if ((!down && !dragged) || tool == Tool.Look || OverUi(e.mousePosition)) return;
+            if (dragged && tool != Tool.Road && tool != Tool.Remove) return;
+            if (!TileUnder(e.mousePosition, out var tile, out var fromCentre) || (dragged && tile.Equals(lastTile))) return;
+            // While dragging, ignore the edges of tiles, so a diagonal drag does not catch the corners.
+            if (dragged && fromCentre > 0.4f) return;
+
+            if (dragged)
             {
                 // A fast drag skips tiles, so fill in the line from the last one.
                 var step = lastTile;
@@ -150,9 +164,22 @@ namespace UnityTTD.Game
         private void Apply(TileCoord tile)
         {
             CommandResult result;
+            var changed = new List<TileCoord> { tile };
             if (tool == Tool.Road) result = simulation.BuildRoad(tile);
-            else if (tool == Tool.Remove) result = simulation.RemoveRoad(tile);
+            else if (tool == Tool.Remove)
+            {
+                var station = simulation.RailStationAt(tile);
+                if (station != null) changed.AddRange(station.Tiles);
+                result = simulation.Map[tile] == TileType.Road ? simulation.RemoveRoad(tile) : simulation.RemoveRail(tile);
+            }
             else if (tool == Tool.Stop) result = simulation.BuildStop(tile);
+            else if (tool == Tool.Signal) result = simulation.BuildSignal(tile);
+            else if (tool == Tool.Depot) result = simulation.BuildDepot(tile);
+            else if (tool == Tool.Train)
+            {
+                ClickWithTrainTool(tile);
+                return;
+            }
             else
             {
                 var stop = simulation.StopAt(tile);
@@ -171,8 +198,50 @@ namespace UnityTTD.Game
             }
 
             message = result.Error ?? "";
-            if (result.Ok) world.DrawAround(tile);
+            foreach (var t in changed) world.DrawAround(t);
         }
+
+        /// <summary>Track and platforms are built from where the button went down to where it came up.</summary>
+        private void HandleDrag(Event e)
+        {
+            if (e.type == EventType.MouseDown)
+            {
+                drag.Clear();
+                if (!OverUi(e.mousePosition) && TileUnder(e.mousePosition, out var start)) drag.Add(start);
+            }
+            else if (e.type == EventType.MouseDrag && drag.Count > 0)
+            {
+                if (TileUnder(e.mousePosition, out var tile)) ExtendDrag(tile);
+            }
+            else if (e.type == EventType.MouseUp && drag.Count > 0)
+            {
+                var result = tool == Tool.Rail ? simulation.BuildRailLine(drag) : simulation.BuildRailStation(drag[0], drag[drag.Count - 1]);
+                message = result.Error ?? "";
+                foreach (var t in drag) world.DrawTile(t);
+                if (tool == Tool.Station && result.Ok)
+                {
+                    foreach (var station in simulation.RailStations)
+                    {
+                        foreach (var t in station.Tiles) world.DrawTile(t);
+                    }
+                }
+                drag.Clear();
+            }
+        }
+
+        /// <summary>Fills in any tiles the mouse skipped, so that each is next to the one before.</summary>
+        private void ExtendDrag(TileCoord tile)
+        {
+            var at = drag[drag.Count - 1];
+            while (!at.Equals(tile))
+            {
+                int dx = tile.X - at.X, dy = tile.Y - at.Y;
+                at = Mathf.Abs(dx) >= Mathf.Abs(dy) ? at.Offset(dx > 0 ? 1 : -1, 0) : at.Offset(0, dy > 0 ? 1 : -1);
+                drag.Add(at);
+            }
+        }
+
+        private bool TileUnder(Vector2 point, out TileCoord tile) => TileUnder(point, out tile, out _);
 
         /// <summary>The map tile under a point given in IMGUI coordinates (origin top left).</summary>
         private bool TileUnder(Vector2 point, out TileCoord tile, out float fromCentre)

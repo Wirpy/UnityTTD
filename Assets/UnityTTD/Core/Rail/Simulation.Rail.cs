@@ -1,0 +1,275 @@
+using System;
+using System.Collections.Generic;
+
+namespace UnityTTD.Core
+{
+    /// <summary>
+    /// Track and stations. Depots, signals and trains are in Simulation.Trains.cs.
+    /// </summary>
+    public partial class Simulation
+    {
+        private readonly List<RailStation> railStations = new List<RailStation>();
+
+        public IReadOnlyList<RailStation> RailStations => railStations;
+
+        public RailStation RailStationAt(TileCoord tile) => railStations.Find(s => s.Covers(tile));
+
+        /// <summary>Lays one piece of track.</summary>
+        public CommandResult BuildRail(TileCoord tile, TrackPieces piece)
+        {
+            if (Track.Count(piece) != 1) return CommandResult.Fail("Lay one piece of track at a time.");
+            if (!Map.Contains(tile)) return CommandResult.Fail("That is outside the map.");
+            var type = Map[tile];
+            var existing = Map.TrackAt(tile);
+            int cost = Settings.railCost;
+
+            if (type == TileType.Road)
+            {
+                if (existing != TrackPieces.None || StopAt(tile) != null || !CanCross(tile, piece))
+                {
+                    return CommandResult.Fail("Track can only cross a straight road at a right angle.");
+                }
+            }
+            else if (type == TileType.Rail)
+            {
+                if ((existing & piece) != 0) return CommandResult.Fail("There is already track there.");
+                if (RailStationAt(tile) != null) return CommandResult.Fail("A station is in the way.");
+                if (signals.ContainsKey(tile)) return CommandResult.Fail("Remove the signal first.");
+            }
+            else if (type == TileType.Trees) cost += Settings.clearTreesCost;
+            else if (type == TileType.Grass) cost += Settings.clearGrassCost;
+            else return CommandResult.Fail("You can only lay track on open ground.");
+
+            var result = Pay(cost);
+            if (!result.Ok) return result;
+            Map.SetTrack(tile, existing | piece);
+            if (type != TileType.Road) Map[tile] = TileType.Rail;
+            return result;
+        }
+
+        /// <summary>
+        /// Lays track along a run of neighbouring tiles, as dragging the mouse does, joining it to
+        /// track already at either end. Stops at the first tile it cannot build on.
+        /// </summary>
+        public CommandResult BuildRailLine(IReadOnlyList<TileCoord> tiles)
+        {
+            var path = new List<TileCoord>();
+            foreach (var tile in tiles)
+            {
+                if (path.Count > 0 && path[path.Count - 1].Equals(tile)) continue;
+                if (path.Count > 1 && path[path.Count - 2].Equals(tile)) path.RemoveAt(path.Count - 1);
+                else if (path.Count > 0 && path[path.Count - 1].ManhattanDistance(tile) != 1) return CommandResult.Fail("Drag from tile to tile.");
+                else path.Add(tile);
+            }
+            if (path.Count == 0) return CommandResult.Fail("Nothing to build.");
+            if (path.Count == 1) return IsDepot(path[0]) ? CommandResult.Success : BuildRail(path[0], AxisAt(path[0]));
+
+            for (int i = 0; i < path.Count; i++)
+            {
+                if (!Map.Contains(path[i])) return CommandResult.Fail("That is outside the map.");
+                // A drag may start or end on a depot, which already has its track.
+                if (IsDepot(path[i]) && (i == 0 || i == path.Count - 1)) continue;
+                TrackPieces piece;
+                if (i > 0 && i < path.Count - 1)
+                {
+                    piece = Track.Joining(Track.Toward(path[i], path[i - 1]), Track.Toward(path[i], path[i + 1]));
+                }
+                else
+                {
+                    var inward = Track.Toward(path[i], path[i == 0 ? 1 : i - 1]);
+                    if (Track.Touches(Map.TrackAt(path[i]), inward)) continue;
+                    piece = EndPiece(path[i], inward);
+                }
+
+                if ((Map.TrackAt(path[i]) & piece) != 0) continue;
+                var result = BuildRail(path[i], piece);
+                if (!result.Ok) return result;
+            }
+            return CommandResult.Success;
+        }
+
+        /// <summary>
+        /// Removes what is on a tile, one thing at a time: a depot, a signal, or otherwise the
+        /// track. A station goes as a whole, together with its track.
+        /// </summary>
+        public CommandResult RemoveRail(TileCoord tile)
+        {
+            if (!Map.Contains(tile)) return CommandResult.Fail("There is no track there.");
+            if (IsDepot(tile)) return RemoveDepot(tile);
+            if (Map.TrackAt(tile) == TrackPieces.None) return CommandResult.Fail("There is no track there.");
+
+            var station = RailStationAt(tile);
+            var tiles = station == null ? new List<TileCoord> { tile } : new List<TileCoord>(station.Tiles);
+            if (trains.Exists(t => tiles.Exists(t.Uses))) return CommandResult.Fail("A train uses that track.");
+            if (station == null && signals.ContainsKey(tile)) return RemoveSignal(tile);
+
+            // Lifting track gives some of its cost back, as in OpenTTD.
+            int cost = 0;
+            foreach (var t in tiles) cost -= Track.Count(Map.TrackAt(t)) * Settings.railRefund;
+            if (station != null) cost += tiles.Count * Settings.removeStationCost;
+            if (cost > 0 && Company.Money < cost) return CommandResult.Fail($"You need {cost} money for that.");
+            Company.Spend(cost);
+
+            foreach (var t in tiles)
+            {
+                Map.SetTrack(t, TrackPieces.None);
+                if (Map[t] == TileType.Rail) Map[t] = TileType.Grass;
+            }
+            if (station != null)
+            {
+                railStations.Remove(station);
+                UpdateHousesInReach();
+            }
+            return CommandResult.Success;
+        }
+
+        /// <summary>
+        /// Builds platforms over a rectangle, on open ground or straight track running the same
+        /// way. The longer side is the platform. Platforms touching a station become part of it.
+        /// </summary>
+        public CommandResult BuildRailStation(TileCoord from, TileCoord to)
+        {
+            if (!Map.Contains(from) || !Map.Contains(to)) return CommandResult.Fail("That is outside the map.");
+
+            int left = Math.Min(from.X, to.X), bottom = Math.Min(from.Y, to.Y);
+            int width = Math.Abs(from.X - to.X) + 1, height = Math.Abs(from.Y - to.Y) + 1;
+            var axis = width > height ? TrackPieces.WestEast : height > width ? TrackPieces.SouthNorth : AxisAt(from);
+            bool alongX = axis == TrackPieces.WestEast;
+            int length = alongX ? width : height, count = alongX ? height : width;
+            if (length > Settings.maxPlatformLength) return CommandResult.Fail($"A platform can be {Settings.maxPlatformLength} tiles long at most.");
+
+            var platforms = new List<List<TileCoord>>();
+            var all = new List<TileCoord>();
+            for (int n = 0; n < count; n++)
+            {
+                var platform = new List<TileCoord>();
+                for (int i = 0; i < length; i++)
+                {
+                    platform.Add(alongX ? new TileCoord(left + i, bottom + n) : new TileCoord(left + n, bottom + i));
+                }
+                platforms.Add(platform);
+                all.AddRange(platform);
+            }
+
+            int cost = count * Settings.platformCost;
+            foreach (var tile in all)
+            {
+                var type = Map[tile];
+                cost += Settings.stationCost;
+                if (type == TileType.Rail && Map.TrackAt(tile) == axis && RailStationAt(tile) == null && !signals.ContainsKey(tile))
+                {
+                    if (trains.Exists(t => t.Uses(tile))) return CommandResult.Fail("A train uses that track.");
+                    continue;
+                }
+                if (type != TileType.Grass && type != TileType.Trees) return CommandResult.Fail("A station needs open ground, or straight track running the same way.");
+                cost += Settings.railCost + (type == TileType.Trees ? Settings.clearTreesCost : Settings.clearGrassCost);
+            }
+
+            RailStation station = null;
+            foreach (var tile in all)
+            {
+                foreach (var next in Map.Neighbours(tile)) station = station ?? RailStationAt(next);
+            }
+            var joined = station ?? new RailStation(NearestTown(all[0]), all[0]);
+            if (!joined.FitsWithin(all, Settings.stationSpread)) return CommandResult.Fail($"A station can spread over {Settings.stationSpread} tiles at most.");
+
+            var result = Pay(cost);
+            if (!result.Ok) return result;
+            foreach (var tile in all)
+            {
+                Map.SetTrack(tile, axis);
+                Map[tile] = TileType.Rail;
+            }
+            foreach (var platform in platforms) joined.AddPlatform(platform);
+            if (station == null)
+            {
+                railStations.Add(joined);
+                JoinNeighbours(joined, all);
+            }
+            UpdateHousesInReach();
+            return result;
+        }
+
+        /// <summary>A road can take a crossing if it runs straight across the track.</summary>
+        private bool CanCross(TileCoord road, TrackPieces piece)
+        {
+            if (piece != TrackPieces.WestEast && piece != TrackPieces.SouthNorth) return false;
+            Track.Ends(piece, out var a, out var b);
+            foreach (var side in new[] { a, b })
+            {
+                var next = Track.Next(road, side);
+                if (Map.Contains(next) && Map[next] == TileType.Road) return false;
+            }
+            foreach (var next in Map.RoadLinks(road, added: road))
+            {
+                if (next.X != road.X && next.Y != road.Y) return false;
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// Whether changing the road on one tile would leave a level crossing on or beside it
+        /// with road leading off diagonally.
+        /// </summary>
+        private bool BendsIntoCrossing(TileCoord changed, TileCoord? added = null, TileCoord? removed = null)
+        {
+            for (int dy = -1; dy <= 1; dy++)
+            {
+                for (int dx = -1; dx <= 1; dx++)
+                {
+                    var crossing = changed.Offset(dx, dy);
+                    if (!Map.Contains(crossing) || crossing.Equals(removed) || Map.TrackAt(crossing) == TrackPieces.None) continue;
+                    if (Map[crossing] != TileType.Road && !crossing.Equals(added)) continue;
+                    foreach (var next in Map.RoadLinks(crossing, added, removed))
+                    {
+                        if (next.X != crossing.X && next.Y != crossing.Y) return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        /// <summary>Whether a new road tile would run along the track of a level crossing beside it.</summary>
+        private bool JoinsCrossingAlongTrack(TileCoord road)
+        {
+            foreach (var next in Map.Neighbours(road))
+            {
+                if (Map[next] == TileType.Road && Track.Touches(Map.TrackAt(next), Track.Toward(next, road))) return true;
+            }
+            return false;
+        }
+
+        /// <summary>The straight piece that suits a single click: along whatever track leads here.</summary>
+        private TrackPieces AxisAt(TileCoord tile)
+        {
+            if (Map.Contains(tile))
+            {
+                var here = Map.TrackAt(tile);
+                if (here == TrackPieces.WestEast || here == TrackPieces.SouthNorth) return here;
+                if (LeadsInto(tile, Side.North) || LeadsInto(tile, Side.South)) return TrackPieces.SouthNorth;
+            }
+            return TrackPieces.WestEast;
+        }
+
+        private bool LeadsInto(TileCoord tile, Side side)
+        {
+            var next = Track.Next(tile, side);
+            if (!Map.Contains(next)) return false;
+            if (depots.TryGetValue(next, out var exit)) return exit == Track.Opposite(side);
+            return Track.Touches(Map.TrackAt(next), Track.Opposite(side));
+        }
+
+        private TrackPieces EndPiece(TileCoord tile, Side inward)
+        {
+            var straight = Track.Opposite(inward);
+            if (!LeadsInto(tile, straight))
+            {
+                foreach (var side in Track.Sides)
+                {
+                    if (side != inward && LeadsInto(tile, side)) return Track.Joining(side, inward);
+                }
+            }
+            return Track.Joining(straight, inward);
+        }
+    }
+}

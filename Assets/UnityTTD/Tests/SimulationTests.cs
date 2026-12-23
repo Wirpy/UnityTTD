@@ -164,6 +164,24 @@ namespace UnityTTD.Tests
         }
 
         [Test]
+        public void PeopleGiveUpOnlyAtPoorStops()
+        {
+            Assert.AreEqual(0f, StationRating.GivingUp(175, 500));
+            Assert.Greater(StationRating.GivingUp(100, 50), 0f);
+            Assert.Greater(StationRating.GivingUp(40, 500), StationRating.GivingUp(100, 500));
+            Assert.LessOrEqual(StationRating.GivingUp(0, 1), 1f);
+        }
+
+        [Test]
+        public void FasterVehiclesRaiseTheRating()
+        {
+            // An old vehicle, so that without speed the target sits just below the current rating.
+            int slow = StationRating.Next(175, 0, 100, 5);
+            int fast = StationRating.Next(175, 0, 100, 5, 255);
+            Assert.Greater(fast, slow);
+        }
+
+        [Test]
         public void RatingMovesSlowly()
         {
             Assert.AreEqual(177, StationRating.Next(175, 0, 0, 0));

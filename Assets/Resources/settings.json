@@ -25,5 +25,32 @@
     "clearTreesCost": 15,
     "removeRoadCost": 60,
     "stopCost": 150,
-    "busCost": 4921
+    "busCost": 4921,
+    "railCost": 75,
+    "railRefund": 52,
+    "stationCost": 150,
+    "platformCost": 135,
+    "removeStationCost": 37,
+    "maxPlatformLength": 12,
+    "stationCatchmentTiles": 4,
+    "stationSpread": 12,
+    "depotCost": 450,
+    "removeDepotCost": 60,
+    "signalCost": 49,
+    "removeSignalCost": 7,
+    "carriagePrice": 1447,
+    "carriageCapacity": 40,
+    "maxCarriages": 13,
+    "trainLoadAmount": 5,
+    "trainLoadStepSeconds": 0.54,
+    "crossingClosesTilesAhead": 4,
+    "engines": [
+        {"name": "Kirby Paul Tank (Steam)", "year": 1925, "price": 8203, "runningCostPerYear": 820, "tilesPerSecond": 1.14},
+        {"name": "Chaney 'Jubilee' (Steam)", "year": 1934, "price": 15234, "runningCostPerYear": 1968, "tilesPerSecond": 2},
+        {"name": "Ginzu 'A4' (Steam)", "year": 1935, "price": 22265, "runningCostPerYear": 2296, "tilesPerSecond": 2.29},
+        {"name": "SH '8P' (Steam)", "year": 1954, "price": 25781, "runningCostPerYear": 2132, "tilesPerSecond": 2.57},
+        {"name": "UU '37' (Diesel)", "year": 1959, "price": 19921, "runningCostPerYear": 1828, "tilesPerSecond": 2.57},
+        {"name": "SH/Hendry '25' (Diesel)", "year": 1961, "price": 17578, "runningCostPerYear": 1447, "tilesPerSecond": 2.29},
+        {"name": "Floss '47' (Diesel)", "year": 1962, "price": 21093, "runningCostPerYear": 2132, "tilesPerSecond": 2.86}
+    ]
 }
