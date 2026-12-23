@@ -60,7 +60,7 @@ namespace UnityTTD.Core
         public int AgeYears(GameSettings settings) => (int)(Age / (settings.daySeconds * 365f));
 
         /// <summary>Whether the train stands on this tile or has reserved it.</summary>
-        public bool Uses(TileCoord tile) => Path.Exists(leg => leg.Tile.Equals(tile));
+        public bool Uses(TileCoord tile) => Path.Exists(leg => leg.Span == null && leg.Tile.Equals(tile));
 
         /// <summary>Whether the train is on this tile or about to reach it.</summary>
         internal bool IsNear(TileCoord tile, int tilesAhead)
@@ -69,7 +69,7 @@ namespace UnityTTD.Core
             int front = Math.Min(Path.Count - 1, (int)Head + tilesAhead);
             for (int i = rear; i <= front; i++)
             {
-                if (Path[i].Tile.Equals(tile)) return true;
+                if (Path[i].Span == null && Path[i].Tile.Equals(tile)) return true;
             }
             return false;
         }
@@ -99,7 +99,7 @@ namespace UnityTTD.Core
             float rear = Math.Max(0f, Head - Length);
             Head = Path.Count - rear;
             Path.Reverse();
-            for (int i = 0; i < Path.Count; i++) Path[i] = new RailLeg(Path[i].Tile, Path[i].Out, Path[i].In);
+            for (int i = 0; i < Path.Count; i++) Path[i] = new RailLeg(Path[i].Tile, Path[i].Out, Path[i].In, Path[i].Span);
         }
 
         /// <summary>Lets go of the track the last car has left behind.</summary>

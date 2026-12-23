@@ -42,6 +42,7 @@ namespace UnityTTD.Core
             CreateIndustries(content);
             AddStartingRoadDepot(road);
             MapGenerator.AddTrees(Map, random);
+            MapGenerator.AddHills(Map, settings.seed, settings.hillHeight);
 
             var westStop = AddStop(road.Find(t => Map.IsStraightRoad(t)));
             var eastStop = AddStop(road.FindLast(t => Map.IsStraightRoad(t)));
@@ -92,6 +93,8 @@ namespace UnityTTD.Core
                 }
             }
             else if (type != TileType.Grass && type != TileType.Trees) return CommandResult.Fail("You can only build road on open ground.");
+            if (crossing && !Map.IsFlat(tile)) return CommandResult.Fail(NeedsFlat);
+            if (!RoadFitsSlopes(tile, added: tile)) return CommandResult.Fail(WrongSlope);
             if (JoinsCrossingAlongTrack(tile)) return CommandResult.Fail("Road cannot run along the track at a level crossing.");
             if (BendsIntoCrossing(tile, added: tile)) return CommandResult.Fail("Road can only cross track straight, not diagonally.");
             if (StopBends(added: tile)) return CommandResult.Fail("A drive-through stop needs straight road.");
@@ -104,11 +107,13 @@ namespace UnityTTD.Core
         {
             if (Map.Contains(tile) && Map[tile] == TileType.RoadDepot) return RemoveRoadDepot(tile);
             if (!Map.Contains(tile) || Map[tile] != TileType.Road) return CommandResult.Fail("There is no road there.");
+            if (Map.SpanAt(tile) != null) return RemoveSpan(Map.SpanAt(tile));
             if (StopAt(tile) != null || TruckStopAt(tile) != null) return CommandResult.Fail("A stop is in the way.");
             if (buses.Exists(b => b.Uses(tile))) return CommandResult.Fail("A bus uses that road.");
             if (trucks.Exists(t => t.Uses(tile))) return CommandResult.Fail("A truck uses that road.");
             if (StopBends(removed: tile)) return CommandResult.Fail("That would leave a stop on a bend.");
             if (BendsIntoCrossing(tile, removed: tile)) return CommandResult.Fail("That would bend the road into a level crossing.");
+            if (!RoadFitsSlopes(tile, removed: tile)) return CommandResult.Fail(WrongSlope);
             var result = Pay(Settings.removeRoadCost);
             if (result.Ok) Map[tile] = Map.TrackAt(tile) == TrackPieces.None ? TileType.Grass : TileType.Rail;
             return result;
@@ -120,6 +125,8 @@ namespace UnityTTD.Core
             if (StopAt(tile) != null || TruckStopAt(tile) != null) return CommandResult.Fail("There is already a stop there.");
             if (Map.TrackAt(tile) != TrackPieces.None) return CommandResult.Fail("A stop cannot go on a level crossing.");
             if (!Map.IsStraightRoad(tile)) return CommandResult.Fail("A stop cannot go on a corner or junction.");
+            if (!Map.IsFlat(tile)) return CommandResult.Fail(NeedsFlat);
+            if (Map.SpanAt(tile) != null || Map.UnderBridge(tile)) return CommandResult.Fail("A bridge or tunnel is in the way.");
             var result = Pay(Settings.stopCost);
             if (result.Ok) AddStop(tile);
             return result;
