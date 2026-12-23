@@ -37,6 +37,7 @@ namespace UnityTTD.Core
             if (road == null) throw new InvalidOperationException("No road can be built between the towns.");
             foreach (var tile in road) Map[tile] = TileType.Road;
             CreateIndustries(content);
+            AddStartingDepot(road);
             MapGenerator.AddTrees(Map, random);
 
             var westStop = AddStop(road.Find(IsStraightRoad));
@@ -50,10 +51,14 @@ namespace UnityTTD.Core
             GeneratePassengers(StepSeconds);
             foreach (var stop in stops) stop.Tick(StepSeconds, Settings);
 
-            foreach (var bus in buses)
+            for (int i = 0; i < buses.Count; i++)
             {
+                var bus = buses[i];
                 Company.Spend(Settings.busRunningCostPerSecond * StepSeconds);
-                Company.Earn(bus.Tick(StepSeconds, Settings));
+                Company.Earn(bus.Tick(StepSeconds, Settings, RoadVehicles));
+                if (!bus.InDepot) continue;
+                buses.RemoveAt(i--);
+                Company.Earn(Settings.busSaleValue);
             }
 
             StepCargo();
@@ -77,6 +82,7 @@ namespace UnityTTD.Core
 
         public CommandResult RemoveRoad(TileCoord tile)
         {
+            if (Map.Contains(tile) && Map[tile] == TileType.Depot) return RemoveDepot(tile);
             if (!Map.Contains(tile) || Map[tile] != TileType.Road) return CommandResult.Fail("There is no road there.");
             if (StopAt(tile) != null || TruckStopAt(tile) != null) return CommandResult.Fail("A stop is in the way.");
             if (buses.Exists(b => b.Uses(tile))) return CommandResult.Fail("A bus uses that road.");
@@ -101,19 +107,20 @@ namespace UnityTTD.Core
             if (from == null || to == null || from == to) return CommandResult.Fail("Pick two different stops.");
             var route = PathFinder.Find(Map, from.Tile, to.Tile, t => Map[t] == TileType.Road);
             if (route == null) return CommandResult.Fail("No road connects those stops.");
+            var lead = PathFromDepot(from.Tile);
+            if (lead == null) return CommandResult.Fail("No road depot is connected to the first stop.");
             var result = Pay(Settings.busCost);
-            if (result.Ok) buses.Add(new Bus(route, from, to));
+            if (result.Ok)
+            {
+                var bus = new Bus(route, from, to);
+                bus.StartFrom(lead);
+                buses.Add(bus);
+            }
             return result;
         }
 
-        /// <summary>Sells the most recently bought bus. Its passengers are lost.</summary>
-        public CommandResult SellBus()
-        {
-            if (buses.Count == 0) return CommandResult.Fail("You have no buses.");
-            buses.RemoveAt(buses.Count - 1);
-            Company.Earn(Settings.busSaleValue);
-            return CommandResult.Success;
-        }
+        /// <summary>Sends the newest bus to a depot to be sold. Its passengers are lost.</summary>
+        public CommandResult SellBus() => SendNewestHome(buses, "bus");
 
         private CommandResult Pay(int cost)
         {

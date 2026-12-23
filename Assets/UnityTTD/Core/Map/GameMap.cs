@@ -11,6 +11,7 @@ namespace UnityTTD.Core
         House,
         Road,
         Industry,
+        Depot,
     }
 
     /// <summary>Owns what is on every tile.</summary>

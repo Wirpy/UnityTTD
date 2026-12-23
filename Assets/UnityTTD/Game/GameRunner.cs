@@ -14,9 +14,9 @@ namespace UnityTTD.Game
         private float pending;
         private float speed = 1f;
 
-        private enum Tool { Look, Road, Remove, Stop, Bus, TruckStop, Truck }
-        private static readonly string[] ToolNames = { "Look", "Road", "Remove", "Bus stop", "Bus", "Truck stop", "Truck" };
-        private static readonly Rect Panel = new Rect(10, 10, 300, 440);
+        private enum Tool { Look, Road, Remove, Stop, Bus, TruckStop, Truck, Depot }
+        private static readonly string[] ToolNames = { "Look", "Road", "Remove", "Bus stop", "Bus", "Truck stop", "Truck", "Depot" };
+        private static readonly Rect Panel = new Rect(10, 10, 300, 500);
         private Tool tool;
         private BusStop busFrom;
         private TileCoord lastTile;
@@ -107,11 +107,13 @@ namespace UnityTTD.Game
             if (GUILayout.Button("1x")) speed = 1f;
             if (GUILayout.Button("4x")) speed = 4f;
             GUILayout.EndHorizontal();
-            if (GUILayout.Button("Sell newest bus")) message = simulation.SellBus().Error ?? "Bus sold.";
+            if (GUILayout.Button("Sell newest bus (via depot)")) message = simulation.SellBus().Error ?? "Bus heading to a depot to be sold.";
             fullLoad = GUILayout.Toggle(fullLoad, "New trucks wait for a full load");
-            if (GUILayout.Button("Sell newest truck")) message = simulation.SellTruck().Error ?? "Truck sold.";
+            if (GUILayout.Button("Sell newest truck (via depot)")) message = simulation.SellTruck().Error ?? "Truck heading to a depot to be sold.";
             if (GUILayout.Button("Restart")) NewGame();
             GUILayout.Label(message);
+            var news = simulation.Cargo.News;
+            if (news.Count > 0) GUILayout.Label($"News: {news[news.Count - 1]}");
             GUILayout.Label("Right-drag: turn. Scroll: zoom. WASD: move.");
             GUILayout.EndArea();
 
@@ -133,6 +135,7 @@ namespace UnityTTD.Game
             else if (tool == Tool.Remove) result = simulation.RemoveRoad(tile);
             else if (tool == Tool.Stop) result = simulation.BuildStop(tile);
             else if (tool == Tool.TruckStop) result = simulation.BuildTruckStop(tile);
+            else if (tool == Tool.Depot) result = simulation.BuildDepot(tile);
             else if (tool == Tool.Truck)
             {
                 PickTruckStop(tile);

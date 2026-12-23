@@ -62,9 +62,13 @@ namespace UnityTTD.Core
                 {
                     for (int attempt = 0; attempt < 5000; attempt++)
                     {
-                        var tile = new TileCoord(random.Next(3, map.Size - 3), random.Next(3, map.Size - 3));
-                        if (map[tile] != TileType.Grass || !FarFrom(tile, towns, cargo)) continue;
-                        map[tile] = TileType.Industry;
+                        int width = Math.Max(1, type.width), depth = Math.Max(1, type.depth);
+                        var tile = new TileCoord(random.Next(2, map.Size - 1 - width), random.Next(2, map.Size - 1 - depth));
+                        if (!IsOpen(map, tile, width, depth) || !FarFrom(tile, width, depth, towns, cargo)) continue;
+                        for (int y = 0; y < depth; y++)
+                        {
+                            for (int x = 0; x < width; x++) map[tile.Offset(x, y)] = TileType.Industry;
+                        }
                         cargo.Add(type, tile);
                         break;
                     }
@@ -72,15 +76,34 @@ namespace UnityTTD.Core
             }
         }
 
-        private static bool FarFrom(TileCoord tile, IReadOnlyList<Town> towns, CargoNetwork cargo)
+        private static bool IsOpen(GameMap map, TileCoord corner, int width, int depth)
+        {
+            for (int y = 0; y < depth; y++)
+            {
+                for (int x = 0; x < width; x++)
+                {
+                    if (map[corner.Offset(x, y)] != TileType.Grass) return false;
+                }
+            }
+            return true;
+        }
+
+        /// <summary>Clear of the towns, and far enough from other industries that no stop reaches both.</summary>
+        private static bool FarFrom(TileCoord corner, int width, int depth, IReadOnlyList<Town> towns, CargoNetwork cargo)
         {
             foreach (var town in towns)
             {
-                if (Math.Abs(town.Centre.X - tile.X) < 8 && Math.Abs(town.Centre.Y - tile.Y) < 8) return false;
+                if (Gap(corner.X, width, town.Centre.X - 3, 7) < 2 && Gap(corner.Y, depth, town.Centre.Y - 3, 7) < 2) return false;
             }
-            foreach (var _ in cargo.Near(tile, 6)) return false;
+            foreach (var other in cargo.Industries)
+            {
+                if (Gap(corner.X, width, other.Tile.X, other.Width) < 6 && Gap(corner.Y, depth, other.Tile.Y, other.Depth) < 6) return false;
+            }
             return true;
         }
+
+        /// <summary>Free tiles between two spans along one axis.</summary>
+        private static int Gap(int a, int aLength, int b, int bLength) => Math.Max(0, Math.Max(b - (a + aLength), a - (b + bLength)));
 
         public static void AddTrees(GameMap map, Random random)
         {

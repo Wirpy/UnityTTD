@@ -20,10 +20,16 @@ namespace UnityTTD.Core
         private float untilProduction = ProductionSeconds;
         private readonly float ratingSeconds;
         private float untilRating;
+        private readonly float monthSeconds;
+        private float untilMonth;
+        private readonly List<string> news = new List<string>();
+        private readonly List<Industry> closed = new List<Industry>();
 
         public Content Content { get; }
         public IReadOnlyList<Industry> Industries => industries;
         public IReadOnlyList<CargoStation> Stations => stations;
+        /// <summary>Changes in production and closures, newest last.</summary>
+        public IReadOnlyList<string> News => news;
 
         public CargoNetwork(Content content, Func<TileCoord, int, int> housesNear, GameSettings settings)
         {
@@ -31,9 +37,23 @@ namespace UnityTTD.Core
             this.housesNear = housesNear;
             random = new Random(settings.seed);
             ratingSeconds = untilRating = settings.periodSeconds;
+            monthSeconds = untilMonth = 30f * settings.daySeconds;
         }
 
-        internal void Add(IndustryType type, TileCoord tile) => industries.Add(new Industry(type, tile));
+        internal void Add(IndustryType type, TileCoord tile)
+        {
+            var industry = new Industry(type, tile);
+            industry.RandomiseRate(random);
+            industries.Add(industry);
+        }
+
+        /// <summary>Industries that have closed since this was last called.</summary>
+        internal List<Industry> TakeClosed()
+        {
+            var result = new List<Industry>(closed);
+            closed.Clear();
+            return result;
+        }
 
         public CargoStation AddStation(TileCoord tile, int reach)
         {
@@ -42,14 +62,14 @@ namespace UnityTTD.Core
             return station;
         }
 
-        public Industry At(TileCoord tile) => industries.Find(i => i.Tile.Equals(tile));
+        public Industry At(TileCoord tile) => industries.Find(i => i.Covers(tile));
 
         /// <summary>The industries within this many tiles, counting diagonals.</summary>
         public IEnumerable<Industry> Near(TileCoord tile, int reach)
         {
             foreach (var industry in industries)
             {
-                if (InReach(industry.Tile, tile, reach)) yield return industry;
+                if (industry.Within(tile, reach)) yield return industry;
             }
         }
 
@@ -86,6 +106,13 @@ namespace UnityTTD.Core
                 foreach (var station in stations) station.UpdateRatings(random);
             }
 
+            untilMonth -= seconds;
+            if (untilMonth <= 0f)
+            {
+                untilMonth += monthSeconds;
+                EndMonth();
+            }
+
             untilProduction -= seconds;
             if (untilProduction <= 0f)
             {
@@ -116,20 +143,38 @@ namespace UnityTTD.Core
             int total = amount * (best + 1);
             foreach (var station in stations)
             {
-                if (Takes(station, industry, cargoId)) station.Supply(cargoId, total * station.Rating(cargoId) / sum);
+                if (!Takes(station, industry, cargoId)) continue;
+                int share = total * station.Rating(cargoId) / sum;
+                station.Supply(cargoId, share);
+                industry.Sent(share / 256);
+            }
+        }
+
+        private void EndMonth()
+        {
+            foreach (var industry in industries.ToArray())
+            {
+                int before = industry.Rate;
+                if (!industry.EndMonth(random))
+                {
+                    industries.Remove(industry);
+                    closed.Add(industry);
+                    news.Add($"The {industry.Type.name.ToLowerInvariant()} has closed.");
+                }
+                else if (industry.Rate != before)
+                {
+                    news.Add($"{industry.Type.name} production {(industry.Rate > before ? "rose" : "fell")}.");
+                }
             }
         }
 
         private static bool Takes(CargoStation station, Industry industry, string cargoId) =>
-            station.Serves(cargoId) && station.Rating(cargoId) > 0 && InReach(industry.Tile, station.Tile, station.Reach);
+            station.Serves(cargoId) && station.Rating(cargoId) > 0 && industry.Within(station.Tile, station.Reach);
 
         private bool TownAccepts(TileCoord tile, int reach, string cargoId)
         {
             int needed = Content.Cargo(cargoId)?.townHousesNeeded ?? 0;
             return needed > 0 && housesNear(tile, reach) >= needed;
         }
-
-        private static bool InReach(TileCoord a, TileCoord b, int reach) =>
-            Math.Abs(a.X - b.X) <= reach && Math.Abs(a.Y - b.Y) <= reach;
     }
 }

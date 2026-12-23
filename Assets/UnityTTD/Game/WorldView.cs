@@ -56,6 +56,8 @@ namespace UnityTTD.Game
                 Shape(PrimitiveType.Sphere, at + Vector3.up * 0.3f, new Vector3(0.5f, 0.6f, 0.5f), new Color(0.15f, 0.36f, 0.16f));
             }
 
+            if (type == TileType.Depot) DrawDepot(tile, at);
+
             if (simulation.StopAt(tile) != null)
             {
                 var post = at + new Vector3(0.4f, 0f, 0.4f);

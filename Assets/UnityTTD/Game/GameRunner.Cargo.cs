@@ -52,7 +52,9 @@ namespace UnityTTD.Game
         {
             foreach (var industry in simulation.Cargo.Industries)
             {
-                Label(new Vector3(industry.Tile.X + 0.5f, industry.Type.height + 0.6f, industry.Tile.Y + 0.5f), industry.Type.name);
+                var at = new Vector3(industry.Tile.X + industry.Width / 2f, industry.Type.height + 0.6f, industry.Tile.Y + industry.Depth / 2f);
+                var text = industry.Rate > 0 ? $"{industry.Type.name} ({industry.Rate})" : industry.Type.name;
+                Label(at, text);
             }
 
             foreach (var stop in simulation.TruckStops)

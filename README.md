@@ -17,6 +17,7 @@ Pick a tool in the panel, then click the map:
 - **Bus**: click two stops that a road connects.
 - **Truck stop**: click a road within 3 tiles of an industry or houses.
 - **Truck**: click the stop to load at, then the stop to deliver to.
+- **Depot**: click open ground next to a road. Buying a bus or truck needs a depot connected by road; one is there from the start.
 
 ## Cargo and industries
 
@@ -28,7 +29,11 @@ It works the way OpenTTD does, in our own code:
 - Each stop has a rating. Frequent visits and little waiting cargo raise it, and a better rated stop is sent more. Neglected cargo is lost.
 - Pay grows with distance and drops if the cargo is slow.
 
-Not yet like OpenTTD: industries are one tile, their output never changes and they never close; there are no road depots; trucks do not queue at a stop.
+- Raw industries raise or cut output now and then, more often raising it if you carry most of it away. One that sinks to almost nothing closes, and so can a sawmill nobody supplies for five years.
+- Vehicles are bought through a road depot and drive out of it. Selling one sends it back there first.
+- Vehicles queue behind one that is loading or unloading at a stop.
+
+Not yet like OpenTTD: each industry has one fixed shape, no new ones open, and vehicles are never serviced and never break down.
 
 ## Compared with OpenTTD
 
@@ -55,7 +60,7 @@ Edit `Assets/Resources/settings.json` (bus speed, fares, map seed and so on), th
 Edit `Assets/Resources/content.json` to change cargo and industries, or to add your own:
 
 - To add a **cargo**, copy a line in `cargo` and give it a new `id`, `name` and `basePayment` (higher pays more).
-- To add an **industry**, copy a line in `industries`. `produces` is a cargo id or `""`. `accepts` is a list of cargo ids. An industry with both turns deliveries into its product. `unitsPerBatch` is how much it makes about every 7 seconds. `count` is how many appear on the map.
+- To add an **industry**, copy a line in `industries`. `produces` is a cargo id or `""`. `accepts` is a list of cargo ids. An industry with both turns deliveries into its product. `unitsPerBatch` is how much it makes about every 7 seconds. `width` and `depth` are its size in tiles. `count` is how many appear on the map.
 
 If the file has a mistake, the game says what is wrong in the panel.
 

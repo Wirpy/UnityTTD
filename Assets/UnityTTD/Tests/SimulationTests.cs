@@ -95,9 +95,13 @@ namespace UnityTTD.Tests
             foreach (var tile in row) Assert.IsTrue(simulation.BuildRoad(tile).Ok);
             Assert.IsTrue(simulation.BuildStop(row[0]).Ok);
             Assert.IsTrue(simulation.BuildStop(row[4]).Ok);
+            Assert.IsFalse(simulation.BuyBus(simulation.StopAt(row[0]), simulation.StopAt(row[4])).Ok, "No depot yet.");
+            var spot = row[2].Offset(0, 1);
+            if (simulation.Map[spot] != TileType.Grass) spot = row[2].Offset(0, -1);
+            Assert.IsTrue(simulation.BuildDepot(spot).Ok);
             Assert.IsTrue(simulation.BuyBus(simulation.StopAt(row[0]), simulation.StopAt(row[4])).Ok);
             Assert.AreEqual(2, simulation.Buses.Count);
-            Assert.AreEqual(10000 - 5 * 100 - 2 * 200 - 1500, simulation.Company.Money);
+            Assert.AreEqual(10000 - 5 * 100 - 2 * 200 - 375 - 1500, simulation.Company.Money);
         }
 
         [Test]
@@ -126,6 +130,8 @@ namespace UnityTTD.Tests
             simulation.Buses[0].GetSegment(out _, out var next, out _);
             Assert.IsFalse(simulation.RemoveRoad(next).Ok);
             Assert.IsTrue(simulation.SellBus().Ok);
+            Run(simulation, 120f);
+            Assert.AreEqual(0, simulation.Buses.Count);
             Assert.IsTrue(simulation.RemoveRoad(next).Ok);
         }
 

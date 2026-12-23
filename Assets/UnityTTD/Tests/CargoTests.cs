@@ -40,12 +40,27 @@ namespace UnityTTD.Tests
 
         private static TileCoord Beside(Simulation simulation, Industry industry)
         {
-            foreach (var n in simulation.Map.Neighbours(industry.Tile))
+            for (int y = -1; y <= industry.Depth; y++)
             {
-                if (simulation.Map[n] != TileType.Water && simulation.Map[n] != TileType.Industry) return n;
+                for (int x = -1; x <= industry.Width; x++)
+                {
+                    var n = industry.Tile.Offset(x, y);
+                    var type = simulation.Map[n];
+                    if (type != TileType.Water && type != TileType.Industry && type != TileType.House && type != TileType.Depot) return n;
+                }
             }
             Assert.Fail("Industry is walled in.");
             return default;
+        }
+
+        /// <summary>New road next to a drive-through stop could bend it, so routes keep clear.</summary>
+        private static bool BesideAStop(Simulation simulation, TileCoord tile)
+        {
+            foreach (var stop in simulation.Stops)
+            {
+                if (stop.Tile.ManhattanDistance(tile) == 1) return true;
+            }
+            return false;
         }
 
         /// <summary>Builds road from beside one industry to beside another, with a truck stop at each end.</summary>
@@ -55,15 +70,34 @@ namespace UnityTTD.Tests
             var from = Beside(simulation, a);
             var to = Beside(simulation, b);
             var path = PathFinder.Find(map, from, to,
-                t => map[t] != TileType.Water && map[t] != TileType.House && map[t] != TileType.Industry);
+                t => map[t] == TileType.Road
+                    || ((map[t] == TileType.Grass || map[t] == TileType.Trees) && !BesideAStop(simulation, t)));
             Assert.IsNotNull(path, "No way to build between the industries.");
             foreach (var tile in path)
             {
-                if (map[tile] != TileType.Road) Assert.IsTrue(simulation.BuildRoad(tile).Ok);
+                if (map[tile] != TileType.Road)
+                {
+                    var built = simulation.BuildRoad(tile);
+                    Assert.IsTrue(built.Ok, $"{tile} {map[tile]} from {from} to {to}: {built.Error}");
+                }
             }
             var back = new System.Collections.Generic.List<TileCoord>(path);
             back.Reverse();
-            return (StopNear(simulation, path, a), StopNear(simulation, back, b));
+            var stops = (StopNear(simulation, path, a), StopNear(simulation, back, b));
+            BuildDepotBeside(simulation, path);
+            return stops;
+        }
+
+        private static void BuildDepotBeside(Simulation simulation, System.Collections.Generic.List<TileCoord> path)
+        {
+            foreach (var tile in path)
+            {
+                foreach (var side in simulation.Map.Neighbours(tile))
+                {
+                    if (simulation.BuildDepot(side).Ok) return;
+                }
+            }
+            Assert.Fail("No room for a depot.");
         }
 
         /// <summary>A truck stop on the first tile of the path that takes one, still in reach of the industry.</summary>
@@ -71,7 +105,7 @@ namespace UnityTTD.Tests
         {
             foreach (var tile in path)
             {
-                bool inReach = System.Math.Abs(tile.X - industry.Tile.X) <= 3 && System.Math.Abs(tile.Y - industry.Tile.Y) <= 3;
+                bool inReach = industry.Within(tile, 3);
                 if (inReach && simulation.BuildTruckStop(tile).Ok) return simulation.TruckStopAt(tile);
             }
 
@@ -80,7 +114,7 @@ namespace UnityTTD.Tests
             {
                 foreach (var side in simulation.Map.Neighbours(tile))
                 {
-                    bool inReach = System.Math.Abs(side.X - industry.Tile.X) <= 3 && System.Math.Abs(side.Y - industry.Tile.Y) <= 3;
+                    bool inReach = industry.Within(side, 3);
                     if (inReach && simulation.BuildRoad(side).Ok && simulation.BuildTruckStop(side).Ok) return simulation.TruckStopAt(side);
                 }
             }
@@ -95,6 +129,7 @@ namespace UnityTTD.Tests
             {
                 var simulation = NewGame(seed);
                 Assert.AreEqual(3, simulation.Cargo.Industries.Count, $"seed {seed}");
+                Assert.AreEqual(1, simulation.Depots.Count, $"seed {seed}");
                 Connect(simulation, Named(simulation, "mine"), Named(simulation, "plant"));
             }
         }
@@ -132,8 +167,8 @@ namespace UnityTTD.Tests
             a.Load("coal", 0, 0f, out _);
             b.Load("coal", 0, 0f, out _);
             Run(simulation, 70f);
-            // Ten batches of 15, about two thirds of which arrive at this rating, split in two.
-            Assert.That(a.Waiting("coal"), Is.InRange(40, 65));
+            // Ten batches, about two thirds of which arrive at this rating, split in two.
+            Assert.That(a.Waiting("coal"), Is.InRange(mine.Rate * 26 / 10, mine.Rate * 42 / 10));
             Assert.AreEqual(a.Waiting("coal"), b.Waiting("coal"));
         }
 
@@ -198,6 +233,73 @@ namespace UnityTTD.Tests
             var centre = simulation.Towns[0].Centre;
             Assert.IsTrue(simulation.Cargo.Accepts(centre, 3, "goods"));
             Assert.IsFalse(simulation.Cargo.Accepts(centre, 3, "coal"));
+        }
+
+        [Test]
+        public void ATruckStartsInADepotAndIsSoldOnlyOnceItIsBackThere()
+        {
+            var simulation = NewGame();
+            var (from, to) = Connect(simulation, Named(simulation, "mine"), Named(simulation, "plant"));
+            Assert.IsTrue(simulation.BuyTruck(from, to).Ok);
+            var truck = simulation.Trucks[0];
+            truck.GetSegment(out var start, out _, out _);
+            Assert.AreEqual(TileType.Depot, simulation.Map[start]);
+
+            Run(simulation, 60f);
+            Assert.IsTrue(simulation.SellTruck().Ok);
+            Assert.AreEqual(1, simulation.Trucks.Count, "Still on its way.");
+            Assert.IsFalse(simulation.SellTruck().Ok, "Already going.");
+            Run(simulation, 300f);
+            Assert.AreEqual(0, simulation.Trucks.Count);
+        }
+
+        [Test]
+        public void TrucksQueueBehindOneThatIsLoading()
+        {
+            var simulation = NewGame();
+            var (from, to) = Connect(simulation, Named(simulation, "mine"), Named(simulation, "plant"));
+            // Nothing is made while the mine's first batches find no visitor, so the first truck waits.
+            Assert.IsTrue(simulation.BuyTruck(from, to, true).Ok);
+            Assert.IsTrue(simulation.BuyTruck(from, to, true).Ok);
+            bool queued = false;
+            for (int i = 0; i < 20000 && !queued; i++)
+            {
+                simulation.Step();
+                var first = simulation.Trucks[0];
+                var second = simulation.Trucks[1];
+                queued = first.Stopped && second.Stopped && second.Load == 0 && Gap(first, second) > 0.4f && Gap(first, second) < 0.6f;
+            }
+            Assert.IsTrue(queued);
+        }
+
+        private static float Gap(RoadVehicle a, RoadVehicle b)
+        {
+            a.GetSegment(out var af, out var at, out var fa);
+            b.GetSegment(out var bf, out var bt, out var fb);
+            float x = af.X + (at.X - af.X) * fa - (bf.X + (bt.X - bf.X) * fb);
+            float y = af.Y + (at.Y - af.Y) * fa - (bf.Y + (bt.Y - bf.Y) * fb);
+            return System.Math.Abs(x) + System.Math.Abs(y);
+        }
+
+        [Test]
+        public void IndustriesCoverTheirSizeAndRawOnesChangeOutput()
+        {
+            var content = TestContent();
+            content.industries[0].width = 3;
+            content.industries[0].depth = 2;
+            var simulation = new Simulation(new GameSettings(), content);
+            var mine = Named(simulation, "mine");
+            Assert.AreEqual(TileType.Industry, simulation.Map[mine.Tile.Offset(2, 1)]);
+            Assert.AreSame(mine, simulation.Cargo.At(mine.Tile.Offset(2, 1)));
+
+            int start = mine.Rate;
+            bool changed = false;
+            for (int month = 0; month < 200 && !changed && simulation.Cargo.News.Count == 0; month++)
+            {
+                Run(simulation, 60f);
+                changed = mine.Rate != start;
+            }
+            Assert.Greater(simulation.Cargo.News.Count, 0);
         }
 
         [Test]

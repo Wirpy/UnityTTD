@@ -25,13 +25,16 @@ namespace UnityTTD.Core
         }
 
         protected override float TilesPerSecond(GameSettings settings) => settings.busTilesPerSecond;
-        protected override float LoadSeconds(GameSettings settings) => 0f;
+
+        protected override void Age(float seconds)
+        {
+            age += seconds;
+            aboard += seconds;
+        }
 
         /// <summary>Takes people on a few at a time, and leaves when full or nobody is left.</summary>
         protected override bool HeldAtStop(float seconds, bool atFirstEnd, GameSettings settings, ref float earned)
         {
-            age += seconds;
-            aboard += seconds;
             if (!atStop) return false;
 
             untilLoad -= seconds;

@@ -33,6 +33,7 @@ namespace UnityTTD.Core
         public float truckTilesPerSecond = 0.87f;
         public float truckRunningCostPerYear = 421f;
         public int truckStopCost = 150;
+        public int roadDepotCost = 375;
         public int truckCost = 4429;
     }
 }

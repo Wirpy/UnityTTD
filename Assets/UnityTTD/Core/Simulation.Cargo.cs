@@ -48,20 +48,20 @@ namespace UnityTTD.Core
 
             var route = PathFinder.Find(Map, from.Tile, to.Tile, t => Map[t] == TileType.Road);
             if (route == null) return CommandResult.Fail("No road connects those stops.");
+            var lead = PathFromDepot(from.Tile);
+            if (lead == null) return CommandResult.Fail("No road depot is connected to the first stop.");
             var result = Pay(Settings.truckCost);
-            if (result.Ok) trucks.Add(new Truck(route, from, to, cargoId, fullLoad, Cargo));
+            if (result.Ok)
+            {
+                var truck = new Truck(route, from, to, cargoId, fullLoad, Cargo);
+                truck.StartFrom(lead);
+                trucks.Add(truck);
+            }
             return result;
         }
 
-        /// <summary>Sells the most recently bought truck. Its cargo is lost.</summary>
-        public CommandResult SellTruck()
-        {
-            if (trucks.Count == 0) return CommandResult.Fail("You have no trucks.");
-            var truck = trucks[trucks.Count - 1];
-            trucks.RemoveAt(trucks.Count - 1);
-            Company.Earn(truck.Value(Settings.truckCost));
-            return CommandResult.Success;
-        }
+        /// <summary>Sends the newest truck to a depot to be sold. Its cargo is lost.</summary>
+        public CommandResult SellTruck() => SendNewestHome(trucks, "truck");
 
         private bool CargoInReach(TileCoord tile)
         {
@@ -96,11 +96,22 @@ namespace UnityTTD.Core
         private void StepCargo()
         {
             Cargo.Step(StepSeconds);
-            foreach (var truck in trucks)
+            foreach (var industry in Cargo.TakeClosed())
             {
+                for (int y = 0; y < industry.Depth; y++)
+                {
+                    for (int x = 0; x < industry.Width; x++) Map[industry.Tile.Offset(x, y)] = TileType.Grass;
+                }
+            }
+
+            for (int i = 0; i < trucks.Count; i++)
+            {
+                var truck = trucks[i];
                 Company.Spend(Settings.truckRunningCostPerYear / (365 * Settings.daySeconds) * StepSeconds);
-                truck.Age(StepSeconds);
-                Company.Earn(truck.Tick(StepSeconds, Settings));
+                Company.Earn(truck.Tick(StepSeconds, Settings, RoadVehicles));
+                if (!truck.InDepot) continue;
+                trucks.RemoveAt(i--);
+                Company.Earn(truck.Value(Settings.truckCost));
             }
         }
     }

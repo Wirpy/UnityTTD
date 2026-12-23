@@ -38,9 +38,8 @@ namespace UnityTTD.Core
         public double Value(double price) => Math.Floor(price * Math.Pow(255.0 / 256.0, (int)(ageSeconds / daySeconds)));
 
         protected override float TilesPerSecond(GameSettings settings) => settings.truckTilesPerSecond;
-        protected override float LoadSeconds(GameSettings settings) => 0f;
 
-        internal override void Age(float seconds)
+        protected override void Age(float seconds)
         {
             ageSeconds += seconds;
             if (Load > 0) cargoSeconds += seconds;

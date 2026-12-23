@@ -24,5 +24,6 @@
     "truckTilesPerSecond": 0.87,
     "truckRunningCostPerYear": 421,
     "truckStopCost": 150,
+    "roadDepotCost": 375,
     "truckCost": 4429
 }

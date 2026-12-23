@@ -32,6 +32,9 @@ namespace UnityTTD.Core
         /// <summary>Units made by itself in each batch, about every 7 seconds.</summary>
         public int unitsPerBatch;
         public int count = 1;
+        /// <summary>Size on the map in tiles.</summary>
+        public int width = 1;
+        public int depth = 1;
         public string colour = "#888888";
         public float height = 1f;
     }
@@ -74,6 +77,7 @@ namespace UnityTTD.Core
                     if (i.unitsPerBatch <= 0 && (i.accepts == null || i.accepts.Length == 0))
                         problems.Add($"Industry \"{i.id}\" needs \"unitsPerBatch\" above 0, or something it accepts.");
                 }
+                if (i.width < 1 || i.width > 6 || i.depth < 1 || i.depth > 6) problems.Add($"Industry \"{i.id}\" needs a \"width\" and \"depth\" from 1 to 6.");
                 foreach (var accepted in i.accepts ?? new string[0])
                 {
                     if (!cargoIds.Contains(accepted)) problems.Add($"Industry \"{i.id}\" accepts \"{accepted}\", which is not in the cargo list.");
