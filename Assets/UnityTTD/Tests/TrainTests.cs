@@ -382,6 +382,19 @@ namespace UnityTTD.Tests
         }
 
         [Test]
+        public void AStopBesideAPlatformIsTheSameStation()
+        {
+            var simulation = Rich();
+            var at = OpenBlock(simulation, 3, 2);
+            Assert.IsTrue(simulation.BuildRailStation(at, at.Offset(2, 0)).Ok);
+            Assert.IsTrue(simulation.BuildRoad(at.Offset(1, 1)).Ok);
+            Assert.IsTrue(simulation.BuildStop(at.Offset(1, 1)).Ok);
+            var stop = simulation.StopAt(at.Offset(1, 1));
+            Assert.IsTrue(stop.SameStationAs(simulation.RailStationAt(at)));
+            Assert.IsFalse(stop.SameStationAs(simulation.Stops[0]));
+        }
+
+        [Test]
         public void CostsFollowOpenTtdsLowSetting()
         {
             var simulation = Rich();

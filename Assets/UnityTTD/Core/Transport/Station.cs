@@ -5,20 +5,34 @@ namespace UnityTTD.Core
     /// <summary>Somewhere passengers wait: a bus stop or a train station.</summary>
     public abstract class Station
     {
-        private float waiting;
-        private float sincePickup;
-        private float sinceRating;
-        private int vehicleAgeYears;
-        private int vehicleSpeed;
+        /// <summary>The people and rating, which adjacent stops and platforms have in common.</summary>
+        private sealed class Queue
+        {
+            public float Waiting;
+            public float SincePickup;
+            public float SinceRating;
+            public int VehicleAgeYears;
+            public int VehicleSpeed;
+            public int Rating = StationRating.Initial;
+            public bool Served;
+        }
+
+        private Queue queue = new Queue();
 
         /// <summary>The nearest town, which the station is named after.</summary>
         public Town Town { get; }
         public TileCoord Tile { get; }
-        public int Waiting => (int)waiting;
+        public int Waiting => (int)queue.Waiting;
         /// <summary>0 to 255. A better rated station gets more passengers.</summary>
-        public int Rating { get; private set; } = StationRating.Initial;
+        public int Rating => queue.Rating;
         /// <summary>Nobody queues at a station until a vehicle has called there.</summary>
-        public bool Served { get; private set; }
+        public bool Served => queue.Served;
+
+        /// <summary>Whether this is part of the same station as another stop or platform.</summary>
+        public bool SameStationAs(Station other) => queue == other.queue;
+
+        /// <summary>Makes this newly built part belong to an existing station.</summary>
+        internal void Join(Station existing) => queue = existing.queue;
 
         protected Station(Town town, TileCoord tile)
         {
@@ -29,28 +43,30 @@ namespace UnityTTD.Core
         /// <summary>Whether a house on this tile is close enough to use the station.</summary>
         internal abstract bool Reaches(TileCoord house, GameSettings settings);
 
-        internal void Generate(float passengers, int maximum) => waiting = Math.Min(maximum, waiting + passengers);
+        internal void Generate(float passengers, int maximum) => queue.Waiting = Math.Min(maximum, queue.Waiting + passengers);
 
+        /// <summary>Updates the rating. Call once for each station, not for each of its parts.</summary>
         internal void Tick(float seconds, GameSettings settings)
         {
             if (!Served) return;
-            sincePickup += seconds;
-            sinceRating += seconds;
-            if (sinceRating < settings.periodSeconds) return;
-            sinceRating -= settings.periodSeconds;
-            Rating = StationRating.Next(Rating, (int)(sincePickup / settings.periodSeconds), Waiting, vehicleAgeYears, vehicleSpeed);
-            waiting = Math.Max(0f, waiting - StationRating.GivingUp(Rating, Waiting));
+            queue.SincePickup += seconds;
+            queue.SinceRating += seconds;
+            if (queue.SinceRating < settings.periodSeconds) return;
+            queue.SinceRating -= settings.periodSeconds;
+            queue.Rating = StationRating.Next(queue.Rating, (int)(queue.SincePickup / settings.periodSeconds), Waiting,
+                queue.VehicleAgeYears, queue.VehicleSpeed);
+            queue.Waiting = Math.Max(0f, queue.Waiting - StationRating.GivingUp(queue.Rating, Waiting));
         }
 
         /// <summary>A vehicle is here and takes on up to this many people.</summary>
         internal int Board(int space, int vehicleAge, int speed = 0)
         {
-            Served = true;
-            sincePickup = 0f;
-            vehicleAgeYears = vehicleAge;
-            vehicleSpeed = speed;
+            queue.Served = true;
+            queue.SincePickup = 0f;
+            queue.VehicleAgeYears = vehicleAge;
+            queue.VehicleSpeed = speed;
             int boarding = Math.Min(space, Waiting);
-            waiting -= boarding;
+            queue.Waiting -= boarding;
             return boarding;
         }
     }

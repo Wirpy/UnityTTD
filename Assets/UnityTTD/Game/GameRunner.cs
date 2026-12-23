@@ -8,19 +8,18 @@ namespace UnityTTD.Game
     /// Starts the game when Play is pressed, in any scene. Everything is created from code,
     /// so there is no scene to set up.
     /// </summary>
-    public class GameRunner : MonoBehaviour
+    public partial class GameRunner : MonoBehaviour
     {
         private Simulation simulation;
         private WorldView world;
         private float pending;
         private float speed = 1f;
 
-        private enum Tool { Look, Road, Remove, Stop, Bus, Rail, Station, Train }
-        private static readonly string[] ToolNames = { "Look", "Road", "Remove", "Stop", "Bus", "Rail", "Station", "Train" };
-        private static readonly Rect Panel = new Rect(10, 10, 300, 400);
+        private enum Tool { Look, Road, Remove, Stop, Bus, Rail, Station, Signal, Depot, Train }
+        private static readonly string[] ToolNames = { "Look", "Road", "Remove", "Stop", "Bus", "Rail", "Station", "Signal", "Depot", "Train" };
+        private static readonly Rect Panel = new Rect(10, 10, 300, 420);
         private Tool tool;
         private BusStop busFrom;
-        private RailStation trainFrom;
         private readonly List<TileCoord> drag = new List<TileCoord>();
         private TileCoord lastTile;
         private string message = "";
@@ -44,7 +43,7 @@ namespace UnityTTD.Game
             world.Build(simulation);
             pending = 0f;
             busFrom = null;
-            trainFrom = null;
+            ResetTrainPanel();
             message = "";
 
             var camera = Camera.main;
@@ -84,14 +83,7 @@ namespace UnityTTD.Game
             foreach (var town in simulation.Towns)
             {
                 int waiting = 0, rating = 0, count = 0;
-                foreach (var stop in simulation.Stops)
-                {
-                    if (stop.Town != town) continue;
-                    waiting += stop.Waiting;
-                    rating += stop.Rating;
-                    count++;
-                }
-                foreach (var station in simulation.RailStations)
+                foreach (var station in simulation.Stations)
                 {
                     if (station.Town != town) continue;
                     waiting += station.Waiting;
@@ -107,10 +99,11 @@ namespace UnityTTD.Game
             {
                 tool = picked;
                 busFrom = null;
-                trainFrom = null;
+                ResetTrainPanel();
                 drag.Clear();
-                message = tool == Tool.Bus ? "Click the first stop." : tool == Tool.Train ? "Click the first station."
-                    : tool == Tool.Rail ? "Drag to lay track." : tool == Tool.Station ? "Drag along the platform." : "";
+                message = tool == Tool.Bus ? "Click the first stop." : tool == Tool.Rail ? "Drag to lay track."
+                    : tool == Tool.Station ? "Drag along the platforms." : tool == Tool.Depot ? "Click next to a track end."
+                    : tool == Tool.Signal ? "Click track. Click again to turn the signal." : "";
             }
 
             GUILayout.BeginHorizontal();
@@ -119,11 +112,11 @@ namespace UnityTTD.Game
             if (GUILayout.Button("4x")) speed = 4f;
             GUILayout.EndHorizontal();
             if (GUILayout.Button("Sell newest bus")) message = simulation.SellBus().Error ?? "Bus sold.";
-            if (GUILayout.Button("Sell newest train")) message = simulation.SellTrain().Error ?? "Train sold.";
             if (GUILayout.Button("Restart")) NewGame();
             GUILayout.Label(message);
             GUILayout.Label("Right-drag: turn. Scroll: zoom. WASD: move.");
             GUILayout.EndArea();
+            DrawTrainPanel();
 
             HandleMapClick(Event.current);
         }
@@ -139,7 +132,7 @@ namespace UnityTTD.Game
 
             bool down = e.type == EventType.MouseDown;
             bool dragged = e.type == EventType.MouseDrag;
-            if ((!down && !dragged) || tool == Tool.Look || Panel.Contains(e.mousePosition)) return;
+            if ((!down && !dragged) || tool == Tool.Look || OverUi(e.mousePosition)) return;
             if (dragged && tool != Tool.Road && tool != Tool.Remove) return;
             if (!TileUnder(e.mousePosition, out var tile) || (dragged && tile.Equals(lastTile))) return;
             lastTile = tile;
@@ -154,9 +147,11 @@ namespace UnityTTD.Game
                 result = simulation.Map[tile] == TileType.Road ? simulation.RemoveRoad(tile) : simulation.RemoveRail(tile);
             }
             else if (tool == Tool.Stop) result = simulation.BuildStop(tile);
+            else if (tool == Tool.Signal) result = simulation.BuildSignal(tile);
+            else if (tool == Tool.Depot) result = simulation.BuildDepot(tile);
             else if (tool == Tool.Train)
             {
-                PickTrainStation(tile);
+                ClickWithTrainTool(tile);
                 return;
             }
             else
@@ -186,7 +181,7 @@ namespace UnityTTD.Game
             if (e.type == EventType.MouseDown)
             {
                 drag.Clear();
-                if (!Panel.Contains(e.mousePosition) && TileUnder(e.mousePosition, out var start)) drag.Add(start);
+                if (!OverUi(e.mousePosition) && TileUnder(e.mousePosition, out var start)) drag.Add(start);
             }
             else if (e.type == EventType.MouseDrag && drag.Count > 0)
             {
@@ -197,6 +192,13 @@ namespace UnityTTD.Game
                 var result = tool == Tool.Rail ? simulation.BuildRailLine(drag) : simulation.BuildRailStation(drag[0], drag[drag.Count - 1]);
                 message = result.Error ?? "";
                 foreach (var t in drag) world.DrawTile(t);
+                if (tool == Tool.Station && result.Ok)
+                {
+                    foreach (var station in simulation.RailStations)
+                    {
+                        foreach (var t in station.Tiles) world.DrawTile(t);
+                    }
+                }
                 drag.Clear();
             }
         }
@@ -210,22 +212,6 @@ namespace UnityTTD.Game
                 int dx = tile.X - at.X, dy = tile.Y - at.Y;
                 at = Mathf.Abs(dx) >= Mathf.Abs(dy) ? at.Offset(dx > 0 ? 1 : -1, 0) : at.Offset(0, dy > 0 ? 1 : -1);
                 drag.Add(at);
-            }
-        }
-
-        private void PickTrainStation(TileCoord tile)
-        {
-            var station = simulation.RailStationAt(tile);
-            if (station == null) message = "Click on a train station.";
-            else if (trainFrom == null)
-            {
-                trainFrom = station;
-                message = "Now click the second station.";
-            }
-            else
-            {
-                message = simulation.BuyTrain(trainFrom, station).Error ?? "Train bought.";
-                trainFrom = null;
             }
         }
 

@@ -47,7 +47,7 @@ namespace UnityTTD.Core
         public void Step()
         {
             GeneratePassengers(StepSeconds);
-            foreach (var stop in stops) stop.Tick(StepSeconds, Settings);
+            TickStations();
 
             foreach (var bus in buses)
             {
@@ -134,8 +134,50 @@ namespace UnityTTD.Core
         {
             var stop = new BusStop(NearestTown(tile), tile);
             stops.Add(stop);
+            JoinNeighbours(stop, new[] { tile });
             UpdateHousesInReach();
             return stop;
+        }
+
+        /// <summary>Each station once, however many stops and platforms it has.</summary>
+        public IEnumerable<Station> Stations
+        {
+            get
+            {
+                var seen = new List<Station>();
+                foreach (var part in Parts())
+                {
+                    if (seen.Exists(part.SameStationAs)) continue;
+                    seen.Add(part);
+                    yield return part;
+                }
+            }
+        }
+
+        private IEnumerable<Station> Parts()
+        {
+            foreach (var stop in stops) yield return stop;
+            foreach (var station in railStations) yield return station;
+        }
+
+        private void TickStations()
+        {
+            foreach (var station in Stations) station.Tick(StepSeconds, Settings);
+        }
+
+        /// <summary>As in OpenTTD, a stop or platform built right beside another is the same station.</summary>
+        private void JoinNeighbours(Station built, IEnumerable<TileCoord> tiles)
+        {
+            foreach (var tile in tiles)
+            {
+                foreach (var next in Map.Neighbours(tile))
+                {
+                    Station beside = (Station)StopAt(next) ?? RailStationAt(next);
+                    if (beside == null || beside == built) continue;
+                    built.Join(beside);
+                    return;
+                }
+            }
         }
 
         private Town NearestTown(TileCoord tile)
@@ -176,13 +218,9 @@ namespace UnityTTD.Core
 
                     var house = new TileCoord(x, y);
                     var inReach = new List<Station>();
-                    foreach (var stop in stops)
+                    foreach (var part in Parts())
                     {
-                        if (stop.Reaches(house, Settings)) inReach.Add(stop);
-                    }
-                    foreach (var station in railStations)
-                    {
-                        if (station.Reaches(house, Settings)) inReach.Add(station);
+                        if (part.Reaches(house, Settings) && !inReach.Exists(part.SameStationAs)) inReach.Add(part);
                     }
                     if (inReach.Count > 0) houseStops.Add(inReach);
                 }

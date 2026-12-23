@@ -10,7 +10,7 @@ namespace UnityTTD.Game
         private readonly Dictionary<Color, Material> materials = new Dictionary<Color, Material>();
         private Simulation simulation;
         private readonly List<Transform> buses = new List<Transform>();
-        private readonly List<Transform[]> trains = new List<Transform[]>();
+        private readonly Dictionary<Train, Transform[]> trains = new Dictionary<Train, Transform[]>();
         private Transform[] tiles;
         private Transform parent;
 
@@ -57,6 +57,9 @@ namespace UnityTTD.Game
             }
 
             DrawTrack(tile, at);
+
+            if (simulation.Depots.TryGetValue(tile, out var door)) DrawDepot(at, door);
+            if (simulation.Signals.TryGetValue(tile, out var signal)) DrawSignal(at, signal);
 
             if (simulation.RailStationAt(tile) != null)
             {
@@ -108,35 +111,70 @@ namespace UnityTTD.Game
             return new Vector3(x * 0.5f, 0f, y * 0.5f);
         }
 
+        /// <summary>A shed, open on the side the door faces.</summary>
+        private void DrawDepot(Vector3 at, Side door)
+        {
+            var wall = new Color(0.55f, 0.35f, 0.25f);
+            var front = Edge(door);
+            var across = new Vector3(front.z, 0f, front.x);
+            Bar(at - front * 0.8f + Vector3.up * 0.25f, front, new Vector3(0.8f, 0.5f, 0.12f), wall);
+            foreach (float side in new[] { -0.75f, 0.75f })
+            {
+                Bar(at + across * side + Vector3.up * 0.25f, front, new Vector3(0.12f, 0.5f, 0.9f), wall);
+            }
+            Bar(at + Vector3.up * 0.55f, front, new Vector3(0.9f, 0.1f, 0.95f), new Color(0.3f, 0.3f, 0.35f));
+        }
+
+        /// <summary>A post beside the track, on the right of the trains it faces. White if two-way.</summary>
+        private void DrawSignal(Vector3 at, Signal signal)
+        {
+            var ahead = Edge(signal.Facing);
+            var right = Vector3.Cross(Vector3.up, ahead.normalized);
+            var post = at + right * 0.36f;
+            Shape(PrimitiveType.Cylinder, post + Vector3.up * 0.25f, new Vector3(0.06f, 0.25f, 0.06f), Color.gray);
+            Shape(PrimitiveType.Sphere, post + Vector3.up * 0.55f - ahead * 0.2f, new Vector3(0.16f, 0.16f, 0.16f),
+                signal.OneWay ? Color.yellow : Color.white);
+        }
+
         private void RefreshTrains()
         {
-            while (trains.Count < simulation.Trains.Count)
+            var sold = new List<Train>();
+            foreach (var train in trains.Keys)
             {
-                parent = transform;
-                var cars = new Transform[Train.Cars];
-                for (int i = 0; i < cars.Length; i++)
-                {
-                    var colour = i == 0 ? new Color(0.12f, 0.2f, 0.55f) : new Color(0.85f, 0.85f, 0.8f);
-                    cars[i] = Shape(PrimitiveType.Cube, Vector3.zero, new Vector3(0.28f, 0.3f, 0.4f), colour);
-                }
-                trains.Add(cars);
+                bool owned = false;
+                foreach (var other in simulation.Trains) owned |= other == train;
+                if (!owned) sold.Add(train);
             }
-            while (trains.Count > simulation.Trains.Count)
+            foreach (var train in sold)
             {
-                foreach (var car in trains[trains.Count - 1]) Destroy(car.gameObject);
-                trains.RemoveAt(trains.Count - 1);
+                foreach (var car in trains[train]) Destroy(car.gameObject);
+                trains.Remove(train);
             }
 
-            for (int i = 0; i < trains.Count; i++)
+            foreach (var train in simulation.Trains)
             {
-                for (int car = 0; car < Train.Cars; car++)
+                if (!trains.TryGetValue(train, out var cars))
                 {
-                    simulation.Trains[i].GetCar(car, out var leg, out var fraction);
+                    parent = transform;
+                    cars = new Transform[train.Cars];
+                    for (int i = 0; i < cars.Length; i++)
+                    {
+                        var colour = i == 0 ? new Color(0.12f, 0.2f, 0.55f) : new Color(0.85f, 0.85f, 0.8f);
+                        cars[i] = Shape(PrimitiveType.Cube, Vector3.zero, new Vector3(0.28f, 0.3f, 0.4f), colour);
+                    }
+                    trains.Add(train, cars);
+                }
+
+                for (int car = 0; car < cars.Length; car++)
+                {
+                    bool visible = train.GetCar(car, out var leg, out var fraction);
+                    cars[car].gameObject.SetActive(visible);
+                    if (!visible) continue;
                     var at = Centre(leg.Tile);
                     var start = at + Edge(leg.In);
                     var end = at + Edge(leg.Out);
-                    trains[i][car].position = Vector3.Lerp(start, end, fraction) + Vector3.up * 0.22f;
-                    trains[i][car].rotation = Quaternion.LookRotation(end - start);
+                    cars[car].position = Vector3.Lerp(start, end, fraction) + Vector3.up * 0.22f;
+                    cars[car].rotation = Quaternion.LookRotation(end - start);
                 }
             }
         }

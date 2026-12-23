@@ -180,7 +180,11 @@ namespace UnityTTD.Core
                 Map[tile] = TileType.Rail;
             }
             foreach (var platform in platforms) joined.AddPlatform(platform);
-            if (station == null) railStations.Add(joined);
+            if (station == null)
+            {
+                railStations.Add(joined);
+                JoinNeighbours(joined, all);
+            }
             UpdateHousesInReach();
             return result;
         }

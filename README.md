@@ -16,8 +16,10 @@ Pick a tool in the panel, then click the map:
 - **Stop**: click a road.
 - **Bus**: click two stops that a road connects.
 - **Rail**: drag across open ground, straight or diagonally. Track can cross a straight road at a right angle.
-- **Station**: drag to set the platform length (up to 12 tiles; raise `maxPlatformLength` for more, OpenTTD allows 64), on open ground or along straight track. A train is 1.5 tiles long and loads much more slowly at a 1-tile platform. **Remove** takes a whole station with its track.
-- **Train**: click two stations that track connects. Trains cannot turn 90 degrees. There are no signals yet, so each connected line takes one train.
+- **Station**: drag a line for one platform (up to 12 tiles), or a rectangle for several side by side. A stop or platform built right beside another is the same station. A train loads much more slowly at a platform shorter than it is. **Remove** takes a whole station with its track.
+- **Depot**: click next to the end of a track.
+- **Signal**: click plain track. Click again to turn it; yellow is one-way, white two-way.
+- **Train**: click a depot, pick an engine and carriages and buy. Press **Add orders** and click stations or depots, then **Start**. Trains cannot turn 90 degrees. Without signals a whole line between stations takes one train at a time.
 
 ## Compared with OpenTTD
 
@@ -32,6 +34,9 @@ Built to behave like OpenTTD, with our own code:
 - Track crosses straight road at level crossings.
 - Stations have platforms, reach 4 tiles and share ratings with bus stops.
 - Trains turn round with the engine leading, and are slowed by short platforms.
+- Path signals, one-way and two-way. Without signals a second train waits until the line is free.
+- Trains are bought in depots and follow orders, with full load. Engines appear in their year.
+- Adjacent stops and platforms make one station.
 - Track, station, train and running costs use OpenTTD's low setting.
 
 Still different:
@@ -39,11 +44,8 @@ Still different:
 - The map is flat, with one lake, two towns that do not grow, and a starter road and bus.
 - Buses need no depot or orders, and can be sold anywhere at a fixed price.
 - Road joins its neighbours by itself, and towns do not object to what you build.
-- Bus speed gives no rating bonus, and people waiting at a badly rated stop do not give up.
-- Adjacent stops do not merge into one station.
-- No signals yet, so one train per connected line. No depots, orders, choice of engine or wagons, or acceleration.
-- A station has one platform. Remove takes a whole station, or all track on a tile.
-- Road vehicles do not wait at level crossings.
+- Trains have no acceleration, breakdowns or crashes, and only path signals. Remove takes a whole station, or all track on a tile.
+- Road vehicles do not yet wait at level crossings; that comes with the cargo work.
 
 ## Change numbers without code
 

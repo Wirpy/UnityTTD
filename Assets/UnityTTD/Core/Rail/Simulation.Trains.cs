@@ -271,8 +271,6 @@ namespace UnityTTD.Core
         private void StepTrains()
         {
             trainClock += StepSeconds;
-            foreach (var station in railStations) station.Tick(StepSeconds, Settings);
-
             foreach (var train in trains)
             {
                 train.Age += StepSeconds;
@@ -424,7 +422,9 @@ namespace UnityTTD.Core
 
             // Every carriage loads at once.
             int capacity = train.Carriages * Settings.carriageCapacity;
-            int boarded = station.Board(Math.Min(train.Carriages * Settings.trainLoadAmount, capacity - train.Passengers), train.AgeYears(Settings));
+            int boarded = station.Board(Math.Min(train.Carriages * Settings.trainLoadAmount, capacity - train.Passengers), train.AgeYears(Settings),
+                // OpenTTD's speed numbers for trains are 56 to one tile a second.
+                (int)Math.Min(255f, train.Engine.tilesPerSecond * 56f));
             if (train.Passengers == 0)
             {
                 train.Aboard = 0f;
