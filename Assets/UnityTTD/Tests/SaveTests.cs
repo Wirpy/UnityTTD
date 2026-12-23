@@ -239,20 +239,20 @@ namespace UnityTTD.Tests
         // there, then name it here. Classes of plain public fields are saved without help.
         private static readonly Dictionary<string, string> Accounted = new Dictionary<string, string>
         {
-            { "Simulation", "Settings Map Company Calendar Towns Cargo stops buses houseStops roadDepots breakdownRandom railStations trains depots signals truckStops trucks wantedIndustries builder curves" },
+            { "Simulation", "Settings Map Company Calendar Towns Cargo stops buses houseStops roadDepots breakdownRandom railStations trains depots signals truckStops trucks wantedIndustries builder curves townRoads changedTiles growth" },
             { "GameMap", "Size tiles track heights layers spans ends" },
             { "Span", "A B Tunnel Road Level" },
             { "TrackCurve", "Legs Size Heading Left Added" },
             { "Calendar", "stepsPerDay stepsToday Date" },
             { "Company", "years Money Loan TotalEarned TotalSpent MonthsInTrouble" },
             { "YearlyFinances", "amounts Year" },
-            { "Town", "Name Centre Houses" },
+            { "Town", "Name Centre Houses Rating Growing Progress" },
             { "BusStop", "queue Town Tile" },
             { "RailStation", "queue Town Tile platformLength minX minY maxX maxY" },
             { "Queue", "Waiting SincePickup SinceRating VehicleAgeYears VehicleSpeed Rating Served" },
             { "CargoNetwork", "industries stations housesNear random untilProduction ratingSeconds untilRating monthSeconds untilMonth months news closed Content" },
             { "Industry", "delivered madeThisMonth sentThisMonth monthsIdle Type Tile Cells Width Depth Rate Received" },
-            { "CargoStation", "goods Tile Reach" },
+            { "CargoStation", "goods Tile Reach periodsSinceUnload" },
             { "Goods", "Waiting Fraction AgeSeconds Rating Served PeriodsSincePickup VehicleAgeYears" },
             { "TruckStop", "Tile Cargo" },
             { "Bus", "first last atStop atFar untilLoad age aboard Passengers route path phase forward blocked held reliability daysSinceService breakdownRisk dayTimer untilBreakdown repairTime brokenFor leftAt savedPosition savedForward Value daysOwned TileClosed Position Stopped" },
@@ -280,6 +280,8 @@ namespace UnityTTD.Tests
         {
             // Vehicles are told about level crossings on their first step.
             if (a is Delegate || b is Delegate) return;
+            // What the view has yet to redraw. A loaded game is drawn whole.
+            if (path.EndsWith(".changedTiles")) return;
             if (a == null || b == null)
             {
                 Assert.IsTrue(a == null && b == null, $"{path}: {a ?? "null"} became {b ?? "null"}");
@@ -315,7 +317,7 @@ namespace UnityTTD.Tests
                 var left = items.Cast<object>().ToList();
                 var right = ((IEnumerable)b).Cast<object>().ToList();
                 // Looked up by tile only; their order depends on what has been removed.
-                if (path.EndsWith(".ends") || path.EndsWith(".layers"))
+                if (path.EndsWith(".ends") || path.EndsWith(".layers") || path.EndsWith(".townRoads"))
                 {
                     left = left.OrderBy(Key).ToList();
                     right = right.OrderBy(Key).ToList();

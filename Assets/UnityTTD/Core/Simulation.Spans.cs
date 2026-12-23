@@ -85,6 +85,7 @@ namespace UnityTTD.Core
             Map.AddSpan(span);
             foreach (var end in new[] { span.A, span.B })
             {
+                if (Map[end] == TileType.Trees) TreesCleared(end);
                 Map[end] = span.Road ? TileType.Road : TileType.Rail;
                 if (!span.Road) Map.SetTrack(end, span.Piece);
             }

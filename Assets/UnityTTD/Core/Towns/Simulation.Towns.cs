@@ -17,7 +17,7 @@ namespace UnityTTD.Core
 
         private readonly Dictionary<TileCoord, Town> townRoads = new Dictionary<TileCoord, Town>();
         private readonly List<TileCoord> changedTiles = new List<TileCoord>();
-        private Random growth;
+        private GameRandom growth;
 
         /// <summary>Whether this road tile belongs to a town rather than to the company.</summary>
         public bool IsTownRoad(TileCoord tile) => townRoads.ContainsKey(tile);
@@ -30,9 +30,18 @@ namespace UnityTTD.Core
             return result;
         }
 
+        private static GameRandom GrowthRandom(int seed) => new GameRandom(unchecked(seed * 71 + 13));
+
         private void StartTowns()
         {
-            growth = new Random(unchecked(Settings.seed * 71 + 13));
+            growth = GrowthRandom(Settings.seed);
+            MarkTownStreets();
+            foreach (var town in Towns) DecideGrowth(town);
+        }
+
+        /// <summary>The streets each town starts with: the road running out from its centre.</summary>
+        private void MarkTownStreets()
+        {
             foreach (var town in Towns)
             {
                 for (int i = -3; i <= 3; i++)
@@ -42,7 +51,6 @@ namespace UnityTTD.Core
                         if (Map[tile] == TileType.Road) townRoads[tile] = town;
                     }
                 }
-                DecideGrowth(town);
             }
         }
 

@@ -60,6 +60,7 @@ namespace UnityTTD.Core
             foreach (var leg in curve.Legs)
             {
                 if ((Map.TrackAt(leg.Tile) & leg.Piece) != 0) continue;
+                if (Map[leg.Tile] == TileType.Trees) TreesCleared(leg.Tile);
                 Map.SetTrack(leg.Tile, Map.TrackAt(leg.Tile) | leg.Piece);
                 Map[leg.Tile] = TileType.Rail;
                 curve.Added.Add((leg.Tile, leg.Piece));

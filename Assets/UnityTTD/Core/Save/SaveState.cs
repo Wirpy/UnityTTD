@@ -39,6 +39,15 @@ namespace UnityTTD.Core
                 return part;
             });
 
+            node.SetNodes("townRoads", townRoads, pair =>
+            {
+                var road = new SaveNode();
+                road.Set("tile", pair.Key);
+                road.Set("town", townList.IndexOf(pair.Value));
+                return road;
+            });
+            node.Set("growthRandom", unchecked((long)growth.State));
+
             node.Set("cargo", Cargo.ToSave());
             var cargoStations = new List<CargoStation>(Cargo.Stations);
             node.SetList("truckStops", truckStops, s => (object)(long)cargoStations.IndexOf(s.Cargo));
@@ -166,6 +175,23 @@ namespace UnityTTD.Core
             builder = new GameRandom(0) { State = unchecked((ulong)node.GetLong("builderRandom")) };
             breakdownRandom = new GameRandom(0) { State = unchecked((ulong)node.GetLong("breakdownRandom")) };
             UpdateHousesInReach();
+            RestoreTowns(node);
+        }
+
+        /// <summary>A save from before towns grew gets the streets and dice of a new game.</summary>
+        private void RestoreTowns(SaveNode node)
+        {
+            growth = GrowthRandom(Settings.seed);
+            if (node.Has("townRoads"))
+            {
+                foreach (var saved in node.GetNodes("townRoads")) townRoads.Add(saved.GetTile("tile"), Towns[saved.GetInt("town")]);
+                growth.State = unchecked((ulong)node.GetLong("growthRandom"));
+            }
+            else
+            {
+                MarkTownStreets();
+                foreach (var town in Towns) DecideGrowth(town);
+            }
         }
     }
 
@@ -273,11 +299,20 @@ namespace UnityTTD.Core
             node.Set("name", Name);
             node.Set("centre", Centre);
             node.Set("houses", Houses);
+            node.Set("rating", Rating);
+            node.Set("growing", Growing);
+            node.Set("progress", Progress);
             return node;
         }
 
         internal static Town FromSave(SaveNode node) =>
-            new Town(node.GetString("name"), node.GetTile("centre")) { Houses = node.GetInt("houses") };
+            new Town(node.GetString("name"), node.GetTile("centre"))
+            {
+                Houses = node.GetInt("houses"),
+                Rating = node.GetInt("rating", InitialRating),
+                Growing = node.GetBool("growing"),
+                Progress = node.GetFloat("progress"),
+            };
     }
 
     public partial class Calendar
@@ -474,6 +509,7 @@ namespace UnityTTD.Core
             var node = new SaveNode();
             node.Set("tile", Tile);
             node.Set("reach", Reach);
+            node.Set("periodsSinceUnload", periodsSinceUnload);
             // In the order they were first seen, which is the order ratings draw random numbers.
             node.SetNodes("goods", goods, pair =>
             {
@@ -494,6 +530,7 @@ namespace UnityTTD.Core
         internal static CargoStation FromSave(SaveNode node)
         {
             var station = new CargoStation(node.GetTile("tile"), node.GetInt("reach"));
+            station.periodsSinceUnload = node.GetInt("periodsSinceUnload", ForgetAfterPeriods);
             foreach (var saved in node.GetNodes("goods"))
             {
                 station.goods.Add(saved.GetString("cargo"), new Goods
