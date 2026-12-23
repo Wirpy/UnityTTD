@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityTTD.Core;
 
@@ -51,6 +52,46 @@ namespace UnityTTD.Game
             int number = kinds[Mix(tile.X, tile.Y, 2) % kinds.Length];
             if (!models.Has(number)) return false;
             models.Add(number, parent, at);
+            return true;
+        }
+
+        // The pieces each industry is made of, handed out to its tiles in turn.
+        private static readonly Dictionary<string, int[]> IndustryPieces = new Dictionary<string, int[]>
+        {
+            { "coal_mine", new[] { 2013, 2018, 2023, 2021, 2023, 2022 } },
+            { "power_station", new[] { 2047, 2050, 2047, 2053 } },
+            { "forest", new[] { 2077, 2077, 2077, 2071, 2077 } },
+            { "sawmill", new[] { 2066, 2070, 2063, 2071, 2069 } },
+        };
+
+        private static readonly int[] Conifers = { 1600, 1642, 1663, 1670 };
+
+        /// <summary>Added to a piece's number for the open ironwork on top of it.</summary>
+        private const int Ironwork = 100000;
+
+        private bool DrawIndustryModels(Industry industry)
+        {
+            if (models == null || !IndustryPieces.TryGetValue(industry.Type.id, out var pieces)) return false;
+            foreach (int number in pieces)
+            {
+                if (!models.Has(number)) return false;
+            }
+
+            int next = 0;
+            foreach (var cell in industry.Cells)
+            {
+                var at = OnGround(Centre(cell));
+                int number = pieces[next++ % pieces.Length];
+                models.Add(number, parent, at);
+                if (models.Has(Ironwork + number)) models.Add(Ironwork + number, parent, at);
+                if (number != 2077) continue;
+                for (int i = 0; i < 4; i++)
+                {
+                    var spot = new Vector3((i % 2) * 0.44f - 0.22f, 0f, (i / 2) * 0.44f - 0.22f);
+                    int tree = Conifers[Mix(cell.X, cell.Y, 30 + i) % Conifers.Length];
+                    if (models.Has(tree)) models.Add(tree, parent, at + spot);
+                }
+            }
             return true;
         }
 

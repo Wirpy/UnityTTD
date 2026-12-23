@@ -25,6 +25,7 @@ namespace UnityTTD.Game
             holder.SetParent(transform, false);
             industryShapes.Add(industry, holder);
             parent = holder;
+            if (DrawIndustryModels(industry)) return;
 
             foreach (var cell in industry.Cells)
             {

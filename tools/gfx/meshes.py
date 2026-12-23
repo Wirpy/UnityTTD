@@ -3,7 +3,8 @@
 
 Writes to Assets/Resources/OpenGFX:
   models.bytes  every mesh (read by Assets/UnityTTD/Game/Models.cs)
-  houses.png    the house sprites, with their see-through surroundings filled in
+  grass.png, water.png  the ground, as seen from above
+  houses.png    the house and industry sprites, with their see-through surroundings filled in
   palette.png   the vehicle colours, in three strengths for top, sides and ends
 
 models.bytes, little endian: "UTM1", int32 count, then per model int32 sprite number,
@@ -13,12 +14,14 @@ int32 corner count, and per corner int16 x, y, z (1/1024 tile) and uint16 u, v
 """
 import json, math, os, struct
 from PIL import Image
+import industries
 import vehicles
 
 OUT = vehicles.OUT
 TILE = 32 * math.sqrt(2)                         # sprite pixels along one side of a tile
 HIGH = TILE * math.cos(math.radians(30))         # sprite pixels in one tile of height
 SIZE = 2048
+CROSS = 100000                                   # added to a piece's number for its ironwork
 
 
 def corner(x, y, z, u, v):
@@ -91,26 +94,136 @@ def triangles(block, project):
     return out
 
 
-def house_models(by_id, pages):
-    shapes = json.load(open(os.path.join(OUT, 'houses.json')))
-    sheet, x, y, row = Image.new('RGBA', (1024, 1024)), 2, 2, 0
-    for key, blocks in shapes.items():
-        s = by_id[int(key)]
-        rx, ry, w, h = s['rect']
-        if x + w + 2 > 1024:
-            x, y, row = 2, y + row + 2, 0
-        sheet.paste(filled(pages[s['atlas']].crop((rx, ry, rx + w, ry + h))), (x, y))
-        ox, oy = s['offset']
+class Sheet:
+    """The picture that house and industry faces are cut from."""
 
-        def project(a, b, z, x=x, y=y, w=w, h=h, ox=ox, oy=oy):
-            # where OpenTTD's view puts a point, kept inside this sprite
-            px = min(w - 0.05, max(0.05, (b - a) * 32 - ox))
-            py = min(h - 0.05, max(0.05, (a + b) * 16 - z - oy))
+    def __init__(self, by_id, pages):
+        self.by_id, self.pages, self.placed = by_id, pages, {}
+        self.image, self.x, self.y, self.row = Image.new('RGBA', (1024, 1024)), 2, 2, 0
+
+    def add(self, number):
+        """Copies a sprite in, once. Returns how to turn its pixels into texture coordinates."""
+        if number not in self.placed:
+            s = self.by_id[number]
+            rx, ry, w, h = s['rect']
+            if self.x + w + 2 > 1024:
+                self.x, self.y, self.row = 2, self.y + self.row + 2, 0
+            assert self.y + h <= 1024, 'the house sheet is full'
+            self.image.paste(filled(self.pages[s['atlas']].crop((rx, ry, rx + w, ry + h))), (self.x, self.y))
+            self.placed[number] = self.x, self.y, w, h
+            self.x, self.row = self.x + w + 2, max(self.row, h)
+        x, y, w, h = self.placed[number]
+
+        def pixel(px, py):                       # kept inside this sprite
+            px, py = min(w - 0.05, max(0.05, px)), min(h - 0.05, max(0.05, py))
             return (x + px) / 1024, 1 - (y + py) / 1024
 
+        return pixel
+
+    def projected(self, number):
+        """Where OpenTTD's view puts a point of the tile on this sprite."""
+        pixel, (ox, oy) = self.add(number), self.by_id[number]['offset']
+        return lambda a, b, z: pixel((b - a) * 32 - ox, (a + b) * 16 - z - oy)
+
+
+def house_models(sheet):
+    shapes = json.load(open(os.path.join(OUT, 'houses.json')))
+    for key, blocks in shapes.items():
+        project = sheet.projected(int(key))
         yield int(key), 2, 3, [c for block in blocks for c in triangles(block, project)]
-        x, row = x + w + 2, max(row, h)
-    sheet.save(os.path.join(OUT, 'houses.png'))
+
+
+def around(piece, sheet, by_id, pages):
+    """A round tower or chimney, the picture of its near half repeated on the far half."""
+    s = by_id[piece['sprite']]
+    x, y, w, h = s['rect']
+    picture = pages[s['atlas']].crop((x, y, x + w, y + h))
+    pixel = sheet.add(piece['sprite'])
+    cx, base, height = piece['x'], piece['base'], piece['height']
+    ox, oy = s['offset']
+    # the middle of the foot, in tile coordinates
+    am = bm = (base + oy) / 32
+
+    def radius(z):
+        if piece['radius']:
+            return piece['radius']
+        line = picture.crop((0, max(0, round(base - z)), w, max(0, round(base - z)) + 1)).getbbox()
+        return (line[2] - line[0]) / 2
+
+    steps, sides, out = 8, 16, []
+
+    def point(z, r, turn):
+        # sideways and towards the viewer, in sprite pixels
+        side, near = r * math.sin(turn), r * math.cos(turn)
+        u, v = pixel(cx + side, base + abs(near) / 2 - z)
+        a = am + (near - side) / TILE
+        b = bm + (near + side) / TILE
+        return corner(b - 0.5, z / HIGH, 0.5 - a, u, v)
+
+    levels = [(height * i / steps, radius(height * i / steps)) for i in range(steps + 1)]
+    for i in range(sides):
+        one, two = (2 * math.pi * n / sides for n in (i, i + 1))
+        for (z0, r0), (z1, r1) in zip(levels, levels[1:]):
+            quad = [point(z0, r0, one), point(z0, r0, two), point(z1, r1, two), point(z1, r1, one)]
+            out += quad[:3] + [quad[0], quad[2], quad[3]]
+        # the mouth, seen from above
+        top, r = levels[-1]
+        for turn, far in ((None, 0), (one, r), (two, r)):
+            side, near = far * math.sin(turn or 0), far * math.cos(turn or 0)
+            u, v = pixel(cx + side, base + near / 2 - top)
+            out.append(corner(bm + (near + side) / TILE - 0.5, top / HIGH, 0.5 - am - (near - side) / TILE, u, v))
+    return out
+
+
+def industry_models(sheet, by_id, pages):
+    """Pieces drawn from the house sheet, and their open ironwork straight from the atlases."""
+    for number, piece in industries.PIECES.items():
+        corners = []
+        if 'ground' in piece:
+            project = sheet.projected(piece['ground'])
+            flat = [(0, 0), (0, 1), (1, 1), (0, 0), (1, 1), (1, 0)]
+            # a little off the grass, so the two do not flicker
+            corners += [corner(b - 0.5, 0.008, 0.5 - a, *project(a, b, 0)) for a, b in flat]
+        for sprite, block in piece.get('blocks', []):
+            corners += triangles(block, sheet.projected(sprite))
+        for part in piece.get('rounds', []):
+            corners += around(part, sheet, by_id, pages)
+        yield number, 2, 3, corners
+
+
+def cross_models(by_id):
+    """Open ironwork on top of a piece, numbered CROSS above the piece it belongs to."""
+    for number, piece in industries.PIECES.items():
+        for part in piece.get('crosses', []):
+            s = by_id[part['sprite']]
+            x, y, w, h = s['rect']
+            top, bottom = part['rows']
+            middle = -s['offset'][0]
+            corners = []
+            for turn in (0, 90):
+                cos, sin = math.cos(math.radians(turn - 45)), math.sin(math.radians(turn - 45))
+                for px, py in ((0, bottom), (0, top), (w, top), (w, bottom)):
+                    along = (px - middle) / TILE
+                    corners.append(corner(along * cos, (part['z'] + bottom - py) / HIGH, along * sin,
+                                          (x + px) / SIZE, 1 - (y + py) / SIZE))
+            yield CROSS + number, s['atlas'], 4, corners
+
+
+def ground_textures(by_id, pages):
+    """Grass and water as square tiles seen from straight above."""
+    for name, number in (('grass', 3981), ('water', 4061)):
+        s = by_id[number]
+        x, y, w, h = s['rect']
+        picture = filled(pages[s['atlas']].crop((x, y, x + w, y + h)))
+        ox, oy = s['offset']
+        square = Image.new('RGBA', (32, 32))
+        for col in range(32):
+            for line in range(32):
+                a, b = (line + 0.5) / 32, (col + 0.5) / 32
+                px = min(w - 1, max(0, int((b - a) * 32 - ox)))
+                py = min(h - 1, max(0, int((a + b) * 16 - oy)))
+                square.putpixel((col, line), picture.getpixel((px, py)))
+        square.save(os.path.join(OUT, name + '.png'))
 
 
 def vehicle_models(data, by_id, pages):
@@ -175,7 +288,11 @@ def tree_models(data, by_id, pages):
 
 def main():
     data, by_id, pages = vehicles.load()
-    models = [*house_models(by_id, pages), *vehicle_models(data, by_id, pages), *tree_models(data, by_id, pages)]
+    sheet = Sheet(by_id, pages)
+    models = [*house_models(sheet), *industry_models(sheet, by_id, pages), *cross_models(by_id),
+              *vehicle_models(data, by_id, pages), *tree_models(data, by_id, pages)]
+    sheet.image.save(os.path.join(OUT, 'houses.png'))
+    ground_textures(by_id, pages)
     with open(os.path.join(OUT, 'models.bytes'), 'wb') as f:
         f.write(b'UTM1' + struct.pack('<i', len(models)))
         for number, texture, per_face, corners in models:

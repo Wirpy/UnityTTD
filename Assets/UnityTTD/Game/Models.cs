@@ -22,6 +22,7 @@ namespace UnityTTD.Game
         private static readonly string[] Textures = { "atlas0", "atlas1", "houses", "palette" };
 
         private readonly Dictionary<int, Model> models = new Dictionary<int, Model>();
+        private readonly Dictionary<string, Material> grounds = new Dictionary<string, Material>();
         private readonly Material[] materials = new Material[Textures.Length];
 
         /// <summary>Null if the graphics are missing, so that plain shapes can be drawn instead.</summary>
@@ -81,6 +82,21 @@ namespace UnityTTD.Game
             }
         }
 
+        /// <summary>A material for flat ground, "grass" or "water", made like <paramref name="plain"/>.</summary>
+        public Material Ground(string name, Material plain)
+        {
+            if (grounds.TryGetValue(name, out var material)) return material;
+            var texture = Resources.Load<Texture2D>("OpenGFX/" + name);
+            if (texture != null)
+            {
+                texture.filterMode = FilterMode.Point;
+                texture.wrapMode = TextureWrapMode.Clamp;
+                material = new Material(plain) { color = Color.white, mainTexture = texture, enableInstancing = true };
+            }
+            grounds.Add(name, material);
+            return material;
+        }
+
         public bool Has(int number) => models.ContainsKey(number);
 
         /// <summary>Puts a copy of a model under <paramref name="parent"/>, at a place measured from it.</summary>
@@ -108,6 +124,10 @@ namespace UnityTTD.Game
                 if (model.Mesh != null) Object.Destroy(model.Mesh);
             }
             foreach (var material in materials) Object.Destroy(material);
+            foreach (var material in grounds.Values)
+            {
+                if (material != null) Object.Destroy(material);
+            }
         }
     }
 }

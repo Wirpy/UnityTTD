@@ -58,6 +58,7 @@ H={
 1569:[px(1569,10,28,0,26,12,'gableA',10)],
 1575:[px(1575,22,27,6,32,14,'gableB',8),px(1575,8,26,0,14,7)],
 }
-with open(os.path.join(OUT, 'houses.json'), 'w') as f:
-    f.write('{\n' + ',\n'.join(f'"{k}":' + json.dumps(v, separators=(',', ':')) for k, v in H.items()) + '\n}\n')
-print(len(H))
+if __name__ == '__main__':
+    with open(os.path.join(OUT, 'houses.json'), 'w') as f:
+        f.write('{\n' + ',\n'.join(f'"{k}":' + json.dumps(v, separators=(',', ':')) for k, v in H.items()) + '\n}\n')
+    print(len(H))
