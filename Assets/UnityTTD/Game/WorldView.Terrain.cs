@@ -58,12 +58,15 @@ namespace UnityTTD.Game
             mesh.triangles = Mathf.Approximately(southWest.y, northEast.y)
                 ? new[] { 0, 1, 2, 0, 2, 3 }
                 : new[] { 0, 1, 3, 1, 2, 3 };
+            mesh.uv = new[] { new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(1f, 0f) };
             mesh.RecalculateNormals();
             groundMeshes[tile] = mesh;
 
             var ground = new GameObject("Ground");
             ground.AddComponent<MeshFilter>().sharedMesh = mesh;
-            ground.AddComponent<MeshRenderer>().sharedMaterial = GroundMaterial(colour);
+            var plain = GroundMaterial(colour);
+            var textured = models?.Ground(map[tile] == TileType.Water ? "water" : "grass", plain);
+            ground.AddComponent<MeshRenderer>().sharedMaterial = textured != null ? textured : plain;
             ground.transform.SetParent(holder, true);
         }
 

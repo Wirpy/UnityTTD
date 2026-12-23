@@ -133,6 +133,10 @@ If the file has a mistake, the game says what is wrong in the panel.
 
 Unity creates `.meta` files the first time it opens the project. Commit them.
 
+## Graphics
+
+`Assets/Resources/OpenGFX` holds the temperate OpenGFX sprites and the 3D models built from them. Ground, houses, trees, road vehicles, trains and the coal mine, power station, forest and sawmill are drawn with these; see `tools/gfx`.
+
 ## Licence
 
 GPL version 2.

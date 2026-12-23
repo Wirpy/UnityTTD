@@ -20,6 +20,7 @@ namespace UnityTTD.Game
             simulation = source;
             var map = simulation.Map;
             tiles = new Transform[map.Size * map.Size];
+            models = Models.Load();
 
             for (int y = 0; y < map.Size; y++)
             {
@@ -47,13 +48,13 @@ namespace UnityTTD.Game
             var span = map.SpanAt(tile);
             if (type == TileType.Road && span == null) DrawRoad(tile, at);
 
-            if (type == TileType.House)
+            if (type == TileType.House && !DrawHouseModel(tile, at))
             {
                 float height = 0.4f + (x * 7 + y * 13) % 4 * 0.15f;
                 Shape(PrimitiveType.Cube, at + Vector3.up * (height / 2f), new Vector3(0.7f, height, 0.7f), new Color(0.85f, 0.75f, 0.6f));
                 Shape(PrimitiveType.Cube, at + Vector3.up * (height + 0.06f), new Vector3(0.78f, 0.12f, 0.78f), new Color(0.65f, 0.25f, 0.2f));
             }
-            else if (type == TileType.Trees)
+            else if (type == TileType.Trees && !DrawTreeModels(tile, at))
             {
                 Shape(PrimitiveType.Sphere, at + Vector3.up * 0.3f, new Vector3(0.5f, 0.6f, 0.5f), new Color(0.15f, 0.36f, 0.16f));
             }
@@ -255,7 +256,8 @@ namespace UnityTTD.Game
                     for (int i = 0; i < cars.Length; i++)
                     {
                         var colour = i == 0 ? new Color(0.12f, 0.2f, 0.55f) : new Color(0.85f, 0.85f, 0.8f);
-                        cars[i] = Shape(PrimitiveType.Cube, Vector3.zero, new Vector3(0.28f, 0.3f, 0.4f), colour);
+                        cars[i] = VehicleModel(i == 0 ? EngineModel(train.Engine.name) : Carriage, 0.17f)
+                            ?? Shape(PrimitiveType.Cube, Vector3.zero, new Vector3(0.28f, 0.3f, 0.4f), colour);
                     }
                     trains.Add(train, cars);
                 }
@@ -304,7 +306,8 @@ namespace UnityTTD.Game
             while (buses.Count < simulation.Buses.Count)
             {
                 parent = transform;
-                buses.Add(Shape(PrimitiveType.Cube, Vector3.zero, new Vector3(0.3f, 0.3f, 0.6f), new Color(0.9f, 0.15f, 0.1f)));
+                buses.Add(VehicleModel(BusModel, 0.16f)
+                    ?? Shape(PrimitiveType.Cube, Vector3.zero, new Vector3(0.3f, 0.3f, 0.6f), new Color(0.9f, 0.15f, 0.1f)));
             }
             while (buses.Count > simulation.Buses.Count)
             {
@@ -353,6 +356,7 @@ namespace UnityTTD.Game
         {
             foreach (var material in materials.Values) Destroy(material);
             foreach (var mesh in groundMeshes.Values) Destroy(mesh);
+            models?.Destroy();
         }
     }
 }
