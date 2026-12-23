@@ -9,5 +9,12 @@
     "farePerPassengerPerTile": 0.5,
     "busRunningCostPerSecond": 2.0,
     "passengersPerHousePerSecond": 0.05,
-    "maxWaitingPassengers": 120
+    "maxWaitingPassengers": 120,
+    "stopCatchmentTiles": 3,
+    "roadCost": 100,
+    "clearTreesCost": 20,
+    "removeRoadCost": 50,
+    "stopCost": 200,
+    "busCost": 1500,
+    "busSaleValue": 750
 }

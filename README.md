@@ -10,6 +10,12 @@ A transport game in Unity, modelled on how OpenTTD plays. It has its own C# code
 
 You should see two towns, a road and a red bus that earns money. Right-drag turns, scroll zooms, WASD moves.
 
+Pick a tool in the panel, then click the map:
+
+- **Road** and **Remove**: click or drag.
+- **Stop**: click a road.
+- **Bus**: click two stops that a road connects.
+
 ## Change numbers without code
 
 Edit `Assets/Resources/settings.json` (bus speed, fares, map seed and so on), then press Play again.

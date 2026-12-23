@@ -39,12 +39,12 @@ namespace UnityTTD.Tests
             for (int i = 0; i < 5000; i++)
             {
                 simulation.Step();
-                simulation.Bus.GetSegment(out var from, out var to, out var fraction);
+                simulation.Buses[0].GetSegment(out var from, out var to, out var fraction);
                 Assert.AreEqual(TileType.Road, simulation.Map[from]);
                 Assert.AreEqual(TileType.Road, simulation.Map[to]);
                 Assert.AreEqual(1, from.ManhattanDistance(to));
                 Assert.That(fraction, Is.InRange(0f, 1f));
-                Assert.That(simulation.Bus.Passengers, Is.InRange(0, simulation.Settings.busCapacity));
+                Assert.That(simulation.Buses[0].Passengers, Is.InRange(0, simulation.Settings.busCapacity));
             }
         }
 
@@ -64,6 +64,80 @@ namespace UnityTTD.Tests
             var simulation = new Simulation(new GameSettings { passengersPerHousePerSecond = 100f });
             Run(simulation, 5f);
             foreach (var stop in simulation.Stops) Assert.LessOrEqual(stop.Waiting, simulation.Settings.maxWaitingPassengers);
+        }
+
+        /// <summary>Finds a straight run of open ground and returns its tiles.</summary>
+        private static TileCoord[] OpenRow(Simulation simulation, int length)
+        {
+            for (int y = 0; y < simulation.Map.Size; y++)
+            {
+                for (int x = 0; x + length <= simulation.Map.Size; x++)
+                {
+                    var row = new TileCoord[length];
+                    bool open = true;
+                    for (int i = 0; i < length; i++)
+                    {
+                        row[i] = new TileCoord(x + i, y);
+                        open &= simulation.Map[row[i]] == TileType.Grass;
+                    }
+                    if (open) return row;
+                }
+            }
+            Assert.Fail("No open ground.");
+            return null;
+        }
+
+        [Test]
+        public void BuildingRoadStopsAndABusCostsMoney()
+        {
+            var simulation = new Simulation(new GameSettings());
+            var row = OpenRow(simulation, 5);
+            foreach (var tile in row) Assert.IsTrue(simulation.BuildRoad(tile).Ok);
+            Assert.IsTrue(simulation.BuildStop(row[0]).Ok);
+            Assert.IsTrue(simulation.BuildStop(row[4]).Ok);
+            Assert.IsTrue(simulation.BuyBus(simulation.StopAt(row[0]), simulation.StopAt(row[4])).Ok);
+            Assert.AreEqual(2, simulation.Buses.Count);
+            Assert.AreEqual(10000 - 5 * 100 - 2 * 200 - 1500, simulation.Company.Money);
+        }
+
+        [Test]
+        public void RefusedActionsCostNothing()
+        {
+            var simulation = new Simulation(new GameSettings());
+            var stop = simulation.Stops[0];
+            Assert.IsFalse(simulation.BuildRoad(stop.Tile).Ok);
+            Assert.IsFalse(simulation.BuildRoad(new TileCoord(-1, 0)).Ok);
+            Assert.IsFalse(simulation.RemoveRoad(stop.Tile).Ok);
+            Assert.IsFalse(simulation.BuildStop(stop.Tile).Ok);
+            Assert.IsFalse(simulation.BuyBus(stop, stop).Ok);
+            var row = OpenRow(simulation, 1);
+            Assert.IsFalse(simulation.BuildStop(row[0]).Ok);
+            Assert.AreEqual(10000, simulation.Company.Money);
+
+            var poor = new Simulation(new GameSettings { startMoney = 10 });
+            Assert.IsFalse(poor.BuildRoad(OpenRow(poor, 1)[0]).Ok);
+            Assert.AreEqual(10, poor.Company.Money);
+        }
+
+        [Test]
+        public void RoadUnderABusCannotBeRemoved()
+        {
+            var simulation = new Simulation(new GameSettings());
+            simulation.Buses[0].GetSegment(out _, out var next, out _);
+            Assert.IsFalse(simulation.RemoveRoad(next).Ok);
+            Assert.IsTrue(simulation.SellBus().Ok);
+            Assert.IsTrue(simulation.RemoveRoad(next).Ok);
+        }
+
+        [Test]
+        public void StopsShareNearbyPassengers()
+        {
+            var simulation = new Simulation(new GameSettings());
+            var stop = simulation.Stops[0];
+            float before = stop.Demand;
+            Assert.Greater(before, 0f);
+            Assert.IsTrue(simulation.BuildStop(stop.Tile.Offset(1, 0)).Ok);
+            Assert.Less(stop.Demand, before);
         }
     }
 }

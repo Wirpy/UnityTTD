@@ -17,5 +17,12 @@ namespace UnityTTD.Core
         public float busRunningCostPerSecond = 2f;
         public float passengersPerHousePerSecond = 0.05f;
         public int maxWaitingPassengers = 120;
+        public int stopCatchmentTiles = 3;
+        public int roadCost = 100;
+        public int clearTreesCost = 20;
+        public int removeRoadCost = 50;
+        public int stopCost = 200;
+        public int busCost = 1500;
+        public int busSaleValue = 750;
     }
 }

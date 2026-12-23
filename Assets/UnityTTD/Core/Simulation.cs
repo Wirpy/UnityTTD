@@ -12,8 +12,11 @@ namespace UnityTTD.Core
         public GameMap Map { get; }
         public Company Company { get; }
         public IReadOnlyList<Town> Towns { get; }
-        public IReadOnlyList<BusStop> Stops { get; }
-        public Bus Bus { get; }
+        public IReadOnlyList<BusStop> Stops => stops;
+        public IReadOnlyList<Bus> Buses => buses;
+
+        private readonly List<BusStop> stops = new List<BusStop>();
+        private readonly List<Bus> buses = new List<Bus>();
 
         public Simulation(GameSettings settings)
         {
@@ -33,22 +36,121 @@ namespace UnityTTD.Core
             foreach (var tile in road) Map[tile] = TileType.Road;
             MapGenerator.AddTrees(Map, random);
 
-            var westStop = new BusStop(west, west.Centre);
-            var eastStop = new BusStop(east, east.Centre);
-            Stops = new[] { westStop, eastStop };
-            foreach (var stop in Stops) stop.Generate(settings.busCapacity, settings.maxWaitingPassengers);
-            Bus = new Bus(road, westStop, eastStop, settings.busCapacity);
+            var westStop = AddStop(west.Centre);
+            var eastStop = AddStop(east.Centre);
+            foreach (var stop in stops) stop.Generate(settings.busCapacity, settings.maxWaitingPassengers);
+            buses.Add(new Bus(road, westStop, eastStop, settings.busCapacity));
         }
 
         public void Step()
         {
-            foreach (var stop in Stops)
+            foreach (var stop in stops)
             {
-                stop.Generate(stop.Town.Houses * Settings.passengersPerHousePerSecond * StepSeconds, Settings.maxWaitingPassengers);
+                stop.Generate(stop.Demand * StepSeconds, Settings.maxWaitingPassengers);
             }
 
-            Company.Spend(Settings.busRunningCostPerSecond * StepSeconds);
-            Company.Earn(Bus.Tick(StepSeconds, Settings));
+            foreach (var bus in buses)
+            {
+                Company.Spend(Settings.busRunningCostPerSecond * StepSeconds);
+                Company.Earn(bus.Tick(StepSeconds, Settings));
+            }
+        }
+
+        public BusStop StopAt(TileCoord tile) => stops.Find(s => s.Tile.Equals(tile));
+
+        public CommandResult BuildRoad(TileCoord tile)
+        {
+            if (!Map.Contains(tile)) return CommandResult.Fail("That is outside the map.");
+            var type = Map[tile];
+            if (type != TileType.Grass && type != TileType.Trees) return CommandResult.Fail("You can only build road on open ground.");
+            var result = Pay(Settings.roadCost + (type == TileType.Trees ? Settings.clearTreesCost : 0));
+            if (result.Ok) Map[tile] = TileType.Road;
+            return result;
+        }
+
+        public CommandResult RemoveRoad(TileCoord tile)
+        {
+            if (!Map.Contains(tile) || Map[tile] != TileType.Road) return CommandResult.Fail("There is no road there.");
+            if (StopAt(tile) != null) return CommandResult.Fail("A bus stop is in the way.");
+            if (buses.Exists(b => b.Uses(tile))) return CommandResult.Fail("A bus uses that road.");
+            var result = Pay(Settings.removeRoadCost);
+            if (result.Ok) Map[tile] = TileType.Grass;
+            return result;
+        }
+
+        public CommandResult BuildStop(TileCoord tile)
+        {
+            if (!Map.Contains(tile) || Map[tile] != TileType.Road) return CommandResult.Fail("A bus stop has to be on a road.");
+            if (StopAt(tile) != null) return CommandResult.Fail("There is already a stop there.");
+            var result = Pay(Settings.stopCost);
+            if (result.Ok) AddStop(tile);
+            return result;
+        }
+
+        public CommandResult BuyBus(BusStop from, BusStop to)
+        {
+            if (from == null || to == null || from == to) return CommandResult.Fail("Pick two different stops.");
+            var route = PathFinder.Find(Map, from.Tile, to.Tile, t => Map[t] == TileType.Road);
+            if (route == null) return CommandResult.Fail("No road connects those stops.");
+            var result = Pay(Settings.busCost);
+            if (result.Ok) buses.Add(new Bus(route, from, to, Settings.busCapacity));
+            return result;
+        }
+
+        /// <summary>Sells the most recently bought bus. Its passengers are lost.</summary>
+        public CommandResult SellBus()
+        {
+            if (buses.Count == 0) return CommandResult.Fail("You have no buses.");
+            buses.RemoveAt(buses.Count - 1);
+            Company.Earn(Settings.busSaleValue);
+            return CommandResult.Success;
+        }
+
+        private CommandResult Pay(int cost)
+        {
+            if (Company.Money < cost) return CommandResult.Fail($"You need {cost} money for that.");
+            Company.Spend(cost);
+            return CommandResult.Success;
+        }
+
+        private BusStop AddStop(TileCoord tile)
+        {
+            var town = Towns[0];
+            foreach (var other in Towns)
+            {
+                if (other.Centre.ManhattanDistance(tile) < town.Centre.ManhattanDistance(tile)) town = other;
+            }
+
+            var stop = new BusStop(town, tile);
+            stops.Add(stop);
+            UpdateDemand();
+            return stop;
+        }
+
+        /// <summary>Each house sends its passengers to the stops in reach, shared equally.</summary>
+        private void UpdateDemand()
+        {
+            foreach (var stop in stops) stop.Demand = 0f;
+            var inReach = new List<BusStop>();
+            for (int y = 0; y < Map.Size; y++)
+            {
+                for (int x = 0; x < Map.Size; x++)
+                {
+                    var tile = new TileCoord(x, y);
+                    if (Map[tile] != TileType.House) continue;
+
+                    inReach.Clear();
+                    foreach (var stop in stops)
+                    {
+                        if (Math.Abs(stop.Tile.X - x) <= Settings.stopCatchmentTiles && Math.Abs(stop.Tile.Y - y) <= Settings.stopCatchmentTiles)
+                        {
+                            inReach.Add(stop);
+                        }
+                    }
+
+                    foreach (var stop in inReach) stop.Demand += Settings.passengersPerHousePerSecond / inReach.Count;
+                }
+            }
         }
     }
 }

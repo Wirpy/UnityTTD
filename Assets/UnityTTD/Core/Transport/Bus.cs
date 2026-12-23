@@ -12,6 +12,11 @@ namespace UnityTTD.Core
         private bool forward = true;
         private float loading;
 
+        public BusStop From => first;
+        public BusStop To => last;
+
+        public bool Uses(TileCoord tile) => route.Contains(tile);
+
         /// <summary>Distance travelled along the route, in tiles, counted from the first stop.</summary>
         public float Position { get; private set; }
         public int Passengers { get; private set; }

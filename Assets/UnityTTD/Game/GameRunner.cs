@@ -14,6 +14,14 @@ namespace UnityTTD.Game
         private float pending;
         private float speed = 1f;
 
+        private enum Tool { Look, Road, Remove, Stop, Bus }
+        private static readonly string[] ToolNames = { "Look", "Road", "Remove", "Stop", "Bus" };
+        private static readonly Rect Panel = new Rect(10, 10, 300, 330);
+        private Tool tool;
+        private BusStop busFrom;
+        private TileCoord lastTile;
+        private string message = "";
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Boot() => new GameObject("UnityTTD").AddComponent<GameRunner>();
 
@@ -32,6 +40,8 @@ namespace UnityTTD.Game
             world.transform.SetParent(transform);
             world.Build(simulation);
             pending = 0f;
+            busFrom = null;
+            message = "";
 
             var camera = Camera.main;
             if (camera == null)
@@ -65,12 +75,24 @@ namespace UnityTTD.Game
 
         private void OnGUI()
         {
-            GUILayout.BeginArea(new Rect(10, 10, 260, 220), GUI.skin.box);
-            GUILayout.Label($"Money: {simulation.Company.Money:N0}");
-            GUILayout.Label($"Bus: {simulation.Bus.Passengers} / {simulation.Settings.busCapacity} passengers");
-            foreach (var stop in simulation.Stops)
+            GUILayout.BeginArea(Panel, GUI.skin.box);
+            GUILayout.Label($"Money: {simulation.Company.Money:N0}   Buses: {simulation.Buses.Count}");
+            foreach (var town in simulation.Towns)
             {
-                GUILayout.Label($"{stop.Town.Name}: {stop.Waiting} waiting");
+                int waiting = 0;
+                foreach (var stop in simulation.Stops)
+                {
+                    if (stop.Town == town) waiting += stop.Waiting;
+                }
+                GUILayout.Label($"{town.Name}: {waiting} waiting");
+            }
+
+            var picked = (Tool)GUILayout.Toolbar((int)tool, ToolNames);
+            if (picked != tool)
+            {
+                tool = picked;
+                busFrom = null;
+                message = tool == Tool.Bus ? "Click the first stop." : "";
             }
 
             GUILayout.BeginHorizontal();
@@ -78,9 +100,58 @@ namespace UnityTTD.Game
             if (GUILayout.Button("1x")) speed = 1f;
             if (GUILayout.Button("4x")) speed = 4f;
             GUILayout.EndHorizontal();
+            if (GUILayout.Button("Sell newest bus")) message = simulation.SellBus().Error ?? "Bus sold.";
             if (GUILayout.Button("Restart")) NewGame();
+            GUILayout.Label(message);
             GUILayout.Label("Right-drag: turn. Scroll: zoom. WASD: move.");
             GUILayout.EndArea();
+
+            HandleMapClick(Event.current);
+        }
+
+        private void HandleMapClick(Event e)
+        {
+            bool down = e.type == EventType.MouseDown;
+            bool drag = e.type == EventType.MouseDrag;
+            if ((!down && !drag) || e.button != 0 || tool == Tool.Look || Panel.Contains(e.mousePosition)) return;
+            if (drag && tool != Tool.Road && tool != Tool.Remove) return;
+            if (!TileUnder(e.mousePosition, out var tile) || (drag && tile.Equals(lastTile))) return;
+            lastTile = tile;
+
+            CommandResult result;
+            if (tool == Tool.Road) result = simulation.BuildRoad(tile);
+            else if (tool == Tool.Remove) result = simulation.RemoveRoad(tile);
+            else if (tool == Tool.Stop) result = simulation.BuildStop(tile);
+            else
+            {
+                var stop = simulation.StopAt(tile);
+                if (stop == null) message = "Click on a bus stop.";
+                else if (busFrom == null)
+                {
+                    busFrom = stop;
+                    message = "Now click the second stop.";
+                }
+                else
+                {
+                    message = simulation.BuyBus(busFrom, stop).Error ?? "Bus bought.";
+                    busFrom = null;
+                }
+                return;
+            }
+
+            message = result.Error ?? "";
+            if (result.Ok) world.DrawTile(tile);
+        }
+
+        /// <summary>The map tile under a point given in IMGUI coordinates (origin top left).</summary>
+        private bool TileUnder(Vector2 point, out TileCoord tile)
+        {
+            var ray = Camera.main.ScreenPointToRay(new Vector3(point.x, Screen.height - point.y, 0f));
+            tile = default;
+            if (!new Plane(Vector3.up, Vector3.zero).Raycast(ray, out var distance)) return false;
+            var hit = ray.GetPoint(distance);
+            tile = new TileCoord(Mathf.FloorToInt(hit.x), Mathf.FloorToInt(hit.z));
+            return simulation.Map.Contains(tile);
         }
     }
 }

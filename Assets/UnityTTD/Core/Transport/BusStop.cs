@@ -6,7 +6,10 @@ namespace UnityTTD.Core
     {
         private float waiting;
 
+        /// <summary>The nearest town, which the stop is named after.</summary>
         public Town Town { get; }
+        /// <summary>New passengers per second. Depends on the houses nearby.</summary>
+        public float Demand { get; internal set; }
         public TileCoord Tile { get; }
         public int Waiting => (int)waiting;
 
