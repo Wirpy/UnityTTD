@@ -16,14 +16,15 @@ namespace UnityTTD.Game
         private float pending;
         private float speed = 1f;
 
-        private enum Tool { Look, Road, Remove, Stop, Bus, Rail, Station, Signal, Depot, Train, TruckStop, Truck, RoadDepot }
-        private static readonly string[] ToolNames = { "Look", "Road", "Remove", "Bus stop", "Bus", "Rail", "Station", "Signal", "Rail depot", "Train", "Truck stop", "Truck", "Road depot" };
-        private static readonly Rect Panel = new Rect(10, 10, 300, 600);
+        private enum Tool { Look, Road, Remove, Stop, Bus, Rail, Station, Signal, Depot, Train, TruckStop, Truck, RoadDepot, Raise, Lower, RoadBridge, RailBridge, RoadTunnel, RailTunnel }
+        private static readonly string[] ToolNames = { "Look", "Road", "Remove", "Bus stop", "Bus", "Rail", "Station", "Signal", "Rail depot", "Train", "Truck stop", "Truck", "Road depot", "Raise land", "Lower land", "Road bridge", "Rail bridge", "Road tunnel", "Rail tunnel" };
+        private static readonly Rect Panel = new Rect(10, 10, 300, 660);
         private Tool tool;
         private bool showFinances;
         private BusStop busFrom;
         private readonly List<TileCoord> drag = new List<TileCoord>();
         private TileCoord lastTile;
+        private Vector3 lastHit;
         private string message = "";
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -118,6 +119,8 @@ namespace UnityTTD.Game
                 message = tool == Tool.Bus ? "Click the first stop." : tool == Tool.Rail ? "Drag to lay track."
                     : tool == Tool.Station ? "Drag along the platforms." : tool == Tool.Depot ? "Click next to a track end."
                     : tool == Tool.Signal ? "Click track. Click again to turn the signal."
+                    : tool == Tool.RoadBridge || tool == Tool.RailBridge ? "Drag from one end to the other."
+                    : tool == Tool.RoadTunnel || tool == Tool.RailTunnel ? "Click a slope going into a hill."
                     : tool == Tool.Truck ? "Click the truck stop to load at." : "";
             }
 
@@ -150,7 +153,7 @@ namespace UnityTTD.Game
         private void HandleMapClick(Event e)
         {
             if (e.button != 0) return;
-            if (tool == Tool.Rail || tool == Tool.Station)
+            if (tool == Tool.Rail || tool == Tool.Station || tool == Tool.RoadBridge || tool == Tool.RailBridge)
             {
                 HandleDrag(e);
                 return;
@@ -183,13 +186,33 @@ namespace UnityTTD.Game
 
         private void Apply(TileCoord tile)
         {
+            if (tool == Tool.Raise || tool == Tool.Lower)
+            {
+                ChangeLand();
+                return;
+            }
+
             CommandResult result;
+            if (tool == Tool.RoadTunnel || tool == Tool.RailTunnel)
+            {
+                var bored = simulation.BuildTunnel(tile, tool == Tool.RoadTunnel);
+                message = bored.Error ?? "";
+                if (bored.Ok) DrawSpan(tile);
+                return;
+            }
+
             var changed = new List<TileCoord> { tile };
             if (tool == Tool.Road) result = simulation.BuildRoad(tile);
             else if (tool == Tool.Remove)
             {
                 var station = simulation.RailStationAt(tile);
                 if (station != null) changed.AddRange(station.Tiles);
+                var span = simulation.Map.SpanAt(tile);
+                if (span != null)
+                {
+                    changed.AddRange(span.Between());
+                    changed.Add(span.Other(tile));
+                }
                 result = simulation.Map[tile] == TileType.Road || simulation.Map[tile] == TileType.RoadDepot
                     ? simulation.RemoveRoad(tile) : simulation.RemoveRail(tile);
             }
@@ -244,8 +267,11 @@ namespace UnityTTD.Game
             }
             else if (e.type == EventType.MouseUp && drag.Count > 0)
             {
-                var result = tool == Tool.Rail ? simulation.BuildRailLine(drag) : simulation.BuildRailStation(drag[0], drag[drag.Count - 1]);
+                var result = tool == Tool.Rail ? simulation.BuildRailLine(drag)
+                    : tool == Tool.Station ? simulation.BuildRailStation(drag[0], drag[drag.Count - 1])
+                    : simulation.BuildBridge(drag[0], drag[drag.Count - 1], tool == Tool.RoadBridge);
                 message = result.Error ?? "";
+                if (result.Ok) DrawSpan(drag[0]);
                 foreach (var t in drag) world.DrawTile(t);
                 if (tool == Tool.Station && result.Ok)
                 {
@@ -270,6 +296,52 @@ namespace UnityTTD.Game
             }
         }
 
+        /// <summary>Redraws every tile of the bridge or tunnel that starts here.</summary>
+        private void DrawSpan(TileCoord end)
+        {
+            var span = simulation.Map.SpanAt(end);
+            if (span == null) return;
+            world.DrawAround(span.A);
+            world.DrawAround(span.B);
+            foreach (var tile in span.Between()) world.DrawTile(tile);
+        }
+
+        /// <summary>Raises or lowers the tile corner nearest the last point clicked.</summary>
+        private void ChangeLand()
+        {
+            int x = Mathf.RoundToInt(lastHit.x), y = Mathf.RoundToInt(lastHit.z);
+            var result = simulation.ChangeHeight(x, y, tool == Tool.Raise ? 1 : -1);
+            message = result.Error ?? "";
+            if (!result.Ok) return;
+
+            // Neighbouring corners may have moved too, no further out than the land is high.
+            int reach = GameMap.MaxHeight + 1;
+            for (int dy = -reach; dy < reach; dy++)
+            {
+                for (int dx = -reach; dx < reach; dx++)
+                {
+                    var near = new TileCoord(x + dx, y + dy);
+                    if (simulation.Map.Contains(near)) world.DrawTile(near);
+                }
+            }
+        }
+
+        /// <summary>Follows a ray until it goes into the ground.</summary>
+        private bool GroundUnder(Ray ray, out Vector3 hit)
+        {
+            const float step = 0.1f;
+            for (float distance = 0f; distance < 500f; distance += step)
+            {
+                hit = ray.GetPoint(distance);
+                if (hit.y <= world.GroundHeight(hit))
+                {
+                    return true;
+                }
+            }
+            hit = default;
+            return false;
+        }
+
         private bool TileUnder(Vector2 point, out TileCoord tile) => TileUnder(point, out tile, out _);
 
         /// <summary>The map tile under a point given in IMGUI coordinates (origin top left).</summary>
@@ -278,8 +350,8 @@ namespace UnityTTD.Game
             fromCentre = 0f;
             var ray = Camera.main.ScreenPointToRay(new Vector3(point.x, Screen.height - point.y, 0f));
             tile = default;
-            if (!new Plane(Vector3.up, Vector3.zero).Raycast(ray, out var distance)) return false;
-            var hit = ray.GetPoint(distance);
+            if (!GroundUnder(ray, out var hit)) return false;
+            lastHit = hit;
             tile = new TileCoord(Mathf.FloorToInt(hit.x), Mathf.FloorToInt(hit.z));
             float dx = hit.x - tile.X - 0.5f, dz = hit.z - tile.Y - 0.5f;
             fromCentre = Mathf.Sqrt(dx * dx + dz * dz);

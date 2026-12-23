@@ -7,6 +7,14 @@ namespace UnityTTD.Core
     public class GameSettings
     {
         public int mapSize = 48;
+        /// <summary>How high hills can get, in levels. 0 is a flat map, which the tests use.</summary>
+        public int hillHeight = 0;
+        /// <summary>What it costs to move one corner of the ground by one level.</summary>
+        public int terraformCost = 187;
+        public int bridgeCostPerTile = 300;
+        public int tunnelCostPerTile = 450;
+        public int maxBridgeLength = 64;
+        public int maxTunnelLength = 64;
         public int seed = 1;
         public int startMoney = 100000;
         public int startLoan = 100000;

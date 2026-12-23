@@ -1,5 +1,11 @@
 {
     "mapSize": 48,
+    "hillHeight": 4,
+    "terraformCost": 187,
+    "bridgeCostPerTile": 300,
+    "tunnelCostPerTile": 450,
+    "maxBridgeLength": 64,
+    "maxTunnelLength": 64,
     "seed": 1,
     "startMoney": 100000,
     "startLoan": 100000,

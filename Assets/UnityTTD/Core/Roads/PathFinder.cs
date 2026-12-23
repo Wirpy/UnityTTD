@@ -38,8 +38,11 @@ namespace UnityTTD.Core
             return null;
         }
 
-        /// <summary>How far it is between two tiles that touch: 1, or about 1.41 across a corner.</summary>
-        public static float StepLength(TileCoord a, TileCoord b) => a.X != b.X && a.Y != b.Y ? 1.41421356f : 1f;
+        /// <summary>
+        /// How far it is from one tile of a road path to the next: 1, about 1.41 across a corner,
+        /// or the whole length of a bridge or tunnel.
+        /// </summary>
+        public static float StepLength(TileCoord a, TileCoord b) => a.X != b.X && a.Y != b.Y ? 1.41421356f : a.ManhattanDistance(b);
 
         /// <summary>Shortest way by road, including diagonal stretches, or null if there is none.</summary>
         public static List<TileCoord> FindRoad(GameMap map, TileCoord from, TileCoord to)

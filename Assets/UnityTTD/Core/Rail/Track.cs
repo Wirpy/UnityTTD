@@ -34,9 +34,12 @@ namespace UnityTTD.Core
         public readonly TileCoord Tile;
         public readonly Side In;
         public readonly Side Out;
+        /// <summary>The bridge or tunnel this leg is part of, between its ends; else null.</summary>
+        public readonly Span Span;
 
-        public RailLeg(TileCoord tile, Side entry, Side exit)
+        public RailLeg(TileCoord tile, Side entry, Side exit, Span span = null)
         {
+            Span = span;
             Tile = tile;
             In = entry;
             Out = exit;
