@@ -130,14 +130,43 @@ namespace UnityTTD.Tests
         }
 
         [Test]
-        public void StopsShareNearbyPassengers()
+        public void NobodyQueuesUntilABusHasCalled()
         {
             var simulation = new Simulation(new GameSettings());
-            var stop = simulation.Stops[0];
-            float before = stop.Demand;
-            Assert.Greater(before, 0f);
-            Assert.IsTrue(simulation.BuildStop(stop.Tile.Offset(1, 0)).Ok);
-            Assert.Less(stop.Demand, before);
+            var far = simulation.Stops[1];
+            Run(simulation, 10f);
+            Assert.IsFalse(far.Served);
+            Assert.AreEqual(0, far.Waiting);
+            Run(simulation, 120f);
+            Assert.IsTrue(far.Served);
+        }
+
+        [Test]
+        public void StopsNeedStraightRoad()
+        {
+            var simulation = new Simulation(new GameSettings());
+            var row = OpenRow(simulation, 3);
+            foreach (var tile in row) Assert.IsTrue(simulation.BuildRoad(tile).Ok);
+            Assert.IsTrue(simulation.BuildStop(row[1]).Ok);
+            Assert.IsFalse(simulation.BuildRoad(row[1].Offset(0, 1)).Ok);
+            Assert.IsFalse(simulation.BuildStop(simulation.Towns[0].Centre).Ok);
+        }
+
+        [Test]
+        public void SlowDeliveriesPayLess()
+        {
+            var settings = new GameSettings();
+            float fast = Fares.ForPassengers(31, 30, 0f, settings);
+            Assert.That(fast, Is.EqualTo(31 * 30 * 255 * 3185f / 2097152f).Within(0.01f));
+            Assert.Less(Fares.ForPassengers(31, 30, 60f, settings), fast);
+            Assert.That(Fares.ForPassengers(31, 30, 100000f, settings), Is.EqualTo(fast * 31f / 255f).Within(0.01f));
+        }
+
+        [Test]
+        public void RatingMovesSlowly()
+        {
+            Assert.AreEqual(177, StationRating.Next(175, 0, 0, 0));
+            Assert.AreEqual(173, StationRating.Next(175, 100, 2000, 5));
         }
     }
 }

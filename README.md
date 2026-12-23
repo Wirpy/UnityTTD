@@ -16,6 +16,24 @@ Pick a tool in the panel, then click the map:
 - **Stop**: click a road.
 - **Bus**: click two stops that a road connects.
 
+## Compared with OpenTTD
+
+Built to behave like OpenTTD, with our own code:
+
+- A stop reaches 3 tiles in each direction and must be on straight road.
+- Nobody queues at a stop until a bus has called there.
+- Stops have a rating that rises with frequent pickups, short queues and new buses. It decides how many people travel.
+- Buses load a few people at a time, carry 31 and drive about a tile a second.
+- Fares grow with distance and shrink with travel time.
+
+Still different:
+
+- The map is flat, with one lake, two towns that do not grow, and a starter road and bus.
+- Buses need no depot or orders, and can be sold anywhere at a fixed price.
+- Road joins its neighbours by itself, and towns do not object to what you build.
+- Bus speed gives no rating bonus, and people waiting at a badly rated stop do not give up.
+- Adjacent stops do not merge into one station.
+
 ## Change numbers without code
 
 Edit `Assets/Resources/settings.json` (bus speed, fares, map seed and so on), then press Play again.
