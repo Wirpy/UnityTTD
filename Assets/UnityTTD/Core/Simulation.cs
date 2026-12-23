@@ -18,8 +18,8 @@ namespace UnityTTD.Core
 
         private readonly List<BusStop> stops = new List<BusStop>();
         private readonly List<Bus> buses = new List<Bus>();
-        /// <summary>For each house, the stops within reach of it.</summary>
-        private readonly List<List<BusStop>> houseStops = new List<List<BusStop>>();
+        /// <summary>For each house, the stops and stations within reach of it.</summary>
+        private readonly List<List<Station>> houseStops = new List<List<Station>>();
 
         public Simulation(GameSettings settings)
         {
@@ -55,7 +55,7 @@ namespace UnityTTD.Core
             }
 
             GeneratePassengers(StepSeconds);
-            foreach (var stop in stops) stop.Tick(StepSeconds, Settings);
+            TickStations();
 
             foreach (var bus in buses)
             {
@@ -63,6 +63,8 @@ namespace UnityTTD.Core
                 Company.Spend(Settings.busRunningCostPerYear * yearsPerStep, FinanceCategory.RunningCosts);
                 Company.Earn(bus.Tick(StepSeconds, Settings));
             }
+
+            StepTrains();
         }
 
         public BusStop StopAt(TileCoord tile) => stops.Find(s => s.Tile.Equals(tile));
@@ -71,7 +73,16 @@ namespace UnityTTD.Core
         {
             if (!Map.Contains(tile)) return CommandResult.Fail("That is outside the map.");
             var type = Map[tile];
-            if (type != TileType.Grass && type != TileType.Trees) return CommandResult.Fail("You can only build road on open ground.");
+            bool crossing = type == TileType.Rail;
+            if (crossing)
+            {
+                if (RailStationAt(tile) != null || !CanCross(tile, Map.TrackAt(tile)))
+                {
+                    return CommandResult.Fail("Road can only cross straight track at a right angle.");
+                }
+            }
+            else if (type != TileType.Grass && type != TileType.Trees) return CommandResult.Fail("You can only build road on open ground.");
+            if (JoinsCrossingAlongTrack(tile)) return CommandResult.Fail("Road cannot run along the track at a level crossing.");
             foreach (var next in Map.Neighbours(tile))
             {
                 if (StopAt(next) != null && !IsStraight(next, tile)) return CommandResult.Fail("A drive-through stop needs straight road.");
@@ -87,7 +98,7 @@ namespace UnityTTD.Core
             if (StopAt(tile) != null) return CommandResult.Fail("A bus stop is in the way.");
             if (buses.Exists(b => b.Uses(tile))) return CommandResult.Fail("A bus uses that road.");
             var result = Pay(Settings.removeRoadCost);
-            if (result.Ok) Map[tile] = TileType.Grass;
+            if (result.Ok) Map[tile] = Map.TrackAt(tile) == TrackPieces.None ? TileType.Grass : TileType.Rail;
             return result;
         }
 
@@ -95,6 +106,7 @@ namespace UnityTTD.Core
         {
             if (!Map.Contains(tile) || Map[tile] != TileType.Road) return CommandResult.Fail("A bus stop has to be on a road.");
             if (StopAt(tile) != null) return CommandResult.Fail("There is already a stop there.");
+            if (Map.TrackAt(tile) != TrackPieces.None) return CommandResult.Fail("A stop cannot go on a level crossing.");
             if (!IsStraightRoad(tile)) return CommandResult.Fail("A stop cannot go on a corner or junction.");
             var result = Pay(Settings.stopCost);
             if (result.Ok) AddStop(tile);
@@ -168,16 +180,63 @@ namespace UnityTTD.Core
 
         private BusStop AddStop(TileCoord tile)
         {
+            var stop = new BusStop(NearestTown(tile), tile);
+            stops.Add(stop);
+            JoinNeighbours(stop, new[] { tile });
+            UpdateHousesInReach();
+            return stop;
+        }
+
+        /// <summary>Each station once, however many stops and platforms it has.</summary>
+        public IEnumerable<Station> Stations
+        {
+            get
+            {
+                var seen = new List<Station>();
+                foreach (var part in Parts())
+                {
+                    if (seen.Exists(part.SameStationAs)) continue;
+                    seen.Add(part);
+                    yield return part;
+                }
+            }
+        }
+
+        private IEnumerable<Station> Parts()
+        {
+            foreach (var stop in stops) yield return stop;
+            foreach (var station in railStations) yield return station;
+        }
+
+        private void TickStations()
+        {
+            foreach (var station in Stations) station.Tick(StepSeconds, Settings);
+        }
+
+        /// <summary>As in OpenTTD, a stop or platform built right beside another is the same station.</summary>
+        private void JoinNeighbours(Station built, IEnumerable<TileCoord> tiles)
+        {
+            foreach (var tile in tiles)
+            {
+                foreach (var next in Map.Neighbours(tile))
+                {
+                    Station beside = (Station)StopAt(next) ?? RailStationAt(next);
+                    if (beside == null || beside == built) continue;
+                    built.Join(beside);
+                    return;
+                }
+            }
+        }
+
+        private Town NearestTown(TileCoord tile)
+        {
             var town = Towns[0];
             foreach (var other in Towns)
             {
                 if (other.Centre.ManhattanDistance(tile) < town.Centre.ManhattanDistance(tile)) town = other;
             }
 
-            var stop = new BusStop(town, tile);
-            stops.Add(stop);
-            UpdateHousesInReach();
-            return stop;
+            return town;
         }
 
         /// <summary>Road that does not turn or branch here, so a drive-through stop fits.</summary>
@@ -205,8 +264,12 @@ namespace UnityTTD.Core
                 {
                     if (Map[new TileCoord(x, y)] != TileType.House) continue;
 
-                    var inReach = stops.FindAll(s =>
-                        Math.Abs(s.Tile.X - x) <= Settings.stopCatchmentTiles && Math.Abs(s.Tile.Y - y) <= Settings.stopCatchmentTiles);
+                    var house = new TileCoord(x, y);
+                    var inReach = new List<Station>();
+                    foreach (var part in Parts())
+                    {
+                        if (part.Reaches(house, Settings) && !inReach.Exists(part.SameStationAs)) inReach.Add(part);
+                    }
                     if (inReach.Count > 0) houseStops.Add(inReach);
                 }
             }

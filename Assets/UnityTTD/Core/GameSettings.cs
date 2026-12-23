@@ -20,6 +20,8 @@ namespace UnityTTD.Core
         public int housesPerTown = 24;
         public int busCapacity = 31;
         public float busTilesPerSecond = 1f;
+        /// <summary>OpenTTD's speed number for a bus that moves one tile a second.</summary>
+        public float speedPerTilePerSecond = 112f;
         public int busLoadAmount = 5;
         public float busLoadStepSeconds = 0.54f;
         public float passengerPayment = 3185f;
@@ -35,5 +37,25 @@ namespace UnityTTD.Core
         public int removeRoadCost = 60;
         public int stopCost = 150;
         public int busCost = 4921;
+        public int railCost = 75;
+        public int railRefund = 52;
+        public int stationCost = 150;
+        public int platformCost = 135;
+        public int removeStationCost = 37;
+        public int maxPlatformLength = 12;
+        public int stationCatchmentTiles = 4;
+        public int stationSpread = 12;
+        public int depotCost = 450;
+        public int removeDepotCost = 60;
+        public int signalCost = 49;
+        public int removeSignalCost = 7;
+        public int carriagePrice = 1447;
+        public int carriageCapacity = 40;
+        public int maxCarriages = 13;
+        public int trainLoadAmount = 5;
+        public float trainLoadStepSeconds = 0.54f;
+        /// <summary>Road traffic stops when a train is this close to a level crossing.</summary>
+        public int crossingClosesTilesAhead = 4;
+        public EngineType[] engines = EngineType.Defaults();
     }
 }

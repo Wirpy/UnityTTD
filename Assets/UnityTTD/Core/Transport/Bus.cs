@@ -86,7 +86,8 @@ namespace UnityTTD.Core
 
             var stop = forward ? first : last;
             int years = (int)(age / (settings.daySeconds * 365f));
-            int boarded = stop.Board(Math.Min(settings.busLoadAmount, settings.busCapacity - Passengers), years);
+            int boarded = stop.Board(Math.Min(settings.busLoadAmount, settings.busCapacity - Passengers), years,
+                (int)Math.Min(255f, settings.busTilesPerSecond * settings.speedPerTilePerSecond));
             if (Passengers == 0) aboard = 0f;
             Passengers += boarded;
 
