@@ -26,7 +26,20 @@ Pick a tool in the panel, then click the map:
 
 ## Cargo and industries
 
-Trucks take coal from the coal mine to the power station, wood from the forest to the sawmill, and goods from the sawmill to a town. The sawmill only makes goods from wood you deliver.
+The game starts with the **Oil Town** economy: 23 kinds of industry and 24 cargoes on an 80 by 80 map. Pick **Look** and click an industry to see what it takes and makes. A good first chain:
+
+1. **Oil wells** make crude oil. Truck it to the **oil refinery**.
+2. The refinery makes light oil, heavy oil, naphtha and refinery gas. Truck any of them on: light and heavy oil to the **fuel terminal** on the shore, heavy oil to the **power station**.
+3. Go further: naphtha and refinery gas feed the **cracking plant**, and in time you can make petrol for the town's **petrol station**.
+
+When two stops could trade more than one cargo, the panel asks which one the truck carries. Cargo goes by truck only for now; trains still carry passengers only.
+
+How Oil Town behaves:
+
+- A processor turns more of a delivery into goods the more of its cargoes you have supplied in the last three months or so. Some need all of them first, and keep a little of each until then.
+- Coal mines, gas wells, oil wells and the desalination plant make more while you deliver engineering supplies to them. The trading port does the same for the goods you export through it.
+
+For the earlier small economy (coal, wood and goods), set `"economy": ""` in `settings.json`.
 
 It works the way OpenTTD does, in our own code:
 
@@ -78,10 +91,10 @@ Still different:
 
 Edit `Assets/Resources/settings.json` (bus speed, fares, loan interest, map seed and so on), then press Play again.
 
-Edit `Assets/Resources/content.json` to change cargo and industries, or to add your own:
+Cargo and industries are in `Assets/Resources`: `content_oiltown.json` for Oil Town and `content.json` for the small economy. Edit them to change things or add your own, or add a `content_<name>.json` and set `"economy": "<name>"`:
 
 - To add a **cargo**, copy a line in `cargo` and give it a new `id`, `name` and `basePayment` (higher pays more).
-- To add an **industry**, copy a line in `industries`. `produces` is a cargo id or `""`. `accepts` is a list of cargo ids. An industry with both turns deliveries into its product. `unitsPerBatch` is how much it makes about every 7 seconds. `shapes` lists its possible ground plans: rows separated by `/`, with `X` for building and `.` for open ground. `count` is how many appear on the map.
+- To add an **industry**, copy a line in `industries`. `accepts` lists the cargoes it takes and `produces` the ones it makes. A raw source only has `produces`, where `amount` is how much it makes about every 7 seconds. A processor has both: `eighths` is how much of a delivery that cargo lets it convert (8, the default, is all of it) and `amount` is how many eighths of that come out as each product. `needsAll` makes it wait for every input. `boost` makes it a raw source that makes more while supplied. `place` can be `water` or `town`. `shapes` lists its possible ground plans: rows separated by `/`, with `X` for building and `.` for open ground. `count` is how many appear on the map.
 
 If the file has a mistake, the game says what is wrong in the panel.
 
@@ -98,3 +111,5 @@ Unity creates `.meta` files the first time it opens the project. Commit them.
 ## Licence
 
 GPL version 2.
+
+The Oil Town cargoes and supply chain follow [FIRS OilTown](https://github.com/TepacheLoco/firs-oiltown) by TepacheLoco, a fork of [FIRS](https://github.com/andythenorth/firs) by andythenorth and contributors (GPL version 2). The code is our own.

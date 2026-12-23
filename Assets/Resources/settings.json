@@ -1,4 +1,5 @@
 {
+    "economy": "oiltown",
     "mapSize": 48,
     "seed": 1,
     "startMoney": 100000,

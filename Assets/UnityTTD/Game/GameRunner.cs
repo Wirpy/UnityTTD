@@ -39,7 +39,7 @@ namespace UnityTTD.Game
             var file = Resources.Load<TextAsset>("settings");
             if (file != null) JsonUtility.FromJsonOverwrite(file.text, settings);
 
-            simulation = new Simulation(settings, LoadContent());
+            simulation = new Simulation(settings, LoadContent(settings.economy));
             world = new GameObject("World").AddComponent<WorldView>();
             world.transform.SetParent(transform);
             world.Build(simulation);
@@ -113,6 +113,7 @@ namespace UnityTTD.Game
                     : tool == Tool.Truck ? "Click the truck stop to load at." : "";
             }
 
+            DrawCargoChoice();
             GUILayout.BeginHorizontal();
             if (GUILayout.Button("Pause")) speed = 0f;
             if (GUILayout.Button("1x")) speed = 1f;
@@ -147,7 +148,12 @@ namespace UnityTTD.Game
 
             bool down = e.type == EventType.MouseDown;
             bool dragged = e.type == EventType.MouseDrag;
-            if ((!down && !dragged) || tool == Tool.Look || OverUi(e.mousePosition)) return;
+            if ((!down && !dragged) || OverUi(e.mousePosition)) return;
+            if (tool == Tool.Look)
+            {
+                if (down && TileUnder(e.mousePosition, out var looked, out _)) LookAt(looked);
+                return;
+            }
             if (dragged && tool != Tool.Road && tool != Tool.Remove) return;
             if (!TileUnder(e.mousePosition, out var tile, out var fromCentre) || (dragged && tile.Equals(lastTile))) return;
             // While dragging, ignore the edges of tiles, so a diagonal drag does not catch the corners.
