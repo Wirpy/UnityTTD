@@ -26,20 +26,22 @@ def load():
     return data, {s['id']: s for s in data['sprites']}, pages
 
 
-def carve(first, by_id, pages, allowed_misses=0):
-    sizes = [by_id[first + k]['rect'][2:] for k in range(8)]
+def carve(first, by_id, pages, allowed_misses=0, views=8):
+    # A wagon has four pictures: heading south looks like heading north, and so on.
+    sprite = [first + k % views for k in range(8)]
+    sizes = [by_id[n]['rect'][2:] for n in sprite]
     width = sizes[0][0]                                 # seen from behind
     length = max(width, (sizes[1][0] + sizes[3][0]) / 2 * math.sqrt(2) - width)
     stretch = max(1.0, (sizes[2][0] + sizes[6][0]) / 2 / length)
 
-    views = []
+    seen = []
     for k in range(8):                                  # N, NE, E ... NW
-        x, y, w, h = by_id[first + k]['rect']
+        x, y, w, h = by_id[sprite[k]]['rect']
         angle = math.radians(45 * k)
         sin, cos = math.sin(angle), math.cos(angle)
         longer = 1.0 if k % 2 else stretch
         lowest = (length * longer * abs(cos) + width * abs(sin)) / 2 * SIN_EL
-        views.append((longer, sin, cos, pages[by_id[first + k]['atlas']].crop((x, y, x + w, y + h)).load(), w, h, lowest))
+        seen.append((longer, sin, cos, pages[by_id[sprite[k]]['atlas']].crop((x, y, x + w, y + h)).load(), w, h, lowest))
 
     def sample(view, f, r, u):
         longer, sin, cos, pixels, w, h, lowest = view
@@ -56,7 +58,7 @@ def carve(first, by_id, pages, allowed_misses=0):
         for r in SIDE:
             for u in UP:
                 misses = 0
-                for view in views:
+                for view in seen:
                     if sample(view, f, r, u) is None:
                         misses += 1
                         if misses > allowed_misses:
@@ -74,6 +76,6 @@ def carve(first, by_id, pages, allowed_misses=0):
         if open_sides:
             side = max(open_sides, key=lambda d: (d[2] == 0, d[1] != 0))   # sides tell more than the top
             order = [sides[side], (sides[side] + 1) % 8, (sides[side] - 1) % 8, 3, 5, 2, 6, 4, 0]
-            colour = next((c for c in (sample(views[k], f, r, u) for k in order) if c), colour)
+            colour = next((c for c in (sample(seen[k], f, r, u) for k in order) if c), colour)
         cubes[f, r, u] = colour
     return cubes

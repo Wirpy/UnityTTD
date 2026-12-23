@@ -14,6 +14,7 @@ int32 corner count, and per corner int16 x, y, z (1/1024 tile) and uint16 u, v
 """
 import json, math, os, struct
 from PIL import Image
+import cargo
 import industries
 import vehicles
 
@@ -22,6 +23,7 @@ TILE = 32 * math.sqrt(2)                         # sprite pixels along one side 
 HIGH = TILE * math.cos(math.radians(30))         # sprite pixels in one tile of height
 SIZE = 2048
 CROSS = 100000                                   # added to a piece's number for its ironwork
+LOAD = 200000                                    # added to a vehicle's number for what it carries
 
 
 def corner(x, y, z, u, v):
@@ -226,20 +228,30 @@ def ground_textures(by_id, pages):
         square.save(os.path.join(OUT, name + '.png'))
 
 
+def surface(cubes, palette):
+    """The faces of a solid of cubes that can be seen, each with its colour in the palette."""
+    faces = []
+    for (f, r, u), colour in sorted(cubes.items()):
+        index = palette.setdefault(colour, len(palette))
+        for d in ((0, 0, 1), (0, 1, 0), (0, -1, 0), (1, 0, 0), (-1, 0, 0)):
+            if (f + d[0], r + d[1], u + d[2]) not in cubes:
+                faces.append((f, r, u, d, index))
+    return faces
+
+
 def vehicle_models(data, by_id, pages):
     palette, cars = {}, []
     for vehicle in data['vehicles']:
-        first = vehicle['first']
-        cubes = vehicles.carve(first, by_id, pages)
+        first, views = vehicle['first'], vehicle.get('views', 8)
+        cubes = vehicles.carve(first, by_id, pages, views=views)
         if len(cubes) < 200:                     # thin parts: forgive one bad view
-            cubes = vehicles.carve(first, by_id, pages, 1)
-        faces = []
-        for (f, r, u), colour in sorted(cubes.items()):
-            index = palette.setdefault(colour, len(palette))
-            for d in ((0, 0, 1), (0, 1, 0), (0, -1, 0), (1, 0, 0), (-1, 0, 0)):
-                if (f + d[0], r + d[1], u + d[2]) not in cubes:
-                    faces.append((f, r, u, d, index))
-        cars.append((first, faces))
+            cubes = vehicles.carve(first, by_id, pages, 1, views)
+        solids = [(first, cubes)]
+        if first in cargo.BEDS:
+            solids = [(first, cargo.vehicle(first, cubes)), (LOAD + first, cargo.load(first))]
+        for number, cubes in solids:
+            faces = surface(cubes, palette)
+            cars.append((number, faces))
 
     height = 64
     rows = (len(palette) + 255) // 256

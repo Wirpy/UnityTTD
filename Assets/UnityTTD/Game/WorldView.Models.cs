@@ -16,9 +16,10 @@ namespace UnityTTD.Game
         private static readonly int[] TreeKinds = { 1579, 1586, 1593, 1600, 1607, 1614, 1621, 1628, 1635, 1642, 1649, 1656, 1663, 1670, 1677, 1684, 1691, 1698, 1705 };
 
         private const int BusModel = 3284;
-        private const int CoalTruck = 3292, FullCoalTruck = 3380;
-        private const int WoodTruck = 3348, FullWoodTruck = 3396;
-        private const int GoodsTruck = 3324;
+        private const int CoalTruck = 3292, WoodTruck = 3348, GoodsTruck = 3356;
+
+        /// <summary>Added to a truck's or wagon's number for the model of what it carries.</summary>
+        private const int Load = 200000;
         private const int Carriage = 2733;
 
         private Models models;
@@ -121,23 +122,24 @@ namespace UnityTTD.Game
             return holder;
         }
 
-        /// <summary>A truck with both its empty and its full model; see <see cref="ShowLoad"/>.</summary>
+        /// <summary>
+        /// An empty truck with its load as a separate model on top, hidden until
+        /// <see cref="ShowLoad"/> says there is something aboard.
+        /// </summary>
         private Transform TruckModel(string cargo, float lift)
         {
-            int empty = cargo == "coal" ? CoalTruck : cargo == "wood" ? WoodTruck : GoodsTruck;
-            int full = cargo == "coal" ? FullCoalTruck : cargo == "wood" ? FullWoodTruck : GoodsTruck;
-            var holder = VehicleModel(empty, lift);
+            int truck = cargo == "coal" ? CoalTruck : cargo == "wood" ? WoodTruck : GoodsTruck;
+            if (models == null || !models.Has(Load + truck)) return null;
+            var holder = VehicleModel(truck, lift);
             if (holder == null) return null;
             holder.name = cargo;
-            if (models.Has(full)) models.Add(full, holder, Vector3.down * lift);
+            models.Add(Load + truck, holder, Vector3.down * lift).gameObject.SetActive(false);
             return holder;
         }
 
         private static void ShowLoad(Transform truck, bool loaded)
         {
-            if (truck.childCount != 2) return;
-            truck.GetChild(0).gameObject.SetActive(!loaded);
-            truck.GetChild(1).gameObject.SetActive(loaded);
+            if (truck.childCount == 2) truck.GetChild(1).gameObject.SetActive(loaded);
         }
 
         private static int EngineModel(string name)

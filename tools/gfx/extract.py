@@ -43,17 +43,25 @@ def cut(sheet, rect):
     return out
 
 
+FIRST_ENGINE = 2905
+
+
 def vehicles(sprites):
-    """Road and rail vehicles come as eight views in a row: N, NE, E ... NW."""
+    """Road vehicles and engines come as eight views in a row: N, NE, E ... NW.
+    Wagons (below FIRST_ENGINE) look the same from both ends and come as four."""
     by_id = {s['id']: s for s in sprites if s['group'] in ('roadvehicles', 'trains')}
     found, number = [], min(by_id)
     while number <= max(by_id):
-        views = [by_id.get(number + i) for i in range(8)]
+        count = 4 if number < FIRST_ENGINE and by_id.get(number, {}).get('group') == 'trains' else 8
+        views = [by_id.get(number + i) for i in range(count)]
         if all(views):
             w = [v['src'][2] for v in views]
-            if w[2] > 1.6 * w[0] and w[6] > 1.6 * w[4] and w[0] == w[4] and w[2] == w[6]:
-                found.append(dict(first=number, group=views[0]['group']))
-                number += 8
+            if w[2] > 1.6 * w[0] and (count == 4 or (w[6] > 1.6 * w[4] and w[0] == w[4] and w[2] == w[6])):
+                car = dict(first=number, group=views[0]['group'])
+                if count == 4:
+                    car['views'] = 4
+                found.append(car)
+                number += count
                 continue
         number += 1
     return found
