@@ -16,7 +16,7 @@ Pick a tool in the panel, then click the map:
 - **Stop**: click a road.
 - **Bus**: click two stops that a road connects.
 - **Rail**: drag across open ground, straight or diagonally. Track can cross a straight road at a right angle.
-- **Station**: drag to set the platform length (1 to 7), on open ground or along straight track. A train is 1.5 tiles long and loads much more slowly at a 1-tile platform. **Remove** takes a whole station with its track.
+- **Station**: drag to set the platform length (up to 12 tiles; raise `maxPlatformLength` for more, OpenTTD allows 64), on open ground or along straight track. A train is 1.5 tiles long and loads much more slowly at a 1-tile platform. **Remove** takes a whole station with its track.
 - **Train**: click two stations that track connects. Trains cannot turn 90 degrees. There are no signals yet, so each connected line takes one train.
 
 ## Compared with OpenTTD

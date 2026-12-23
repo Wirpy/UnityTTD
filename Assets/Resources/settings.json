@@ -25,7 +25,7 @@
     "stationCost": 150,
     "platformCost": 135,
     "removeStationCost": 37,
-    "maxPlatformLength": 7,
+    "maxPlatformLength": 12,
     "stationCatchmentTiles": 4,
     "trainCost": 11097,
     "trainCapacity": 80,

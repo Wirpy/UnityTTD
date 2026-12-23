@@ -34,7 +34,7 @@ namespace UnityTTD.Core
         public int stationCost = 150;
         public int platformCost = 135;
         public int removeStationCost = 37;
-        public int maxPlatformLength = 7;
+        public int maxPlatformLength = 12;
         public int stationCatchmentTiles = 4;
         /// <summary>An engine and two carriages.</summary>
         public int trainCost = 11097;

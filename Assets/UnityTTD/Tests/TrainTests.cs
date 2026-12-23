@@ -224,12 +224,21 @@ namespace UnityTTD.Tests
         }
 
         [Test]
+        public void PlatformsCanBeAsLongAsOpenTtdsStationSpread()
+        {
+            var simulation = Rich();
+            var at = OpenBlock(simulation, 13, 1);
+            Assert.IsFalse(simulation.BuildRailStation(at, at.Offset(12, 0)).Ok);
+            Assert.IsTrue(simulation.BuildRailStation(at, at.Offset(11, 0)).Ok);
+            Assert.AreEqual(12, simulation.RailStationAt(at).Length);
+        }
+
+        [Test]
         public void RefusedStationsCostNothing()
         {
             var simulation = Rich();
             var at = OpenBlock(simulation, 9, 2);
             double money = simulation.Company.Money;
-            Assert.IsFalse(simulation.BuildRailStation(at, at.Offset(8, 0)).Ok);
             Assert.IsFalse(simulation.BuildRailStation(at, at.Offset(1, 1)).Ok);
             Assert.IsFalse(simulation.BuildRailStation(simulation.Stops[0].Tile, simulation.Stops[0].Tile).Ok);
             Assert.AreEqual(money, simulation.Company.Money);
