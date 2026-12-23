@@ -43,6 +43,7 @@ namespace UnityTTD.Core
                     return CommandResult.Fail("A curve needs open ground all the way round.");
                 }
                 if (!Map.IsFlat(leg.Tile) || Map.TileHeight(leg.Tile) != Map.TileHeight(start)) return CommandResult.Fail(NeedsFlat);
+                if (Map.SpanAt(leg.Tile) != null) return CommandResult.Fail("A bridge or tunnel ends there.");
                 if (RailStationAt(leg.Tile) != null) return CommandResult.Fail("A station is in the way.");
                 if (signals.ContainsKey(leg.Tile)) return CommandResult.Fail("Remove the signal first.");
                 if ((Map.TrackAt(leg.Tile) & leg.Piece) != 0) continue;
@@ -137,7 +138,9 @@ namespace UnityTTD.Core
         private bool Follows(IReadOnlyList<RailLeg> path, int index, out TrackCurve curve, out int step, out bool forward)
         {
             var leg = path[index];
-            foreach (var candidate in curves)
+            // Bridges and tunnels are straight and only pass over or under curves.
+            var onSpan = leg.Span != null;
+            foreach (var candidate in onSpan ? new List<TrackCurve>() : curves)
             {
                 var legs = candidate.Legs;
                 for (int i = 0; i < legs.Count; i++)
@@ -156,7 +159,7 @@ namespace UnityTTD.Core
                         other = i - (inward - i);
                     }
                     if (beside >= 0 && beside < path.Count && other >= 0 && other < legs.Count
-                        && (!path[beside].Tile.Equals(legs[other].Tile) || path[beside].Piece != legs[other].Piece)) continue;
+                        && (path[beside].Span != null || !path[beside].Tile.Equals(legs[other].Tile) || path[beside].Piece != legs[other].Piece)) continue;
 
                     curve = candidate;
                     step = i;
@@ -231,6 +234,13 @@ namespace UnityTTD.Core
                 return true;
             }
 
+            if (leg.Span != null)
+            {
+                Heading(leg.In, leg.Out, out alongX, out alongY);
+                x = leg.Tile.X + alongX * (fraction - 0.5f);
+                y = leg.Tile.Y + alongY * (fraction - 0.5f);
+                return true;
+            }
             TrackPoint(leg, fraction, out x, out y, out alongX, out alongY);
             return true;
         }

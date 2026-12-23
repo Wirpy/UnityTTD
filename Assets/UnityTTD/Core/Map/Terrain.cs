@@ -99,6 +99,11 @@ namespace UnityTTD.Core
             return true;
         }
 
-        internal void ClearLayers(TileCoord c) => layers.Remove(c);
+        internal void RemoveLayer(TileCoord c, TileLayer layer)
+        {
+            if (!layers.TryGetValue(c, out var list)) return;
+            list.Remove(layer);
+            if (list.Count == 0) layers.Remove(c);
+        }
     }
 }

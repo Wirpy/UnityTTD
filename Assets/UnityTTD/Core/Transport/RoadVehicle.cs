@@ -318,8 +318,8 @@ namespace UnityTTD.Core
             x = from.X + (to.X - from.X) * fraction;
             y = from.Y + (to.Y - from.Y) * fraction;
             int sign = held ? -1 : 1;
-            dx = (to.X - from.X) * sign;
-            dy = (to.Y - from.Y) * sign;
+            dx = Math.Sign(to.X - from.X) * sign;
+            dy = Math.Sign(to.Y - from.Y) * sign;
         }
     }
 }

@@ -109,6 +109,16 @@ namespace UnityTTD.Tests
         }
 
         [Test]
+        public void ACurveCannotCoverTheEndOfABridge()
+        {
+            var simulation = Rich();
+            var at = OpenBlock(simulation, 7, 7);
+            Assert.IsTrue(simulation.BuildBridge(at, at.Offset(3, 0), false).Ok);
+            Assert.IsFalse(simulation.BuildCurve(at, Side.East, true, 3).Ok);
+            Assert.AreEqual(0, simulation.Curves.Count);
+        }
+
+        [Test]
         public void DraggingPicksTheSizeAndTheSide()
         {
             var simulation = Rich();
