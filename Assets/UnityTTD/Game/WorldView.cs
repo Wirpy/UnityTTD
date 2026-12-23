@@ -140,8 +140,6 @@ namespace UnityTTD.Game
                 if (curves.ContainsKey(curve)) continue;
                 var holder = new GameObject("Curve").transform;
                 holder.SetParent(transform, false);
-                // Curves are only built on level ground, all of it one height.
-                holder.position = OnGround(Centre(curve.Legs[0].Tile)) - Centre(curve.Legs[0].Tile);
                 curves.Add(curve, holder);
                 parent = holder;
                 var drawn = curve;
@@ -150,6 +148,10 @@ namespace UnityTTD.Game
                     drawn.Point(t, out float x, out float y, out _, out _);
                     return new Vector3(x + 0.5f, 0f, y + 0.5f);
                 }, curve.Legs.Count * 3);
+                // Drawn at sea level, then lifted as a whole: curves lie on level ground. Moving the
+                // holder first would not do, as Shape places things in the world.
+                var centre = Centre(curve.Legs[0].Tile);
+                holder.position = OnGround(centre) - centre;
             }
         }
 

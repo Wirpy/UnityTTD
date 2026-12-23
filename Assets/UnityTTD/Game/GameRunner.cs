@@ -18,7 +18,7 @@ namespace UnityTTD.Game
 
         private enum Tool { Look, Road, Remove, Stop, Bus, Rail, Station, Signal, Depot, Train, TruckStop, Truck, RoadDepot, Curve, Raise, Lower, RoadBridge, RailBridge, RoadTunnel, RailTunnel }
         private static readonly string[] ToolNames = { "Look", "Road", "Remove", "Bus stop", "Bus", "Rail", "Station", "Signal", "Rail depot", "Train", "Truck stop", "Truck", "Road depot", "Curve", "Raise land", "Lower land", "Road bridge", "Rail bridge", "Road tunnel", "Rail tunnel" };
-        private static readonly Rect Panel = new Rect(10, 10, 300, 660);
+        private static readonly Rect Panel = new Rect(10, 10, 300, 700);
         private Tool tool;
         private bool showFinances;
         private BusStop busFrom;
