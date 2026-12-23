@@ -14,31 +14,40 @@ namespace UnityTTD.Game
 
         private void BuildIndustries()
         {
-            foreach (var industry in simulation.Cargo.Industries)
-            {
-                if (!ColorUtility.TryParseHtmlString(industry.Type.colour, out var colour)) colour = Color.grey;
-                float height = Mathf.Max(0.2f, industry.Type.height);
-                var holder = new GameObject(industry.Type.name).transform;
-                holder.SetParent(transform, false);
-                industryShapes.Add(industry, holder);
-                parent = holder;
-
-                var middle = Centre(industry.Tile) + new Vector3((industry.Width - 1) / 2f, 0f, (industry.Depth - 1) / 2f);
-                Shape(PrimitiveType.Cube, middle + Vector3.up * (height / 2f), new Vector3(industry.Width - 0.2f, height, industry.Depth - 0.2f), colour);
-                Shape(PrimitiveType.Cylinder, Centre(industry.Tile) + Vector3.up * (height + 0.3f), new Vector3(0.3f, 0.3f, 0.3f), Color.grey);
-            }
+            foreach (var industry in simulation.Cargo.Industries) BuildIndustry(industry);
         }
 
-        private void RemoveClosedIndustries()
+        private void BuildIndustry(Industry industry)
         {
-            if (industryShapes.Count == simulation.Cargo.Industries.Count) return;
+            if (!ColorUtility.TryParseHtmlString(industry.Type.colour, out var colour)) colour = Color.grey;
+            float height = Mathf.Max(0.2f, industry.Type.height);
+            var holder = new GameObject(industry.Type.name).transform;
+            holder.SetParent(transform, false);
+            industryShapes.Add(industry, holder);
+            parent = holder;
 
+            foreach (var cell in industry.Cells)
+            {
+                Shape(PrimitiveType.Cube, Centre(cell) + Vector3.up * (height / 2f), new Vector3(0.92f, height, 0.92f), colour);
+            }
+            Shape(PrimitiveType.Cylinder, Centre(industry.Cells[0]) + Vector3.up * (height + 0.3f), new Vector3(0.3f, 0.3f, 0.3f), Color.grey);
+        }
+
+        /// <summary>Takes away industries that have closed and builds ones that have opened.</summary>
+        private void UpdateIndustries()
+        {
             var open = new HashSet<Industry>(simulation.Cargo.Industries);
             foreach (var industry in new List<Industry>(industryShapes.Keys))
             {
                 if (open.Contains(industry)) continue;
                 Destroy(industryShapes[industry].gameObject);
                 industryShapes.Remove(industry);
+            }
+            foreach (var industry in simulation.Cargo.Industries)
+            {
+                if (industryShapes.ContainsKey(industry)) continue;
+                foreach (var cell in industry.Cells) DrawTile(cell);
+                BuildIndustry(industry);
             }
         }
 
@@ -52,7 +61,7 @@ namespace UnityTTD.Game
 
         private void RefreshCargo()
         {
-            RemoveClosedIndustries();
+            UpdateIndustries();
             parent = transform;
             for (; truckStopsDrawn < simulation.TruckStops.Count; truckStopsDrawn++)
             {

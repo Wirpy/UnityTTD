@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace UnityTTD.Core
@@ -6,6 +7,7 @@ namespace UnityTTD.Core
     public partial class Simulation
     {
         private readonly List<TileCoord> depots = new List<TileCoord>();
+        private readonly Random breakdownRandom;
 
         public IReadOnlyList<TileCoord> Depots => depots;
 
@@ -102,17 +104,39 @@ namespace UnityTTD.Core
                 var vehicle = vehicles[i];
                 if (vehicle.GoingToDepot) continue;
 
-                vehicle.GetSegment(out var from, out var to, out var fraction);
-                var home = PathFromDepot(to);
+                var home = WayToDepot(vehicle, out var fraction);
                 if (home == null) return CommandResult.Fail($"No road depot is connected to that {name}.");
-                home.Reverse();
-                // A vehicle still in the depot doorway has nowhere to drive.
-                if (Map[from] != TileType.Depot) home.Insert(0, from);
-                else home = new List<TileCoord> { to, from };
-                vehicle.GoHome(home, Map[from] != TileType.Depot ? fraction : 1f - fraction);
+                vehicle.GoHome(home, fraction);
                 return CommandResult.Success;
             }
             return CommandResult.Fail($"You have no {name} to sell.");
+        }
+
+        private void SendForService(RoadVehicle vehicle)
+        {
+            var way = WayToDepot(vehicle, out var fraction);
+            if (way != null) vehicle.GoForService(way, fraction);
+        }
+
+        /// <summary>
+        /// A path to the nearest depot that starts with the two tiles the vehicle is between,
+        /// and how far along the first step it is. Null if no depot is connected.
+        /// </summary>
+        private List<TileCoord> WayToDepot(RoadVehicle vehicle, out float fraction)
+        {
+            vehicle.GetSegment(out var from, out var to, out fraction);
+            var way = PathFromDepot(to);
+            if (Map[from] == TileType.Depot)
+            {
+                // Still in the depot doorway: turn straight back.
+                fraction = 1f - fraction;
+                return new List<TileCoord> { to, from };
+            }
+            if (way == null) return null;
+
+            way.Reverse();
+            way.Insert(0, from);
+            return way;
         }
     }
 }

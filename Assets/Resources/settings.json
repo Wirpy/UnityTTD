@@ -25,5 +25,8 @@
     "truckRunningCostPerYear": 421,
     "truckStopCost": 150,
     "roadDepotCost": 375,
+    "vehicleBreakdowns": 1,
+    "serviceIntervalDays": 90,
+    "newIndustriesPerDecade": 3.5,
     "truckCost": 4429
 }

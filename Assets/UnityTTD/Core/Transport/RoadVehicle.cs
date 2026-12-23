@@ -15,7 +15,14 @@ namespace UnityTTD.Core
         /// <summary>A vehicle stuck this long drives through, so that nothing jams for ever.</summary>
         private const float GiveUpSeconds = 40f;
 
-        private enum Phase { LeavingDepot, Running, GoingHome, InDepot }
+        private enum Phase { LeavingDepot, Running, ToService, FromService, GoingHome, InDepot }
+
+        /// <summary>Reliability is counted out of this.</summary>
+        private const int FullReliability = 65535;
+        private const int NewReliability = FullReliability * 80 / 100;
+        private const int ReliabilityLostPerDay = 80;
+        /// <summary>How much steadier vehicles are when breakdowns are set to reduced.</summary>
+        private const int ReducedBonus = 26214;
 
         private readonly List<TileCoord> route;
         private List<TileCoord> path;
@@ -23,6 +30,21 @@ namespace UnityTTD.Core
         private bool forward = true;
         private float blocked;
         private bool held;
+
+        private int reliability = NewReliability;
+        private int daysSinceService;
+        private int breakdownRisk;
+        private float dayTimer;
+        private float untilBreakdown;
+        private float repairTime;
+        private float brokenFor;
+        private float leftAt;
+        private float savedPosition;
+        private bool savedForward;
+
+        public bool BrokenDown => brokenFor > 0f;
+        /// <summary>0 to 100. Falls with use; a visit to a depot restores it.</summary>
+        public int ReliabilityPercent => reliability * 100 / FullReliability;
 
         /// <summary>Says a tile may not be driven onto, such as a level crossing with a train coming.</summary>
         public Func<TileCoord, bool> TileClosed { get; set; }
@@ -57,8 +79,25 @@ namespace UnityTTD.Core
         {
             path = toDepot;
             phase = Phase.GoingHome;
+            brokenFor = 0f;
             forward = true;
             held = false;
+            Position = fraction;
+        }
+
+        internal bool WantsService(GameSettings settings) =>
+            phase == Phase.Running && !held && !BrokenDown && settings.serviceIntervalDays > 0 &&
+            daysSinceService > settings.serviceIntervalDays;
+
+        /// <summary>Drives to a depot and back to where it left its route.</summary>
+        internal void GoForService(List<TileCoord> toDepot, float fraction)
+        {
+            savedPosition = Position;
+            savedForward = forward;
+            leftAt = fraction;
+            path = toDepot;
+            phase = Phase.ToService;
+            forward = true;
             Position = fraction;
         }
 
@@ -88,12 +127,19 @@ namespace UnityTTD.Core
         protected virtual void Age(float seconds) { }
 
         /// <summary>Advances the vehicle and returns the money earned during this step.</summary>
-        internal float Tick(float seconds, GameSettings settings, IEnumerable<RoadVehicle> others)
+        internal float Tick(float seconds, GameSettings settings, IEnumerable<RoadVehicle> others, Random random)
         {
             Age(seconds);
             if (phase == Phase.InDepot) return 0f;
+            if (!Waiting) Wear(seconds, settings, random);
 
             float earned = 0f;
+            if (BrokenDown)
+            {
+                brokenFor -= seconds;
+                Stopped = true;
+                return earned;
+            }
             held = phase == Phase.Running && HeldAtStop(seconds, forward && Position <= 0f, settings, ref earned);
             if (held)
             {
@@ -122,10 +168,24 @@ namespace UnityTTD.Core
             else blocked = 0f;
 
             float end = path.Count - 1;
-            Position = forward ? Math.Min(end, Position + step) : Math.Max(0f, Position - step);
-            if (forward ? Position < end : Position > 0f) return earned;
+            float start = phase == Phase.FromService ? leftAt : 0f;
+            Position = forward ? Math.Min(end, Position + step) : Math.Max(start, Position - step);
+            if (forward ? Position < end : Position > start) return earned;
 
             if (phase == Phase.GoingHome) phase = Phase.InDepot;
+            else if (phase == Phase.ToService)
+            {
+                Service(settings);
+                phase = Phase.FromService;
+                forward = false;
+            }
+            else if (phase == Phase.FromService)
+            {
+                path = route;
+                phase = Phase.Running;
+                Position = savedPosition;
+                forward = savedForward;
+            }
             else if (phase == Phase.LeavingDepot)
             {
                 path = route;
@@ -138,6 +198,53 @@ namespace UnityTTD.Core
                 forward = !forward;
             }
             return earned;
+        }
+
+        private void Service(GameSettings settings)
+        {
+            reliability = NewReliability;
+            daysSinceService = 0;
+            breakdownRisk = settings.vehicleBreakdowns == 1 ? 0 : breakdownRisk / 4;
+        }
+
+        /// <summary>
+        /// Ages the vehicle day by day. As in OpenTTD, risk builds up while it drives, faster to
+        /// matter the less reliable it is, and a breakdown stops it for a while a moment later.
+        /// Vehicle breakdowns: 0 off, 1 reduced, 2 normal.
+        /// </summary>
+        private void Wear(float seconds, GameSettings settings, Random random)
+        {
+            if (untilBreakdown > 0f && !held)
+            {
+                untilBreakdown -= seconds;
+                if (untilBreakdown <= 0f) brokenFor = repairTime;
+            }
+
+            dayTimer += seconds;
+            if (dayTimer < settings.daySeconds) return;
+            dayTimer -= settings.daySeconds;
+            daysSinceService++;
+
+            bool reduced = settings.vehicleBreakdowns == 1;
+            if (!(reduced && held)) reliability = Math.Max(0, reliability - ReliabilityLostPerDay);
+            if (settings.vehicleBreakdowns == 0 || Stopped || BrokenDown || untilBreakdown > 0f) return;
+
+            breakdownRisk = Math.Min(255, breakdownRisk + (random.Next(25) == 0 ? 26 : 1));
+            int effective = Math.Min(FullReliability, reliability + (reduced ? ReducedBonus : 0));
+            if (RiskNeeded(effective) > breakdownRisk) return;
+
+            breakdownRisk = 0;
+            untilBreakdown = (63 + random.Next(64)) * CargoNetwork.TickSeconds;
+            repairTime = (128 + random.Next(128)) * 2 * CargoNetwork.TickSeconds;
+        }
+
+        /// <summary>How much risk must build up before a vehicle this reliable fails: steeply more when reliable.</summary>
+        private static int RiskNeeded(int reliability)
+        {
+            float share = reliability / (float)FullReliability;
+            if (share < 0.5f) return (int)(3 + share * 28);
+            if (share < 0.75f) return (int)(17 + (share - 0.5f) * 220);
+            return (int)(72 + (share - 0.75f) * 712);
         }
 
         private bool DoorBlocked(IEnumerable<RoadVehicle> others)

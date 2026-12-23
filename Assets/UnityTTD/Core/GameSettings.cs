@@ -34,6 +34,11 @@ namespace UnityTTD.Core
         public float truckRunningCostPerYear = 421f;
         public int truckStopCost = 150;
         public int roadDepotCost = 375;
+        /// <summary>0 off, 1 reduced, 2 normal.</summary>
+        public int vehicleBreakdowns = 1;
+        /// <summary>Days between visits to a depot for servicing. 0 turns servicing off.</summary>
+        public int serviceIntervalDays = 90;
+        public float newIndustriesPerDecade = 3.5f;
         public int truckCost = 4429;
     }
 }

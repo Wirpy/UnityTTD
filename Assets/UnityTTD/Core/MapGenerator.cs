@@ -58,32 +58,39 @@ namespace UnityTTD.Core
             var random = new Random(unchecked(seed * 31 + 7));
             foreach (var type in cargo.Content.industries)
             {
-                for (int n = 0; n < type.count; n++)
-                {
-                    for (int attempt = 0; attempt < 5000; attempt++)
-                    {
-                        int width = Math.Max(1, type.width), depth = Math.Max(1, type.depth);
-                        var tile = new TileCoord(random.Next(2, map.Size - 1 - width), random.Next(2, map.Size - 1 - depth));
-                        if (!IsOpen(map, tile, width, depth) || !FarFrom(tile, width, depth, towns, cargo)) continue;
-                        for (int y = 0; y < depth; y++)
-                        {
-                            for (int x = 0; x < width; x++) map[tile.Offset(x, y)] = TileType.Industry;
-                        }
-                        cargo.Add(type, tile);
-                        break;
-                    }
-                }
+                for (int n = 0; n < type.count; n++) TryAddIndustry(map, cargo, random, type, towns);
             }
         }
 
-        private static bool IsOpen(GameMap map, TileCoord corner, int width, int depth)
+        /// <summary>Builds one industry somewhere it fits. False if no place was found.</summary>
+        public static bool TryAddIndustry(GameMap map, CargoNetwork cargo, Random random, IndustryType type, IReadOnlyList<Town> towns)
         {
-            for (int y = 0; y < depth; y++)
+            for (int attempt = 0; attempt < 5000; attempt++)
             {
-                for (int x = 0; x < width; x++)
+                var shape = IndustryShape.Parse(type.shapes[random.Next(type.shapes.Length)]);
+                if (shape == null) return false;
+
+                int width = 0, depth = 0;
+                foreach (var cell in shape)
                 {
-                    if (map[corner.Offset(x, y)] != TileType.Grass) return false;
+                    width = Math.Max(width, cell.X + 1);
+                    depth = Math.Max(depth, cell.Y + 1);
                 }
+                var corner = new TileCoord(random.Next(2, map.Size - 1 - width), random.Next(2, map.Size - 1 - depth));
+                if (!IsOpen(map, corner, shape) || !FarFrom(corner, width, depth, towns, cargo)) continue;
+
+                foreach (var cell in shape) map[corner.Offset(cell.X, cell.Y)] = TileType.Industry;
+                cargo.Add(type, corner, shape);
+                return true;
+            }
+            return false;
+        }
+
+        private static bool IsOpen(GameMap map, TileCoord corner, List<TileCoord> shape)
+        {
+            foreach (var cell in shape)
+            {
+                if (map[corner.Offset(cell.X, cell.Y)] != TileType.Grass) return false;
             }
             return true;
         }

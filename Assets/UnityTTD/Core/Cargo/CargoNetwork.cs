@@ -22,6 +22,7 @@ namespace UnityTTD.Core
         private float untilRating;
         private readonly float monthSeconds;
         private float untilMonth;
+        private int months;
         private readonly List<string> news = new List<string>();
         private readonly List<Industry> closed = new List<Industry>();
 
@@ -40,9 +41,9 @@ namespace UnityTTD.Core
             monthSeconds = untilMonth = 30f * settings.daySeconds;
         }
 
-        internal void Add(IndustryType type, TileCoord tile)
+        internal void Add(IndustryType type, TileCoord tile, IReadOnlyList<TileCoord> shape)
         {
-            var industry = new Industry(type, tile);
+            var industry = new Industry(type, tile, shape);
             industry.RandomiseRate(random);
             industries.Add(industry);
         }
@@ -150,8 +151,19 @@ namespace UnityTTD.Core
             }
         }
 
+        /// <summary>Months finished since this was last called.</summary>
+        internal int TakeMonths()
+        {
+            int result = months;
+            months = 0;
+            return result;
+        }
+
+        internal void Announce(string text) => news.Add(text);
+
         private void EndMonth()
         {
+            months++;
             foreach (var industry in industries.ToArray())
             {
                 int before = industry.Rate;

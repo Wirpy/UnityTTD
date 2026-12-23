@@ -40,8 +40,9 @@ namespace UnityTTD.Tests
             {
                 simulation.Step();
                 simulation.Buses[0].GetSegment(out var from, out var to, out var fraction);
-                Assert.AreEqual(TileType.Road, simulation.Map[from]);
-                Assert.AreEqual(TileType.Road, simulation.Map[to]);
+                // It may turn off to a depot to be serviced.
+                Assert.That(simulation.Map[from], Is.EqualTo(TileType.Road).Or.EqualTo(TileType.Depot));
+                Assert.That(simulation.Map[to], Is.EqualTo(TileType.Road).Or.EqualTo(TileType.Depot));
                 Assert.AreEqual(1, from.ManhattanDistance(to));
                 Assert.That(fraction, Is.InRange(0f, 1f));
                 Assert.That(simulation.Buses[0].Passengers, Is.InRange(0, simulation.Settings.busCapacity));

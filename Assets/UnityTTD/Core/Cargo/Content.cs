@@ -32,9 +32,8 @@ namespace UnityTTD.Core
         /// <summary>Units made by itself in each batch, about every 7 seconds.</summary>
         public int unitsPerBatch;
         public int count = 1;
-        /// <summary>Size on the map in tiles.</summary>
-        public int width = 1;
-        public int depth = 1;
+        /// <summary>Possible ground plans; see IndustryShape. One is picked for each industry built.</summary>
+        public string[] shapes = { "X" };
         public string colour = "#888888";
         public float height = 1f;
     }
@@ -77,7 +76,11 @@ namespace UnityTTD.Core
                     if (i.unitsPerBatch <= 0 && (i.accepts == null || i.accepts.Length == 0))
                         problems.Add($"Industry \"{i.id}\" needs \"unitsPerBatch\" above 0, or something it accepts.");
                 }
-                if (i.width < 1 || i.width > 6 || i.depth < 1 || i.depth > 6) problems.Add($"Industry \"{i.id}\" needs a \"width\" and \"depth\" from 1 to 6.");
+                if (i.shapes == null || i.shapes.Length == 0) problems.Add($"Industry \"{i.id}\" needs at least one shape.");
+                foreach (var shape in i.shapes ?? new string[0])
+                {
+                    if (IndustryShape.Parse(shape) == null) problems.Add($"Industry \"{i.id}\" has a shape \"{shape}\" that is not rows of X and . separated by /, at most 6 by 6.");
+                }
                 foreach (var accepted in i.accepts ?? new string[0])
                 {
                     if (!cargoIds.Contains(accepted)) problems.Add($"Industry \"{i.id}\" accepts \"{accepted}\", which is not in the cargo list.");

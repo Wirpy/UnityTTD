@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace UnityTTD.Core
@@ -11,6 +12,8 @@ namespace UnityTTD.Core
 
         private readonly List<TruckStop> truckStops = new List<TruckStop>();
         private readonly List<Truck> trucks = new List<Truck>();
+        private float wantedIndustries;
+        private Random builder;
 
         public TruckStop TruckStopAt(TileCoord tile) => truckStops.Find(s => s.Tile.Equals(tile));
 
@@ -91,24 +94,61 @@ namespace UnityTTD.Core
         {
             Cargo = new CargoNetwork(content ?? new Content(), HousesNear, Settings);
             MapGenerator.AddIndustries(Map, Cargo, Settings.seed, Towns);
+            wantedIndustries = Cargo.Industries.Count;
+            builder = new Random(unchecked(Settings.seed * 17 + 3));
+        }
+
+        /// <summary>
+        /// As in OpenTTD, the map aims to keep its number of industries, growing slowly (more
+        /// slowly the smaller the map), so closed ones are replaced by new ones over time.
+        /// </summary>
+        private void ConsiderNewIndustry()
+        {
+            const float StandardArea = 256f * 256f;
+            wantedIndustries += Settings.newIndustriesPerDecade / 120f * Map.Size * Map.Size / StandardArea;
+            if (Cargo.Industries.Count + 1 > wantedIndustries || builder.Next(4) != 0) return;
+
+            // The kind that is furthest below its share.
+            IndustryType pick = null;
+            float lowest = float.MaxValue;
+            foreach (var type in Cargo.Content.industries)
+            {
+                if (type.count <= 0) continue;
+                int present = 0;
+                foreach (var industry in Cargo.Industries)
+                {
+                    if (industry.Type == type) present++;
+                }
+                float share = present / (float)type.count + (float)builder.NextDouble() * 0.1f;
+                if (share < lowest)
+                {
+                    lowest = share;
+                    pick = type;
+                }
+            }
+
+            if (pick != null && MapGenerator.TryAddIndustry(Map, Cargo, builder, pick, Towns))
+            {
+                Cargo.Announce($"A new {pick.name.ToLowerInvariant()} has opened.");
+            }
         }
 
         private void StepCargo()
         {
             Cargo.Step(StepSeconds);
+            for (int month = Cargo.TakeMonths(); month > 0; month--) ConsiderNewIndustry();
+
             foreach (var industry in Cargo.TakeClosed())
             {
-                for (int y = 0; y < industry.Depth; y++)
-                {
-                    for (int x = 0; x < industry.Width; x++) Map[industry.Tile.Offset(x, y)] = TileType.Grass;
-                }
+                foreach (var cell in industry.Cells) Map[cell] = TileType.Grass;
             }
 
             for (int i = 0; i < trucks.Count; i++)
             {
                 var truck = trucks[i];
                 Company.Spend(Settings.truckRunningCostPerYear / (365 * Settings.daySeconds) * StepSeconds);
-                Company.Earn(truck.Tick(StepSeconds, Settings, RoadVehicles));
+                Company.Earn(truck.Tick(StepSeconds, Settings, RoadVehicles, breakdownRandom));
+                if (truck.WantsService(Settings)) SendForService(truck);
                 if (!truck.InDepot) continue;
                 trucks.RemoveAt(i--);
                 Company.Earn(truck.Value(Settings.truckCost));

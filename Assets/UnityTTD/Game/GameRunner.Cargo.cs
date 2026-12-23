@@ -68,12 +68,20 @@ namespace UnityTTD.Game
                 if (text != "") Label(new Vector3(stop.Tile.X + 0.1f, 1.1f, stop.Tile.Y + 0.1f), text.TrimEnd());
             }
 
+            foreach (var bus in simulation.Buses)
+            {
+                if (!bus.BrokenDown) continue;
+                bus.GetSegment(out var from, out var to, out var fraction);
+                Label(new Vector3(Mathf.Lerp(from.X, to.X, fraction) + 0.5f, 0.8f, Mathf.Lerp(from.Y, to.Y, fraction) + 0.5f), "Broken down");
+            }
+
             foreach (var truck in simulation.Trucks)
             {
                 truck.GetSegment(out var from, out var to, out var fraction);
                 var x = Mathf.Lerp(from.X, to.X, fraction) + 0.5f;
                 var z = Mathf.Lerp(from.Y, to.Y, fraction) + 0.5f;
-                Label(new Vector3(x, 0.8f, z), $"{truck.Load} {simulation.Cargo.Content.Cargo(truck.CargoId).name.ToLowerInvariant()}");
+                var load = $"{truck.Load} {simulation.Cargo.Content.Cargo(truck.CargoId).name.ToLowerInvariant()}";
+                Label(new Vector3(x, 0.8f, z), truck.BrokenDown ? "Broken down" : load);
             }
         }
 

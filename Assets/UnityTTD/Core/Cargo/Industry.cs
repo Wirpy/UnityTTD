@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace UnityTTD.Core
 {
@@ -11,28 +12,43 @@ namespace UnityTTD.Core
         private float monthsIdle;
 
         public IndustryType Type { get; }
-        /// <summary>The corner tile with the lowest coordinates.</summary>
+        /// <summary>The corner of its ground plan with the lowest coordinates.</summary>
         public TileCoord Tile { get; }
-        public int Width => Math.Max(1, Type.width);
-        public int Depth => Math.Max(1, Type.depth);
+        /// <summary>The map tiles it stands on.</summary>
+        public IReadOnlyList<TileCoord> Cells { get; }
+        public int Width { get; }
+        public int Depth { get; }
         /// <summary>Units it makes by itself in each batch. Changes over time.</summary>
         public int Rate { get; private set; }
         /// <summary>Units ever delivered here.</summary>
         public int Received { get; private set; }
 
-        public Industry(IndustryType type, TileCoord tile)
+        public Industry(IndustryType type, TileCoord tile, IReadOnlyList<TileCoord> shape)
         {
             Type = type;
             Tile = tile;
+            var cells = new List<TileCoord>();
+            foreach (var offset in shape)
+            {
+                cells.Add(tile.Offset(offset.X, offset.Y));
+                Width = Math.Max(Width, offset.X + 1);
+                Depth = Math.Max(Depth, offset.Y + 1);
+            }
+            Cells = cells;
             Rate = type.unitsPerBatch;
         }
 
         public bool Covers(TileCoord at) => Within(at, 0);
 
         /// <summary>Whether any of its tiles is this close, counting diagonals.</summary>
-        public bool Within(TileCoord at, int reach) =>
-            at.X >= Tile.X - reach && at.X < Tile.X + Width + reach &&
-            at.Y >= Tile.Y - reach && at.Y < Tile.Y + Depth + reach;
+        public bool Within(TileCoord at, int reach)
+        {
+            foreach (var cell in Cells)
+            {
+                if (Math.Abs(cell.X - at.X) <= reach && Math.Abs(cell.Y - at.Y) <= reach) return true;
+            }
+            return false;
+        }
 
         public bool Accepts(string cargoId) => Type.accepts != null && Array.IndexOf(Type.accepts, cargoId) >= 0;
 

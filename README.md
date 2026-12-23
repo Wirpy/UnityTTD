@@ -33,7 +33,8 @@ It works the way OpenTTD does, in our own code:
 - Vehicles are bought through a road depot and drive out of it. Selling one sends it back there first.
 - Vehicles queue behind one that is loading or unloading at a stop.
 
-Not yet like OpenTTD: each industry has one fixed shape, no new ones open, and vehicles are never serviced and never break down.
+- New industries open over time, mostly to replace closed ones on a map this small.
+- Vehicles lose reliability and can break down. About every 90 days each one visits a depot to be serviced. In `settings.json`, `vehicleBreakdowns` is 0 (off), 1 (reduced) or 2 (normal).
 
 ## Compared with OpenTTD
 
@@ -60,7 +61,7 @@ Edit `Assets/Resources/settings.json` (bus speed, fares, map seed and so on), th
 Edit `Assets/Resources/content.json` to change cargo and industries, or to add your own:
 
 - To add a **cargo**, copy a line in `cargo` and give it a new `id`, `name` and `basePayment` (higher pays more).
-- To add an **industry**, copy a line in `industries`. `produces` is a cargo id or `""`. `accepts` is a list of cargo ids. An industry with both turns deliveries into its product. `unitsPerBatch` is how much it makes about every 7 seconds. `width` and `depth` are its size in tiles. `count` is how many appear on the map.
+- To add an **industry**, copy a line in `industries`. `produces` is a cargo id or `""`. `accepts` is a list of cargo ids. An industry with both turns deliveries into its product. `unitsPerBatch` is how much it makes about every 7 seconds. `shapes` lists its possible ground plans: rows separated by `/`, with `X` for building and `.` for open ground. `count` is how many appear on the map.
 
 If the file has a mistake, the game says what is wrong in the panel.
 

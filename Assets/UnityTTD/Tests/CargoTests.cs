@@ -285,12 +285,13 @@ namespace UnityTTD.Tests
         public void IndustriesCoverTheirSizeAndRawOnesChangeOutput()
         {
             var content = TestContent();
-            content.industries[0].width = 3;
-            content.industries[0].depth = 2;
+            content.industries[0].shapes = new[] { "XXX/X.X" };
             var simulation = new Simulation(new GameSettings(), content);
             var mine = Named(simulation, "mine");
             Assert.AreEqual(TileType.Industry, simulation.Map[mine.Tile.Offset(2, 1)]);
             Assert.AreSame(mine, simulation.Cargo.At(mine.Tile.Offset(2, 1)));
+            Assert.AreNotEqual(TileType.Industry, simulation.Map[mine.Tile.Offset(1, 1)]);
+            Assert.AreEqual(5, mine.Cells.Count);
 
             int start = mine.Rate;
             bool changed = false;
@@ -300,6 +301,50 @@ namespace UnityTTD.Tests
                 changed = mine.Rate != start;
             }
             Assert.Greater(simulation.Cargo.News.Count, 0);
+        }
+
+        [Test]
+        public void VehiclesBreakDownAndAreServiced()
+        {
+            var settings = new GameSettings { vehicleBreakdowns = 2 };
+            var simulation = new Simulation(settings);
+            var bus = simulation.Buses[0];
+            bool broke = false, visited = false;
+            int lowest = 100;
+            for (int i = 0; i < (int)(1200f / Simulation.StepSeconds); i++)
+            {
+                simulation.Step();
+                broke |= bus.BrokenDown;
+                bus.GetSegment(out _, out var to, out _);
+                visited |= simulation.Map[to] == TileType.Depot;
+                lowest = System.Math.Min(lowest, bus.ReliabilityPercent);
+            }
+            Assert.IsTrue(broke);
+            Assert.IsTrue(visited);
+            Assert.Greater(lowest, 60, "Servicing keeps it reliable.");
+        }
+
+        [Test]
+        public void NoBreakdownsWhenTurnedOff()
+        {
+            var simulation = new Simulation(new GameSettings { vehicleBreakdowns = 0 });
+            for (int i = 0; i < (int)(600f / Simulation.StepSeconds); i++)
+            {
+                simulation.Step();
+                Assert.IsFalse(simulation.Buses[0].BrokenDown);
+            }
+        }
+
+        [Test]
+        public void ClosedIndustriesAreReplacedInTime()
+        {
+            var simulation = new Simulation(new GameSettings { newIndustriesPerDecade = 3000f }, TestContent());
+            Run(simulation, 1200f);
+            Assert.Greater(simulation.Cargo.Industries.Count, 3);
+            foreach (var industry in simulation.Cargo.Industries)
+            {
+                foreach (var cell in industry.Cells) Assert.AreEqual(TileType.Industry, simulation.Map[cell]);
+            }
         }
 
         [Test]

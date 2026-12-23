@@ -23,6 +23,7 @@ namespace UnityTTD.Core
         public Simulation(GameSettings settings, Content content = null)
         {
             Settings = settings;
+            breakdownRandom = new Random(unchecked(settings.seed * 101 + 11));
             var random = new Random(settings.seed);
             Map = new GameMap(Math.Max(32, settings.mapSize));
             Company = new Company(settings.startMoney);
@@ -55,7 +56,8 @@ namespace UnityTTD.Core
             {
                 var bus = buses[i];
                 Company.Spend(Settings.busRunningCostPerSecond * StepSeconds);
-                Company.Earn(bus.Tick(StepSeconds, Settings, RoadVehicles));
+                Company.Earn(bus.Tick(StepSeconds, Settings, RoadVehicles, breakdownRandom));
+                if (bus.WantsService(Settings)) SendForService(bus);
                 if (!bus.InDepot) continue;
                 buses.RemoveAt(i--);
                 Company.Earn(Settings.busSaleValue);
