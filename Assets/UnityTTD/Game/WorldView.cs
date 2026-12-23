@@ -43,7 +43,8 @@ namespace UnityTTD.Game
             var ground = type == TileType.Water ? new Color(0.2f, 0.45f, 0.75f)
                 : (x + y) % 2 == 0 ? new Color(0.36f, 0.6f, 0.27f) : new Color(0.34f, 0.57f, 0.25f);
 
-            if (type == TileType.Road) DrawRoad(tile, at);
+            var span = map.SpanAt(tile);
+            if (type == TileType.Road && span == null) DrawRoad(tile, at);
 
             if (type == TileType.House)
             {
@@ -57,7 +58,7 @@ namespace UnityTTD.Game
             }
 
             if (type == TileType.RoadDepot) DrawRoadDepot(tile, at);
-            DrawTrack(tile, at);
+            if (span == null) DrawTrack(tile, at);
 
             if (simulation.Depots.TryGetValue(tile, out var door)) DrawDepot(at, door);
             if (simulation.Signals.TryGetValue(tile, out var signal)) DrawSignal(at, signal);
@@ -75,8 +76,16 @@ namespace UnityTTD.Game
                 Shape(PrimitiveType.Cube, post + Vector3.up * 0.9f, new Vector3(0.35f, 0.25f, 0.1f), Color.yellow);
             }
 
-            Settle(tile, tiles[index]);
-            DrawGround(tile, ground, tiles[index]);
+            // Ends of bridges and tunnels and whatever passes overhead are placed at their true
+            // height, so they are drawn after the rest has been settled on the ground.
+            if (span == null) Settle(tile, tiles[index]);
+            if (span != null && span.Tunnel)
+            {
+                Shape(PrimitiveType.Cube, at + Vector3.up * (span.Level * LevelHeight - 0.1f), new Vector3(1f, 0.1f, 1f), ground);
+            }
+            else DrawGround(tile, ground, tiles[index]);
+            if (span != null) DrawSpanEnd(tile, span);
+            DrawSpansOver(tile);
         }
 
         /// <summary>Draws a tile and those around it, since road joins up with its neighbours.</summary>
@@ -208,9 +217,8 @@ namespace UnityTTD.Game
                     bool visible = train.GetCar(car, out var leg, out var fraction);
                     cars[car].gameObject.SetActive(visible);
                     if (!visible) continue;
-                    var at = Centre(leg.Tile);
-                    var start = OnGround(at + Edge(leg.In));
-                    var end = OnGround(at + Edge(leg.Out));
+                    var start = RailPoint(leg, leg.In);
+                    var end = RailPoint(leg, leg.Out);
                     cars[car].position = Vector3.Lerp(start, end, fraction) + Vector3.up * 0.22f;
                     cars[car].rotation = Quaternion.LookRotation(end - start);
                 }
@@ -219,9 +227,12 @@ namespace UnityTTD.Game
 
         private void Place(Transform vehicle, TileCoord from, TileCoord to, float fraction, float height)
         {
-            var start = OnGround(Centre(from));
-            var end = OnGround(Centre(to));
-            vehicle.position = Vector3.Lerp(start, end, fraction) + Vector3.up * height;
+            var span = simulation.Map.SpanAt(from);
+            var start = Centre(from) + Vector3.up * RoadHeight(from);
+            var end = Centre(to) + Vector3.up * RoadHeight(to);
+            var here = Vector3.Lerp(start, end, fraction);
+            if (span != null && span.Other(from).Equals(to)) here = AlongSpan(span, from, to, fraction);
+            vehicle.position = here + Vector3.up * height;
             vehicle.rotation = Quaternion.LookRotation(end - start);
         }
 

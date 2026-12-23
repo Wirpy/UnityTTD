@@ -91,7 +91,7 @@ namespace UnityTTD.Core
             foreach (var cell in shape)
             {
                 var tile = corner.Offset(cell.X, cell.Y);
-                if (map[tile] != TileType.Grass || !map.IsFlat(tile)) return false;
+                if (map[tile] != TileType.Grass || !map.IsFlat(tile) || map.UnderBridge(tile)) return false;
             }
             return true;
         }

@@ -3,7 +3,7 @@ using System;
 namespace UnityTTD.Core
 {
     /// <summary>Turns simulation steps into game dates.</summary>
-    public class Calendar
+    public partial class Calendar
     {
         private readonly int stepsPerDay;
         private int stepsToday;

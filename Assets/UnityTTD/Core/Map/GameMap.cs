@@ -52,17 +52,36 @@ namespace UnityTTD.Core
             bool IsRoad(TileCoord t) =>
                 Contains(t) && !t.Equals(removed) && (this[t] == TileType.Road || t.Equals(added));
 
+            // The end of a bridge or tunnel leads to the other end, and back out the way it faces.
+            var span = SpanAt(c);
+            if (span != null)
+            {
+                if (!span.Road) yield break;
+                yield return span.Other(c);
+                var back = Track.Next(c, Track.Opposite(span.Inward(c)));
+                if (IsRoad(back) && LetsIn(back, c)) yield return back;
+                yield break;
+            }
+
             for (int dy = -1; dy <= 1; dy++)
             {
                 for (int dx = -1; dx <= 1; dx++)
                 {
                     if (dx == 0 && dy == 0) continue;
                     var next = c.Offset(dx, dy);
-                    if (!IsRoad(next)) continue;
+                    if (!IsRoad(next) || !LetsIn(next, c)) continue;
                     if (dx != 0 && dy != 0 && (IsRoad(c.Offset(dx, 0)) || IsRoad(c.Offset(0, dy)))) continue;
                     yield return next;
                 }
             }
+        }
+
+        /// <summary>The end of a bridge or tunnel can only be driven into from straight behind.</summary>
+        private bool LetsIn(TileCoord tile, TileCoord from)
+        {
+            var span = SpanAt(tile);
+            if (span == null) return true;
+            return from.ManhattanDistance(tile) == 1 && Track.Toward(tile, from) == Track.Opposite(span.Inward(tile));
         }
 
         /// <summary>No bend or junction here: at most two links, pointing opposite ways.</summary>

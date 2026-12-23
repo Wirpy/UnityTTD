@@ -6,7 +6,7 @@ namespace UnityTTD.Game
     /// <summary>The start menu, the new game and options screens, and the menu during a game.</summary>
     public partial class GameRunner
     {
-        private enum Screens { None, Title, NewGame, Options, Pause }
+        private enum Screens { None, Title, NewGame, Load, Save, Options, Pause }
 
         private Screens screen = Screens.Title;
         /// <summary>False while the game behind the menus is only there to look at.</summary>
@@ -49,7 +49,8 @@ namespace UnityTTD.Game
             float scale = Mathf.Max(1f, Screen.height / 720f);
             var matrix = GUI.matrix;
             GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1f));
-            float height = screen == Screens.NewGame ? 620f : 420f;
+            // Pausing has the most buttons.
+            float height = screen == Screens.NewGame ? 620f : screen == Screens.Load || screen == Screens.Save ? 520f : screen == Screens.Pause ? 480f : 420f;
             GUILayout.BeginArea(new Rect((Screen.width / scale - MenuWidth) / 2f, Mathf.Max(0f, (Screen.height / scale - height) / 2f), MenuWidth, height), GUI.skin.box);
             var title = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 32, fontStyle = FontStyle.Bold };
             GUILayout.Label(GameInfo.Title, title);
@@ -57,6 +58,8 @@ namespace UnityTTD.Game
 
             if (screen == Screens.Title) DrawTitle();
             else if (screen == Screens.NewGame) DrawNewGame();
+            else if (screen == Screens.Load) DrawLoad();
+            else if (screen == Screens.Save) DrawSave();
             else if (screen == Screens.Options) DrawOptions();
             else DrawPause();
 
@@ -67,6 +70,7 @@ namespace UnityTTD.Game
         private void DrawTitle()
         {
             if (MenuButton("New game")) OpenNewGame();
+            if (MenuButton("Load game")) OpenSaves(Screens.Load);
             if (MenuButton("Options")) Show(Screens.Options);
             if (MenuButton("Quit")) Quit();
         }
@@ -74,6 +78,8 @@ namespace UnityTTD.Game
         private void DrawPause()
         {
             if (MenuButton("Resume")) Show(Screens.None);
+            if (MenuButton("Save game")) OpenSaves(Screens.Save);
+            if (MenuButton("Load game")) OpenSaves(Screens.Load);
             if (MenuButton("New game")) OpenNewGame();
             if (MenuButton("Options")) Show(Screens.Options);
             if (MenuButton("Quit to title"))
@@ -111,14 +117,21 @@ namespace UnityTTD.Game
             if (MenuButton("Start"))
             {
                 if (int.TryParse(seedText, out var seed)) choices.Seed = seed;
-                inGame = true;
-                speed = 1f;
-                tool = Tool.Look;
-                showFinances = false;
                 NewGame(choices);
-                Show(Screens.None);
+                Play();
             }
             if (MenuButton("Back")) Back();
+        }
+
+        /// <summary>Closes the menus on a game that has just been started or loaded.</summary>
+        private void Play()
+        {
+            inGame = true;
+            speed = 1f;
+            pending = 0f;
+            tool = Tool.Look;
+            showFinances = false;
+            Show(Screens.None);
         }
 
         private void DrawOptions()

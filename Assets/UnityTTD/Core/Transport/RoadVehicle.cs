@@ -8,7 +8,7 @@ namespace UnityTTD.Core
     /// between two stops, and goes back to a depot to be sold. It queues behind vehicles that
     /// are standing at a stop.
     /// </summary>
-    public abstract class RoadVehicle
+    public abstract partial class RoadVehicle
     {
         /// <summary>How close two vehicles in a queue stand, in tiles.</summary>
         private const float QueueGap = 0.5f;
@@ -318,8 +318,8 @@ namespace UnityTTD.Core
             x = from.X + (to.X - from.X) * fraction;
             y = from.Y + (to.Y - from.Y) * fraction;
             int sign = held ? -1 : 1;
-            dx = (to.X - from.X) * sign;
-            dy = (to.Y - from.Y) * sign;
+            dx = Math.Sign(to.X - from.X) * sign;
+            dy = Math.Sign(to.Y - from.Y) * sign;
         }
     }
 }

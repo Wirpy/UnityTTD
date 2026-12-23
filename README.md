@@ -26,11 +26,17 @@ Pick a tool in the panel, then click the map:
 
 ## Menu and sound
 
-The start menu has **New game** (map size, terrain, how many industries, starting year, vehicle breakdowns and map number), **Options** (sound volume and which sounds play) and **Quit**. During a game, press **Esc** or the **Menu** button; the game waits while the menu is open. What you pick on the new game screen replaces those values in `settings.json`.
+The start menu has **New game** (map size, terrain, how many industries, starting year, vehicle breakdowns and map number), **Load game**, **Options** (sound volume and which sounds play) and **Quit**. During a game, press **Esc** or the **Menu** button; the game waits while the menu is open. What you pick on the new game screen replaces those values in `settings.json`.
 
 All sounds are made by the game's own code (`Core/Audio/SoundSynth.cs`), so there are no sound files or extra licences. To use your own, put an audio file in `Assets/Resources/Sounds/` named after the sound, for example `Cash.wav`; the names are in `Core/Audio/SoundId.cs`. There is no music yet.
 
 The game's name is set in one place, `Core/GameInfo.cs`.
+
+## Save and load
+
+**Save game** in the menu stores the game under a name you pick (the in-game date is suggested), and **Load game** lists your saves, newest first. A loaded game carries on exactly as the saved one would have, with the settings and industry list it was saved with. Saves are `.uttd` files in the `saves` folder of Unity's persistent data path. They are our own format: OpenTTD's savegames cannot be loaded, nor ours in OpenTTD.
+
+When adding something to the game, save it in `Assets/UnityTTD/Core/Save/SaveState.cs`. A test fails if a field is missed. Older saves must keep loading, so read each new name with a fallback.
 
 ## Cargo and industries
 
@@ -86,7 +92,11 @@ Still different:
 - The **Raise land** and **Lower land** tools move the nearest tile corner one level. Land with something on it stays put.
 - Road and track climb only straight up or down a slope. Stops, stations and depots need flat ground.
 - `hillHeight` in `settings.json` sets how high the hills get; 0 gives a flat map.
-- Not done yet: bridges, tunnels, foundations on awkward slopes, and vehicles slowing on climbs.
+- **Road bridge** and **Rail bridge**: drag from one end to the other. Each end needs flat ground, or a slope going down under the bridge, at the same height.
+- **Road tunnel** and **Rail tunnel**: click a slope going into a hill. The tunnel comes out on the first slope facing the other way at the same height.
+- **Remove** on either end takes the whole bridge or tunnel away.
+- Unlike OpenTTD, a bridge can cross over another bridge if it is higher up.
+- Not done yet: foundations on awkward slopes, vehicles slowing on climbs, signals on bridges and in tunnels (so only one train at a time gets through), and different bridge types. Bridge and tunnel prices are placeholders.
 
 ## Change numbers without code
 

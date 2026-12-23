@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace UnityTTD.Core
 {
     /// <summary>The player's cash, loan and yearly books.</summary>
-    public class Company
+    public partial class Company
     {
         public const int YearsKept = 3;
 

@@ -24,7 +24,7 @@ namespace UnityTTD.Core
         public Simulation(GameSettings settings, Content content = null)
         {
             Settings = settings;
-            breakdownRandom = new Random(unchecked(settings.seed * 101 + 11));
+            breakdownRandom = new GameRandom(unchecked(settings.seed * 101 + 11));
             var random = new Random(settings.seed);
             Map = new GameMap(Math.Max(32, settings.mapSize));
             Calendar = new Calendar(settings.startYear, settings.daySeconds);
@@ -107,6 +107,7 @@ namespace UnityTTD.Core
         {
             if (Map.Contains(tile) && Map[tile] == TileType.RoadDepot) return RemoveRoadDepot(tile);
             if (!Map.Contains(tile) || Map[tile] != TileType.Road) return CommandResult.Fail("There is no road there.");
+            if (Map.SpanAt(tile) != null) return RemoveSpan(Map.SpanAt(tile));
             if (StopAt(tile) != null || TruckStopAt(tile) != null) return CommandResult.Fail("A stop is in the way.");
             if (buses.Exists(b => b.Uses(tile))) return CommandResult.Fail("A bus uses that road.");
             if (trucks.Exists(t => t.Uses(tile))) return CommandResult.Fail("A truck uses that road.");
@@ -125,6 +126,7 @@ namespace UnityTTD.Core
             if (Map.TrackAt(tile) != TrackPieces.None) return CommandResult.Fail("A stop cannot go on a level crossing.");
             if (!Map.IsStraightRoad(tile)) return CommandResult.Fail("A stop cannot go on a corner or junction.");
             if (!Map.IsFlat(tile)) return CommandResult.Fail(NeedsFlat);
+            if (Map.SpanAt(tile) != null || Map.UnderBridge(tile)) return CommandResult.Fail("A bridge or tunnel is in the way.");
             var result = Pay(Settings.stopCost);
             if (result.Ok) AddStop(tile);
             return result;

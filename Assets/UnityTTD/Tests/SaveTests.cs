@@ -1,0 +1,329 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using NUnit.Framework;
+using UnityTTD.Core;
+
+namespace UnityTTD.Tests
+{
+    public class SaveTests
+    {
+        private static void Run(Simulation simulation, float seconds)
+        {
+            for (int i = 0; i < (int)(seconds / Simulation.StepSeconds); i++) simulation.Step();
+        }
+
+        /// <summary>A game with a bit of everything going on: buses, trucks, trains, signals and breakdowns.</summary>
+        private static Simulation Busy()
+        {
+            var settings = new GameSettings { startMoney = 1000000, vehicleBreakdowns = 2, serviceIntervalDays = 30 };
+            var simulation = new Simulation(settings, CargoTests.TestContent());
+
+            var (from, to) = CargoTests.Connect(simulation, CargoTests.Named(simulation, "mine"), CargoTests.Named(simulation, "plant"));
+            Assert.IsTrue(simulation.BuyTruck(from, to, true).Ok);
+            Assert.IsTrue(simulation.BuyTruck(from, to).Ok);
+            Assert.IsTrue(simulation.BuyBus(simulation.Stops[0], simulation.Stops[1]).Ok);
+
+            var line = TrainTests.Line(simulation, 14);
+            var depot = line[0].Offset(-1, 0);
+            // Three clicks: one-way, one-way the other way, then two-way.
+            for (int i = 0; i < 3; i++) Assert.IsTrue(simulation.BuildSignal(line[6]).Ok);
+            var train = TrainTests.Start(simulation, depot, line[13], line[0]);
+            train.Orders.All[0].FullLoad = true;
+            TrainTests.Start(simulation, depot, line[13], depot);
+            Assert.IsTrue(simulation.Borrow().Ok);
+            return simulation;
+        }
+
+        [Test]
+        public void ALoadedGameIsTheSameAsTheSavedOne()
+        {
+            var original = Busy();
+            foreach (float seconds in new[] { 0f, 3f, 45f, 400f, 1500f })
+            {
+                Run(original, seconds);
+                var loaded = SaveGame.Read(SaveGame.Write(original));
+                AssertSame(original, loaded);
+            }
+        }
+
+        [Test]
+        public void ALoadedGameCarriesOnExactlyAsTheSavedOneWould()
+        {
+            var original = Busy();
+            Run(original, 100f);
+            var loaded = SaveGame.Read(SaveGame.Write(original));
+            // Long enough for breakdowns, servicing, industry changes and several new years.
+            for (int i = 0; i < 6; i++)
+            {
+                Run(original, 600f);
+                Run(loaded, 600f);
+                AssertSame(original, loaded);
+            }
+            Assert.Greater(original.Company.TotalEarned, 1000);
+            Assert.AreEqual(2, original.Trains.Count);
+        }
+
+        [Test]
+        public void ATrainSentToADepotAndAVehicleBeingSoldSurviveALoad()
+        {
+            var original = Busy();
+            Run(original, 60f);
+            Assert.IsTrue(original.SellBus().Ok);
+            Assert.IsTrue(original.SellTruck().Ok);
+            var sent = original.SendToDepot(original.Trains[0]);
+            Assert.IsTrue(sent.Ok, sent.Error);
+            Run(original, 1f);
+            var loaded = SaveGame.Read(SaveGame.Write(original));
+            Run(original, 200f);
+            Run(loaded, 200f);
+            AssertSame(original, loaded);
+        }
+
+        [Test]
+        public void HillsBridgesAndTunnelsSurviveALoadWithATrainOnThem()
+        {
+            var settings = new GameSettings { startMoney = 1000000, hillHeight = 4 };
+            var simulation = new Simulation(settings);
+            var line = FlatLine(simulation, 14);
+            Assert.IsTrue(simulation.BuildRailLine(line).Ok);
+            Assert.IsTrue(simulation.BuildDepot(line[0].Offset(-1, 0)).Ok);
+            Assert.IsTrue(simulation.BuildRailStation(line[0], line[1]).Ok);
+            Assert.IsTrue(simulation.BuildRailStation(line[12], line[13]).Ok);
+            // A bridge in the middle of the line.
+            for (int x = 5; x <= 8; x++) Assert.IsTrue(simulation.RemoveRail(line[x]).Ok);
+            var bridged = simulation.BuildBridge(line[5], line[8], false);
+            Assert.IsTrue(bridged.Ok, bridged.Error);
+            var train = TrainTests.Start(simulation, line[0].Offset(-1, 0), line[13], line[0]);
+
+            bool onBridge = false;
+            for (int i = 0; i < 3000 && !onBridge; i++)
+            {
+                simulation.Step();
+                onBridge = train.GetCar(0, out var leg, out _) && leg.Span != null;
+            }
+            Assert.IsTrue(onBridge, "The train never got onto the bridge.");
+
+            var loaded = SaveGame.Read(SaveGame.Write(simulation));
+            AssertSame(simulation, loaded);
+            Run(simulation, 200f);
+            Run(loaded, 200f);
+            AssertSame(simulation, loaded);
+        }
+
+        /// <summary>A row of flat open tiles, with one more before it for a depot.</summary>
+        private static List<TileCoord> FlatLine(Simulation simulation, int length)
+        {
+            var map = simulation.Map;
+            for (int y = 0; y < map.Size; y++)
+            {
+                for (int x = 0; x + length < map.Size; x++)
+                {
+                    var row = Enumerable.Range(x, length + 1).Select(at => new TileCoord(at, y)).ToList();
+                    if (row.All(t => map[t] == TileType.Grass && map.IsFlat(t) && map.TileHeight(t) == map.TileHeight(row[0])))
+                    {
+                        return row.Skip(1).ToList();
+                    }
+                }
+            }
+            Assert.Fail("No flat ground.");
+            return null;
+        }
+
+        [Test]
+        public void SettingsAndContentComeFromTheSave()
+        {
+            var content = CargoTests.TestContent();
+            content.cargo[0].name = "Black coal \"A\\B\" åäö\n";
+            var simulation = new Simulation(new GameSettings { seed = 5, busCost = 1234, busTilesPerSecond = 1.3f }, content);
+            var loaded = SaveGame.Read(SaveGame.Write(simulation));
+            Assert.AreEqual(1234, loaded.Settings.busCost);
+            Assert.AreEqual(1.3f, loaded.Settings.busTilesPerSecond);
+            Assert.AreEqual(content.cargo[0].name, loaded.Cargo.Content.cargo[0].name);
+        }
+
+        [Test]
+        public void SomethingThatIsNotASaveIsRefusedWithAMessage()
+        {
+            Assert.Throws<SaveException>(() => SaveGame.Read(new byte[0]));
+            Assert.Throws<SaveException>(() => SaveGame.Read(new byte[] { 1, 2, 3, 4, 5 }));
+            var save = SaveGame.Write(new Simulation(new GameSettings()));
+            Assert.Throws<SaveException>(() => SaveGame.Read(save.Take(save.Length / 2).ToArray()));
+            var newer = Assert.Throws<SaveException>(() => SaveGame.Read(Pack("{\"format\":\"UnityTTD save\",\"version\":999}")));
+            StringAssert.Contains("newer version", newer.Message);
+            Assert.Throws<SaveException>(() => SaveGame.Read(Pack("{\"format\":\"UnityTTD save\",\"version\":1,\"game\":{}}")));
+        }
+
+        [Test]
+        public void SlotsSaveListLoadAndDelete()
+        {
+            var folder = Path.Combine(Path.GetTempPath(), "uttd-test-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                var slots = new SaveSlots(folder);
+                Assert.IsEmpty(slots.List());
+                var simulation = new Simulation(new GameSettings());
+                var name = SaveSlots.DefaultName(simulation);
+                Assert.AreEqual("1 Jan 1950", name);
+                slots.Save(name, simulation);
+                Run(simulation, 10f);
+                slots.Save(name, simulation);
+                Assert.AreEqual(1, slots.List().Count);
+                Assert.AreEqual(name, slots.List()[0].Name);
+                Assert.IsTrue(slots.Exists(name));
+                AssertSame(simulation, slots.Load(name));
+                slots.Delete(name);
+                Assert.IsEmpty(slots.List());
+                Assert.Throws<SaveException>(() => slots.Load(name));
+                Assert.Throws<SaveException>(() => slots.Save("../outside", simulation));
+                Assert.Throws<SaveException>(() => slots.Save(" ", simulation));
+            }
+            finally
+            {
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        private static byte[] Pack(string text)
+        {
+            using (var packed = new MemoryStream())
+            {
+                using (var zip = new System.IO.Compression.GZipStream(packed, System.IO.Compression.CompressionMode.Compress, true))
+                {
+                    var bytes = System.Text.Encoding.UTF8.GetBytes(text);
+                    zip.Write(bytes, 0, bytes.Length);
+                }
+                return packed.ToArray();
+            }
+        }
+
+        // Every field of every class the game is made of, as "saved or worked out on load".
+        // If this list is out of date, a new field is probably missing from SaveState.cs: save it
+        // there, then name it here. Classes of plain public fields are saved without help.
+        private static readonly Dictionary<string, string> Accounted = new Dictionary<string, string>
+        {
+            { "Simulation", "Settings Map Company Calendar Towns Cargo stops buses houseStops roadDepots breakdownRandom railStations trains depots signals truckStops trucks wantedIndustries builder" },
+            { "GameMap", "Size tiles track heights layers spans ends" },
+            { "Span", "A B Tunnel Road Level" },
+            { "Calendar", "stepsPerDay stepsToday Date" },
+            { "Company", "years Money Loan TotalEarned TotalSpent MonthsInTrouble" },
+            { "YearlyFinances", "amounts Year" },
+            { "Town", "Name Centre Houses" },
+            { "BusStop", "queue Town Tile" },
+            { "RailStation", "queue Town Tile platformLength minX minY maxX maxY" },
+            { "Queue", "Waiting SincePickup SinceRating VehicleAgeYears VehicleSpeed Rating Served" },
+            { "CargoNetwork", "industries stations housesNear random untilProduction ratingSeconds untilRating monthSeconds untilMonth months news closed Content" },
+            { "Industry", "delivered madeThisMonth sentThisMonth monthsIdle Type Tile Cells Width Depth Rate Received" },
+            { "CargoStation", "goods Tile Reach" },
+            { "Goods", "Waiting Fraction AgeSeconds Rating Served PeriodsSincePickup VehicleAgeYears" },
+            { "TruckStop", "Tile Cargo" },
+            { "Bus", "first last atStop atFar untilLoad age aboard Passengers route path phase forward blocked held reliability daysSinceService breakdownRisk dayTimer untilBreakdown repairTime brokenFor leftAt savedPosition savedForward Value daysOwned TileClosed Position Stopped" },
+            { "Truck", "cargo untilSlice cargoSeconds ageSeconds unloading daySeconds From To CargoId FullLoad Load route path phase forward blocked held reliability daysSinceService breakdownRisk dayTimer untilBreakdown repairTime brokenFor leftAt savedPosition savedForward Value daysOwned TileClosed Position Stopped" },
+            { "Train", "Path Head Age Aboard UntilLoad LoadedAt HeadingToDepot Engine Carriages Orders State Started Depot Passengers Price" },
+            { "OrderList", "orders Index" },
+            { "Order", "Tile IsDepot FullLoad" },
+            { "GameRandom", "State" },
+        };
+
+        private static void AssertSame(Simulation original, Simulation loaded) =>
+            Compare(original, loaded, "game", new Dictionary<object, object>(new ByReference()));
+
+        private sealed class ByReference : IEqualityComparer<object>
+        {
+            public new bool Equals(object a, object b) => ReferenceEquals(a, b);
+            public int GetHashCode(object value) => System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(value);
+        }
+
+        /// <summary>
+        /// Walks both games side by side, private fields and all. Things that are one object in the
+        /// original must be one object in the copy, such as the people shared by two joined stops.
+        /// </summary>
+        private static void Compare(object a, object b, string path, Dictionary<object, object> seen)
+        {
+            // Vehicles are told about level crossings on their first step.
+            if (a is Delegate || b is Delegate) return;
+            if (a == null || b == null)
+            {
+                Assert.IsTrue(a == null && b == null, $"{path}: {a ?? "null"} became {b ?? "null"}");
+                return;
+            }
+
+            var type = a.GetType();
+            Assert.AreEqual(type, b.GetType(), path);
+            if (type.IsPrimitive || type.IsEnum || a is string || a is DateTime || a is decimal)
+            {
+                Assert.AreEqual(a, b, path);
+                return;
+            }
+
+            if (!type.IsValueType)
+            {
+                if (seen.TryGetValue(a, out var partner))
+                {
+                    Assert.AreSame(partner, b, $"{path} is shared in the original but not in the copy");
+                    return;
+                }
+                seen.Add(a, b);
+            }
+
+            if (a is IEnumerable items)
+            {
+                var left = items.Cast<object>().ToList();
+                var right = ((IEnumerable)b).Cast<object>().ToList();
+                // Looked up by tile only; their order depends on what has been removed.
+                if (path.EndsWith(".ends") || path.EndsWith(".layers"))
+                {
+                    left = left.OrderBy(Key).ToList();
+                    right = right.OrderBy(Key).ToList();
+                }
+                Assert.AreEqual(left.Count, right.Count, $"{path} count");
+                for (int i = 0; i < left.Count; i++) Compare(left[i], right[i], $"{path}[{i}]", seen);
+                return;
+            }
+
+            if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(KeyValuePair<,>))
+            {
+                Compare(type.GetProperty("Key").GetValue(a), type.GetProperty("Key").GetValue(b), path + ".Key", seen);
+                Compare(type.GetProperty("Value").GetValue(a), type.GetProperty("Value").GetValue(b), path + ".Value", seen);
+                return;
+            }
+
+            var fields = new List<FieldInfo>();
+            if (type.Name == "GameRandom")
+            {
+                // Its base class is System.Random, whose insides are not used.
+                Assert.AreEqual(type.GetProperty("State").GetValue(a), type.GetProperty("State").GetValue(b), path);
+                return;
+            }
+            for (var level = type; level != null && level != typeof(object) && level != typeof(ValueType); level = level.BaseType)
+            {
+                fields.AddRange(level.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly));
+            }
+
+            bool plainData = type == typeof(GameSettings) || type == typeof(Content) || type == typeof(CargoType)
+                || type == typeof(IndustryType) || type == typeof(EngineType);
+            bool smallValue = type == typeof(TileCoord) || type == typeof(Signal) || type == typeof(RailLeg)
+                || type == typeof(TileLayer);
+            if (plainData)
+            {
+                Assert.IsTrue(fields.All(f => f.IsPublic), $"{type.Name} is saved by its public fields, but has a private one.");
+            }
+            else if (!smallValue)
+            {
+                Assert.IsTrue(Accounted.TryGetValue(type.Name, out var names), $"{type.Name} is new: save it in SaveState.cs and list it here.");
+                var unlisted = fields.Select(Name).Except(names.Split(' ')).ToList();
+                Assert.IsEmpty(unlisted, $"New in {type.Name}: {string.Join(", ", unlisted)}. Save it in SaveState.cs and list it here.");
+            }
+
+            foreach (var field in fields) Compare(field.GetValue(a), field.GetValue(b), $"{path}.{Name(field)}", seen);
+        }
+
+        private static string Key(object pair) => pair.GetType().GetProperty("Key").GetValue(pair).ToString();
+
+        private static string Name(FieldInfo field) =>
+            field.Name.StartsWith("<") ? field.Name.Substring(1, field.Name.IndexOf('>') - 1) : field.Name;
+    }
+}

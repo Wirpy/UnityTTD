@@ -7,7 +7,7 @@ namespace UnityTTD.Core
     public partial class Simulation
     {
         private readonly List<TileCoord> roadDepots = new List<TileCoord>();
-        private readonly Random breakdownRandom;
+        private readonly GameRandom breakdownRandom;
 
         public IReadOnlyList<TileCoord> RoadDepots => roadDepots;
 
@@ -26,6 +26,7 @@ namespace UnityTTD.Core
             var type = Map[tile];
             if (type != TileType.Grass && type != TileType.Trees) return CommandResult.Fail("A depot needs open ground.");
             if (!Map.IsFlat(tile)) return CommandResult.Fail(NeedsFlat);
+            if (Map.UnderBridge(tile)) return CommandResult.Fail("A bridge is in the way.");
             if (!RoadDepotEntrance(tile, out _)) return CommandResult.Fail("A depot has to be next to a road without a stop or level crossing.");
             var result = Pay(Settings.roadDepotCost + (type == TileType.Trees ? Settings.clearTreesCost : Settings.clearGrassCost));
             if (result.Ok) AddRoadDepot(tile);
@@ -43,7 +44,7 @@ namespace UnityTTD.Core
         {
             foreach (var next in Map.Neighbours(depot))
             {
-                if (Map[next] != TileType.Road || Map.TrackAt(next) != TrackPieces.None || StopAt(next) != null || TruckStopAt(next) != null) continue;
+                if (Map[next] != TileType.Road || Map.TrackAt(next) != TrackPieces.None || StopAt(next) != null || TruckStopAt(next) != null || Map.SpanAt(next) != null) continue;
                 road = next;
                 return true;
             }

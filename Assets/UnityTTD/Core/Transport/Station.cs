@@ -3,7 +3,7 @@ using System;
 namespace UnityTTD.Core
 {
     /// <summary>Somewhere passengers wait: a bus stop or a train station.</summary>
-    public abstract class Station
+    public abstract partial class Station
     {
         /// <summary>The people and rating, which adjacent stops and platforms have in common.</summary>
         private sealed class Queue

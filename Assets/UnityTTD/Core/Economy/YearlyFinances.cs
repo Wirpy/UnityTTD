@@ -14,7 +14,7 @@ namespace UnityTTD.Core
     }
 
     /// <summary>What came in and went out during one year.</summary>
-    public class YearlyFinances
+    public partial class YearlyFinances
     {
         private readonly double[] amounts = new double[Enum.GetValues(typeof(FinanceCategory)).Length];
 
