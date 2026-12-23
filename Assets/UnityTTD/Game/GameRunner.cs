@@ -30,15 +30,29 @@ namespace UnityTTD.Game
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Boot() => new GameObject("UnityTTD").AddComponent<GameRunner>();
 
-        private void Start() => NewGame();
+        private void Start()
+        {
+            sounds = new SoundPlayer(gameObject);
+            NewGame();
+            Show(Screens.Title);
+        }
 
-        private void NewGame()
+        private static GameSettings LoadSettings()
         {
             var settings = new GameSettings();
             var file = Resources.Load<TextAsset>("settings");
             if (file != null) JsonUtility.FromJsonOverwrite(file.text, settings);
+            return settings;
+        }
 
-            Begin(new Simulation(settings, LoadContent()));
+        /// <summary>Starts a game from the settings file, changed by what was picked on the new game screen.</summary>
+        private void NewGame(NewGameChoices picked = null)
+        {
+            var settings = LoadSettings();
+            var content = LoadContent();
+            picked?.Apply(settings, content);
+
+            Begin(new Simulation(settings, content));
             message = contentProblem;
         }
 
@@ -48,6 +62,7 @@ namespace UnityTTD.Game
             if (world != null) Destroy(world.gameObject);
 
             simulation = game;
+            watcher = new SoundWatcher(simulation);
             world = new GameObject("World").AddComponent<WorldView>();
             world.transform.SetParent(transform);
             world.Build(simulation);
@@ -65,6 +80,7 @@ namespace UnityTTD.Game
             }
             var orbit = camera.GetComponent<OrbitCamera>();
             if (orbit == null) orbit = camera.gameObject.AddComponent<OrbitCamera>();
+            if (FindAnyObjectByType<AudioListener>() == null) camera.gameObject.AddComponent<AudioListener>();
             float middle = simulation.Map.Size / 2f;
             orbit.Frame(new Vector3(middle, 0f, middle), simulation.Map.Size);
 
@@ -79,17 +95,26 @@ namespace UnityTTD.Game
 
         private void Update()
         {
-            pending += Mathf.Min(Time.deltaTime, 0.1f) * speed;
+            if (Running) pending += Mathf.Min(Time.deltaTime, 0.1f) * (inGame ? speed : 1f);
             while (pending >= Simulation.StepSeconds)
             {
                 simulation.Step();
                 pending -= Simulation.StepSeconds;
             }
             world.Refresh();
+            PlayGameSounds();
         }
 
         private void OnGUI()
         {
+            HandleEscape(Event.current);
+            if (screen != Screens.None)
+            {
+                DrawMenu();
+                return;
+            }
+
+            GUI.changed = false;
             GUILayout.BeginArea(Panel, GUI.skin.box);
             GUILayout.Label($"{simulation.Calendar.Date:d MMM yyyy}");
             GUILayout.Label($"Money: {simulation.Company.Money:N0}");
@@ -133,10 +158,7 @@ namespace UnityTTD.Game
             fullLoad = GUILayout.Toggle(fullLoad, "New trucks wait for a full load");
             if (GUILayout.Button("Sell newest truck (via depot)")) message = simulation.SellTruck().Error ?? "Truck heading to a depot to be sold.";
             if (GUILayout.Button(showFinances ? "Hide finances" : "Finances")) showFinances = !showFinances;
-            GUILayout.BeginHorizontal();
-            DrawSaveButtons();
-            if (GUILayout.Button("Restart")) NewGame();
-            GUILayout.EndHorizontal();
+            if (GUILayout.Button("Menu (Esc)")) Show(Screens.Pause);
             GUILayout.Label(message);
             var news = simulation.Cargo.News;
             if (news.Count > 0) GUILayout.Label($"News: {news[news.Count - 1]}");
@@ -146,6 +168,8 @@ namespace UnityTTD.Game
 
             DrawCargoLabels();
             if (showFinances) message = FinancePanel.Draw(simulation) ?? message;
+            // A button, switch or choice was used.
+            if (GUI.changed) sounds.Play(SoundId.Click);
 
             HandleMapClick(Event.current);
         }
@@ -196,6 +220,7 @@ namespace UnityTTD.Game
             if (tool == Tool.RoadTunnel || tool == Tool.RailTunnel)
             {
                 var bored = simulation.BuildTunnel(tile, tool == Tool.RoadTunnel);
+                PlayResult(bored, tool == Tool.RailTunnel ? SoundId.BuildRail : SoundId.Build);
                 message = bored.Error ?? "";
                 if (bored.Ok) DrawSpan(tile);
                 return;
@@ -242,13 +267,17 @@ namespace UnityTTD.Game
                 }
                 else
                 {
-                    message = simulation.BuyBus(busFrom, stop).Error ?? "Bus bought.";
+                    var bought = simulation.BuyBus(busFrom, stop);
+                    PlayResult(bought, SoundId.Click);
+                    message = bought.Error ?? "Bus bought.";
                     busFrom = null;
                 }
                 return;
             }
 
             message = result.Error ?? "";
+            // Dragging over what is already built is not worth a complaint.
+            if (result.Ok || Event.current.type == EventType.MouseDown) PlayResult(result, BuildSound());
             if (result.Ok) world.Refresh();
             foreach (var t in changed) world.DrawAround(t);
         }
@@ -271,6 +300,7 @@ namespace UnityTTD.Game
                     : tool == Tool.Station ? simulation.BuildRailStation(drag[0], drag[drag.Count - 1])
                     : simulation.BuildBridge(drag[0], drag[drag.Count - 1], tool == Tool.RoadBridge);
                 message = result.Error ?? "";
+                PlayResult(result, BuildSound());
                 if (result.Ok) DrawSpan(drag[0]);
                 foreach (var t in drag) world.DrawTile(t);
                 if (tool == Tool.Station && result.Ok)
@@ -312,6 +342,7 @@ namespace UnityTTD.Game
             int x = Mathf.RoundToInt(lastHit.x), y = Mathf.RoundToInt(lastHit.z);
             var result = simulation.ChangeHeight(x, y, tool == Tool.Raise ? 1 : -1);
             message = result.Error ?? "";
+            PlayResult(result, SoundId.Build);
             if (!result.Ok) return;
 
             // Neighbouring corners may have moved too, no further out than the land is high.

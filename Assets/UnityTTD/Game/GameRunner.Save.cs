@@ -44,20 +44,5 @@ namespace UnityTTD.Game
                 return error.Message;
             }
         }
-
-        private void DrawSaveButtons()
-        {
-            if (GUILayout.Button("Save"))
-            {
-                var name = SaveSlots.DefaultName(simulation);
-                message = SaveGameAs(name) ?? $"Saved as {name}.";
-            }
-            if (GUILayout.Button("Load latest"))
-            {
-                var saves = Slots.List();
-                if (saves.Count == 0) message = "There is no saved game yet.";
-                else message = LoadSavedGame(saves[0].Name) ?? $"Loaded {saves[0].Name}.";
-            }
-        }
     }
 }
