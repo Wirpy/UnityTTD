@@ -78,7 +78,8 @@ namespace UnityTTD.Core
                 truck.ToSave(saved);
                 return saved;
             });
-            node.SetNodes("trains", trains, t => t.ToSave());
+            var spanList = new List<Span>(Map.Spans);
+            node.SetNodes("trains", trains, t => t.ToSave(spanList));
 
             node.Set("wantedIndustries", wantedIndustries);
             node.Set("builderRandom", unchecked((long)builder.State));
@@ -156,7 +157,7 @@ namespace UnityTTD.Core
                 truck.Restore(saved);
                 trucks.Add(truck);
             }
-            foreach (var saved in node.GetNodes("trains")) trains.Add(Train.FromSave(saved, Settings));
+            foreach (var saved in node.GetNodes("trains")) trains.Add(Train.FromSave(saved, Settings, Map.Spans));
 
             wantedIndustries = node.GetFloat("wantedIndustries", Cargo.Industries.Count);
             builder = new GameRandom(0) { State = unchecked((ulong)node.GetLong("builderRandom")) };
@@ -186,6 +187,22 @@ namespace UnityTTD.Core
             }
             node.Set("tiles", types);
             node.Set("track", pieces);
+
+            // One byte for each corner.
+            var corners = new byte[heights.Length];
+            for (int i = 0; i < heights.Length; i++) corners[i] = (byte)heights[i];
+            node.Set("heights", corners);
+
+            node.SetNodes("spans", spans, span =>
+            {
+                var saved = new SaveNode();
+                saved.Set("a", span.A);
+                saved.Set("b", span.B);
+                saved.Set("tunnel", span.Tunnel);
+                saved.Set("road", span.Road);
+                saved.Set("level", span.Level);
+                return saved;
+            });
             return node;
         }
 
@@ -200,6 +217,18 @@ namespace UnityTTD.Core
             {
                 map.tiles[i] = (TileType)Enum.Parse(typeof(TileType), (string)names[types[i]]);
                 map.track[i] = (TrackPieces)pieces[i];
+            }
+
+            // A save from before there were hills has neither, and is flat.
+            var corners = node.GetBytes("heights");
+            if (corners != null)
+            {
+                if (corners.Length != map.heights.Length) throw new FormatException("The map is incomplete.");
+                for (int i = 0; i < corners.Length; i++) map.heights[i] = corners[i];
+            }
+            foreach (var saved in node.GetNodes("spans"))
+            {
+                map.AddSpan(new Span(saved.GetTile("a"), saved.GetTile("b"), saved.GetBool("tunnel"), saved.GetBool("road"), saved.GetInt("level")));
             }
             return map;
         }
@@ -582,7 +611,7 @@ namespace UnityTTD.Core
 
     public partial class Train
     {
-        internal SaveNode ToSave()
+        internal SaveNode ToSave(List<Span> spans)
         {
             var node = new SaveNode();
             node.Set("engine", SaveFields.Write(Engine));
@@ -605,12 +634,13 @@ namespace UnityTTD.Core
                 saved.Set("tile", leg.Tile);
                 saved.Set("in", leg.In.ToString());
                 saved.Set("out", leg.Out.ToString());
+                if (leg.Span != null) saved.Set("span", spans.IndexOf(leg.Span));
                 return saved;
             });
             return node;
         }
 
-        internal static Train FromSave(SaveNode node, GameSettings settings)
+        internal static Train FromSave(SaveNode node, GameSettings settings, IReadOnlyList<Span> spans)
         {
             // The engine in the game's list, or the saved copy if the list no longer has it.
             var saved = SaveFields.Read<EngineType>(node.GetNode("engine"));
@@ -630,7 +660,8 @@ namespace UnityTTD.Core
             train.Orders.Restore(node.GetNode("orders"));
             foreach (var leg in node.GetNodes("path"))
             {
-                train.Path.Add(new RailLeg(leg.GetTile("tile"), leg.GetEnum<Side>("in"), leg.GetEnum<Side>("out")));
+                var span = leg.Has("span") ? spans[leg.GetInt("span")] : null;
+                train.Path.Add(new RailLeg(leg.GetTile("tile"), leg.GetEnum<Side>("in"), leg.GetEnum<Side>("out"), span));
             }
             return train;
         }

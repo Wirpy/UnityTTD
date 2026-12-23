@@ -84,6 +84,56 @@ namespace UnityTTD.Tests
         }
 
         [Test]
+        public void HillsBridgesAndTunnelsSurviveALoadWithATrainOnThem()
+        {
+            var settings = new GameSettings { startMoney = 1000000, hillHeight = 4 };
+            var simulation = new Simulation(settings);
+            var line = FlatLine(simulation, 14);
+            Assert.IsTrue(simulation.BuildRailLine(line).Ok);
+            Assert.IsTrue(simulation.BuildDepot(line[0].Offset(-1, 0)).Ok);
+            Assert.IsTrue(simulation.BuildRailStation(line[0], line[1]).Ok);
+            Assert.IsTrue(simulation.BuildRailStation(line[12], line[13]).Ok);
+            // A bridge in the middle of the line.
+            for (int x = 5; x <= 8; x++) Assert.IsTrue(simulation.RemoveRail(line[x]).Ok);
+            var bridged = simulation.BuildBridge(line[5], line[8], false);
+            Assert.IsTrue(bridged.Ok, bridged.Error);
+            var train = TrainTests.Start(simulation, line[0].Offset(-1, 0), line[13], line[0]);
+
+            bool onBridge = false;
+            for (int i = 0; i < 3000 && !onBridge; i++)
+            {
+                simulation.Step();
+                onBridge = train.GetCar(0, out var leg, out _) && leg.Span != null;
+            }
+            Assert.IsTrue(onBridge, "The train never got onto the bridge.");
+
+            var loaded = SaveGame.Read(SaveGame.Write(simulation));
+            AssertSame(simulation, loaded);
+            Run(simulation, 200f);
+            Run(loaded, 200f);
+            AssertSame(simulation, loaded);
+        }
+
+        /// <summary>A row of flat open tiles, with one more before it for a depot.</summary>
+        private static List<TileCoord> FlatLine(Simulation simulation, int length)
+        {
+            var map = simulation.Map;
+            for (int y = 0; y < map.Size; y++)
+            {
+                for (int x = 0; x + length < map.Size; x++)
+                {
+                    var row = Enumerable.Range(x, length + 1).Select(at => new TileCoord(at, y)).ToList();
+                    if (row.All(t => map[t] == TileType.Grass && map.IsFlat(t) && map.TileHeight(t) == map.TileHeight(row[0])))
+                    {
+                        return row.Skip(1).ToList();
+                    }
+                }
+            }
+            Assert.Fail("No flat ground.");
+            return null;
+        }
+
+        [Test]
         public void SettingsAndContentComeFromTheSave()
         {
             var content = CargoTests.TestContent();
@@ -156,7 +206,8 @@ namespace UnityTTD.Tests
         private static readonly Dictionary<string, string> Accounted = new Dictionary<string, string>
         {
             { "Simulation", "Settings Map Company Calendar Towns Cargo stops buses houseStops roadDepots breakdownRandom railStations trains depots signals truckStops trucks wantedIndustries builder" },
-            { "GameMap", "Size tiles track" },
+            { "GameMap", "Size tiles track heights layers spans ends" },
+            { "Span", "A B Tunnel Road Level" },
             { "Calendar", "stepsPerDay stepsToday Date" },
             { "Company", "years Money Loan TotalEarned TotalSpent MonthsInTrouble" },
             { "YearlyFinances", "amounts Year" },
@@ -222,6 +273,12 @@ namespace UnityTTD.Tests
             {
                 var left = items.Cast<object>().ToList();
                 var right = ((IEnumerable)b).Cast<object>().ToList();
+                // Looked up by tile only; their order depends on what has been removed.
+                if (path.EndsWith(".ends") || path.EndsWith(".layers"))
+                {
+                    left = left.OrderBy(Key).ToList();
+                    right = right.OrderBy(Key).ToList();
+                }
                 Assert.AreEqual(left.Count, right.Count, $"{path} count");
                 for (int i = 0; i < left.Count; i++) Compare(left[i], right[i], $"{path}[{i}]", seen);
                 return;
@@ -248,7 +305,8 @@ namespace UnityTTD.Tests
 
             bool plainData = type == typeof(GameSettings) || type == typeof(Content) || type == typeof(CargoType)
                 || type == typeof(IndustryType) || type == typeof(EngineType);
-            bool smallValue = type == typeof(TileCoord) || type == typeof(Signal) || type == typeof(RailLeg);
+            bool smallValue = type == typeof(TileCoord) || type == typeof(Signal) || type == typeof(RailLeg)
+                || type == typeof(TileLayer);
             if (plainData)
             {
                 Assert.IsTrue(fields.All(f => f.IsPublic), $"{type.Name} is saved by its public fields, but has a private one.");
@@ -262,6 +320,8 @@ namespace UnityTTD.Tests
 
             foreach (var field in fields) Compare(field.GetValue(a), field.GetValue(b), $"{path}.{Name(field)}", seen);
         }
+
+        private static string Key(object pair) => pair.GetType().GetProperty("Key").GetValue(pair).ToString();
 
         private static string Name(FieldInfo field) =>
             field.Name.StartsWith("<") ? field.Name.Substring(1, field.Name.IndexOf('>') - 1) : field.Name;
