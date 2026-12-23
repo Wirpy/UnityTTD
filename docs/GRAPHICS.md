@@ -8,7 +8,13 @@ most of them from Blender models written as Python scripts. Its own guide is
 The big difference: SovietGFX turns 3D models into flat sprites for a fixed camera. UnityTTD draws
 in 3D, with a camera that turns. Its models and habits help us; its sprite steps do not.
 
-## What we can reuse
+## The look
+
+wirpy's rule: every model is designed after its OpenGFX / OpenTTD sprite, with the same shape, parts and
+colours. It is modelled cleanly and finished on every side. SovietGFX shows how to model; its Soviet
+designs do not go into the game in place of OpenGFX's.
+
+## What we could reuse
 
 SovietGFX is GPL version 2, like this repository, so its models and scripts may be used here if we
 credit "SovietGFX by Hexperience, based on OpenGFX", keep the licence, and note what we changed.
