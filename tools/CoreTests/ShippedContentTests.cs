@@ -17,7 +17,7 @@ namespace UnityTTD.Tests
             for (int seed = 0; seed < 200; seed++)
             {
                 var simulation = new Simulation(new GameSettings { seed = seed }, content);
-                Assert.AreEqual(5, simulation.Cargo.Industries.Count, $"seed {seed}");
+                Assert.AreEqual(4, simulation.Cargo.Industries.Count, $"seed {seed}");
             }
         }
     }

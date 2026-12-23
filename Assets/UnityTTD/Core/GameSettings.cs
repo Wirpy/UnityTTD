@@ -25,11 +25,9 @@ namespace UnityTTD.Core
         public int busCost = 1500;
         public int busSaleValue = 750;
         public int truckCapacity = 20;
-        public float truckTilesPerSecond = 2.5f;
-        public float truckLoadSeconds = 1.5f;
-        public float truckRunningCostPerSecond = 2f;
-        public int truckStopCost = 200;
-        public int truckCost = 1800;
-        public int truckSaleValue = 900;
+        public float truckTilesPerSecond = 0.87f;
+        public float truckRunningCostPerYear = 421f;
+        public int truckStopCost = 150;
+        public int truckCost = 4429;
     }
 }

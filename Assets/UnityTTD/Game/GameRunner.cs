@@ -104,6 +104,7 @@ namespace UnityTTD.Game
             if (GUILayout.Button("4x")) speed = 4f;
             GUILayout.EndHorizontal();
             if (GUILayout.Button("Sell newest bus")) message = simulation.SellBus().Error ?? "Bus sold.";
+            fullLoad = GUILayout.Toggle(fullLoad, "New trucks wait for a full load");
             if (GUILayout.Button("Sell newest truck")) message = simulation.SellTruck().Error ?? "Truck sold.";
             if (GUILayout.Button("Restart")) NewGame();
             GUILayout.Label(message);

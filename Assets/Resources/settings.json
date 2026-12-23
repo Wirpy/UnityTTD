@@ -18,10 +18,8 @@
     "busCost": 1500,
     "busSaleValue": 750,
     "truckCapacity": 20,
-    "truckTilesPerSecond": 2.5,
-    "truckLoadSeconds": 1.5,
-    "truckRunningCostPerSecond": 2.0,
-    "truckStopCost": 200,
-    "truckCost": 1800,
-    "truckSaleValue": 900
+    "truckTilesPerSecond": 0.87,
+    "truckRunningCostPerYear": 421,
+    "truckStopCost": 150,
+    "truckCost": 4429
 }

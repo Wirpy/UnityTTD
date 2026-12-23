@@ -15,12 +15,20 @@ Pick a tool in the panel, then click the map:
 - **Road** and **Remove**: click or drag.
 - **Stop**: click a road.
 - **Bus**: click two stops that a road connects.
-- **Truck stop**: click a road within 3 tiles of an industry.
+- **Truck stop**: click a road within 3 tiles of an industry or houses.
 - **Truck**: click the stop to load at, then the stop to deliver to.
 
 ## Cargo and industries
 
-Trucks take coal from the coal mine to the power station, wood from the forest camp to the sawmill, and goods from the sawmill to the warehouse. The sawmill only makes goods from wood you deliver. Trucks wait until they are full, and pay more the farther they carry.
+Trucks take coal from the coal mine to the power station, wood from the forest to the sawmill, and goods from the sawmill to a town. The sawmill only makes goods from wood you deliver.
+
+It works the way OpenTTD does, in our own code:
+
+- An industry sends nothing to a stop until a truck has visited it, so the first trip leaves empty unless **wait for a full load** is ticked.
+- Each stop has a rating. Frequent visits and little waiting cargo raise it, and a better rated stop is sent more. Neglected cargo is lost.
+- Pay grows with distance and drops if the cargo is slow.
+
+Not yet like OpenTTD: industries are one tile, their output never changes and they never close; there are no road depots; trucks do not queue at a stop.
 
 ## Change numbers without code
 
@@ -28,8 +36,8 @@ Edit `Assets/Resources/settings.json` (bus speed, fares, map seed and so on), th
 
 Edit `Assets/Resources/content.json` to change cargo and industries, or to add your own:
 
-- To add a **cargo**, copy a line in `cargo` and give it a new `id`, `name` and price.
-- To add an **industry**, copy a line in `industries`. `produces` is a cargo id or `""`. `accepts` is a list of cargo ids. An industry with both turns deliveries into its product. `count` is how many appear on the map.
+- To add a **cargo**, copy a line in `cargo` and give it a new `id`, `name` and `basePayment` (higher pays more).
+- To add an **industry**, copy a line in `industries`. `produces` is a cargo id or `""`. `accepts` is a list of cargo ids. An industry with both turns deliveries into its product. `unitsPerBatch` is how much it makes about every 7 seconds. `count` is how many appear on the map.
 
 If the file has a mistake, the game says what is wrong in the panel.
 

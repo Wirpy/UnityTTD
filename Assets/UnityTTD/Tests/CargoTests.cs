@@ -9,14 +9,14 @@ namespace UnityTTD.Tests
         {
             cargo = new[]
             {
-                new CargoType { id = "coal", name = "Coal", pricePerUnitPerTile = 0.6f },
-                new CargoType { id = "goods", name = "Goods", pricePerUnitPerTile = 1f },
+                new CargoType { id = "coal", name = "Coal", basePayment = 5916, fastPeriods = 7 },
+                new CargoType { id = "goods", name = "Goods", basePayment = 6144, fastPeriods = 5, slowPeriods = 28, townHousesNeeded = 4 },
             },
             industries = new[]
             {
-                new IndustryType { id = "mine", name = "Mine", produces = "coal", unitsPerSecond = 1f, maxStock = 100 },
+                new IndustryType { id = "mine", name = "Mine", produces = "coal", unitsPerBatch = 15 },
                 new IndustryType { id = "plant", name = "Plant", accepts = new[] { "coal" } },
-                new IndustryType { id = "factory", name = "Factory", produces = "goods", accepts = new[] { "coal" }, unitsPerSecond = 1f, maxStock = 100 },
+                new IndustryType { id = "factory", name = "Factory", produces = "goods", accepts = new[] { "coal" } },
             },
         };
 
@@ -38,22 +38,22 @@ namespace UnityTTD.Tests
             return null;
         }
 
+        private static TileCoord Beside(Simulation simulation, Industry industry)
+        {
+            foreach (var n in simulation.Map.Neighbours(industry.Tile))
+            {
+                if (simulation.Map[n] != TileType.Water && simulation.Map[n] != TileType.Industry) return n;
+            }
+            Assert.Fail("Industry is walled in.");
+            return default;
+        }
+
         /// <summary>Builds road from beside one industry to beside another, with a truck stop at each end.</summary>
         private static (TruckStop, TruckStop) Connect(Simulation simulation, Industry a, Industry b)
         {
             var map = simulation.Map;
-            TileCoord Beside(Industry industry)
-            {
-                foreach (var n in map.Neighbours(industry.Tile))
-                {
-                    if (map[n] != TileType.Water && map[n] != TileType.Industry) return n;
-                }
-                Assert.Fail("Industry is walled in.");
-                return default;
-            }
-
-            var from = Beside(a);
-            var to = Beside(b);
+            var from = Beside(simulation, a);
+            var to = Beside(simulation, b);
             var path = PathFinder.Find(map, from, to,
                 t => map[t] != TileType.Water && map[t] != TileType.House && map[t] != TileType.Industry);
             Assert.IsNotNull(path, "No way to build between the industries.");
@@ -78,6 +78,54 @@ namespace UnityTTD.Tests
         }
 
         [Test]
+        public void PaymentMatchesTheRule()
+        {
+            // 20 coal over 30 tiles, delivered fresh.
+            Assert.AreEqual(431, CargoPayment.Income(5916, 30, 20, 10, 7, 255));
+            // Late cargo pays less, and never less than the floor.
+            Assert.Less(CargoPayment.Income(6144, 30, 20, 100, 5, 28), CargoPayment.Income(6144, 30, 20, 10, 5, 28));
+            Assert.AreEqual(CargoPayment.Income(6144, 30, 20, 2000, 5, 28), CargoPayment.Income(6144, 30, 20, 4000, 5, 28));
+        }
+
+        [Test]
+        public void NothingWaitsUntilAVehicleHasVisited()
+        {
+            var simulation = NewGame();
+            var (from, _) = Connect(simulation, Named(simulation, "mine"), Named(simulation, "plant"));
+            Run(simulation, 60f);
+            Assert.AreEqual(0, from.Cargo.Waiting("coal"));
+
+            from.Cargo.Load("coal", 0, 0f, out _);
+            Run(simulation, 60f);
+            Assert.Greater(from.Cargo.Waiting("coal"), 0);
+        }
+
+        [Test]
+        public void TwoStationsShareWhatTheMineMakes()
+        {
+            var simulation = NewGame();
+            var mine = Named(simulation, "mine");
+            var a = simulation.Cargo.AddStation(mine.Tile.Offset(1, 0), 3);
+            var b = simulation.Cargo.AddStation(mine.Tile.Offset(-1, 0), 3);
+            a.Load("coal", 0, 0f, out _);
+            b.Load("coal", 0, 0f, out _);
+            Run(simulation, 70f);
+            // Ten batches of 15, about two thirds of which arrive at this rating, split in two.
+            Assert.That(a.Waiting("coal"), Is.InRange(40, 65));
+            Assert.AreEqual(a.Waiting("coal"), b.Waiting("coal"));
+        }
+
+        [Test]
+        public void NeglectedStationsLoseRating()
+        {
+            var simulation = NewGame();
+            var station = simulation.Cargo.AddStation(Named(simulation, "mine").Tile.Offset(1, 0), 3);
+            station.Load("coal", 0, 0f, out _);
+            Run(simulation, 600f);
+            Assert.Less(station.Rating("coal"), CargoStation.StartRating);
+        }
+
+        [Test]
         public void TruckCarriesCoalToThePowerStationAndGetsPaid()
         {
             var simulation = NewGame();
@@ -85,38 +133,49 @@ namespace UnityTTD.Tests
             Assert.IsTrue(simulation.BuyTruck(from, to).Ok);
             Assert.AreEqual("coal", simulation.Trucks[0].CargoId);
 
-            double earned = simulation.Company.TotalEarned;
             var withoutTruck = NewGame();
-            Run(simulation, 120f);
-            Run(withoutTruck, 120f);
+            Run(simulation, 600f);
+            Run(withoutTruck, 600f);
 
             Assert.Greater(Named(simulation, "plant").Received, 0);
-            Assert.AreEqual(0, Named(simulation, "plant").Received % simulation.Settings.truckCapacity, "Trucks leave full.");
-            Assert.Greater(simulation.Company.TotalEarned - earned, withoutTruck.Company.TotalEarned);
+            Assert.Greater(simulation.Company.TotalEarned - withoutTruck.Company.TotalEarned, 1000);
         }
 
         [Test]
-        public void AFactoryTurnsDeliveriesIntoGoods()
+        public void AFullLoadTruckWaitsUntilItIsFull()
+        {
+            var simulation = NewGame();
+            var (from, to) = Connect(simulation, Named(simulation, "mine"), Named(simulation, "plant"));
+            Assert.IsTrue(simulation.BuyTruck(from, to, true).Ok);
+            Run(simulation, 600f);
+            int received = Named(simulation, "plant").Received;
+            Assert.Greater(received, 0);
+            // Every load arrives whole; one may be part way through unloading.
+            Assert.AreEqual(0, (received + simulation.Trucks[0].Load) % simulation.Settings.truckCapacity);
+        }
+
+        [Test]
+        public void AFactoryPassesOnWhatIsDeliveredToIt()
         {
             var simulation = NewGame();
             var factory = Named(simulation, "factory");
-            Run(simulation, 10f);
-            Assert.AreEqual(0, factory.Stock, "Nothing delivered yet.");
+            var station = simulation.Cargo.AddStation(factory.Tile.Offset(1, 0), 3);
+            station.Load("goods", 0, 0f, out _);
+            Run(simulation, 20f);
+            Assert.AreEqual(0, station.Waiting("goods"), "Nothing delivered yet.");
 
-            Assert.AreEqual(5, simulation.Cargo.Deliver(factory.Tile, 0, "coal", 5));
-            Run(simulation, 30f);
-            Assert.That(factory.Stock, Is.InRange(4, 5));
+            Assert.AreEqual(20, simulation.Cargo.Deliver(factory.Tile, 0, "coal", 20));
+            Run(simulation, 7f);
+            Assert.That(station.Waiting("goods"), Is.InRange(12, 14));
         }
 
         [Test]
-        public void StockIsCappedAndCanOnlyBeTakenOnce()
+        public void TownsAcceptGoodsButNotCoal()
         {
             var simulation = NewGame();
-            var mine = Named(simulation, "mine");
-            Run(simulation, 200f);
-            Assert.AreEqual(100, mine.Stock);
-            Assert.AreEqual(100, simulation.Cargo.Take(mine.Tile, 3, "coal", 500));
-            Assert.AreEqual(0, simulation.Cargo.Take(mine.Tile, 3, "coal", 500));
+            var centre = simulation.Towns[0].Centre;
+            Assert.IsTrue(simulation.Cargo.Accepts(centre, 3, "goods"));
+            Assert.IsFalse(simulation.Cargo.Accepts(centre, 3, "coal"));
         }
 
         [Test]
@@ -130,7 +189,6 @@ namespace UnityTTD.Tests
             Assert.IsFalse(simulation.BuyTruck(from, from).Ok);
             Assert.IsFalse(simulation.BuildStop(from.Tile).Ok);
             Assert.IsFalse(simulation.RemoveRoad(from.Tile).Ok);
-            Assert.IsFalse(simulation.BuildTruckStop(simulation.Towns[0].Centre).Ok, "No industry in reach.");
             Assert.AreEqual(money, simulation.Company.Money);
         }
 
@@ -140,7 +198,7 @@ namespace UnityTTD.Tests
             Assert.IsEmpty(TestContent().Problems());
             var broken = TestContent();
             broken.industries[0].produces = "gold";
-            broken.cargo[0].pricePerUnitPerTile = 0f;
+            broken.cargo[0].basePayment = 0;
             Assert.AreEqual(2, broken.Problems().Count, string.Join(" ", broken.Problems()));
         }
     }

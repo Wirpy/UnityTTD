@@ -9,7 +9,13 @@ namespace UnityTTD.Core
     {
         public string id;
         public string name;
-        public float pricePerUnitPerTile;
+        /// <summary>The price figure used by CargoPayment.</summary>
+        public int basePayment;
+        /// <summary>Periods of 2.5 days before the pay starts to drop, and before it drops twice as fast.</summary>
+        public int fastPeriods;
+        public int slowPeriods = 255;
+        /// <summary>If above 0, a stop with this many houses in reach accepts this cargo.</summary>
+        public int townHousesNeeded;
     }
 
     /// <summary>
@@ -23,8 +29,8 @@ namespace UnityTTD.Core
         public string name;
         public string produces = "";
         public string[] accepts = new string[0];
-        public float unitsPerSecond;
-        public int maxStock;
+        /// <summary>Units made by itself in each batch, about every 7 seconds.</summary>
+        public int unitsPerBatch;
         public int count = 1;
         public string colour = "#888888";
         public float height = 1f;
@@ -54,7 +60,7 @@ namespace UnityTTD.Core
             {
                 if (string.IsNullOrEmpty(c.id)) problems.Add("A cargo has no \"id\".");
                 else if (!cargoIds.Add(c.id)) problems.Add($"Two cargoes have the id \"{c.id}\".");
-                if (c.pricePerUnitPerTile <= 0f) problems.Add($"Cargo \"{c.id}\" needs a price above 0.");
+                if (c.basePayment <= 0) problems.Add($"Cargo \"{c.id}\" needs a \"basePayment\" above 0.");
             }
 
             var industryIds = new HashSet<string>();
@@ -65,7 +71,8 @@ namespace UnityTTD.Core
                 if (!string.IsNullOrEmpty(i.produces))
                 {
                     if (!cargoIds.Contains(i.produces)) problems.Add($"Industry \"{i.id}\" produces \"{i.produces}\", which is not in the cargo list.");
-                    if (i.unitsPerSecond <= 0f || i.maxStock <= 0) problems.Add($"Industry \"{i.id}\" needs \"unitsPerSecond\" and \"maxStock\" above 0.");
+                    if (i.unitsPerBatch <= 0 && (i.accepts == null || i.accepts.Length == 0))
+                        problems.Add($"Industry \"{i.id}\" needs \"unitsPerBatch\" above 0, or something it accepts.");
                 }
                 foreach (var accepted in i.accepts ?? new string[0])
                 {

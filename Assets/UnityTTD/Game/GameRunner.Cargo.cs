@@ -7,6 +7,7 @@ namespace UnityTTD.Game
     public partial class GameRunner
     {
         private TruckStop truckFrom;
+        private bool fullLoad;
         private string contentProblem = "";
 
         /// <summary>Reads content.json. If it has a mistake, the game starts without industries and says why.</summary>
@@ -41,20 +42,28 @@ namespace UnityTTD.Game
             }
             else
             {
-                message = simulation.BuyTruck(truckFrom, stop).Error ?? "Truck bought.";
+                message = simulation.BuyTruck(truckFrom, stop, fullLoad).Error ?? "Truck bought.";
                 truckFrom = null;
             }
         }
 
-        /// <summary>Writes each industry's name and stock above it, and each truck's load.</summary>
+        /// <summary>Writes industry names, what waits at each truck stop, and each truck's load.</summary>
         private void DrawCargoLabels()
         {
             foreach (var industry in simulation.Cargo.Industries)
             {
-                var text = industry.Type.name;
-                var made = simulation.Cargo.Content.Cargo(industry.Type.produces);
-                if (made != null) text += $"\n{industry.Stock} {made.name.ToLowerInvariant()}";
-                Label(new Vector3(industry.Tile.X + 0.5f, industry.Type.height + 0.6f, industry.Tile.Y + 0.5f), text);
+                Label(new Vector3(industry.Tile.X + 0.5f, industry.Type.height + 0.6f, industry.Tile.Y + 0.5f), industry.Type.name);
+            }
+
+            foreach (var stop in simulation.TruckStops)
+            {
+                var text = "";
+                foreach (var cargoId in stop.Cargo.ServedCargo)
+                {
+                    var name = simulation.Cargo.Content.Cargo(cargoId).name.ToLowerInvariant();
+                    text += $"{stop.Cargo.Waiting(cargoId)} {name} ({stop.Cargo.Rating(cargoId) * 100 / CargoStation.TopRating}%)\n";
+                }
+                if (text != "") Label(new Vector3(stop.Tile.X + 0.1f, 1.1f, stop.Tile.Y + 0.1f), text.TrimEnd());
             }
 
             foreach (var truck in simulation.Trucks)

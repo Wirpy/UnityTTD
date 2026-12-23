@@ -37,8 +37,13 @@ namespace UnityTTD.Core
         /// <summary>Unloads and loads at one end, and returns the money earned.</summary>
         protected abstract float Arrive(bool atFarEnd, GameSettings settings);
 
-        /// <summary>Lets a vehicle wait at the first end, for example until it is full.</summary>
-        protected virtual bool ReadyToLeave(GameSettings settings) => true;
+        /// <summary>
+        /// Asked every step before moving. Returning true keeps the vehicle where it is,
+        /// for example while it loads. Money earned meanwhile goes in <paramref name="earned"/>.
+        /// </summary>
+        protected virtual bool HeldAtStop(float seconds, bool atFirstEnd, GameSettings settings, ref float earned) => false;
+
+        internal virtual void Age(float seconds) { }
 
         /// <summary>Advances the vehicle and returns the money earned during this step.</summary>
         internal float Tick(float seconds, GameSettings settings)
@@ -49,15 +54,16 @@ namespace UnityTTD.Core
                 return 0f;
             }
 
-            if (forward && Position <= 0f && !ReadyToLeave(settings)) return 0f;
+            float earned = 0f;
+            if (HeldAtStop(seconds, forward && Position <= 0f, settings, ref earned)) return earned;
 
             float end = route.Count - 1;
             float step = TilesPerSecond(settings) * seconds;
             Position = forward ? Math.Min(end, Position + step) : Math.Max(0f, Position - step);
 
-            if (forward ? Position < end : Position > 0f) return 0f;
+            if (forward ? Position < end : Position > 0f) return earned;
 
-            float earned = Arrive(forward, settings);
+            earned += Arrive(forward, settings);
             loading = LoadSeconds(settings);
             forward = !forward;
             return earned;
