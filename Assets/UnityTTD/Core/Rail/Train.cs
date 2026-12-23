@@ -3,107 +3,113 @@ using System.Collections.Generic;
 
 namespace UnityTTD.Core
 {
+    public enum TrainState
+    {
+        InDepot,
+        Running,
+        /// <summary>Loading at a station.</summary>
+        Loading,
+        /// <summary>Held at a signal or station until the track ahead is free.</summary>
+        Waiting,
+        /// <summary>Stopped by the player, or with nowhere it can go.</summary>
+        Stopped,
+    }
+
     /// <summary>
-    /// A steam engine and two passenger carriages, shuttling between two stations. At each end it
-    /// turns round: the engine moves to the other end and leads the way back.
+    /// An engine and its carriages. It works through its orders, holding the track it stands on
+    /// and the path it has reserved ahead, so that no other train can use them.
     /// </summary>
     public class Train
     {
-        public const int Cars = 3;
         /// <summary>Each vehicle is half a tile long, as in OpenTTD.</summary>
         public const float CarLength = 0.5f;
-        public const float Length = Cars * CarLength;
 
-        private readonly List<RailLeg> route;
-        private bool forward = true;
-        private bool atStation = true;
-        private float untilLoad;
-        private float age;
-        private float aboard;
+        /// <summary>From behind the train to the end of the reserved path, one tile each.</summary>
+        internal readonly List<RailLeg> Path = new List<RailLeg>();
+        /// <summary>Where the front of the engine is, in tiles along the path.</summary>
+        internal float Head;
+        internal float Age;
+        internal float Aboard;
+        internal float UntilLoad;
+        internal TileCoord LoadedAt;
+        /// <summary>Set when the player has sent the train to a depot to stop there.</summary>
+        internal TileCoord? HeadingToDepot;
 
-        public RailStation From { get; }
-        public RailStation To { get; }
-        /// <summary>Where the end nearest the first station is, in tiles along the route.</summary>
-        public float Position { get; private set; }
-        public int Passengers { get; private set; }
-        public int AgeYears(GameSettings settings) => (int)(age / (settings.daySeconds * 365f));
+        public EngineType Engine { get; }
+        public int Carriages { get; }
+        public OrderList Orders { get; } = new OrderList();
+        public TrainState State { get; internal set; } = TrainState.InDepot;
+        /// <summary>Whether the player has started the train.</summary>
+        public bool Started { get; internal set; }
+        /// <summary>The depot the train is in, while <see cref="State"/> says it is in one.</summary>
+        public TileCoord Depot { get; internal set; }
+        public int Passengers { get; internal set; }
+        public int Cars => 1 + Carriages;
+        public float Length => Cars * CarLength;
+        /// <summary>Price when new.</summary>
+        public int Price { get; }
 
-        internal Train(List<RailLeg> route, RailStation from, RailStation to)
+        internal Train(EngineType engine, int carriages, int price, TileCoord depot)
         {
-            this.route = route;
-            From = from;
-            To = to;
+            Engine = engine;
+            Carriages = carriages;
+            Price = price;
+            Depot = depot;
         }
 
-        public bool Uses(TileCoord tile) => route.Exists(leg => leg.Tile.Equals(tile));
+        public int AgeYears(GameSettings settings) => (int)(Age / (settings.daySeconds * 365f));
 
-        internal bool UsesAny(HashSet<(TileCoord, TrackPieces)> track) => route.Exists(leg => track.Contains((leg.Tile, leg.Piece)));
+        /// <summary>Whether the train stands on this tile or has reserved it.</summary>
+        public bool Uses(TileCoord tile) => Path.Exists(leg => leg.Tile.Equals(tile));
+
+        /// <summary>Whether the train is on this tile or about to reach it.</summary>
+        internal bool IsNear(TileCoord tile, int tilesAhead)
+        {
+            int rear = Math.Max(0, (int)(Head - Length));
+            int front = Math.Min(Path.Count - 1, (int)Head + tilesAhead);
+            for (int i = rear; i <= front; i++)
+            {
+                if (Path[i].Tile.Equals(tile)) return true;
+            }
+            return false;
+        }
 
         /// <summary>
         /// Where the middle of one car is: on a tile, this far (0 to 1) from the side it comes in
-        /// by to the side it leaves by. Car 0 is the engine.
+        /// by to the side it leaves by. Car 0 is the engine. False while the car is in a depot.
         /// </summary>
-        public void GetCar(int car, out RailLeg leg, out float fraction)
+        public bool GetCar(int car, out RailLeg leg, out float fraction)
         {
-            int fromRear = forward ? Cars - 1 - car : car;
-            float at = Math.Min(route.Count - 0.001f, Position + (fromRear + 0.5f) * CarLength);
-            int index = (int)at;
-            leg = route[index];
+            float at = Head - (car + 0.5f) * CarLength;
+            leg = default;
+            fraction = 0f;
+            if (State == TrainState.InDepot || Path.Count == 0 || at < 0f) return false;
+            int index = Math.Min(Path.Count - 1, (int)at);
+            leg = Path[index];
             fraction = at - index;
+            return true;
         }
 
-        /// <summary>Advances the train and returns the fare earned during this step.</summary>
-        internal float Tick(float seconds, GameSettings settings)
+        /// <summary>Turns the train round where it stands. The engine moves to the other end and leads.</summary>
+        internal void Reverse()
         {
-            age += seconds;
-            aboard += seconds;
+            // Drop what is reserved beyond the front.
+            int front = Math.Min(Path.Count - 1, (int)Math.Ceiling(Head) - 1);
+            Path.RemoveRange(front + 1, Path.Count - front - 1);
+            float rear = Math.Max(0f, Head - Length);
+            Head = Path.Count - rear;
+            Path.Reverse();
+            for (int i = 0; i < Path.Count; i++) Path[i] = new RailLeg(Path[i].Tile, Path[i].Out, Path[i].In);
+        }
 
-            if (atStation)
+        /// <summary>Lets go of the track the last car has left behind.</summary>
+        internal void ReleaseBehind()
+        {
+            while (Path.Count > 1 && Head - Length >= 1f)
             {
-                Load(seconds, settings);
-                return 0f;
+                Path.RemoveAt(0);
+                Head -= 1f;
             }
-
-            float end = Math.Max(0f, route.Count - Length);
-            float step = settings.trainTilesPerSecond * seconds;
-            Position = forward ? Math.Min(end, Position + step) : Math.Max(0f, Position - step);
-
-            if (forward ? Position < end : Position > 0f) return 0f;
-
-            float fare = Fares.ForPassengers(Passengers, From.Tile.ManhattanDistance(To.Tile), aboard, settings);
-            Passengers = 0;
-            forward = !forward;
-            atStation = true;
-            untilLoad = LoadStep(forward ? From : To, settings);
-            return fare;
-        }
-
-        /// <summary>Loading is much slower when the train is longer than the platform.</summary>
-        private static float LoadStep(RailStation station, GameSettings settings)
-        {
-            float step = settings.trainLoadStepSeconds;
-            // Measured in sixteenths of a tile, as OpenTTD does.
-            float overhang = (Length - station.Length) * 16f;
-            if (overhang > 0f)
-            {
-                step *= 2f;
-                step += overhang * step / 8f;
-            }
-            return step;
-        }
-
-        private void Load(float seconds, GameSettings settings)
-        {
-            var station = forward ? From : To;
-            untilLoad -= seconds;
-            if (untilLoad > 0f) return;
-            untilLoad += LoadStep(station, settings);
-
-            int boarded = station.Board(Math.Min(settings.trainLoadAmount, settings.trainCapacity - Passengers), AgeYears(settings));
-            if (Passengers == 0) aboard = 0f;
-            Passengers += boarded;
-
-            if (Passengers >= settings.trainCapacity || station.Waiting == 0) atStation = false;
         }
     }
 }

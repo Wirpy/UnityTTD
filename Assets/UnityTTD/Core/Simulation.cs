@@ -55,7 +55,7 @@ namespace UnityTTD.Core
                 Company.Earn(bus.Tick(StepSeconds, Settings));
             }
 
-            StepRail();
+            StepTrains();
         }
 
         public BusStop StopAt(TileCoord tile) => stops.Find(s => s.Tile.Equals(tile));

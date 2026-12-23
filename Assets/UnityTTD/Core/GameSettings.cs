@@ -36,12 +36,18 @@ namespace UnityTTD.Core
         public int removeStationCost = 37;
         public int maxPlatformLength = 12;
         public int stationCatchmentTiles = 4;
-        /// <summary>An engine and two carriages.</summary>
-        public int trainCost = 11097;
-        public int trainCapacity = 80;
-        public float trainTilesPerSecond = 1.15f;
-        public int trainLoadAmount = 10;
+        public int stationSpread = 12;
+        public int depotCost = 450;
+        public int removeDepotCost = 60;
+        public int signalCost = 49;
+        public int removeSignalCost = 7;
+        public int carriagePrice = 1447;
+        public int carriageCapacity = 40;
+        public int maxCarriages = 13;
+        public int trainLoadAmount = 5;
         public float trainLoadStepSeconds = 0.54f;
-        public float trainRunningCostPerSecond = 1.12f;
+        /// <summary>Road traffic stops when a train is this close to a level crossing.</summary>
+        public int crossingClosesTilesAhead = 4;
+        public EngineType[] engines = EngineType.Defaults();
     }
 }

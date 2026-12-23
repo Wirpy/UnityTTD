@@ -4,16 +4,13 @@ using System.Collections.Generic;
 namespace UnityTTD.Core
 {
     /// <summary>
-    /// Track, stations and trains. There are no signals yet, so each connected line of track can
-    /// hold only one train, like a single signal block in OpenTTD.
+    /// Track and stations. Depots, signals and trains are in Simulation.Trains.cs.
     /// </summary>
     public partial class Simulation
     {
         private readonly List<RailStation> railStations = new List<RailStation>();
-        private readonly List<Train> trains = new List<Train>();
 
         public IReadOnlyList<RailStation> RailStations => railStations;
-        public IReadOnlyList<Train> Trains => trains;
 
         public RailStation RailStationAt(TileCoord tile) => railStations.Find(s => s.Covers(tile));
 
@@ -37,6 +34,7 @@ namespace UnityTTD.Core
             {
                 if ((existing & piece) != 0) return CommandResult.Fail("There is already track there.");
                 if (RailStationAt(tile) != null) return CommandResult.Fail("A station is in the way.");
+                if (signals.ContainsKey(tile)) return CommandResult.Fail("Remove the signal first.");
             }
             else if (type == TileType.Trees) cost += Settings.clearTreesCost;
             else if (type != TileType.Grass) return CommandResult.Fail("You can only lay track on open ground.");
@@ -63,11 +61,13 @@ namespace UnityTTD.Core
                 else path.Add(tile);
             }
             if (path.Count == 0) return CommandResult.Fail("Nothing to build.");
-            if (path.Count == 1) return BuildRail(path[0], AxisAt(path[0]));
+            if (path.Count == 1) return IsDepot(path[0]) ? CommandResult.Success : BuildRail(path[0], AxisAt(path[0]));
 
             for (int i = 0; i < path.Count; i++)
             {
                 if (!Map.Contains(path[i])) return CommandResult.Fail("That is outside the map.");
+                // A drag may start or end on a depot, which already has its track.
+                if (IsDepot(path[i]) && (i == 0 || i == path.Count - 1)) continue;
                 TrackPieces piece;
                 if (i > 0 && i < path.Count - 1)
                 {
@@ -87,13 +87,20 @@ namespace UnityTTD.Core
             return CommandResult.Success;
         }
 
-        /// <summary>Removes all track on a tile, or a whole station together with its track.</summary>
+        /// <summary>
+        /// Removes what is on a tile, one thing at a time: a depot, a signal, or otherwise the
+        /// track. A station goes as a whole, together with its track.
+        /// </summary>
         public CommandResult RemoveRail(TileCoord tile)
         {
-            if (!Map.Contains(tile) || Map.TrackAt(tile) == TrackPieces.None) return CommandResult.Fail("There is no track there.");
+            if (!Map.Contains(tile)) return CommandResult.Fail("There is no track there.");
+            if (IsDepot(tile)) return RemoveDepot(tile);
+            if (Map.TrackAt(tile) == TrackPieces.None) return CommandResult.Fail("There is no track there.");
+
             var station = RailStationAt(tile);
             var tiles = station == null ? new List<TileCoord> { tile } : new List<TileCoord>(station.Tiles);
             if (trains.Exists(t => tiles.Exists(t.Uses))) return CommandResult.Fail("A train uses that track.");
+            if (station == null && signals.ContainsKey(tile)) return RemoveSignal(tile);
 
             // Lifting track gives some of its cost back, as in OpenTTD.
             int cost = 0;
@@ -116,62 +123,66 @@ namespace UnityTTD.Core
         }
 
         /// <summary>
-        /// Builds a platform from one tile to another in a straight line, on open ground or over
-        /// straight track running the same way.
+        /// Builds platforms over a rectangle, on open ground or straight track running the same
+        /// way. The longer side is the platform. Platforms touching a station become part of it.
         /// </summary>
         public CommandResult BuildRailStation(TileCoord from, TileCoord to)
         {
-            if (from.X != to.X && from.Y != to.Y) return CommandResult.Fail("A platform has to be straight.");
             if (!Map.Contains(from) || !Map.Contains(to)) return CommandResult.Fail("That is outside the map.");
 
-            var first = new TileCoord(Math.Min(from.X, to.X), Math.Min(from.Y, to.Y));
-            var last = new TileCoord(Math.Max(from.X, to.X), Math.Max(from.Y, to.Y));
-            var axis = first.Equals(last) ? AxisAt(first) : first.Y == last.Y ? TrackPieces.WestEast : TrackPieces.SouthNorth;
-            var station = new RailStation(NearestTown(first), first, last);
-            if (station.Length > Settings.maxPlatformLength) return CommandResult.Fail($"A platform can be {Settings.maxPlatformLength} tiles long at most.");
+            int left = Math.Min(from.X, to.X), bottom = Math.Min(from.Y, to.Y);
+            int width = Math.Abs(from.X - to.X) + 1, height = Math.Abs(from.Y - to.Y) + 1;
+            var axis = width > height ? TrackPieces.WestEast : height > width ? TrackPieces.SouthNorth : AxisAt(from);
+            bool alongX = axis == TrackPieces.WestEast;
+            int length = alongX ? width : height, count = alongX ? height : width;
+            if (length > Settings.maxPlatformLength) return CommandResult.Fail($"A platform can be {Settings.maxPlatformLength} tiles long at most.");
 
-            int cost = Settings.platformCost;
-            foreach (var tile in station.Tiles)
+            var platforms = new List<List<TileCoord>>();
+            var all = new List<TileCoord>();
+            for (int n = 0; n < count; n++)
+            {
+                var platform = new List<TileCoord>();
+                for (int i = 0; i < length; i++)
+                {
+                    platform.Add(alongX ? new TileCoord(left + i, bottom + n) : new TileCoord(left + n, bottom + i));
+                }
+                platforms.Add(platform);
+                all.AddRange(platform);
+            }
+
+            int cost = count * Settings.platformCost;
+            foreach (var tile in all)
             {
                 var type = Map[tile];
                 cost += Settings.stationCost;
-                if (type == TileType.Rail && Map.TrackAt(tile) == axis && RailStationAt(tile) == null) continue;
+                if (type == TileType.Rail && Map.TrackAt(tile) == axis && RailStationAt(tile) == null && !signals.ContainsKey(tile))
+                {
+                    if (trains.Exists(t => t.Uses(tile))) return CommandResult.Fail("A train uses that track.");
+                    continue;
+                }
                 if (type != TileType.Grass && type != TileType.Trees) return CommandResult.Fail("A station needs open ground, or straight track running the same way.");
                 cost += Settings.railCost + (type == TileType.Trees ? Settings.clearTreesCost : 0);
             }
 
+            RailStation station = null;
+            foreach (var tile in all)
+            {
+                foreach (var next in Map.Neighbours(tile)) station = station ?? RailStationAt(next);
+            }
+            var joined = station ?? new RailStation(NearestTown(all[0]), all[0]);
+            if (!joined.FitsWithin(all, Settings.stationSpread)) return CommandResult.Fail($"A station can spread over {Settings.stationSpread} tiles at most.");
+
             var result = Pay(cost);
             if (!result.Ok) return result;
-            foreach (var tile in station.Tiles)
+            foreach (var tile in all)
             {
                 Map.SetTrack(tile, axis);
                 Map[tile] = TileType.Rail;
             }
-            railStations.Add(station);
+            foreach (var platform in platforms) joined.AddPlatform(platform);
+            if (station == null) railStations.Add(joined);
             UpdateHousesInReach();
             return result;
-        }
-
-        public CommandResult BuyTrain(RailStation from, RailStation to)
-        {
-            if (from == null || to == null || from == to) return CommandResult.Fail("Pick two different stations.");
-            var route = RailPathFinder.Find(Map, from, to);
-            if (route == null) return CommandResult.Fail("No track connects those stations. Trains cannot turn sharply.");
-            var network = RailPathFinder.Network(Map, route);
-            if (trains.Exists(t => t.UsesAny(network))) return CommandResult.Fail("That line already has a train. Signals are not built yet.");
-            var result = Pay(Settings.trainCost);
-            if (result.Ok) trains.Add(new Train(route, from, to));
-            return result;
-        }
-
-        /// <summary>Sells the most recently bought train. It is worth 15% less for each year of age.</summary>
-        public CommandResult SellTrain()
-        {
-            if (trains.Count == 0) return CommandResult.Fail("You have no trains.");
-            var train = trains[trains.Count - 1];
-            trains.RemoveAt(trains.Count - 1);
-            Company.Earn(Settings.trainCost * Math.Pow(0.85, train.AgeYears(Settings)));
-            return CommandResult.Success;
         }
 
         /// <summary>A road can take a crossing if it runs straight across the track.</summary>
@@ -212,7 +223,9 @@ namespace UnityTTD.Core
         private bool LeadsInto(TileCoord tile, Side side)
         {
             var next = Track.Next(tile, side);
-            return Map.Contains(next) && Track.Touches(Map.TrackAt(next), Track.Opposite(side));
+            if (!Map.Contains(next)) return false;
+            if (depots.TryGetValue(next, out var exit)) return exit == Track.Opposite(side);
+            return Track.Touches(Map.TrackAt(next), Track.Opposite(side));
         }
 
         private TrackPieces EndPiece(TileCoord tile, Side inward)
@@ -226,17 +239,6 @@ namespace UnityTTD.Core
                 }
             }
             return Track.Joining(straight, inward);
-        }
-
-        private void StepRail()
-        {
-            foreach (var station in railStations) station.Tick(StepSeconds, Settings);
-
-            foreach (var train in trains)
-            {
-                Company.Spend(Settings.trainRunningCostPerSecond * StepSeconds);
-                Company.Earn(train.Tick(StepSeconds, Settings));
-            }
         }
     }
 }
