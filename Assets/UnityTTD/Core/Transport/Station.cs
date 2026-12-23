@@ -6,13 +6,18 @@ namespace UnityTTD.Core
     public abstract class Station
     {
         private float waiting;
+        private float sincePickup;
+        private float sinceRating;
+        private int vehicleAgeYears;
 
         /// <summary>The nearest town, which the station is named after.</summary>
         public Town Town { get; }
         public TileCoord Tile { get; }
-        /// <summary>New passengers per second. Depends on the houses nearby.</summary>
-        public float Demand { get; internal set; }
         public int Waiting => (int)waiting;
+        /// <summary>0 to 255. A better rated station gets more passengers.</summary>
+        public int Rating { get; private set; } = StationRating.Initial;
+        /// <summary>Nobody queues at a station until a vehicle has called there.</summary>
+        public bool Served { get; private set; }
 
         protected Station(Town town, TileCoord tile)
         {
@@ -20,10 +25,27 @@ namespace UnityTTD.Core
             Tile = tile;
         }
 
+        /// <summary>Whether a house on this tile is close enough to use the station.</summary>
+        internal abstract bool Reaches(TileCoord house, GameSettings settings);
+
         internal void Generate(float passengers, int maximum) => waiting = Math.Min(maximum, waiting + passengers);
 
-        internal int Board(int space)
+        internal void Tick(float seconds, GameSettings settings)
         {
+            if (!Served) return;
+            sincePickup += seconds;
+            sinceRating += seconds;
+            if (sinceRating < settings.periodSeconds) return;
+            sinceRating -= settings.periodSeconds;
+            Rating = StationRating.Next(Rating, (int)(sincePickup / settings.periodSeconds), Waiting, vehicleAgeYears);
+        }
+
+        /// <summary>A vehicle is here and takes on up to this many people.</summary>
+        internal int Board(int space, int vehicleAge)
+        {
+            Served = true;
+            sincePickup = 0f;
+            vehicleAgeYears = vehicleAge;
             int boarding = Math.Min(space, Waiting);
             waiting -= boarding;
             return boarding;

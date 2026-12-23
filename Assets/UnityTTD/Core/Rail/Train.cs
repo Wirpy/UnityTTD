@@ -4,80 +4,106 @@ using System.Collections.Generic;
 namespace UnityTTD.Core
 {
     /// <summary>
-    /// An engine and its wagons, shuttling along track between two stations. The train does not
-    /// turn round at a station: whichever end is at the back leads on the way home.
+    /// A steam engine and two passenger carriages, shuttling between two stations. At each end it
+    /// turns round: the engine moves to the other end and leads the way back.
     /// </summary>
     public class Train
     {
         public const int Cars = 3;
-        private const float CarSpacing = 0.45f;
+        /// <summary>Each vehicle is half a tile long, as in OpenTTD.</summary>
+        public const float CarLength = 0.5f;
+        public const float Length = Cars * CarLength;
 
-        private readonly List<TileCoord> route;
-        private readonly float length;
+        private readonly List<RailLeg> route;
         private bool forward = true;
-        private float loading;
+        private bool atStation = true;
+        private float untilLoad;
+        private float age;
+        private float aboard;
 
         public RailStation From { get; }
         public RailStation To { get; }
         /// <summary>Where the end nearest the first station is, in tiles along the route.</summary>
         public float Position { get; private set; }
         public int Passengers { get; private set; }
+        public int AgeYears(GameSettings settings) => (int)(age / (settings.daySeconds * 365f));
 
-        internal Train(List<TileCoord> route, RailStation from, RailStation to, int capacity)
+        internal Train(List<RailLeg> route, RailStation from, RailStation to)
         {
-            if (route == null || route.Count < 2) throw new ArgumentException("A route needs at least two tiles.", nameof(route));
             this.route = route;
             From = from;
             To = to;
-            length = Math.Min(route.Count - 1, (Cars - 1) * CarSpacing);
-            Passengers = from.Board(capacity);
         }
 
-        public bool Uses(TileCoord tile) => route.Contains(tile);
+        public bool Uses(TileCoord tile) => route.Exists(leg => leg.Tile.Equals(tile));
 
-        public bool SharesTrackWith(IEnumerable<TileCoord> tiles)
-        {
-            foreach (var tile in tiles)
-            {
-                if (Uses(tile)) return true;
-            }
-            return false;
-        }
+        internal bool UsesAny(HashSet<(TileCoord, TrackPieces)> track) => route.Exists(leg => track.Contains((leg.Tile, leg.Piece)));
 
         /// <summary>
-        /// Where one car is: between two tiles, this far (0 to 1) from the first of them.
-        /// Car 0 is the one nearest the first station.
+        /// Where the middle of one car is: on a tile, this far (0 to 1) from the side it comes in
+        /// by to the side it leaves by. Car 0 is the engine.
         /// </summary>
-        public void GetCar(int car, out TileCoord from, out TileCoord to, out float fraction)
+        public void GetCar(int car, out RailLeg leg, out float fraction)
         {
-            float at = Math.Min(route.Count - 1, Position + car * CarSpacing);
-            int index = Math.Min((int)at, route.Count - 2);
+            int fromRear = forward ? Cars - 1 - car : car;
+            float at = Math.Min(route.Count - 0.001f, Position + (fromRear + 0.5f) * CarLength);
+            int index = (int)at;
+            leg = route[index];
             fraction = at - index;
-            from = route[index];
-            to = route[index + 1];
         }
 
         /// <summary>Advances the train and returns the fare earned during this step.</summary>
         internal float Tick(float seconds, GameSettings settings)
         {
-            if (loading > 0f)
+            age += seconds;
+            aboard += seconds;
+
+            if (atStation)
             {
-                loading -= seconds;
+                Load(seconds, settings);
                 return 0f;
             }
 
-            float end = route.Count - 1 - length;
+            float end = Math.Max(0f, route.Count - Length);
             float step = settings.trainTilesPerSecond * seconds;
             Position = forward ? Math.Min(end, Position + step) : Math.Max(0f, Position - step);
 
             if (forward ? Position < end : Position > 0f) return 0f;
 
-            var arrived = forward ? To : From;
-            float fare = Passengers * From.Tile.ManhattanDistance(To.Tile) * settings.farePerPassengerPerTile;
-            Passengers = arrived.Board(settings.trainCapacity);
-            loading = settings.trainLoadSeconds;
+            float fare = Fares.ForPassengers(Passengers, From.Tile.ManhattanDistance(To.Tile), aboard, settings);
+            Passengers = 0;
             forward = !forward;
+            atStation = true;
+            untilLoad = LoadStep(forward ? From : To, settings);
             return fare;
+        }
+
+        /// <summary>Loading is much slower when the train is longer than the platform.</summary>
+        private static float LoadStep(RailStation station, GameSettings settings)
+        {
+            float step = settings.trainLoadStepSeconds;
+            // Measured in sixteenths of a tile, as OpenTTD does.
+            float overhang = (Length - station.Length) * 16f;
+            if (overhang > 0f)
+            {
+                step *= 2f;
+                step += overhang * step / 8f;
+            }
+            return step;
+        }
+
+        private void Load(float seconds, GameSettings settings)
+        {
+            var station = forward ? From : To;
+            untilLoad -= seconds;
+            if (untilLoad > 0f) return;
+            untilLoad += LoadStep(station, settings);
+
+            int boarded = station.Board(Math.Min(settings.trainLoadAmount, settings.trainCapacity - Passengers), AgeYears(settings));
+            if (Passengers == 0) aboard = 0f;
+            Passengers += boarded;
+
+            if (Passengers >= settings.trainCapacity || station.Waiting == 0) atStation = false;
         }
     }
 }

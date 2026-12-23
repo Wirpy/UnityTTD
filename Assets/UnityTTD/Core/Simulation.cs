@@ -17,6 +17,8 @@ namespace UnityTTD.Core
 
         private readonly List<BusStop> stops = new List<BusStop>();
         private readonly List<Bus> buses = new List<Bus>();
+        /// <summary>For each house, the stops and stations within reach of it.</summary>
+        private readonly List<List<Station>> houseStops = new List<List<Station>>();
 
         public Simulation(GameSettings settings)
         {
@@ -36,18 +38,16 @@ namespace UnityTTD.Core
             foreach (var tile in road) Map[tile] = TileType.Road;
             MapGenerator.AddTrees(Map, random);
 
-            var westStop = AddStop(west.Centre);
-            var eastStop = AddStop(east.Centre);
-            foreach (var stop in stops) stop.Generate(settings.busCapacity, settings.maxWaitingPassengers);
-            buses.Add(new Bus(road, westStop, eastStop, settings.busCapacity));
+            var westStop = AddStop(road.Find(IsStraightRoad));
+            var eastStop = AddStop(road.FindLast(IsStraightRoad));
+            var route = PathFinder.Find(Map, westStop.Tile, eastStop.Tile, t => Map[t] == TileType.Road);
+            buses.Add(new Bus(route, westStop, eastStop));
         }
 
         public void Step()
         {
-            foreach (var stop in stops)
-            {
-                stop.Generate(stop.Demand * StepSeconds, Settings.maxWaitingPassengers);
-            }
+            GeneratePassengers(StepSeconds);
+            foreach (var stop in stops) stop.Tick(StepSeconds, Settings);
 
             foreach (var bus in buses)
             {
@@ -64,7 +64,20 @@ namespace UnityTTD.Core
         {
             if (!Map.Contains(tile)) return CommandResult.Fail("That is outside the map.");
             var type = Map[tile];
-            if (type != TileType.Grass && type != TileType.Trees) return CommandResult.Fail("You can only build road on open ground.");
+            bool crossing = type == TileType.Rail;
+            if (crossing)
+            {
+                if (RailStationAt(tile) != null || !CanCross(tile, Map.TrackAt(tile)))
+                {
+                    return CommandResult.Fail("Road can only cross straight track at a right angle.");
+                }
+            }
+            else if (type != TileType.Grass && type != TileType.Trees) return CommandResult.Fail("You can only build road on open ground.");
+            if (JoinsCrossingAlongTrack(tile)) return CommandResult.Fail("Road cannot run along the track at a level crossing.");
+            foreach (var next in Map.Neighbours(tile))
+            {
+                if (StopAt(next) != null && !IsStraight(next, tile)) return CommandResult.Fail("A drive-through stop needs straight road.");
+            }
             var result = Pay(Settings.roadCost + (type == TileType.Trees ? Settings.clearTreesCost : 0));
             if (result.Ok) Map[tile] = TileType.Road;
             return result;
@@ -76,7 +89,7 @@ namespace UnityTTD.Core
             if (StopAt(tile) != null) return CommandResult.Fail("A bus stop is in the way.");
             if (buses.Exists(b => b.Uses(tile))) return CommandResult.Fail("A bus uses that road.");
             var result = Pay(Settings.removeRoadCost);
-            if (result.Ok) Map[tile] = TileType.Grass;
+            if (result.Ok) Map[tile] = Map.TrackAt(tile) == TrackPieces.None ? TileType.Grass : TileType.Rail;
             return result;
         }
 
@@ -84,6 +97,8 @@ namespace UnityTTD.Core
         {
             if (!Map.Contains(tile) || Map[tile] != TileType.Road) return CommandResult.Fail("A bus stop has to be on a road.");
             if (StopAt(tile) != null) return CommandResult.Fail("There is already a stop there.");
+            if (Map.TrackAt(tile) != TrackPieces.None) return CommandResult.Fail("A stop cannot go on a level crossing.");
+            if (!IsStraightRoad(tile)) return CommandResult.Fail("A stop cannot go on a corner or junction.");
             var result = Pay(Settings.stopCost);
             if (result.Ok) AddStop(tile);
             return result;
@@ -95,7 +110,7 @@ namespace UnityTTD.Core
             var route = PathFinder.Find(Map, from.Tile, to.Tile, t => Map[t] == TileType.Road);
             if (route == null) return CommandResult.Fail("No road connects those stops.");
             var result = Pay(Settings.busCost);
-            if (result.Ok) buses.Add(new Bus(route, from, to, Settings.busCapacity));
+            if (result.Ok) buses.Add(new Bus(route, from, to));
             return result;
         }
 
@@ -119,7 +134,7 @@ namespace UnityTTD.Core
         {
             var stop = new BusStop(NearestTown(tile), tile);
             stops.Add(stop);
-            UpdateDemand();
+            UpdateHousesInReach();
             return stop;
         }
 
@@ -134,32 +149,67 @@ namespace UnityTTD.Core
             return town;
         }
 
-        /// <summary>Each house sends its passengers to the stops and stations in reach, shared equally.</summary>
-        private void UpdateDemand()
-        {
-            var all = new List<(Station Station, int Reach)>();
-            foreach (var stop in stops) all.Add((stop, Settings.stopCatchmentTiles));
-            foreach (var station in railStations) all.Add((station, Settings.stationCatchmentTiles));
-            foreach (var (station, _) in all) station.Demand = 0f;
+        /// <summary>Road that does not turn or branch here, so a drive-through stop fits.</summary>
+        private bool IsStraightRoad(TileCoord tile) => IsStraight(tile, null);
 
-            var inReach = new List<Station>();
+        /// <summary>Whether the road at a tile would be straight, counting one extra road tile if given.</summary>
+        private bool IsStraight(TileCoord tile, TileCoord? extra)
+        {
+            bool alongX = false, alongY = false;
+            foreach (var next in Map.Neighbours(tile))
+            {
+                if (Map[next] != TileType.Road && !next.Equals(extra)) continue;
+                if (next.Y == tile.Y) alongX = true;
+                else alongY = true;
+            }
+            return !(alongX && alongY);
+        }
+
+        private void UpdateHousesInReach()
+        {
+            houseStops.Clear();
             for (int y = 0; y < Map.Size; y++)
             {
                 for (int x = 0; x < Map.Size; x++)
                 {
-                    var tile = new TileCoord(x, y);
-                    if (Map[tile] != TileType.House) continue;
+                    if (Map[new TileCoord(x, y)] != TileType.House) continue;
 
-                    inReach.Clear();
-                    foreach (var (station, reach) in all)
+                    var house = new TileCoord(x, y);
+                    var inReach = new List<Station>();
+                    foreach (var stop in stops)
                     {
-                        if (Math.Abs(station.Tile.X - x) <= reach && Math.Abs(station.Tile.Y - y) <= reach)
-                        {
-                            inReach.Add(station);
-                        }
+                        if (stop.Reaches(house, Settings)) inReach.Add(stop);
                     }
+                    foreach (var station in railStations)
+                    {
+                        if (station.Reaches(house, Settings)) inReach.Add(station);
+                    }
+                    if (inReach.Count > 0) houseStops.Add(inReach);
+                }
+            }
+        }
 
-                    foreach (var station in inReach) station.Demand += Settings.passengersPerHousePerSecond / inReach.Count;
+        /// <summary>
+        /// As in OpenTTD, the best rated stop in reach decides how many of a house's people travel,
+        /// and the stops share them by rating.
+        /// </summary>
+        private void GeneratePassengers(float seconds)
+        {
+            foreach (var inReach in houseStops)
+            {
+                int best = 0, total = 0;
+                foreach (var stop in inReach)
+                {
+                    if (!stop.Served) continue;
+                    best = Math.Max(best, stop.Rating);
+                    total += stop.Rating;
+                }
+                if (total == 0) continue;
+
+                float travelling = Settings.passengersPerHousePerSecond * seconds * best / StationRating.Maximum;
+                foreach (var stop in inReach)
+                {
+                    if (stop.Served) stop.Generate(travelling * stop.Rating / total, Settings.maxWaitingPassengers);
                 }
             }
         }

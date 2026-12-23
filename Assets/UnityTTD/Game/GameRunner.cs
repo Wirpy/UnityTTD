@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityTTD.Core;
 
@@ -20,6 +21,7 @@ namespace UnityTTD.Game
         private Tool tool;
         private BusStop busFrom;
         private RailStation trainFrom;
+        private readonly List<TileCoord> drag = new List<TileCoord>();
         private TileCoord lastTile;
         private string message = "";
 
@@ -81,16 +83,23 @@ namespace UnityTTD.Game
             GUILayout.Label($"Money: {simulation.Company.Money:N0}   Buses: {simulation.Buses.Count}   Trains: {simulation.Trains.Count}");
             foreach (var town in simulation.Towns)
             {
-                int waiting = 0;
+                int waiting = 0, rating = 0, count = 0;
                 foreach (var stop in simulation.Stops)
                 {
-                    if (stop.Town == town) waiting += stop.Waiting;
+                    if (stop.Town != town) continue;
+                    waiting += stop.Waiting;
+                    rating += stop.Rating;
+                    count++;
                 }
                 foreach (var station in simulation.RailStations)
                 {
-                    if (station.Town == town) waiting += station.Waiting;
+                    if (station.Town != town) continue;
+                    waiting += station.Waiting;
+                    rating += station.Rating;
+                    count++;
                 }
-                GUILayout.Label($"{town.Name}: {waiting} waiting");
+                string liked = count > 0 ? $", rating {rating * 100 / (count * StationRating.Maximum)}%" : "";
+                GUILayout.Label($"{town.Name}: {waiting} waiting{liked}");
             }
 
             var picked = (Tool)GUILayout.SelectionGrid((int)tool, ToolNames, 4);
@@ -99,7 +108,9 @@ namespace UnityTTD.Game
                 tool = picked;
                 busFrom = null;
                 trainFrom = null;
-                message = tool == Tool.Bus ? "Click the first stop." : tool == Tool.Train ? "Click the first station." : "";
+                drag.Clear();
+                message = tool == Tool.Bus ? "Click the first stop." : tool == Tool.Train ? "Click the first station."
+                    : tool == Tool.Rail ? "Drag to lay track." : tool == Tool.Station ? "Drag along the platform." : "";
             }
 
             GUILayout.BeginHorizontal();
@@ -119,22 +130,30 @@ namespace UnityTTD.Game
 
         private void HandleMapClick(Event e)
         {
+            if (e.button != 0) return;
+            if (tool == Tool.Rail || tool == Tool.Station)
+            {
+                HandleDrag(e);
+                return;
+            }
+
             bool down = e.type == EventType.MouseDown;
-            bool drag = e.type == EventType.MouseDrag;
-            if ((!down && !drag) || e.button != 0 || tool == Tool.Look || Panel.Contains(e.mousePosition)) return;
-            if (drag && tool != Tool.Road && tool != Tool.Rail && tool != Tool.Remove) return;
-            if (!TileUnder(e.mousePosition, out var tile) || (drag && tile.Equals(lastTile))) return;
+            bool dragged = e.type == EventType.MouseDrag;
+            if ((!down && !dragged) || tool == Tool.Look || Panel.Contains(e.mousePosition)) return;
+            if (dragged && tool != Tool.Road && tool != Tool.Remove) return;
+            if (!TileUnder(e.mousePosition, out var tile) || (dragged && tile.Equals(lastTile))) return;
             lastTile = tile;
 
             CommandResult result;
+            var changed = new List<TileCoord> { tile };
             if (tool == Tool.Road) result = simulation.BuildRoad(tile);
-            else if (tool == Tool.Rail) result = simulation.BuildRail(tile);
             else if (tool == Tool.Remove)
             {
-                result = simulation.Map[tile] == TileType.Rail ? simulation.RemoveRail(tile) : simulation.RemoveRoad(tile);
+                var station = simulation.RailStationAt(tile);
+                if (station != null) changed.AddRange(station.Tiles);
+                result = simulation.Map[tile] == TileType.Road ? simulation.RemoveRoad(tile) : simulation.RemoveRail(tile);
             }
             else if (tool == Tool.Stop) result = simulation.BuildStop(tile);
-            else if (tool == Tool.Station) result = simulation.BuildRailStation(tile);
             else if (tool == Tool.Train)
             {
                 PickTrainStation(tile);
@@ -158,7 +177,40 @@ namespace UnityTTD.Game
             }
 
             message = result.Error ?? "";
-            if (result.Ok) world.DrawTileAndNeighbours(tile);
+            foreach (var t in changed) world.DrawTile(t);
+        }
+
+        /// <summary>Track and platforms are built from where the button went down to where it came up.</summary>
+        private void HandleDrag(Event e)
+        {
+            if (e.type == EventType.MouseDown)
+            {
+                drag.Clear();
+                if (!Panel.Contains(e.mousePosition) && TileUnder(e.mousePosition, out var start)) drag.Add(start);
+            }
+            else if (e.type == EventType.MouseDrag && drag.Count > 0)
+            {
+                if (TileUnder(e.mousePosition, out var tile)) ExtendDrag(tile);
+            }
+            else if (e.type == EventType.MouseUp && drag.Count > 0)
+            {
+                var result = tool == Tool.Rail ? simulation.BuildRailLine(drag) : simulation.BuildRailStation(drag[0], drag[drag.Count - 1]);
+                message = result.Error ?? "";
+                foreach (var t in drag) world.DrawTile(t);
+                drag.Clear();
+            }
+        }
+
+        /// <summary>Fills in any tiles the mouse skipped, so that each is next to the one before.</summary>
+        private void ExtendDrag(TileCoord tile)
+        {
+            var at = drag[drag.Count - 1];
+            while (!at.Equals(tile))
+            {
+                int dx = tile.X - at.X, dy = tile.Y - at.Y;
+                at = Mathf.Abs(dx) >= Mathf.Abs(dy) ? at.Offset(dx > 0 ? 1 : -1, 0) : at.Offset(0, dy > 0 ? 1 : -1);
+                drag.Add(at);
+            }
         }
 
         private void PickTrainStation(TileCoord tile)
