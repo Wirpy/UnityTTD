@@ -1,0 +1,7 @@
+{
+    "name": "UnityTTD.Core",
+    "rootNamespace": "UnityTTD.Core",
+    "references": [],
+    "autoReferenced": true,
+    "noEngineReferences": true
+}

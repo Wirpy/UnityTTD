@@ -136,3 +136,10 @@ crashlytics-build.properties
 
 # Auto-generated cache in Assets folder
 /[Aa]ssets/[Ss]ceneDependencyCache*
+
+# .NET test build output
+/tools/*/bin/
+/tools/*/obj/
+
+# Hand-written test project, unlike the ones Unity generates
+!/tools/CoreTests/CoreTests.csproj

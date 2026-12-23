@@ -1,0 +1,6 @@
+{
+    "name": "UnityTTD.Game",
+    "rootNamespace": "UnityTTD.Game",
+    "references": ["UnityTTD.Core"],
+    "autoReferenced": true
+}

@@ -1,0 +1,172 @@
+using NUnit.Framework;
+using UnityTTD.Core;
+
+namespace UnityTTD.Tests
+{
+    public class SimulationTests
+    {
+        private static void Run(Simulation simulation, float seconds)
+        {
+            for (int i = 0; i < (int)(seconds / Simulation.StepSeconds); i++) simulation.Step();
+        }
+
+        [Test]
+        public void EverySeedGivesTwoTownsJoinedByRoad()
+        {
+            for (int seed = 0; seed < 200; seed++)
+            {
+                var simulation = new Simulation(new GameSettings { seed = seed });
+                var path = PathFinder.Find(simulation.Map, simulation.Towns[0].Centre, simulation.Towns[1].Centre,
+                    t => simulation.Map[t] == TileType.Road);
+                Assert.IsNotNull(path, $"seed {seed}");
+                Assert.AreEqual(24, simulation.Towns[0].Houses, $"seed {seed}");
+            }
+        }
+
+        [Test]
+        public void BusEarnsMoneyOverTime()
+        {
+            var simulation = new Simulation(new GameSettings());
+            Run(simulation, 120f);
+            Assert.Greater(simulation.Company.TotalEarned, simulation.Company.TotalSpent);
+            Assert.Greater(simulation.Company.Money, simulation.Settings.startMoney);
+        }
+
+        [Test]
+        public void BusStaysOnTheRoadAndWithinCapacity()
+        {
+            var simulation = new Simulation(new GameSettings());
+            for (int i = 0; i < 5000; i++)
+            {
+                simulation.Step();
+                simulation.Buses[0].GetSegment(out var from, out var to, out var fraction);
+                Assert.AreEqual(TileType.Road, simulation.Map[from]);
+                Assert.AreEqual(TileType.Road, simulation.Map[to]);
+                Assert.AreEqual(1, from.ManhattanDistance(to));
+                Assert.That(fraction, Is.InRange(0f, 1f));
+                Assert.That(simulation.Buses[0].Passengers, Is.InRange(0, simulation.Settings.busCapacity));
+            }
+        }
+
+        [Test]
+        public void SameSeedGivesSameResult()
+        {
+            var a = new Simulation(new GameSettings { seed = 7 });
+            var b = new Simulation(new GameSettings { seed = 7 });
+            Run(a, 300f);
+            Run(b, 300f);
+            Assert.AreEqual(a.Company.Money, b.Company.Money);
+        }
+
+        [Test]
+        public void WaitingPassengersAreCapped()
+        {
+            var simulation = new Simulation(new GameSettings { passengersPerHousePerSecond = 100f });
+            Run(simulation, 5f);
+            foreach (var stop in simulation.Stops) Assert.LessOrEqual(stop.Waiting, simulation.Settings.maxWaitingPassengers);
+        }
+
+        /// <summary>Finds a straight run of open ground and returns its tiles.</summary>
+        private static TileCoord[] OpenRow(Simulation simulation, int length)
+        {
+            for (int y = 0; y < simulation.Map.Size; y++)
+            {
+                for (int x = 0; x + length <= simulation.Map.Size; x++)
+                {
+                    var row = new TileCoord[length];
+                    bool open = true;
+                    for (int i = 0; i < length; i++)
+                    {
+                        row[i] = new TileCoord(x + i, y);
+                        open &= simulation.Map[row[i]] == TileType.Grass;
+                    }
+                    if (open) return row;
+                }
+            }
+            Assert.Fail("No open ground.");
+            return null;
+        }
+
+        [Test]
+        public void BuildingRoadStopsAndABusCostsMoney()
+        {
+            var simulation = new Simulation(new GameSettings());
+            var row = OpenRow(simulation, 5);
+            foreach (var tile in row) Assert.IsTrue(simulation.BuildRoad(tile).Ok);
+            Assert.IsTrue(simulation.BuildStop(row[0]).Ok);
+            Assert.IsTrue(simulation.BuildStop(row[4]).Ok);
+            Assert.IsTrue(simulation.BuyBus(simulation.StopAt(row[0]), simulation.StopAt(row[4])).Ok);
+            Assert.AreEqual(2, simulation.Buses.Count);
+            Assert.AreEqual(10000 - 5 * 100 - 2 * 200 - 1500, simulation.Company.Money);
+        }
+
+        [Test]
+        public void RefusedActionsCostNothing()
+        {
+            var simulation = new Simulation(new GameSettings());
+            var stop = simulation.Stops[0];
+            Assert.IsFalse(simulation.BuildRoad(stop.Tile).Ok);
+            Assert.IsFalse(simulation.BuildRoad(new TileCoord(-1, 0)).Ok);
+            Assert.IsFalse(simulation.RemoveRoad(stop.Tile).Ok);
+            Assert.IsFalse(simulation.BuildStop(stop.Tile).Ok);
+            Assert.IsFalse(simulation.BuyBus(stop, stop).Ok);
+            var row = OpenRow(simulation, 1);
+            Assert.IsFalse(simulation.BuildStop(row[0]).Ok);
+            Assert.AreEqual(10000, simulation.Company.Money);
+
+            var poor = new Simulation(new GameSettings { startMoney = 10 });
+            Assert.IsFalse(poor.BuildRoad(OpenRow(poor, 1)[0]).Ok);
+            Assert.AreEqual(10, poor.Company.Money);
+        }
+
+        [Test]
+        public void RoadUnderABusCannotBeRemoved()
+        {
+            var simulation = new Simulation(new GameSettings());
+            simulation.Buses[0].GetSegment(out _, out var next, out _);
+            Assert.IsFalse(simulation.RemoveRoad(next).Ok);
+            Assert.IsTrue(simulation.SellBus().Ok);
+            Assert.IsTrue(simulation.RemoveRoad(next).Ok);
+        }
+
+        [Test]
+        public void NobodyQueuesUntilABusHasCalled()
+        {
+            var simulation = new Simulation(new GameSettings());
+            var far = simulation.Stops[1];
+            Run(simulation, 10f);
+            Assert.IsFalse(far.Served);
+            Assert.AreEqual(0, far.Waiting);
+            Run(simulation, 120f);
+            Assert.IsTrue(far.Served);
+        }
+
+        [Test]
+        public void StopsNeedStraightRoad()
+        {
+            var simulation = new Simulation(new GameSettings());
+            var row = OpenRow(simulation, 3);
+            foreach (var tile in row) Assert.IsTrue(simulation.BuildRoad(tile).Ok);
+            Assert.IsTrue(simulation.BuildStop(row[1]).Ok);
+            Assert.IsFalse(simulation.BuildRoad(row[1].Offset(0, 1)).Ok);
+            Assert.IsFalse(simulation.BuildStop(simulation.Towns[0].Centre).Ok);
+        }
+
+        [Test]
+        public void SlowDeliveriesPayLess()
+        {
+            var settings = new GameSettings();
+            float fast = Fares.ForPassengers(31, 30, 0f, settings);
+            Assert.That(fast, Is.EqualTo(31 * 30 * 255 * 3185f / 2097152f).Within(0.01f));
+            Assert.Less(Fares.ForPassengers(31, 30, 60f, settings), fast);
+            Assert.That(Fares.ForPassengers(31, 30, 100000f, settings), Is.EqualTo(fast * 31f / 255f).Within(0.01f));
+        }
+
+        [Test]
+        public void RatingMovesSlowly()
+        {
+            Assert.AreEqual(177, StationRating.Next(175, 0, 0, 0));
+            Assert.AreEqual(173, StationRating.Next(175, 100, 2000, 5));
+        }
+    }
+}

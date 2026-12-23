@@ -1,0 +1,86 @@
+using System;
+using System.Collections.Generic;
+
+namespace UnityTTD.Core
+{
+    /// <summary>Drives back and forth along a road between two stops.</summary>
+    public class Bus
+    {
+        private readonly List<TileCoord> route;
+        private readonly BusStop first;
+        private readonly BusStop last;
+        private bool forward = true;
+        private bool atStop = true;
+        private float untilLoad;
+        private float age;
+        private float aboard;
+
+        public BusStop From => first;
+        public BusStop To => last;
+
+        public bool Uses(TileCoord tile) => route.Contains(tile);
+
+        /// <summary>Distance travelled along the route, in tiles, counted from the first stop.</summary>
+        public float Position { get; private set; }
+        public int Passengers { get; private set; }
+
+        public Bus(List<TileCoord> route, BusStop first, BusStop last)
+        {
+            if (route == null || route.Count < 2) throw new ArgumentException("A route needs at least two tiles.", nameof(route));
+            this.route = route;
+            this.first = first;
+            this.last = last;
+        }
+        /// <summary>Where the bus is now: between the two tiles, this far (0 to 1) from the first of them.</summary>
+        public void GetSegment(out TileCoord from, out TileCoord to, out float fraction)
+        {
+            int index = Math.Min((int)Position, route.Count - 2);
+            fraction = Position - index;
+            from = route[forward ? index : index + 1];
+            to = route[forward ? index + 1 : index];
+            if (!forward) fraction = 1f - fraction;
+        }
+
+        /// <summary>Advances the bus and returns the fare earned during this step.</summary>
+        internal float Tick(float seconds, GameSettings settings)
+        {
+            age += seconds;
+            aboard += seconds;
+
+            if (atStop)
+            {
+                Load(seconds, settings);
+                return 0f;
+            }
+
+            float end = route.Count - 1;
+            float step = settings.busTilesPerSecond * seconds;
+            Position = forward ? Math.Min(end, Position + step) : Math.Max(0f, Position - step);
+
+            if (forward ? Position < end : Position > 0f) return 0f;
+
+            float fare = Fares.ForPassengers(Passengers, first.Tile.ManhattanDistance(last.Tile), aboard, settings);
+            Passengers = 0;
+            forward = !forward;
+            atStop = true;
+            untilLoad = settings.busLoadStepSeconds;
+            return fare;
+        }
+
+        /// <summary>Takes people on a few at a time, and leaves when full or nobody is left.</summary>
+        private void Load(float seconds, GameSettings settings)
+        {
+            untilLoad -= seconds;
+            if (untilLoad > 0f) return;
+            untilLoad += settings.busLoadStepSeconds;
+
+            var stop = forward ? first : last;
+            int years = (int)(age / (settings.daySeconds * 365f));
+            int boarded = stop.Board(Math.Min(settings.busLoadAmount, settings.busCapacity - Passengers), years);
+            if (Passengers == 0) aboard = 0f;
+            Passengers += boarded;
+
+            if (Passengers >= settings.busCapacity || stop.Waiting == 0) atStop = false;
+        }
+    }
+}

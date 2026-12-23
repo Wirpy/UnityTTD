@@ -1,0 +1,23 @@
+{
+    "mapSize": 48,
+    "seed": 1,
+    "startMoney": 10000,
+    "housesPerTown": 24,
+    "busCapacity": 31,
+    "busTilesPerSecond": 1.0,
+    "busLoadAmount": 5,
+    "busLoadStepSeconds": 0.54,
+    "passengerPayment": 3185,
+    "periodSeconds": 5.0,
+    "daySeconds": 2.0,
+    "busRunningCostPerSecond": 2.0,
+    "passengersPerHousePerSecond": 0.036,
+    "maxWaitingPassengers": 4096,
+    "stopCatchmentTiles": 3,
+    "roadCost": 100,
+    "clearTreesCost": 20,
+    "removeRoadCost": 50,
+    "stopCost": 200,
+    "busCost": 1500,
+    "busSaleValue": 750
+}
