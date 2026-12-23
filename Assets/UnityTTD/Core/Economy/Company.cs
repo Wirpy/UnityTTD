@@ -6,6 +6,8 @@ namespace UnityTTD.Core
     /// <summary>The player's cash, loan and yearly books.</summary>
     public class Company
     {
+        public const int YearsKept = 3;
+
         private readonly List<YearlyFinances> years = new List<YearlyFinances>();
 
         public double Money { get; private set; }
@@ -13,7 +15,10 @@ namespace UnityTTD.Core
         public double TotalEarned { get; private set; }
         public double TotalSpent { get; private set; }
 
-        /// <summary>One entry per year of play, oldest first. The last one is the current year.</summary>
+        /// <summary>How many month ends in a row the company has owed more than the bank would ever lend.</summary>
+        public int MonthsInTrouble { get; internal set; }
+
+        /// <summary>The last few years, oldest first. The last one is the current year.</summary>
         public IReadOnlyList<YearlyFinances> Years => years;
         public YearlyFinances ThisYear => years[years.Count - 1];
 
@@ -53,6 +58,10 @@ namespace UnityTTD.Core
             Loan -= amount;
         }
 
-        internal void StartYear(int year) => years.Add(new YearlyFinances(year));
+        internal void StartYear(int year)
+        {
+            years.Add(new YearlyFinances(year));
+            if (years.Count > YearsKept) years.RemoveAt(0);
+        }
     }
 }

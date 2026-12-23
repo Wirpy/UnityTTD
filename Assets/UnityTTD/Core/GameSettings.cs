@@ -8,27 +8,28 @@ namespace UnityTTD.Core
     {
         public int mapSize = 48;
         public int seed = 1;
-        public int startMoney = 10000;
-        public int startLoan = 10000;
-        public int maxLoan = 30000;
-        public int loanStep = 1000;
+        public int startMoney = 100000;
+        public int startLoan = 100000;
+        public int maxLoan = 300000;
+        public int loanStep = 10000;
         public float loanInterestPercentPerYear = 2f;
+        public int companyFeePerMonth = 25;
         public int startYear = 1950;
         public float secondsPerDay = 2f;
         public int housesPerTown = 24;
-        public int busCapacity = 30;
+        public int busCapacity = 31;
         public float busTilesPerSecond = 3f;
         public float busLoadSeconds = 1.5f;
-        public float farePerPassengerPerTile = 0.5f;
-        public float busRunningCostPerSecond = 2f;
+        public int passengerPayment = 3185;
+        public int busRunningCostPerYear = 426;
         public float passengersPerHousePerSecond = 0.05f;
         public int maxWaitingPassengers = 120;
         public int stopCatchmentTiles = 3;
-        public int roadCost = 100;
-        public int clearTreesCost = 20;
-        public int removeRoadCost = 50;
-        public int stopCost = 200;
-        public int busCost = 1500;
-        public int busSaleValue = 750;
+        public int roadCost = 142;
+        public int clearGrassCost = 15;
+        public int clearTreesCost = 15;
+        public int removeRoadCost = 60;
+        public int stopCost = 150;
+        public int busCost = 4921;
     }
 }

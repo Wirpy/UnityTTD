@@ -10,6 +10,7 @@ namespace UnityTTD.Core
         RunningCosts,
         LoanInterest,
         TransportIncome,
+        Other,
     }
 
     /// <summary>What came in and went out during one year.</summary>

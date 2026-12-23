@@ -97,7 +97,7 @@ namespace UnityTTD.Tests
             Assert.IsTrue(simulation.BuildStop(row[4]).Ok);
             Assert.IsTrue(simulation.BuyBus(simulation.StopAt(row[0]), simulation.StopAt(row[4])).Ok);
             Assert.AreEqual(2, simulation.Buses.Count);
-            Assert.AreEqual(10000 - 5 * 100 - 2 * 200 - 1500, simulation.Company.Money);
+            Assert.AreEqual(100000 - 5 * (142 + 15) - 2 * 150 - 4921, simulation.Company.Money);
         }
 
         [Test]
@@ -112,7 +112,7 @@ namespace UnityTTD.Tests
             Assert.IsFalse(simulation.BuyBus(stop, stop).Ok);
             var row = OpenRow(simulation, 1);
             Assert.IsFalse(simulation.BuildStop(row[0]).Ok);
-            Assert.AreEqual(10000, simulation.Company.Money);
+            Assert.AreEqual(100000, simulation.Company.Money);
 
             var poor = new Simulation(new GameSettings { startMoney = 10 });
             Assert.IsFalse(poor.BuildRoad(OpenRow(poor, 1)[0]).Ok);
