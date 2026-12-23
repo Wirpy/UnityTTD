@@ -14,11 +14,12 @@ namespace UnityTTD.Game
         private float pending;
         private float speed = 1f;
 
-        private enum Tool { Look, Road, Remove, Stop, Bus }
-        private static readonly string[] ToolNames = { "Look", "Road", "Remove", "Stop", "Bus" };
-        private static readonly Rect Panel = new Rect(10, 10, 300, 330);
+        private enum Tool { Look, Road, Remove, Stop, Bus, Rail, Station, Train }
+        private static readonly string[] ToolNames = { "Look", "Road", "Remove", "Stop", "Bus", "Rail", "Station", "Train" };
+        private static readonly Rect Panel = new Rect(10, 10, 300, 400);
         private Tool tool;
         private BusStop busFrom;
+        private RailStation trainFrom;
         private TileCoord lastTile;
         private string message = "";
 
@@ -41,6 +42,7 @@ namespace UnityTTD.Game
             world.Build(simulation);
             pending = 0f;
             busFrom = null;
+            trainFrom = null;
             message = "";
 
             var camera = Camera.main;
@@ -76,7 +78,7 @@ namespace UnityTTD.Game
         private void OnGUI()
         {
             GUILayout.BeginArea(Panel, GUI.skin.box);
-            GUILayout.Label($"Money: {simulation.Company.Money:N0}   Buses: {simulation.Buses.Count}");
+            GUILayout.Label($"Money: {simulation.Company.Money:N0}   Buses: {simulation.Buses.Count}   Trains: {simulation.Trains.Count}");
             foreach (var town in simulation.Towns)
             {
                 int waiting = 0;
@@ -84,15 +86,20 @@ namespace UnityTTD.Game
                 {
                     if (stop.Town == town) waiting += stop.Waiting;
                 }
+                foreach (var station in simulation.RailStations)
+                {
+                    if (station.Town == town) waiting += station.Waiting;
+                }
                 GUILayout.Label($"{town.Name}: {waiting} waiting");
             }
 
-            var picked = (Tool)GUILayout.Toolbar((int)tool, ToolNames);
+            var picked = (Tool)GUILayout.SelectionGrid((int)tool, ToolNames, 4);
             if (picked != tool)
             {
                 tool = picked;
                 busFrom = null;
-                message = tool == Tool.Bus ? "Click the first stop." : "";
+                trainFrom = null;
+                message = tool == Tool.Bus ? "Click the first stop." : tool == Tool.Train ? "Click the first station." : "";
             }
 
             GUILayout.BeginHorizontal();
@@ -101,6 +108,7 @@ namespace UnityTTD.Game
             if (GUILayout.Button("4x")) speed = 4f;
             GUILayout.EndHorizontal();
             if (GUILayout.Button("Sell newest bus")) message = simulation.SellBus().Error ?? "Bus sold.";
+            if (GUILayout.Button("Sell newest train")) message = simulation.SellTrain().Error ?? "Train sold.";
             if (GUILayout.Button("Restart")) NewGame();
             GUILayout.Label(message);
             GUILayout.Label("Right-drag: turn. Scroll: zoom. WASD: move.");
@@ -114,14 +122,24 @@ namespace UnityTTD.Game
             bool down = e.type == EventType.MouseDown;
             bool drag = e.type == EventType.MouseDrag;
             if ((!down && !drag) || e.button != 0 || tool == Tool.Look || Panel.Contains(e.mousePosition)) return;
-            if (drag && tool != Tool.Road && tool != Tool.Remove) return;
+            if (drag && tool != Tool.Road && tool != Tool.Rail && tool != Tool.Remove) return;
             if (!TileUnder(e.mousePosition, out var tile) || (drag && tile.Equals(lastTile))) return;
             lastTile = tile;
 
             CommandResult result;
             if (tool == Tool.Road) result = simulation.BuildRoad(tile);
-            else if (tool == Tool.Remove) result = simulation.RemoveRoad(tile);
+            else if (tool == Tool.Rail) result = simulation.BuildRail(tile);
+            else if (tool == Tool.Remove)
+            {
+                result = simulation.Map[tile] == TileType.Rail ? simulation.RemoveRail(tile) : simulation.RemoveRoad(tile);
+            }
             else if (tool == Tool.Stop) result = simulation.BuildStop(tile);
+            else if (tool == Tool.Station) result = simulation.BuildRailStation(tile);
+            else if (tool == Tool.Train)
+            {
+                PickTrainStation(tile);
+                return;
+            }
             else
             {
                 var stop = simulation.StopAt(tile);
@@ -140,7 +158,23 @@ namespace UnityTTD.Game
             }
 
             message = result.Error ?? "";
-            if (result.Ok) world.DrawTile(tile);
+            if (result.Ok) world.DrawTileAndNeighbours(tile);
+        }
+
+        private void PickTrainStation(TileCoord tile)
+        {
+            var station = simulation.RailStationAt(tile);
+            if (station == null) message = "Click on a train station.";
+            else if (trainFrom == null)
+            {
+                trainFrom = station;
+                message = "Now click the second station.";
+            }
+            else
+            {
+                message = simulation.BuyTrain(trainFrom, station).Error ?? "Train bought.";
+                trainFrom = null;
+            }
         }
 
         /// <summary>The map tile under a point given in IMGUI coordinates (origin top left).</summary>

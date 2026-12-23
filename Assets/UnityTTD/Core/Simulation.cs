@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace UnityTTD.Core
 {
     /// <summary>Ties the modules together and advances them in fixed steps.</summary>
-    public class Simulation
+    public partial class Simulation
     {
         public const float StepSeconds = 0.05f;
 
@@ -54,6 +54,8 @@ namespace UnityTTD.Core
                 Company.Spend(Settings.busRunningCostPerSecond * StepSeconds);
                 Company.Earn(bus.Tick(StepSeconds, Settings));
             }
+
+            StepRail();
         }
 
         public BusStop StopAt(TileCoord tile) => stops.Find(s => s.Tile.Equals(tile));
@@ -115,23 +117,32 @@ namespace UnityTTD.Core
 
         private BusStop AddStop(TileCoord tile)
         {
+            var stop = new BusStop(NearestTown(tile), tile);
+            stops.Add(stop);
+            UpdateDemand();
+            return stop;
+        }
+
+        private Town NearestTown(TileCoord tile)
+        {
             var town = Towns[0];
             foreach (var other in Towns)
             {
                 if (other.Centre.ManhattanDistance(tile) < town.Centre.ManhattanDistance(tile)) town = other;
             }
 
-            var stop = new BusStop(town, tile);
-            stops.Add(stop);
-            UpdateDemand();
-            return stop;
+            return town;
         }
 
-        /// <summary>Each house sends its passengers to the stops in reach, shared equally.</summary>
+        /// <summary>Each house sends its passengers to the stops and stations in reach, shared equally.</summary>
         private void UpdateDemand()
         {
-            foreach (var stop in stops) stop.Demand = 0f;
-            var inReach = new List<BusStop>();
+            var all = new List<(Station Station, int Reach)>();
+            foreach (var stop in stops) all.Add((stop, Settings.stopCatchmentTiles));
+            foreach (var station in railStations) all.Add((station, Settings.stationCatchmentTiles));
+            foreach (var (station, _) in all) station.Demand = 0f;
+
+            var inReach = new List<Station>();
             for (int y = 0; y < Map.Size; y++)
             {
                 for (int x = 0; x < Map.Size; x++)
@@ -140,15 +151,15 @@ namespace UnityTTD.Core
                     if (Map[tile] != TileType.House) continue;
 
                     inReach.Clear();
-                    foreach (var stop in stops)
+                    foreach (var (station, reach) in all)
                     {
-                        if (Math.Abs(stop.Tile.X - x) <= Settings.stopCatchmentTiles && Math.Abs(stop.Tile.Y - y) <= Settings.stopCatchmentTiles)
+                        if (Math.Abs(station.Tile.X - x) <= reach && Math.Abs(station.Tile.Y - y) <= reach)
                         {
-                            inReach.Add(stop);
+                            inReach.Add(station);
                         }
                     }
 
-                    foreach (var stop in inReach) stop.Demand += Settings.passengersPerHousePerSecond / inReach.Count;
+                    foreach (var station in inReach) station.Demand += Settings.passengersPerHousePerSecond / inReach.Count;
                 }
             }
         }

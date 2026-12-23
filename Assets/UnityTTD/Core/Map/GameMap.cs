@@ -10,6 +10,7 @@ namespace UnityTTD.Core
         Trees,
         House,
         Road,
+        Rail,
     }
 
     /// <summary>Owns what is on every tile.</summary>

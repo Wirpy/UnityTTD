@@ -16,5 +16,15 @@
     "removeRoadCost": 50,
     "stopCost": 200,
     "busCost": 1500,
-    "busSaleValue": 750
+    "busSaleValue": 750,
+    "railCost": 150,
+    "removeRailCost": 75,
+    "stationCost": 500,
+    "stationCatchmentTiles": 4,
+    "trainCost": 4000,
+    "trainSaleValue": 2000,
+    "trainCapacity": 90,
+    "trainTilesPerSecond": 5.0,
+    "trainLoadSeconds": 2.0,
+    "trainRunningCostPerSecond": 5.0
 }

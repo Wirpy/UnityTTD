@@ -24,5 +24,15 @@ namespace UnityTTD.Core
         public int stopCost = 200;
         public int busCost = 1500;
         public int busSaleValue = 750;
+        public int railCost = 150;
+        public int removeRailCost = 75;
+        public int stationCost = 500;
+        public int stationCatchmentTiles = 4;
+        public int trainCost = 4000;
+        public int trainSaleValue = 2000;
+        public int trainCapacity = 90;
+        public float trainTilesPerSecond = 5f;
+        public float trainLoadSeconds = 2f;
+        public float trainRunningCostPerSecond = 5f;
     }
 }

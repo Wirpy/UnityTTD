@@ -15,6 +15,9 @@ Pick a tool in the panel, then click the map:
 - **Road** and **Remove**: click or drag.
 - **Stop**: click a road.
 - **Bus**: click two stops that a road connects.
+- **Rail**: click or drag on open ground. Neighbouring track always joins up, so leave a gap between separate lines.
+- **Station**: click track. **Remove** takes the station away first, then the track.
+- **Train**: click two stations that track connects. There are no signals yet, so each piece of track takes one train. Track cannot cross a road yet.
 
 ## Change numbers without code
 
