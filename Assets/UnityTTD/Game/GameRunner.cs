@@ -107,7 +107,10 @@ namespace UnityTTD.Game
 
         private void OnGUI()
         {
+            var shown = screen;
             HandleEscape(Event.current);
+            // Drawing another screen's controls in the same event upsets IMGUI's layout.
+            if (screen != shown) return;
             if (screen != Screens.None)
             {
                 DrawMenu();
