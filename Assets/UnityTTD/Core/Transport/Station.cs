@@ -43,6 +43,9 @@ namespace UnityTTD.Core
         /// <summary>Whether a house on this tile is close enough to use the station.</summary>
         internal abstract bool Reaches(TileCoord house, GameSettings settings);
 
+        /// <summary>Whether a vehicle has called here in the last so many seconds.</summary>
+        internal bool UsedWithin(float seconds) => queue.Served && queue.SincePickup < seconds;
+
         internal void Generate(float passengers, int maximum) => queue.Waiting = Math.Min(maximum, queue.Waiting + passengers);
 
         /// <summary>Updates the rating. Call once for each station, not for each of its parts.</summary>

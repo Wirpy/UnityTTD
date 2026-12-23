@@ -26,6 +26,8 @@ namespace UnityTTD.Core
             if (!Map.IsFlat(tile)) return CommandResult.Fail(NeedsFlat);
             if (Map.SpanAt(tile) != null || Map.UnderBridge(tile)) return CommandResult.Fail("A bridge or tunnel is in the way.");
             if (!CargoInReach(tile)) return CommandResult.Fail("No industry or big enough group of houses is close enough.");
+            var allowed = AllowsNewStation(tile);
+            if (!allowed.Ok) return allowed;
             var result = Pay(Settings.truckStopCost);
             if (result.Ok) truckStops.Add(new TruckStop(Cargo.AddStation(tile, Settings.stopCatchmentTiles)));
             return result;

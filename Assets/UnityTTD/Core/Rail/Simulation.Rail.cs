@@ -45,6 +45,7 @@ namespace UnityTTD.Core
             if (!TrackFitsSlope(tile, piece)) return CommandResult.Fail(WrongSlope);
             var result = Pay(cost);
             if (!result.Ok) return result;
+            if (type == TileType.Trees) TreesCleared(tile);
             Map.SetTrack(tile, existing | piece);
             if (type != TileType.Road) Map[tile] = TileType.Rail;
             return result;
@@ -179,10 +180,16 @@ namespace UnityTTD.Core
             var joined = station ?? new RailStation(NearestTown(all[0]), all[0]);
             if (!joined.FitsWithin(all, Settings.stationSpread)) return CommandResult.Fail($"A station can spread over {Settings.stationSpread} tiles at most.");
 
+            if (station == null)
+            {
+                var allowed = AllowsNewStation(all[0]);
+                if (!allowed.Ok) return allowed;
+            }
             var result = Pay(cost);
             if (!result.Ok) return result;
             foreach (var tile in all)
             {
+                if (Map[tile] == TileType.Trees) TreesCleared(tile);
                 Map.SetTrack(tile, axis);
                 Map[tile] = TileType.Rail;
             }

@@ -21,6 +21,21 @@ namespace UnityTTD.Core
             if (target < 0) return CommandResult.Fail("That is already at sea level.");
             if (target > GameMap.MaxHeight) return CommandResult.Fail("That is as high as land can go.");
 
+            var moved = PlanHeightChange(x, y, target);
+            if (moved == null) return CommandResult.Fail("Something is in the way.");
+
+            var result = Pay(Settings.terraformCost * moved.Count);
+            if (!result.Ok) return result;
+            foreach (var corner in moved) Map.SetCornerHeight(corner.Key.Item1, corner.Key.Item2, corner.Value);
+            return result;
+        }
+
+        /// <summary>
+        /// Every corner that would move, and its new height, if this one corner went to the target.
+        /// Null if something built or water would move with them.
+        /// </summary>
+        private Dictionary<(int, int), int> PlanHeightChange(int x, int y, int target)
+        {
             var moved = new Dictionary<(int, int), int> { { (x, y), target } };
             var open = new Queue<(int, int)>();
             open.Enqueue((x, y));
@@ -52,16 +67,12 @@ namespace UnityTTD.Core
                         if (!Map.Contains(tile)) continue;
                         if (Map[tile] != TileType.Grass && Map[tile] != TileType.Trees || Map.LayersAt(tile).Count > 0)
                         {
-                            return CommandResult.Fail("Something is in the way.");
+                            return null;
                         }
                     }
                 }
             }
-
-            var result = Pay(Settings.terraformCost * moved.Count);
-            if (!result.Ok) return result;
-            foreach (var corner in moved) Map.SetCornerHeight(corner.Key.Item1, corner.Key.Item2, corner.Value);
-            return result;
+            return moved;
         }
 
         /// <summary>Whether straight road or track running the given way fits the ground.</summary>

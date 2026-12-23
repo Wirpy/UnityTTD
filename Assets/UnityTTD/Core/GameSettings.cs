@@ -26,6 +26,13 @@ namespace UnityTTD.Core
         /// <summary>Game days are this long.</summary>
         public float daySeconds = 2f;
         public int housesPerTown = 24;
+        /// <summary>0 towns never grow, 1 slow, 2 normal, 3 fast, 4 very fast.</summary>
+        public int townGrowthRate = 2;
+        /// <summary>How strict councils are: 0 lenient, 1 neutral, 2 hostile, 3 they allow everything.</summary>
+        public int townCouncilTolerance = 0;
+        public int clearHouseCost = 375;
+        /// <summary>The rating a council needs before a house may go, and what pulling it down costs in rating.</summary>
+        public int houseRemovalRating = 80;
         public int busCapacity = 31;
         public float busTilesPerSecond = 1f;
         /// <summary>OpenTTD's speed number for a bus that moves one tile a second.</summary>

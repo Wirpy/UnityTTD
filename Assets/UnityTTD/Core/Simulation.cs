@@ -48,6 +48,7 @@ namespace UnityTTD.Core
             var eastStop = AddStop(road.FindLast(t => Map.IsStraightRoad(t)));
             var route = PathFinder.FindRoad(Map, westStop.Tile, eastStop.Tile);
             buses.Add(new Bus(route, westStop, eastStop));
+            StartTowns();
         }
 
         public void Step()
@@ -76,6 +77,7 @@ namespace UnityTTD.Core
 
             StepTrains();
             StepCargo();
+            StepTowns();
         }
 
         public BusStop StopAt(TileCoord tile) => stops.Find(s => s.Tile.Equals(tile));
@@ -99,7 +101,9 @@ namespace UnityTTD.Core
             if (BendsIntoCrossing(tile, added: tile)) return CommandResult.Fail("Road can only cross track straight, not diagonally.");
             if (StopBends(added: tile)) return CommandResult.Fail("A drive-through stop needs straight road.");
             var result = Pay(Settings.roadCost + (type == TileType.Trees ? Settings.clearTreesCost : Settings.clearGrassCost));
-            if (result.Ok) Map[tile] = TileType.Road;
+            if (!result.Ok) return result;
+            if (type == TileType.Trees) TreesCleared(tile);
+            Map[tile] = TileType.Road;
             return result;
         }
 
@@ -114,8 +118,16 @@ namespace UnityTTD.Core
             if (StopBends(removed: tile)) return CommandResult.Fail("That would leave a stop on a bend.");
             if (BendsIntoCrossing(tile, removed: tile)) return CommandResult.Fail("That would bend the road into a level crossing.");
             if (!RoadFitsSlopes(tile, removed: tile)) return CommandResult.Fail(WrongSlope);
+            // A town guards its own streets; taking one that leads both ways upsets it more.
+            townRoads.TryGetValue(tile, out var owner);
+            if (owner != null && CouncilsObject && owner.Rating < RatingNeededForRoad) return Refused(owner);
+            int links = 0;
+            foreach (var _ in Map.RoadLinks(tile)) links++;
             var result = Pay(Settings.removeRoadCost);
-            if (result.Ok) Map[tile] = Map.TrackAt(tile) == TrackPieces.None ? TileType.Grass : TileType.Rail;
+            if (!result.Ok) return result;
+            owner?.ChangeRating(links > 1 ? -50 : -18, -100);
+            townRoads.Remove(tile);
+            Map[tile] = Map.TrackAt(tile) == TrackPieces.None ? TileType.Grass : TileType.Rail;
             return result;
         }
 
@@ -127,6 +139,8 @@ namespace UnityTTD.Core
             if (!Map.IsStraightRoad(tile)) return CommandResult.Fail("A stop cannot go on a corner or junction.");
             if (!Map.IsFlat(tile)) return CommandResult.Fail(NeedsFlat);
             if (Map.SpanAt(tile) != null || Map.UnderBridge(tile)) return CommandResult.Fail("A bridge or tunnel is in the way.");
+            var allowed = AllowsNewStation(tile);
+            if (!allowed.Ok) return allowed;
             var result = Pay(Settings.stopCost);
             if (result.Ok) AddStop(tile);
             return result;
@@ -186,6 +200,12 @@ namespace UnityTTD.Core
 
             bool inTrouble = Company.Money - Company.Loan < -Settings.maxLoan;
             Company.MonthsInTrouble = inTrouble ? Company.MonthsInTrouble + 1 : 0;
+
+            foreach (var town in Towns)
+            {
+                UpdateTownRating(town);
+                DecideGrowth(town);
+            }
 
             if (Calendar.Date.Month == 1) Company.StartYear(Calendar.Date.Year);
         }

@@ -87,6 +87,10 @@ namespace UnityTTD.Core
         /// <summary>Hands cargo over at this tile. Returns how many units were taken.</summary>
         public int Deliver(TileCoord tile, int reach, string cargoId, int amount)
         {
+            foreach (var station in stations)
+            {
+                if (amount > 0 && station.Tile.Equals(tile)) station.Unloaded();
+            }
             foreach (var industry in Near(tile, reach))
             {
                 if (!industry.Accepts(cargoId)) continue;

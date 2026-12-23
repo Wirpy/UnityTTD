@@ -29,7 +29,9 @@ namespace UnityTTD.Core
             if (Map.UnderBridge(tile)) return CommandResult.Fail("A bridge is in the way.");
             if (!RoadDepotEntrance(tile, out _)) return CommandResult.Fail("A depot has to be next to a road without a stop or level crossing.");
             var result = Pay(Settings.roadDepotCost + (type == TileType.Trees ? Settings.clearTreesCost : Settings.clearGrassCost));
-            if (result.Ok) AddRoadDepot(tile);
+            if (!result.Ok) return result;
+            if (type == TileType.Trees) TreesCleared(tile);
+            AddRoadDepot(tile);
             return result;
         }
 

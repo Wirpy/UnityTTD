@@ -57,6 +57,7 @@ namespace UnityTTD.Core
 
             var result = Pay(Settings.depotCost + (type == TileType.Trees ? Settings.clearTreesCost : Settings.clearGrassCost));
             if (!result.Ok) return result;
+            if (type == TileType.Trees) TreesCleared(tile);
             Map[tile] = TileType.RailDepot;
             depots[tile] = door;
             return result;

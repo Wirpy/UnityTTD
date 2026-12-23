@@ -239,6 +239,8 @@ namespace UnityTTD.Game
         /// <summary>Moves the buses, adding or removing shapes as they are bought and sold.</summary>
         public void Refresh()
         {
+            foreach (var built in simulation.TakeChangedTiles()) DrawAround(built);
+
             while (buses.Count < simulation.Buses.Count)
             {
                 parent = transform;

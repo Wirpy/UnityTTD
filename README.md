@@ -65,9 +65,11 @@ Built to behave like OpenTTD, with our own code:
 
 Still different:
 
-- The map has hills, one lake, two towns that do not grow, and a starter road and bus.
+- The map has hills, one lake, two towns, and a starter road and bus.
 - Buses need no depot or orders, and can be sold anywhere for their current value.
-- Road joins its neighbours by itself, and towns do not object to what you build.
+- Road joins its neighbours by itself.
+- Towns lay plain square streets and put up one kind of house on flat ground, with no building stages, large buildings, bridges or tunnels of their own.
+- There is no town window: no bribes, advertising, funding new buildings or exclusive rights, and there is only one company to rate.
 - Trains have no acceleration, breakdowns or crashes, and only path signals. Remove takes a whole station, or all track on a tile.
 - Finances do not split fares and running costs by vehicle type.
 - Only the default low-cost price level exists, with no inflation or recessions.
@@ -83,6 +85,14 @@ Still different:
 - **Remove** on either end takes the whole bridge or tunnel away.
 - Unlike OpenTTD, a bridge can cross over another bridge if it is higher up.
 - Not done yet: foundations on awkward slopes, vehicles slowing on climbs, signals on bridges and in tunnels (so only one train at a time gets through), and different bridge types. Bridge and tunnel prices are placeholders.
+
+## Towns
+
+Towns grow by a house or a tile of road at a time, faster with more stops and stations in use. A town with none grows only now and then. They level small slopes to make room.
+
+Each council rates you. Busy stations please it; neglected stations, felling trees, pulling down houses (use **Remove**) and taking up town streets upset it. A council that thinks badly of you refuses new stops and stations, and stops you removing its houses and streets.
+
+In `settings.json`, `townGrowthRate` is 0 (none), 1 (slow), 2 (normal), 3 (fast) or 4 (very fast), and `townCouncilTolerance` is 0 (lenient), 1 (neutral), 2 (hostile) or 3 (they allow everything).
 
 ## Change numbers without code
 
