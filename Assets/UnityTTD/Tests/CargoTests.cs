@@ -5,7 +5,7 @@ namespace UnityTTD.Tests
 {
     public class CargoTests
     {
-        private static Content TestContent() => new Content
+        internal static Content TestContent() => new Content
         {
             cargo = new[]
             {
@@ -28,7 +28,7 @@ namespace UnityTTD.Tests
             for (int i = 0; i < (int)(seconds / Simulation.StepSeconds); i++) simulation.Step();
         }
 
-        private static Industry Named(Simulation simulation, string id)
+        internal static Industry Named(Simulation simulation, string id)
         {
             foreach (var industry in simulation.Cargo.Industries)
             {
@@ -64,7 +64,7 @@ namespace UnityTTD.Tests
         }
 
         /// <summary>Builds road from beside one industry to beside another, with a truck stop at each end.</summary>
-        private static (TruckStop, TruckStop) Connect(Simulation simulation, Industry a, Industry b)
+        internal static (TruckStop, TruckStop) Connect(Simulation simulation, Industry a, Industry b)
         {
             var map = simulation.Map;
             var from = Beside(simulation, a);

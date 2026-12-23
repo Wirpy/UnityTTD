@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace UnityTTD.Core
 {
     /// <summary>A station with one or more straight platforms side by side or end to end.</summary>
-    public class RailStation : Station
+    public partial class RailStation : Station
     {
         private readonly Dictionary<TileCoord, int> platformLength = new Dictionary<TileCoord, int>();
         private int minX = int.MaxValue, minY = int.MaxValue, maxX = int.MinValue, maxY = int.MinValue;

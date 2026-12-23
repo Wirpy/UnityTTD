@@ -24,7 +24,7 @@ namespace UnityTTD.Core
         public Simulation(GameSettings settings, Content content = null)
         {
             Settings = settings;
-            breakdownRandom = new Random(unchecked(settings.seed * 101 + 11));
+            breakdownRandom = new GameRandom(unchecked(settings.seed * 101 + 11));
             var random = new Random(settings.seed);
             Map = new GameMap(Math.Max(32, settings.mapSize));
             Calendar = new Calendar(settings.startYear, settings.daySeconds);

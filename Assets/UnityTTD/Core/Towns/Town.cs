@@ -1,6 +1,6 @@
 namespace UnityTTD.Core
 {
-    public class Town
+    public partial class Town
     {
         public string Name { get; }
         public TileCoord Centre { get; }

@@ -13,7 +13,7 @@ namespace UnityTTD.Core
         private readonly List<TruckStop> truckStops = new List<TruckStop>();
         private readonly List<Truck> trucks = new List<Truck>();
         private float wantedIndustries;
-        private Random builder;
+        private GameRandom builder;
 
         public TruckStop TruckStopAt(TileCoord tile) => truckStops.Find(s => s.Tile.Equals(tile));
 
@@ -98,7 +98,7 @@ namespace UnityTTD.Core
             Cargo = new CargoNetwork(content ?? new Content(), HousesNear, Settings);
             MapGenerator.AddIndustries(Map, Cargo, Settings.seed, Towns);
             wantedIndustries = Cargo.Industries.Count;
-            builder = new Random(unchecked(Settings.seed * 17 + 3));
+            builder = new GameRandom(unchecked(Settings.seed * 17 + 3));
         }
 
         /// <summary>

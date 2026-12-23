@@ -24,6 +24,12 @@ Pick a tool in the panel, then click the map:
 - **Truck**: click the stop to load at, then the stop to deliver to.
 - **Road depot**: click open ground next to a road. Buying a bus or truck needs a depot connected by road; one is there from the start.
 
+## Save and load
+
+**Save** stores the game under its in-game date, and **Load latest** brings back the newest save. A loaded game carries on exactly as the saved one would have, with the settings and industry list it was saved with. Saves are `.uttd` files in the `saves` folder of Unity's persistent data path. They are our own format: OpenTTD's savegames cannot be loaded, nor ours in OpenTTD.
+
+When adding something to the game, save it in `Assets/UnityTTD/Core/Save/SaveState.cs`. A test fails if a field is missed. Older saves must keep loading, so read each new name with a fallback.
+
 ## Cargo and industries
 
 Trucks take coal from the coal mine to the power station, wood from the forest to the sawmill, and goods from the sawmill to a town. The sawmill only makes goods from wood you deliver.
