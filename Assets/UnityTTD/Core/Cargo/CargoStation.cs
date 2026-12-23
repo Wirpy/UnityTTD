@@ -7,7 +7,7 @@ namespace UnityTTD.Core
     /// The cargo side of any stop (truck stop, and later rail station or dock): what is waiting
     /// there and how well the station is rated. Make one with CargoNetwork.AddStation.
     /// </summary>
-    public class CargoStation
+    public partial class CargoStation
     {
         private const int ForgetAfterPeriods = 255;
         private const int MostWaiting = 4096;

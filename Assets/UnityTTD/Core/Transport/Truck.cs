@@ -7,7 +7,7 @@ namespace UnityTTD.Core
     /// Loads at one truck stop, delivers at the other and comes back. Cargo goes on and off a
     /// few units at a time. With full load set, it waits at the first stop until it is full.
     /// </summary>
-    public class Truck : RoadVehicle
+    public partial class Truck : RoadVehicle
     {
         private const int UnitsPerSlice = 5;
         private const float SliceSeconds = 20 * CargoNetwork.TickSeconds;

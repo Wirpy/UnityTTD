@@ -33,13 +33,20 @@ namespace UnityTTD.Game
 
         private void NewGame()
         {
-            if (world != null) Destroy(world.gameObject);
-
             var settings = new GameSettings();
             var file = Resources.Load<TextAsset>("settings");
             if (file != null) JsonUtility.FromJsonOverwrite(file.text, settings);
 
-            simulation = new Simulation(settings, LoadContent());
+            Begin(new Simulation(settings, LoadContent()));
+            message = contentProblem;
+        }
+
+        /// <summary>Puts a new or loaded game on screen in place of the current one.</summary>
+        private void Begin(Simulation game)
+        {
+            if (world != null) Destroy(world.gameObject);
+
+            simulation = game;
             world = new GameObject("World").AddComponent<WorldView>();
             world.transform.SetParent(transform);
             world.Build(simulation);
@@ -47,7 +54,8 @@ namespace UnityTTD.Game
             busFrom = null;
             truckFrom = null;
             ResetTrainPanel();
-            message = contentProblem;
+            drag.Clear();
+            message = "";
 
             var camera = Camera.main;
             if (camera == null)
@@ -122,7 +130,10 @@ namespace UnityTTD.Game
             fullLoad = GUILayout.Toggle(fullLoad, "New trucks wait for a full load");
             if (GUILayout.Button("Sell newest truck (via depot)")) message = simulation.SellTruck().Error ?? "Truck heading to a depot to be sold.";
             if (GUILayout.Button(showFinances ? "Hide finances" : "Finances")) showFinances = !showFinances;
+            GUILayout.BeginHorizontal();
+            DrawSaveButtons();
             if (GUILayout.Button("Restart")) NewGame();
+            GUILayout.EndHorizontal();
             GUILayout.Label(message);
             var news = simulation.Cargo.News;
             if (news.Count > 0) GUILayout.Label($"News: {news[news.Count - 1]}");

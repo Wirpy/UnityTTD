@@ -17,7 +17,7 @@ namespace UnityTTD.Core
     }
 
     /// <summary>Owns what is on every tile.</summary>
-    public class GameMap
+    public partial class GameMap
     {
         private readonly TileType[] tiles;
         private readonly TrackPieces[] track;

@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace UnityTTD.Core
 {
     /// <summary>One industry on the map. It covers a rectangle of tiles.</summary>
-    public class Industry
+    public partial class Industry
     {
         private int delivered;
         private int madeThisMonth;

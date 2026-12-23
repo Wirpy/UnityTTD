@@ -41,7 +41,7 @@ namespace UnityTTD.Tests
         }
 
         /// <summary>A depot, then a straight line with a two-tile platform at each end.</summary>
-        private static List<TileCoord> Line(Simulation simulation, int length = 12)
+        internal static List<TileCoord> Line(Simulation simulation, int length = 12)
         {
             var line = Row(OpenBlock(simulation, length + 1, 1).Offset(1, 0), length);
             Assert.IsTrue(simulation.BuildRailLine(line).Ok);
@@ -57,7 +57,7 @@ namespace UnityTTD.Tests
             return simulation.Trains[simulation.Trains.Count - 1];
         }
 
-        private static Train Start(Simulation simulation, TileCoord depot, params TileCoord[] orders)
+        internal static Train Start(Simulation simulation, TileCoord depot, params TileCoord[] orders)
         {
             var train = Buy(simulation, depot);
             foreach (var tile in orders) Assert.IsTrue(simulation.AddOrder(train, tile).Ok);

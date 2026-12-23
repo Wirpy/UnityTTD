@@ -7,7 +7,7 @@ namespace UnityTTD.Core
     public partial class Simulation
     {
         private readonly List<TileCoord> roadDepots = new List<TileCoord>();
-        private readonly Random breakdownRandom;
+        private readonly GameRandom breakdownRandom;
 
         public IReadOnlyList<TileCoord> RoadDepots => roadDepots;
 

@@ -8,7 +8,7 @@ namespace UnityTTD.Core
     /// between two stops, and goes back to a depot to be sold. It queues behind vehicles that
     /// are standing at a stop.
     /// </summary>
-    public abstract class RoadVehicle
+    public abstract partial class RoadVehicle
     {
         /// <summary>How close two vehicles in a queue stand, in tiles.</summary>
         private const float QueueGap = 0.5f;
