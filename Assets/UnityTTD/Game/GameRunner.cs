@@ -16,30 +16,53 @@ namespace UnityTTD.Game
         private float pending;
         private float speed = 1f;
 
-        private enum Tool { Look, Road, Remove, Stop, Bus, Rail, Station, Signal, Depot, Train, TruckStop, Truck, RoadDepot }
-        private static readonly string[] ToolNames = { "Look", "Road", "Remove", "Bus stop", "Bus", "Rail", "Station", "Signal", "Rail depot", "Train", "Truck stop", "Truck", "Road depot" };
-        private static readonly Rect Panel = new Rect(10, 10, 300, 600);
+        private enum Tool { Look, Road, Remove, Stop, Bus, Rail, Station, Signal, Depot, Train, TruckStop, Truck, RoadDepot, Curve, Raise, Lower, RoadBridge, RailBridge, RoadTunnel, RailTunnel }
+        private static readonly string[] ToolNames = { "Look", "Road", "Remove", "Bus stop", "Bus", "Rail", "Station", "Signal", "Rail depot", "Train", "Truck stop", "Truck", "Road depot", "Curve", "Raise land", "Lower land", "Road bridge", "Rail bridge", "Road tunnel", "Rail tunnel" };
+        private static readonly Rect Panel = new Rect(10, 10, 300, 700);
         private Tool tool;
         private bool showFinances;
         private BusStop busFrom;
         private readonly List<TileCoord> drag = new List<TileCoord>();
         private TileCoord lastTile;
+        private Vector3 lastHit;
         private string message = "";
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Boot() => new GameObject("UnityTTD").AddComponent<GameRunner>();
 
-        private void Start() => NewGame();
-
-        private void NewGame()
+        private void Start()
         {
-            if (world != null) Destroy(world.gameObject);
+            sounds = new SoundPlayer(gameObject);
+            NewGame();
+            Show(Screens.Title);
+        }
 
+        private static GameSettings LoadSettings()
+        {
             var settings = new GameSettings();
             var file = Resources.Load<TextAsset>("settings");
             if (file != null) JsonUtility.FromJsonOverwrite(file.text, settings);
+            return settings;
+        }
 
-            simulation = new Simulation(settings, LoadContent());
+        /// <summary>Starts a game from the settings file, changed by what was picked on the new game screen.</summary>
+        private void NewGame(NewGameChoices picked = null)
+        {
+            var settings = LoadSettings();
+            var content = LoadContent();
+            picked?.Apply(settings, content);
+
+            Begin(new Simulation(settings, content));
+            message = contentProblem;
+        }
+
+        /// <summary>Puts a new or loaded game on screen in place of the current one.</summary>
+        private void Begin(Simulation game)
+        {
+            if (world != null) Destroy(world.gameObject);
+
+            simulation = game;
+            watcher = new SoundWatcher(simulation);
             world = new GameObject("World").AddComponent<WorldView>();
             world.transform.SetParent(transform);
             world.Build(simulation);
@@ -47,7 +70,8 @@ namespace UnityTTD.Game
             busFrom = null;
             truckFrom = null;
             ResetTrainPanel();
-            message = contentProblem;
+            drag.Clear();
+            message = "";
 
             var camera = Camera.main;
             if (camera == null)
@@ -56,6 +80,7 @@ namespace UnityTTD.Game
             }
             var orbit = camera.GetComponent<OrbitCamera>();
             if (orbit == null) orbit = camera.gameObject.AddComponent<OrbitCamera>();
+            if (FindAnyObjectByType<AudioListener>() == null) camera.gameObject.AddComponent<AudioListener>();
             float middle = simulation.Map.Size / 2f;
             orbit.Frame(new Vector3(middle, 0f, middle), simulation.Map.Size);
 
@@ -70,17 +95,29 @@ namespace UnityTTD.Game
 
         private void Update()
         {
-            pending += Mathf.Min(Time.deltaTime, 0.1f) * speed;
+            if (Running) pending += Mathf.Min(Time.deltaTime, 0.1f) * (inGame ? speed : 1f);
             while (pending >= Simulation.StepSeconds)
             {
                 simulation.Step();
                 pending -= Simulation.StepSeconds;
             }
             world.Refresh();
+            PlayGameSounds();
         }
 
         private void OnGUI()
         {
+            var shown = screen;
+            HandleEscape(Event.current);
+            // Drawing another screen's controls in the same event upsets IMGUI's layout.
+            if (screen != shown) return;
+            if (screen != Screens.None)
+            {
+                DrawMenu();
+                return;
+            }
+
+            GUI.changed = false;
             GUILayout.BeginArea(Panel, GUI.skin.box);
             GUILayout.Label($"{simulation.Calendar.Date:d MMM yyyy}");
             GUILayout.Label($"Money: {simulation.Company.Money:N0}");
@@ -96,7 +133,8 @@ namespace UnityTTD.Game
                     count++;
                 }
                 string liked = count > 0 ? $", rating {rating * 100 / (count * StationRating.Maximum)}%" : "";
-                GUILayout.Label($"{town.Name}: {waiting} waiting{liked}");
+                GUILayout.Label($"{town.Name}: {town.Houses} houses{(town.Growing ? ", growing" : "")}, {waiting} waiting{liked}");
+                GUILayout.Label($"   Council: {town.RatingName}");
             }
 
             var picked = (Tool)GUILayout.SelectionGrid((int)tool, ToolNames, 4);
@@ -107,9 +145,11 @@ namespace UnityTTD.Game
                 truckFrom = null;
                 ResetTrainPanel();
                 drag.Clear();
-                message = tool == Tool.Bus ? "Click the first stop." : tool == Tool.Rail ? "Drag to lay track."
+                message = tool == Tool.Bus ? "Click the first stop." : tool == Tool.Rail ? "Drag to lay track." : tool == Tool.Curve ? "Drag ahead and to one side."
                     : tool == Tool.Station ? "Drag along the platforms." : tool == Tool.Depot ? "Click next to a track end."
                     : tool == Tool.Signal ? "Click track. Click again to turn the signal."
+                    : tool == Tool.RoadBridge || tool == Tool.RailBridge ? "Drag from one end to the other."
+                    : tool == Tool.RoadTunnel || tool == Tool.RailTunnel ? "Click a slope going into a hill."
                     : tool == Tool.Truck ? "Click the truck stop to load at." : "";
             }
 
@@ -122,7 +162,7 @@ namespace UnityTTD.Game
             fullLoad = GUILayout.Toggle(fullLoad, "New trucks wait for a full load");
             if (GUILayout.Button("Sell newest truck (via depot)")) message = simulation.SellTruck().Error ?? "Truck heading to a depot to be sold.";
             if (GUILayout.Button(showFinances ? "Hide finances" : "Finances")) showFinances = !showFinances;
-            if (GUILayout.Button("Restart")) NewGame();
+            if (GUILayout.Button("Menu (Esc)")) Show(Screens.Pause);
             GUILayout.Label(message);
             var news = simulation.Cargo.News;
             if (news.Count > 0) GUILayout.Label($"News: {news[news.Count - 1]}");
@@ -132,6 +172,8 @@ namespace UnityTTD.Game
 
             DrawCargoLabels();
             if (showFinances) message = FinancePanel.Draw(simulation) ?? message;
+            // A button, switch or choice was used.
+            if (GUI.changed) sounds.Play(SoundId.Click);
 
             HandleMapClick(Event.current);
         }
@@ -139,7 +181,7 @@ namespace UnityTTD.Game
         private void HandleMapClick(Event e)
         {
             if (e.button != 0) return;
-            if (tool == Tool.Rail || tool == Tool.Station)
+            if (tool == Tool.Rail || tool == Tool.Station || tool == Tool.Curve || tool == Tool.RoadBridge || tool == Tool.RailBridge)
             {
                 HandleDrag(e);
                 return;
@@ -172,15 +214,41 @@ namespace UnityTTD.Game
 
         private void Apply(TileCoord tile)
         {
+            if (tool == Tool.Raise || tool == Tool.Lower)
+            {
+                ChangeLand();
+                return;
+            }
+
             CommandResult result;
+            if (tool == Tool.RoadTunnel || tool == Tool.RailTunnel)
+            {
+                var bored = simulation.BuildTunnel(tile, tool == Tool.RoadTunnel);
+                PlayResult(bored, tool == Tool.RailTunnel ? SoundId.BuildRail : SoundId.Build);
+                message = bored.Error ?? "";
+                if (bored.Ok) DrawSpan(tile);
+                return;
+            }
+
             var changed = new List<TileCoord> { tile };
             if (tool == Tool.Road) result = simulation.BuildRoad(tile);
             else if (tool == Tool.Remove)
             {
+                foreach (var curve in simulation.Curves)
+                {
+                    foreach (var leg in curve.Legs) changed.Add(leg.Tile);
+                }
                 var station = simulation.RailStationAt(tile);
                 if (station != null) changed.AddRange(station.Tiles);
-                result = simulation.Map[tile] == TileType.Road || simulation.Map[tile] == TileType.RoadDepot
-                    ? simulation.RemoveRoad(tile) : simulation.RemoveRail(tile);
+                var span = simulation.Map.SpanAt(tile);
+                if (span != null)
+                {
+                    changed.AddRange(span.Between());
+                    changed.Add(span.Other(tile));
+                }
+                var type = simulation.Map[tile];
+                result = type == TileType.House ? simulation.DemolishHouse(tile)
+                    : type == TileType.Road || type == TileType.RoadDepot ? simulation.RemoveRoad(tile) : simulation.RemoveRail(tile);
             }
             else if (tool == Tool.Stop) result = simulation.BuildStop(tile);
             else if (tool == Tool.TruckStop) result = simulation.BuildTruckStop(tile);
@@ -208,13 +276,17 @@ namespace UnityTTD.Game
                 }
                 else
                 {
-                    message = simulation.BuyBus(busFrom, stop).Error ?? "Bus bought.";
+                    var bought = simulation.BuyBus(busFrom, stop);
+                    PlayResult(bought, SoundId.Click);
+                    message = bought.Error ?? "Bus bought.";
                     busFrom = null;
                 }
                 return;
             }
 
             message = result.Error ?? "";
+            // Dragging over what is already built is not worth a complaint.
+            if (result.Ok || Event.current.type == EventType.MouseDown) PlayResult(result, BuildSound());
             if (result.Ok) world.Refresh();
             foreach (var t in changed) world.DrawAround(t);
         }
@@ -233,9 +305,19 @@ namespace UnityTTD.Game
             }
             else if (e.type == EventType.MouseUp && drag.Count > 0)
             {
-                var result = tool == Tool.Rail ? simulation.BuildRailLine(drag) : simulation.BuildRailStation(drag[0], drag[drag.Count - 1]);
+                var result = tool == Tool.Rail ? simulation.BuildRailLine(drag)
+                    : tool == Tool.Curve ? simulation.BuildCurveByDrag(drag)
+                    : tool == Tool.Station ? simulation.BuildRailStation(drag[0], drag[drag.Count - 1])
+                    : simulation.BuildBridge(drag[0], drag[drag.Count - 1], tool == Tool.RoadBridge);
                 message = result.Error ?? "";
-                foreach (var t in drag) world.DrawTile(t);
+                PlayResult(result, BuildSound());
+                if (result.Ok && (tool == Tool.RoadBridge || tool == Tool.RailBridge)) DrawSpan(drag[0]);
+                foreach (var t in drag) world.DrawAround(t);
+                // A curve covers tiles the mouse never crossed.
+                if (tool == Tool.Curve && result.Ok)
+                {
+                    foreach (var leg in simulation.Curves[simulation.Curves.Count - 1].Legs) world.DrawAround(leg.Tile);
+                }
                 if (tool == Tool.Station && result.Ok)
                 {
                     foreach (var station in simulation.RailStations)
@@ -259,6 +341,53 @@ namespace UnityTTD.Game
             }
         }
 
+        /// <summary>Redraws every tile of the bridge or tunnel that starts here.</summary>
+        private void DrawSpan(TileCoord end)
+        {
+            var span = simulation.Map.SpanAt(end);
+            if (span == null) return;
+            world.DrawAround(span.A);
+            world.DrawAround(span.B);
+            foreach (var tile in span.Between()) world.DrawTile(tile);
+        }
+
+        /// <summary>Raises or lowers the tile corner nearest the last point clicked.</summary>
+        private void ChangeLand()
+        {
+            int x = Mathf.RoundToInt(lastHit.x), y = Mathf.RoundToInt(lastHit.z);
+            var result = simulation.ChangeHeight(x, y, tool == Tool.Raise ? 1 : -1);
+            message = result.Error ?? "";
+            PlayResult(result, SoundId.Build);
+            if (!result.Ok) return;
+
+            // Neighbouring corners may have moved too, no further out than the land is high.
+            int reach = GameMap.MaxHeight + 1;
+            for (int dy = -reach; dy < reach; dy++)
+            {
+                for (int dx = -reach; dx < reach; dx++)
+                {
+                    var near = new TileCoord(x + dx, y + dy);
+                    if (simulation.Map.Contains(near)) world.DrawTile(near);
+                }
+            }
+        }
+
+        /// <summary>Follows a ray until it goes into the ground.</summary>
+        private bool GroundUnder(Ray ray, out Vector3 hit)
+        {
+            const float step = 0.1f;
+            for (float distance = 0f; distance < 500f; distance += step)
+            {
+                hit = ray.GetPoint(distance);
+                if (hit.y <= world.GroundHeight(hit))
+                {
+                    return true;
+                }
+            }
+            hit = default;
+            return false;
+        }
+
         private bool TileUnder(Vector2 point, out TileCoord tile) => TileUnder(point, out tile, out _);
 
         /// <summary>The map tile under a point given in IMGUI coordinates (origin top left).</summary>
@@ -267,8 +396,8 @@ namespace UnityTTD.Game
             fromCentre = 0f;
             var ray = Camera.main.ScreenPointToRay(new Vector3(point.x, Screen.height - point.y, 0f));
             tile = default;
-            if (!new Plane(Vector3.up, Vector3.zero).Raycast(ray, out var distance)) return false;
-            var hit = ray.GetPoint(distance);
+            if (!GroundUnder(ray, out var hit)) return false;
+            lastHit = hit;
             tile = new TileCoord(Mathf.FloorToInt(hit.x), Mathf.FloorToInt(hit.z));
             float dx = hit.x - tile.X - 0.5f, dz = hit.z - tile.Y - 0.5f;
             fromCentre = Mathf.Sqrt(dx * dx + dz * dz);

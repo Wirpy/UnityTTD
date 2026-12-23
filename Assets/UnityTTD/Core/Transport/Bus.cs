@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace UnityTTD.Core
 {
     /// <summary>Carries passengers back and forth between two bus stops.</summary>
-    public class Bus : RoadVehicle
+    public partial class Bus : RoadVehicle
     {
         private readonly BusStop first;
         private readonly BusStop last;

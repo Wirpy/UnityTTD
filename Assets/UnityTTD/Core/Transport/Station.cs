@@ -3,7 +3,7 @@ using System;
 namespace UnityTTD.Core
 {
     /// <summary>Somewhere passengers wait: a bus stop or a train station.</summary>
-    public abstract class Station
+    public abstract partial class Station
     {
         /// <summary>The people and rating, which adjacent stops and platforms have in common.</summary>
         private sealed class Queue
@@ -42,6 +42,9 @@ namespace UnityTTD.Core
 
         /// <summary>Whether a house on this tile is close enough to use the station.</summary>
         internal abstract bool Reaches(TileCoord house, GameSettings settings);
+
+        /// <summary>Whether a vehicle has called here in the last so many seconds.</summary>
+        internal bool UsedWithin(float seconds) => queue.Served && queue.SincePickup < seconds;
 
         internal void Generate(float passengers, int maximum) => queue.Waiting = Math.Min(maximum, queue.Waiting + passengers);
 

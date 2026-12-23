@@ -6,7 +6,7 @@ A transport game in Unity, modelled on how OpenTTD plays. It has its own C# code
 
 1. In Unity Hub, choose **Add > Add project from disk** and pick this folder (Unity 6.3 LTS).
 2. If asked about the editor version, pick your installed 6.3.
-3. Press **Play**. The game builds itself, so the empty scene is fine.
+3. Press **Play**. The game builds itself, so the empty scene is fine. A start menu appears: pick **New game**.
 
 You should see two towns, a road and a red bus that earns money. Right-drag turns, scroll zooms, WASD moves.
 
@@ -16,6 +16,7 @@ Pick a tool in the panel, then click the map:
 - **Stop**: click a road.
 - **Bus**: click two stops that a road connects.
 - **Rail**: drag across open ground, straight or diagonally. Track can cross a straight road at a right angle.
+- **Curve**: drag from where the curve starts, ahead and to one side. It builds a quarter circle 2, 3 or 5 tiles wide. **Remove** takes the whole curve. The wider it is, the faster trains take it.
 - **Station**: drag a line for one platform (up to 12 tiles), or a rectangle for several side by side. A stop or platform built right beside another is the same station. A train loads much more slowly at a platform shorter than it is. **Remove** takes a whole station with its track.
 - **Rail depot**: click next to the end of a track.
 - **Signal**: click plain track. Click again to turn it; yellow is one-way, white two-way.
@@ -23,6 +24,20 @@ Pick a tool in the panel, then click the map:
 - **Truck stop**: click a road within 3 tiles of an industry or houses.
 - **Truck**: click the stop to load at, then the stop to deliver to.
 - **Road depot**: click open ground next to a road. Buying a bus or truck needs a depot connected by road; one is there from the start.
+
+## Menu and sound
+
+The start menu has **New game** (map size, terrain, how many industries, starting year, vehicle breakdowns and map number), **Load game**, **Options** (sound volume and which sounds play) and **Quit**. During a game, press **Esc** or the **Menu** button; the game waits while the menu is open. What you pick on the new game screen replaces those values in `settings.json`.
+
+All sounds are made by the game's own code (`Core/Audio/SoundSynth.cs`), so there are no sound files or extra licences. To use your own, put an audio file in `Assets/Resources/Sounds/` named after the sound, for example `Cash.wav`; the names are in `Core/Audio/SoundId.cs`. There is no music yet.
+
+The game's name is set in one place, `Core/GameInfo.cs`.
+
+## Save and load
+
+**Save game** in the menu stores the game under a name you pick (the in-game date is suggested), and **Load game** lists your saves, newest first. A loaded game carries on exactly as the saved one would have, with the settings and industry list it was saved with. Saves are `.uttd` files in the `saves` folder of Unity's persistent data path. They are our own format: OpenTTD's savegames cannot be loaded, nor ours in OpenTTD.
+
+When adding something to the game, save it in `Assets/UnityTTD/Core/Save/SaveState.cs`. A test fails if a field is missed. Older saves must keep loading, so read each new name with a fallback.
 
 ## Cargo and industries
 
@@ -57,6 +72,7 @@ Built to behave like OpenTTD, with our own code:
 - Track crosses straight road at level crossings.
 - Stations have platforms, reach 4 tiles and share ratings with bus stops.
 - Trains turn round with the engine leading, and are slowed by short platforms.
+- Unlike OpenTTD, there are also wide curve pieces, and short bends are drawn as smooth curves.
 - Path signals, one-way and two-way. Without signals a second train waits until the line is free.
 - Trains are bought in depots and follow orders, with full load. Engines appear in their year.
 - Adjacent stops and platforms make one station.
@@ -65,14 +81,34 @@ Built to behave like OpenTTD, with our own code:
 
 Still different:
 
-- The map is flat, with one lake, two towns that do not grow, and a starter road and bus.
+- The map has hills, one lake, two towns, and a starter road and bus.
 - Buses need no depot or orders, and can be sold anywhere for their current value.
-- Road joins its neighbours by itself, and towns do not object to what you build.
+- Road joins its neighbours by itself.
+- Towns lay plain square streets and put up one kind of house on flat ground, with no building stages, large buildings, bridges or tunnels of their own.
+- There is no town window: no bribes, advertising, funding new buildings or exclusive rights, and there is only one company to rate.
 - Trains have no acceleration, breakdowns or crashes, and only path signals. Remove takes a whole station, or all track on a tile.
-- Road vehicles do not yet wait at level crossings; that comes with the cargo work.
 - Finances do not split fares and running costs by vehicle type.
 - Only the default low-cost price level exists, with no inflation or recessions.
 - The starter bus is free, so it sells for nothing.
+
+## Hills
+
+- The **Raise land** and **Lower land** tools move the nearest tile corner one level. Land with something on it stays put.
+- Road and track climb only straight up or down a slope. Stops, stations and depots need flat ground.
+- `hillHeight` in `settings.json` sets how high the hills get; 0 gives a flat map.
+- **Road bridge** and **Rail bridge**: drag from one end to the other. Each end needs flat ground, or a slope going down under the bridge, at the same height.
+- **Road tunnel** and **Rail tunnel**: click a slope going into a hill. The tunnel comes out on the first slope facing the other way at the same height.
+- **Remove** on either end takes the whole bridge or tunnel away.
+- Unlike OpenTTD, a bridge can cross over another bridge if it is higher up.
+- Not done yet: foundations on awkward slopes, vehicles slowing on climbs, signals on bridges and in tunnels (so only one train at a time gets through), and different bridge types. Bridge and tunnel prices are placeholders.
+
+## Towns
+
+Towns grow by a house or a tile of road at a time, faster with more stops and stations in use. A town with none grows only now and then. They level small slopes to make room.
+
+Each council rates you. Busy stations please it; neglected stations, felling trees, pulling down houses (use **Remove**) and taking up town streets upset it. A council that thinks badly of you refuses new stops and stations, and stops you removing its houses and streets.
+
+In `settings.json`, `townGrowthRate` is 0 (none), 1 (slow), 2 (normal), 3 (fast) or 4 (very fast), and `townCouncilTolerance` is 0 (lenient), 1 (neutral), 2 (hostile) or 3 (they allow everything).
 
 ## Change numbers without code
 
@@ -93,7 +129,15 @@ If the file has a mistake, the game says what is wrong in the panel.
 | `Assets/UnityTTD/Game` | Drawing, camera and on-screen panel. |
 | `Assets/UnityTTD/Tests` | Game logic tests. Run them in Unity's Test Runner, or with `dotnet test tools/CoreTests`. |
 
+`tools/unity-check.sh` compiles all the C# against Unity's own libraries without Unity or a licence, which catches compile errors but runs and draws nothing. It needs Linux x86-64, and its first run downloads about 5 GB.
+
 Unity creates `.meta` files the first time it opens the project. Commit them.
+
+## Graphics
+
+`Assets/Resources/OpenGFX` holds the temperate OpenGFX sprites and the 3D models built from them. Ground, houses, trees, road vehicles, trains and the coal mine, power station, forest and sawmill are drawn with these; see `tools/gfx`.
+
+[docs/GRAPHICS.md](docs/GRAPHICS.md) has the rules and lessons for making models, mostly learned from SovietGFX.
 
 ## Licence
 

@@ -7,7 +7,7 @@ namespace UnityTTD.Core
     /// All industries and cargo stations, and how cargo moves between them. Industries send what
     /// they make to stations in reach; vehicles load there and deliver to whatever accepts it.
     /// </summary>
-    public class CargoNetwork
+    public partial class CargoNetwork
     {
         /// <summary>One OpenTTD game tick. Its industry and station timings are counted in these.</summary>
         public const float TickSeconds = 0.027f;
@@ -16,7 +16,7 @@ namespace UnityTTD.Core
         private readonly List<Industry> industries = new List<Industry>();
         private readonly List<CargoStation> stations = new List<CargoStation>();
         private readonly Func<TileCoord, int, int> housesNear;
-        private readonly Random random;
+        private readonly GameRandom random;
         private float untilProduction = ProductionSeconds;
         private readonly float ratingSeconds;
         private float untilRating;
@@ -36,7 +36,7 @@ namespace UnityTTD.Core
         {
             Content = content;
             this.housesNear = housesNear;
-            random = new Random(settings.seed);
+            random = new GameRandom(settings.seed);
             ratingSeconds = untilRating = settings.periodSeconds;
             monthSeconds = untilMonth = 30f * settings.daySeconds;
         }
@@ -87,6 +87,10 @@ namespace UnityTTD.Core
         /// <summary>Hands cargo over at this tile. Returns how many units were taken.</summary>
         public int Deliver(TileCoord tile, int reach, string cargoId, int amount)
         {
+            foreach (var station in stations)
+            {
+                if (amount > 0 && station.Tile.Equals(tile)) station.Unloaded();
+            }
             foreach (var industry in Near(tile, reach))
             {
                 if (!industry.Accepts(cargoId)) continue;

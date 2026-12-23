@@ -7,6 +7,14 @@ namespace UnityTTD.Core
     public class GameSettings
     {
         public int mapSize = 48;
+        /// <summary>How high hills can get, in levels. 0 is a flat map, which the tests use.</summary>
+        public int hillHeight = 0;
+        /// <summary>What it costs to move one corner of the ground by one level.</summary>
+        public int terraformCost = 187;
+        public int bridgeCostPerTile = 300;
+        public int tunnelCostPerTile = 450;
+        public int maxBridgeLength = 64;
+        public int maxTunnelLength = 64;
         public int seed = 1;
         public int startMoney = 100000;
         public int startLoan = 100000;
@@ -18,6 +26,13 @@ namespace UnityTTD.Core
         /// <summary>Game days are this long.</summary>
         public float daySeconds = 2f;
         public int housesPerTown = 24;
+        /// <summary>0 towns never grow, 1 slow, 2 normal, 3 fast, 4 very fast.</summary>
+        public int townGrowthRate = 2;
+        /// <summary>How strict councils are: 0 lenient, 1 neutral, 2 hostile, 3 they allow everything.</summary>
+        public int townCouncilTolerance = 0;
+        public int clearHouseCost = 375;
+        /// <summary>The rating a council needs before a house may go, and what pulling it down costs in rating.</summary>
+        public int houseRemovalRating = 80;
         public int busCapacity = 31;
         public float busTilesPerSecond = 1f;
         /// <summary>OpenTTD's speed number for a bus that moves one tile a second.</summary>
@@ -63,6 +78,12 @@ namespace UnityTTD.Core
         public int carriagePrice = 1447;
         public int carriageCapacity = 40;
         public int maxCarriages = 13;
+        /// <summary>Top speeds through bends, in tiles a second.</summary>
+        public float tightBendSpeed = 1.2f;
+        public float shortBendSpeed = 2f;
+        public float smallCurveSpeed = 1.4f;
+        public float mediumCurveSpeed = 2f;
+        public float wideCurveSpeed = 2.7f;
         public int trainLoadAmount = 5;
         public float trainLoadStepSeconds = 0.54f;
         /// <summary>Road traffic stops when a train is this close to a level crossing.</summary>

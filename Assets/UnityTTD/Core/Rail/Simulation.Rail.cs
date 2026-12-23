@@ -22,6 +22,7 @@ namespace UnityTTD.Core
             var type = Map[tile];
             var existing = Map.TrackAt(tile);
             int cost = Settings.railCost;
+            if (Map.SpanAt(tile) != null) return CommandResult.Fail("A bridge or tunnel ends there.");
 
             if (type == TileType.Road)
             {
@@ -40,8 +41,11 @@ namespace UnityTTD.Core
             else if (type == TileType.Grass) cost += Settings.clearGrassCost;
             else return CommandResult.Fail("You can only lay track on open ground.");
 
+            if (type == TileType.Road && !Map.IsFlat(tile)) return CommandResult.Fail(NeedsFlat);
+            if (!TrackFitsSlope(tile, piece)) return CommandResult.Fail(WrongSlope);
             var result = Pay(cost);
             if (!result.Ok) return result;
+            if (type == TileType.Trees) TreesCleared(tile);
             Map.SetTrack(tile, existing | piece);
             if (type != TileType.Road) Map[tile] = TileType.Rail;
             return result;
@@ -97,11 +101,15 @@ namespace UnityTTD.Core
             if (!Map.Contains(tile)) return CommandResult.Fail("There is no track there.");
             if (IsDepot(tile)) return RemoveDepot(tile);
             if (Map.TrackAt(tile) == TrackPieces.None) return CommandResult.Fail("There is no track there.");
+            if (Map.SpanAt(tile) != null) return RemoveSpan(Map.SpanAt(tile));
 
             var station = RailStationAt(tile);
             var tiles = station == null ? new List<TileCoord> { tile } : new List<TileCoord>(station.Tiles);
             if (trains.Exists(t => tiles.Exists(t.Uses))) return CommandResult.Fail("A train uses that track.");
             if (station == null && signals.ContainsKey(tile)) return RemoveSignal(tile);
+            // A wide curve comes up as a whole, the newest first.
+            var curve = curves.FindLast(c => Covers(c, tile));
+            if (curve != null) return RemoveCurve(curve);
 
             // Lifting track gives some of its cost back, as in OpenTTD.
             int cost = 0;
@@ -155,8 +163,10 @@ namespace UnityTTD.Core
             foreach (var tile in all)
             {
                 var type = Map[tile];
+                if (!Map.IsFlat(tile) || Map.TileHeight(tile) != Map.TileHeight(all[0])) return CommandResult.Fail(NeedsFlat);
                 cost += Settings.stationCost;
-                if (type == TileType.Rail && Map.TrackAt(tile) == axis && RailStationAt(tile) == null && !signals.ContainsKey(tile))
+                if (Map.SpanAt(tile) != null || Map.UnderBridge(tile)) return CommandResult.Fail("A bridge or tunnel is in the way.");
+                if (type == TileType.Rail && Map.TrackAt(tile) == axis && !OnCurve(tile) && RailStationAt(tile) == null && !signals.ContainsKey(tile))
                 {
                     if (trains.Exists(t => t.Uses(tile))) return CommandResult.Fail("A train uses that track.");
                     continue;
@@ -173,10 +183,16 @@ namespace UnityTTD.Core
             var joined = station ?? new RailStation(NearestTown(all[0]), all[0]);
             if (!joined.FitsWithin(all, Settings.stationSpread)) return CommandResult.Fail($"A station can spread over {Settings.stationSpread} tiles at most.");
 
+            if (station == null)
+            {
+                var allowed = AllowsNewStation(all[0]);
+                if (!allowed.Ok) return allowed;
+            }
             var result = Pay(cost);
             if (!result.Ok) return result;
             foreach (var tile in all)
             {
+                if (Map[tile] == TileType.Trees) TreesCleared(tile);
                 Map.SetTrack(tile, axis);
                 Map[tile] = TileType.Rail;
             }
@@ -194,6 +210,7 @@ namespace UnityTTD.Core
         private bool CanCross(TileCoord road, TrackPieces piece)
         {
             if (piece != TrackPieces.WestEast && piece != TrackPieces.SouthNorth) return false;
+            if (OnCurve(road)) return false;
             Track.Ends(piece, out var a, out var b);
             foreach (var side in new[] { a, b })
             {

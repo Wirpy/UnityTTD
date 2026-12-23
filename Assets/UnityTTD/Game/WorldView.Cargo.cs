@@ -25,12 +25,13 @@ namespace UnityTTD.Game
             holder.SetParent(transform, false);
             industryShapes.Add(industry, holder);
             parent = holder;
+            if (DrawIndustryModels(industry)) return;
 
             foreach (var cell in industry.Cells)
             {
-                Shape(PrimitiveType.Cube, Centre(cell) + Vector3.up * (height / 2f), new Vector3(0.92f, height, 0.92f), colour);
+                Shape(PrimitiveType.Cube, OnGround(Centre(cell)) + Vector3.up * (height / 2f), new Vector3(0.92f, height, 0.92f), colour);
             }
-            Shape(PrimitiveType.Cylinder, Centre(industry.Cells[0]) + Vector3.up * (height + 0.3f), new Vector3(0.3f, 0.3f, 0.3f), Color.grey);
+            Shape(PrimitiveType.Cylinder, OnGround(Centre(industry.Cells[0])) + Vector3.up * (height + 0.3f), new Vector3(0.3f, 0.3f, 0.3f), Color.grey);
         }
 
         /// <summary>Takes away industries that have closed and builds ones that have opened.</summary>
@@ -65,14 +66,15 @@ namespace UnityTTD.Game
             parent = transform;
             for (; truckStopsDrawn < simulation.TruckStops.Count; truckStopsDrawn++)
             {
-                var post = Centre(simulation.TruckStops[truckStopsDrawn].Tile) + new Vector3(-0.4f, 0f, -0.4f);
+                var post = OnGround(Centre(simulation.TruckStops[truckStopsDrawn].Tile)) + new Vector3(-0.4f, 0f, -0.4f);
                 Shape(PrimitiveType.Cylinder, post + Vector3.up * 0.4f, new Vector3(0.08f, 0.4f, 0.08f), Color.white);
                 Shape(PrimitiveType.Cube, post + Vector3.up * 0.9f, new Vector3(0.35f, 0.25f, 0.1f), Color.cyan);
             }
 
             while (trucks.Count < simulation.Trucks.Count)
             {
-                trucks.Add(Shape(PrimitiveType.Cube, Vector3.zero, new Vector3(0.32f, 0.28f, 0.55f), new Color(0.95f, 0.7f, 0.1f)));
+                trucks.Add(TruckModel(simulation.Trucks[trucks.Count].CargoId, 0.16f)
+                    ?? Shape(PrimitiveType.Cube, Vector3.zero, new Vector3(0.32f, 0.28f, 0.55f), new Color(0.95f, 0.7f, 0.1f)));
             }
             while (trucks.Count > simulation.Trucks.Count)
             {
@@ -80,7 +82,17 @@ namespace UnityTTD.Game
                 trucks.RemoveAt(trucks.Count - 1);
             }
 
-            for (int i = 0; i < trucks.Count; i++) Place(trucks[i], simulation.Trucks[i]);
+            for (int i = 0; i < trucks.Count; i++)
+            {
+                // Selling one truck moves the others down the list, maybe onto a model for other cargo.
+                if (trucks[i].childCount > 0 && trucks[i].name != simulation.Trucks[i].CargoId)
+                {
+                    Destroy(trucks[i].gameObject);
+                    trucks[i] = TruckModel(simulation.Trucks[i].CargoId, 0.16f);
+                }
+                Place(trucks[i], simulation.Trucks[i]);
+                ShowLoad(trucks[i], simulation.Trucks[i].Load > 0);
+            }
         }
     }
 }

@@ -19,7 +19,7 @@ namespace UnityTTD.Core
     }
 
     /// <summary>A vehicle works through its orders and then starts again from the top.</summary>
-    public class OrderList
+    public partial class OrderList
     {
         private readonly List<Order> orders = new List<Order>();
 
