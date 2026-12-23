@@ -41,10 +41,11 @@ namespace UnityTTD.Game
             var at = Centre(tile);
             var type = map[tile];
             var ground = type == TileType.Water ? new Color(0.2f, 0.45f, 0.75f)
-                : type == TileType.Road ? new Color(0.3f, 0.3f, 0.32f)
                 : (x + y) % 2 == 0 ? new Color(0.36f, 0.6f, 0.27f) : new Color(0.34f, 0.57f, 0.25f);
             float top = type == TileType.Water ? -0.1f : 0f;
             Shape(PrimitiveType.Cube, at + Vector3.up * (top - 0.1f), new Vector3(1f, 0.2f, 1f), ground);
+
+            if (type == TileType.Road) DrawRoad(tile, at);
 
             if (type == TileType.House)
             {
@@ -77,6 +78,19 @@ namespace UnityTTD.Game
             }
         }
 
+        /// <summary>Draws a tile and those around it, since road joins up with its neighbours.</summary>
+        public void DrawAround(TileCoord tile)
+        {
+            for (int dy = -1; dy <= 1; dy++)
+            {
+                for (int dx = -1; dx <= 1; dx++)
+                {
+                    var near = tile.Offset(dx, dy);
+                    if (simulation.Map.Contains(near)) DrawTile(near);
+                }
+            }
+        }
+
         /// <summary>Draws each piece of track on a tile, from the middle of one side to another.</summary>
         private void DrawTrack(TileCoord tile, Vector3 at)
         {
@@ -101,6 +115,27 @@ namespace UnityTTD.Game
                         new Vector3(0.04f, 0.04f, along.magnitude), steel);
                 }
             }
+        }
+
+        /// <summary>A middle piece and an arm towards each tile the road leads to.</summary>
+        private void DrawRoad(TileCoord tile, Vector3 at)
+        {
+            var colour = new Color(0.3f, 0.3f, 0.32f);
+            const float width = 0.6f;
+            bool onlyDiagonal = true, linked = false;
+
+            foreach (var next in simulation.Map.RoadLinks(tile))
+            {
+                linked = true;
+                if (next.X == tile.X || next.Y == tile.Y) onlyDiagonal = false;
+                var half = (Centre(next) - at) * 0.5f;
+                var arm = Shape(PrimitiveType.Cube, at + half * 0.5f + Vector3.up * 0.005f,
+                    new Vector3(width, 0.02f, PathFinder.StepLength(tile, next) * 0.5f), colour);
+                arm.rotation = Quaternion.LookRotation(half);
+            }
+
+            var middle = Shape(PrimitiveType.Cube, at + Vector3.up * 0.006f, new Vector3(width, 0.02f, width), colour);
+            if (linked && onlyDiagonal) middle.rotation = Quaternion.Euler(0f, 45f, 0f);
         }
 
         private void Bar(Vector3 position, Vector3 along, Vector3 size, Color colour) =>

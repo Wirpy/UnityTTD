@@ -58,7 +58,7 @@ namespace UnityTTD.Tests
         {
             foreach (var stop in simulation.Stops)
             {
-                if (stop.Tile.ManhattanDistance(tile) == 1) return true;
+                if (System.Math.Abs(stop.Tile.X - tile.X) <= 1 && System.Math.Abs(stop.Tile.Y - tile.Y) <= 1) return true;
             }
             return false;
         }
@@ -344,6 +344,25 @@ namespace UnityTTD.Tests
             foreach (var industry in simulation.Cargo.Industries)
             {
                 foreach (var cell in industry.Cells) Assert.AreEqual(TileType.Industry, simulation.Map[cell]);
+            }
+        }
+
+        [Test]
+        public void TrucksDriveDiagonalRoadAtTheSameSpeed()
+        {
+            var simulation = NewGame();
+            var mine = Named(simulation, "mine");
+            var (from, to) = Connect(simulation, mine, Named(simulation, "plant"));
+            Assert.IsTrue(simulation.BuyTruck(from, to).Ok);
+            var truck = simulation.Trucks[0];
+            for (int i = 0; i < 4000; i++)
+            {
+                truck.GetSegment(out var a, out var b, out var before);
+                simulation.Step();
+                truck.GetSegment(out var c, out var d, out var after);
+                if (!a.Equals(c) || !b.Equals(d)) continue;
+                float moved = (after - before) * PathFinder.StepLength(a, b);
+                Assert.LessOrEqual(moved, simulation.Settings.truckTilesPerSecond * Simulation.StepSeconds + 0.001f);
             }
         }
 

@@ -166,9 +166,10 @@ namespace UnityTTD.Core
 
             float step = TilesPerSecond(settings) * seconds;
             float room = blocked < GiveUpSeconds ? RoomAhead(others) : step;
-            GetSegment(out _, out var next, out var fraction);
+            GetSegment(out var here, out var next, out var fraction);
             // Never give up on a closed tile: wait at its edge. A vehicle already on it drives off.
-            if (TileClosed != null && fraction <= 0.5f && TileClosed(next)) room = Math.Min(room, 0.49f - fraction);
+            if (TileClosed != null && fraction <= 0.5f && TileClosed(next))
+                room = Math.Min(room, (0.49f - fraction) * PathFinder.StepLength(here, next));
             Stopped = room < step;
             if (Stopped)
             {
@@ -179,7 +180,7 @@ namespace UnityTTD.Core
 
             float end = path.Count - 1;
             float start = phase == Phase.FromService ? leftAt : 0f;
-            Position = forward ? Math.Min(end, Position + step) : Math.Max(start, Position - step);
+            Drive(step, start, end);
             if (forward ? Position < end : Position > start) return earned;
 
             if (phase == Phase.GoingHome) phase = Phase.InDepot;
@@ -208,6 +209,28 @@ namespace UnityTTD.Core
                 forward = !forward;
             }
             return earned;
+        }
+
+        /// <summary>Moves along the path. A diagonal step is longer, so it takes longer.</summary>
+        private void Drive(float distance, float start, float end)
+        {
+            while (distance > 0f && (forward ? Position < end : Position > start))
+            {
+                int index = forward ? (int)Position : (int)Math.Ceiling(Position) - 1;
+                float length = PathFinder.StepLength(path[index], path[index + 1]);
+                float boundary = forward ? index + 1 : Math.Max(start, index);
+                float left = Math.Abs(boundary - Position) * length;
+                if (distance >= left)
+                {
+                    Position = boundary;
+                    distance -= left;
+                }
+                else
+                {
+                    Position += (forward ? distance : -distance) / length;
+                    distance = 0f;
+                }
+            }
         }
 
         private void Service(GameSettings settings)
@@ -273,6 +296,7 @@ namespace UnityTTD.Core
         private float RoomAhead(IEnumerable<RoadVehicle> others)
         {
             Locate(out float x, out float y, out int dx, out int dy);
+            float length = (float)Math.Sqrt(dx * dx + dy * dy);
             float room = float.MaxValue;
             foreach (var other in others)
             {
@@ -280,8 +304,8 @@ namespace UnityTTD.Core
                 other.Locate(out float otherX, out float otherY, out int otherDx, out int otherDy);
                 if (dx != otherDx || dy != otherDy) continue;
 
-                float ahead = (otherX - x) * dx + (otherY - y) * dy;
-                float aside = Math.Abs((otherX - x) * dy) + Math.Abs((otherY - y) * dx);
+                float ahead = ((otherX - x) * dx + (otherY - y) * dy) / length;
+                float aside = Math.Abs((otherX - x) * dy - (otherY - y) * dx) / length;
                 if (aside < 0.01f && ahead > 0.01f) room = Math.Min(room, ahead - QueueGap);
             }
             return room;

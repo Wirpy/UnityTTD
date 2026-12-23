@@ -339,6 +339,22 @@ namespace UnityTTD.Tests
         }
 
         [Test]
+        public void DiagonalRoadDoesNotCrossTrack()
+        {
+            var simulation = Rich();
+            var at = OpenBlock(simulation, 6, 6);
+            Assert.IsTrue(simulation.BuildRailLine(Row(at.Offset(0, 2), 6)).Ok);
+            // A diagonal road arriving at the track cannot go on to cross it.
+            Assert.IsTrue(simulation.BuildRoad(at).Ok);
+            Assert.IsTrue(simulation.BuildRoad(at.Offset(1, 1)).Ok);
+            Assert.IsFalse(simulation.BuildRoad(at.Offset(2, 2)).Ok);
+            Assert.AreEqual(TileType.Rail, simulation.Map[at.Offset(2, 2)]);
+            // Nor can a straight crossing be given a diagonal road afterwards.
+            Assert.IsTrue(simulation.BuildRoad(at.Offset(4, 2)).Ok);
+            Assert.IsFalse(simulation.BuildRoad(at.Offset(5, 3)).Ok);
+        }
+
+        [Test]
         public void SideBySideLinesStaySeparate()
         {
             var simulation = Rich();

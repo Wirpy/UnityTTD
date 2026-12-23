@@ -22,7 +22,7 @@ namespace UnityTTD.Core
             if (!Map.Contains(tile) || Map[tile] != TileType.Road) return CommandResult.Fail("A truck stop has to be on a road.");
             if (StopAt(tile) != null || TruckStopAt(tile) != null) return CommandResult.Fail("There is already a stop there.");
             if (Map.TrackAt(tile) != TrackPieces.None) return CommandResult.Fail("A stop cannot go on a level crossing.");
-            if (!IsStraightRoad(tile)) return CommandResult.Fail("A stop cannot go on a corner or junction.");
+            if (!Map.IsStraightRoad(tile)) return CommandResult.Fail("A stop cannot go on a corner or junction.");
             if (!CargoInReach(tile)) return CommandResult.Fail("No industry or big enough group of houses is close enough.");
             var result = Pay(Settings.truckStopCost);
             if (result.Ok) truckStops.Add(new TruckStop(Cargo.AddStation(tile, Settings.stopCatchmentTiles)));
@@ -50,7 +50,7 @@ namespace UnityTTD.Core
             if (unwanted == null) return CommandResult.Fail("Nothing near the first stop produces cargo.");
             if (cargoId == null) return CommandResult.Fail($"Nothing near the second stop accepts {Cargo.Content.Cargo(unwanted).name.ToLowerInvariant()}.");
 
-            var route = PathFinder.Find(Map, from.Tile, to.Tile, t => Map[t] == TileType.Road);
+            var route = PathFinder.FindRoad(Map, from.Tile, to.Tile);
             if (route == null) return CommandResult.Fail("No road connects those stops.");
             var lead = PathFromDepot(from.Tile);
             if (lead == null) return CommandResult.Fail("No road depot is connected to the first stop.");

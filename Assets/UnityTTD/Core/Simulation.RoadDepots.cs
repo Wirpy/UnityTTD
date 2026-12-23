@@ -85,11 +85,16 @@ namespace UnityTTD.Core
         private List<TileCoord> PathFromDepot(TileCoord to)
         {
             List<TileCoord> best = null;
+            float shortest = float.MaxValue;
             foreach (var depot in roadDepots)
             {
                 if (!RoadDepotEntrance(depot, out var entrance)) continue;
-                var path = PathFinder.Find(Map, entrance, to, t => Map[t] == TileType.Road);
-                if (path == null || (best != null && path.Count + 1 >= best.Count)) continue;
+                var path = PathFinder.FindRoad(Map, entrance, to);
+                if (path == null) continue;
+                float length = 0f;
+                for (int i = 1; i < path.Count; i++) length += PathFinder.StepLength(path[i - 1], path[i]);
+                if (length >= shortest) continue;
+                shortest = length;
                 path.Insert(0, depot);
                 best = path;
             }

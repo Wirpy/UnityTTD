@@ -200,7 +200,33 @@ namespace UnityTTD.Core
                 var next = Track.Next(road, side);
                 if (Map.Contains(next) && Map[next] == TileType.Road) return false;
             }
+            foreach (var next in Map.RoadLinks(road, added: road))
+            {
+                if (next.X != road.X && next.Y != road.Y) return false;
+            }
             return true;
+        }
+
+        /// <summary>
+        /// Whether changing the road on one tile would leave a level crossing on or beside it
+        /// with road leading off diagonally.
+        /// </summary>
+        private bool BendsIntoCrossing(TileCoord changed, TileCoord? added = null, TileCoord? removed = null)
+        {
+            for (int dy = -1; dy <= 1; dy++)
+            {
+                for (int dx = -1; dx <= 1; dx++)
+                {
+                    var crossing = changed.Offset(dx, dy);
+                    if (!Map.Contains(crossing) || crossing.Equals(removed) || Map.TrackAt(crossing) == TrackPieces.None) continue;
+                    if (Map[crossing] != TileType.Road && !crossing.Equals(added)) continue;
+                    foreach (var next in Map.RoadLinks(crossing, added, removed))
+                    {
+                        if (next.X != crossing.X && next.Y != crossing.Y) return true;
+                    }
+                }
+            }
+            return false;
         }
 
         /// <summary>Whether a new road tile would run along the track of a level crossing beside it.</summary>
