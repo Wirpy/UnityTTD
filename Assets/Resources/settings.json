@@ -1,5 +1,7 @@
 {
     "mapSize": 48,
+    "hillHeight": 4,
+    "terraformCost": 187,
     "seed": 1,
     "startMoney": 100000,
     "startLoan": 100000,

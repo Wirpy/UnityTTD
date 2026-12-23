@@ -1,0 +1,104 @@
+using System;
+using System.Collections.Generic;
+
+namespace UnityTTD.Core
+{
+    /// <summary>How the ground under a tile lies.</summary>
+    public enum Slope
+    {
+        Flat,
+        /// <summary>Climbs one level going east or west, so road and track can run that way.</summary>
+        AlongX,
+        /// <summary>Climbs one level going north or south.</summary>
+        AlongY,
+        /// <summary>One or three corners raised, or a steeper shape. Nothing can be built on it.</summary>
+        Other,
+    }
+
+    /// <summary>
+    /// Something above or below the ground on a tile, such as a bridge or a tunnel. It fills the
+    /// levels from Bottom up to, but not including, Top.
+    /// </summary>
+    public readonly struct TileLayer
+    {
+        public readonly int Bottom;
+        public readonly int Top;
+        public readonly bool Road;
+        public readonly TrackPieces Track;
+
+        public TileLayer(int bottom, int top, bool road, TrackPieces track)
+        {
+            if (top <= bottom) throw new ArgumentException("A layer needs some height.");
+            Bottom = bottom;
+            Top = top;
+            Road = road;
+            Track = track;
+        }
+
+        public bool Overlaps(TileLayer other) => Bottom < other.Top && other.Bottom < Top;
+    }
+
+    /// <summary>
+    /// Heights. They belong to the corners of tiles, in whole levels from sea level at 0, and two
+    /// corners of the same tile next to each other differ by one level at most, as in OpenTTD.
+    /// </summary>
+    public partial class GameMap
+    {
+        public const int MaxHeight = 15;
+
+        private static readonly IReadOnlyList<TileLayer> NoLayers = new TileLayer[0];
+        private int[] heights;
+        private readonly Dictionary<TileCoord, List<TileLayer>> layers = new Dictionary<TileCoord, List<TileLayer>>();
+
+        /// <summary>Height of a corner. Tile (x, y) has corners (x, y) to (x + 1, y + 1).</summary>
+        public int CornerHeight(int x, int y) => heights[y * (Size + 1) + x];
+
+        public bool ContainsCorner(int x, int y) => x >= 0 && y >= 0 && x <= Size && y <= Size;
+
+        internal void SetCornerHeight(int x, int y, int height) => heights[y * (Size + 1) + x] = height;
+
+        /// <summary>The height of the tile's lowest corner.</summary>
+        public int TileHeight(TileCoord c) => Math.Min(
+            Math.Min(CornerHeight(c.X, c.Y), CornerHeight(c.X + 1, c.Y)),
+            Math.Min(CornerHeight(c.X, c.Y + 1), CornerHeight(c.X + 1, c.Y + 1)));
+
+        public Slope SlopeAt(TileCoord c)
+        {
+            int sw = CornerHeight(c.X, c.Y), se = CornerHeight(c.X + 1, c.Y);
+            int nw = CornerHeight(c.X, c.Y + 1), ne = CornerHeight(c.X + 1, c.Y + 1);
+            if (sw == se && sw == nw && sw == ne) return Slope.Flat;
+            if (sw == nw && se == ne && Math.Abs(sw - se) == 1) return Slope.AlongX;
+            if (sw == se && nw == ne && Math.Abs(sw - nw) == 1) return Slope.AlongY;
+            return Slope.Other;
+        }
+
+        public bool IsFlat(TileCoord c) => SlopeAt(c) == Slope.Flat;
+
+        /// <summary>Height of the ground at any point, in levels. One tile is one unit across.</summary>
+        public float SurfaceHeight(float x, float y)
+        {
+            int tx = Math.Max(0, Math.Min(Size - 1, (int)Math.Floor(x)));
+            int ty = Math.Max(0, Math.Min(Size - 1, (int)Math.Floor(y)));
+            float fx = Math.Max(0f, Math.Min(1f, x - tx)), fy = Math.Max(0f, Math.Min(1f, y - ty));
+            float south = CornerHeight(tx, ty) * (1 - fx) + CornerHeight(tx + 1, ty) * fx;
+            float north = CornerHeight(tx, ty + 1) * (1 - fx) + CornerHeight(tx + 1, ty + 1) * fx;
+            return south * (1 - fy) + north * fy;
+        }
+
+        public IReadOnlyList<TileLayer> LayersAt(TileCoord c) => layers.TryGetValue(c, out var list) ? list : NoLayers;
+
+        /// <summary>Adds a layer unless it would share a level with one already there.</summary>
+        internal bool TryAddLayer(TileCoord c, TileLayer layer)
+        {
+            if (!layers.TryGetValue(c, out var list)) layers.Add(c, list = new List<TileLayer>());
+            foreach (var other in list)
+            {
+                if (other.Overlaps(layer)) return false;
+            }
+            list.Add(layer);
+            return true;
+        }
+
+        internal void ClearLayers(TileCoord c) => layers.Remove(c);
+    }
+}

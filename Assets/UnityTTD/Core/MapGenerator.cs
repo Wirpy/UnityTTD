@@ -90,7 +90,8 @@ namespace UnityTTD.Core
         {
             foreach (var cell in shape)
             {
-                if (map[corner.Offset(cell.X, cell.Y)] != TileType.Grass) return false;
+                var tile = corner.Offset(cell.X, cell.Y);
+                if (map[tile] != TileType.Grass || !map.IsFlat(tile)) return false;
             }
             return true;
         }
@@ -111,6 +112,77 @@ namespace UnityTTD.Core
 
         /// <summary>Free tiles between two spans along one axis.</summary>
         private static int Gap(int a, int aLength, int b, int bLength) => Math.Max(0, Math.Max(b - (a + aLength), a - (b + bLength)));
+
+        /// <summary>
+        /// Raises hills on the open ground. Call it last: every tile with something on it, other
+        /// than trees, stays at sea level.
+        /// </summary>
+        public static void AddHills(GameMap map, int seed, int hillHeight)
+        {
+            if (hillHeight <= 0) return;
+            hillHeight = Math.Min(hillHeight, GameMap.MaxHeight);
+            var random = new Random(unchecked(seed * 53 + 3));
+            int corners = map.Size + 1;
+            var height = new int[corners, corners];
+
+            // Smooth noise: random heights on a coarse grid, blended in between.
+            const int spacing = 8;
+            var grid = new double[map.Size / spacing + 2, map.Size / spacing + 2];
+            for (int y = 0; y < grid.GetLength(1); y++)
+            {
+                for (int x = 0; x < grid.GetLength(0); x++) grid[x, y] = random.NextDouble();
+            }
+            for (int y = 0; y < corners; y++)
+            {
+                for (int x = 0; x < corners; x++)
+                {
+                    int gx = x / spacing, gy = y / spacing;
+                    double fx = (x % spacing) / (double)spacing, fy = (y % spacing) / (double)spacing;
+                    double south = grid[gx, gy] * (1 - fx) + grid[gx + 1, gy] * fx;
+                    double north = grid[gx, gy + 1] * (1 - fx) + grid[gx + 1, gy + 1] * fx;
+                    double noise = south * (1 - fy) + north * fy;
+                    height[x, y] = (int)Math.Round(Math.Max(0, noise - 0.3) / 0.7 * (hillHeight + 1));
+                    height[x, y] = Math.Min(hillHeight, height[x, y]);
+                }
+            }
+
+            for (int y = 0; y < map.Size; y++)
+            {
+                for (int x = 0; x < map.Size; x++)
+                {
+                    var type = map[new TileCoord(x, y)];
+                    if (type == TileType.Grass || type == TileType.Trees) continue;
+                    height[x, y] = height[x + 1, y] = height[x, y + 1] = height[x + 1, y + 1] = 0;
+                }
+            }
+
+            // Lower corners until no two that touch differ by more than one level.
+            bool changed = true;
+            while (changed)
+            {
+                changed = false;
+                for (int y = 0; y < corners; y++)
+                {
+                    for (int x = 0; x < corners; x++)
+                    {
+                        for (int ny = Math.Max(0, y - 1); ny <= Math.Min(corners - 1, y + 1); ny++)
+                        {
+                            for (int nx = Math.Max(0, x - 1); nx <= Math.Min(corners - 1, x + 1); nx++)
+                            {
+                                if (height[x, y] <= height[nx, ny] + 1) continue;
+                                height[x, y] = height[nx, ny] + 1;
+                                changed = true;
+                            }
+                        }
+                    }
+                }
+            }
+
+            for (int y = 0; y < corners; y++)
+            {
+                for (int x = 0; x < corners; x++) map.SetCornerHeight(x, y, height[x, y]);
+            }
+        }
 
         public static void AddTrees(GameMap map, Random random)
         {
