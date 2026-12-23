@@ -11,6 +11,7 @@ namespace UnityTTD.Core
         public GameSettings Settings { get; }
         public GameMap Map { get; }
         public Company Company { get; }
+        public Calendar Calendar { get; }
         public IReadOnlyList<Town> Towns { get; }
         public IReadOnlyList<BusStop> Stops => stops;
         public IReadOnlyList<Bus> Buses => buses;
@@ -25,7 +26,8 @@ namespace UnityTTD.Core
             Settings = settings;
             var random = new Random(settings.seed);
             Map = new GameMap(Math.Max(32, settings.mapSize));
-            Company = new Company(settings.startMoney);
+            Calendar = new Calendar(settings.startYear, settings.daySeconds);
+            Company = new Company(settings.startMoney, settings.startLoan, Calendar.Date.Year);
 
             MapGenerator.AddLake(Map, random);
             var west = MapGenerator.AddTown(Map, random, "Westby", new TileCoord(Map.Size / 5, Map.Size / 3), settings.housesPerTown);
@@ -46,12 +48,19 @@ namespace UnityTTD.Core
 
         public void Step()
         {
+            if (Calendar.Step())
+            {
+                foreach (var bus in buses) bus.AgeOneDay();
+                if (Calendar.Date.Day == 1) StartMonth();
+            }
+
             GeneratePassengers(StepSeconds);
             TickStations();
 
             foreach (var bus in buses)
             {
-                Company.Spend(Settings.busRunningCostPerSecond * StepSeconds);
+                double yearsPerStep = StepSeconds / (Settings.daySeconds * 365.0);
+                Company.Spend(Settings.busRunningCostPerYear * yearsPerStep, FinanceCategory.RunningCosts);
                 Company.Earn(bus.Tick(StepSeconds, Settings));
             }
 
@@ -78,7 +87,7 @@ namespace UnityTTD.Core
             {
                 if (StopAt(next) != null && !IsStraight(next, tile)) return CommandResult.Fail("A drive-through stop needs straight road.");
             }
-            var result = Pay(Settings.roadCost + (type == TileType.Trees ? Settings.clearTreesCost : 0));
+            var result = Pay(Settings.roadCost + (type == TileType.Trees ? Settings.clearTreesCost : Settings.clearGrassCost));
             if (result.Ok) Map[tile] = TileType.Road;
             return result;
         }
@@ -109,24 +118,63 @@ namespace UnityTTD.Core
             if (from == null || to == null || from == to) return CommandResult.Fail("Pick two different stops.");
             var route = PathFinder.Find(Map, from.Tile, to.Tile, t => Map[t] == TileType.Road);
             if (route == null) return CommandResult.Fail("No road connects those stops.");
-            var result = Pay(Settings.busCost);
-            if (result.Ok) buses.Add(new Bus(route, from, to));
+            var result = Pay(Settings.busCost, FinanceCategory.Vehicles);
+            if (result.Ok) buses.Add(new Bus(route, from, to, Settings.busCost));
             return result;
         }
 
-        /// <summary>Sells the most recently bought bus. Its passengers are lost.</summary>
+        /// <summary>Sells the most recently bought bus for what it is still worth. Its passengers are lost.</summary>
         public CommandResult SellBus()
         {
             if (buses.Count == 0) return CommandResult.Fail("You have no buses.");
+            var bus = buses[buses.Count - 1];
             buses.RemoveAt(buses.Count - 1);
-            Company.Earn(Settings.busSaleValue);
+            Company.Earn(bus.Value, FinanceCategory.Vehicles);
             return CommandResult.Success;
         }
 
-        private CommandResult Pay(int cost)
+        /// <summary>Borrows one loan step, or with <paramref name="all"/> everything the bank still allows.</summary>
+        public CommandResult Borrow(bool all = false)
+        {
+            double room = Settings.maxLoan - Company.Loan;
+            if (room <= 0) return CommandResult.Fail($"The most the bank will lend is {Settings.maxLoan}.");
+            Company.Borrow(all ? room : Math.Min(Settings.loanStep, room));
+            return CommandResult.Success;
+        }
+
+        /// <summary>Pays back one loan step, or with <paramref name="all"/> as many whole steps as the cash covers.</summary>
+        public CommandResult Repay(bool all = false)
+        {
+            if (Company.Loan <= 0) return CommandResult.Fail("You have no loan to repay.");
+            double amount = Math.Min(Settings.loanStep, Company.Loan);
+            if (all && Company.Money >= Company.Loan) amount = Company.Loan;
+            else if (all) amount = Math.Max(amount, Math.Floor(Company.Money / Settings.loanStep) * Settings.loanStep);
+            if (Company.Money < amount) return CommandResult.Fail($"You need {amount} money to repay that.");
+            Company.Repay(amount);
+            return CommandResult.Success;
+        }
+
+        /// <summary>
+        /// Month end: interest on the loan and on any overdraft, the company fee and the debt check.
+        /// In January this is charged before the new year's books are opened.
+        /// </summary>
+        private void StartMonth()
+        {
+            double owed = Company.Loan + Math.Max(0, -Company.Money);
+            double interest = owed * Settings.loanInterestPercentPerYear / 100.0 / 12.0;
+            if (interest > 0) Company.Spend(interest, FinanceCategory.LoanInterest);
+            Company.Spend(Settings.companyFeePerMonth, FinanceCategory.Other);
+
+            bool inTrouble = Company.Money - Company.Loan < -Settings.maxLoan;
+            Company.MonthsInTrouble = inTrouble ? Company.MonthsInTrouble + 1 : 0;
+
+            if (Calendar.Date.Month == 1) Company.StartYear(Calendar.Date.Year);
+        }
+
+        private CommandResult Pay(int cost, FinanceCategory category = FinanceCategory.Construction)
         {
             if (Company.Money < cost) return CommandResult.Fail($"You need {cost} money for that.");
-            Company.Spend(cost);
+            Company.Spend(cost, category);
             return CommandResult.Success;
         }
 

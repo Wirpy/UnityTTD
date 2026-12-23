@@ -37,7 +37,8 @@ namespace UnityTTD.Core
                 if (signals.ContainsKey(tile)) return CommandResult.Fail("Remove the signal first.");
             }
             else if (type == TileType.Trees) cost += Settings.clearTreesCost;
-            else if (type != TileType.Grass) return CommandResult.Fail("You can only lay track on open ground.");
+            else if (type == TileType.Grass) cost += Settings.clearGrassCost;
+            else return CommandResult.Fail("You can only lay track on open ground.");
 
             var result = Pay(cost);
             if (!result.Ok) return result;
@@ -161,7 +162,7 @@ namespace UnityTTD.Core
                     continue;
                 }
                 if (type != TileType.Grass && type != TileType.Trees) return CommandResult.Fail("A station needs open ground, or straight track running the same way.");
-                cost += Settings.railCost + (type == TileType.Trees ? Settings.clearTreesCost : 0);
+                cost += Settings.railCost + (type == TileType.Trees ? Settings.clearTreesCost : Settings.clearGrassCost);
             }
 
             RailStation station = null;

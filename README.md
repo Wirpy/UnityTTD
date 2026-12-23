@@ -21,6 +21,8 @@ Pick a tool in the panel, then click the map:
 - **Signal**: click plain track. Click again to turn it; yellow is one-way, white two-way.
 - **Train**: click a depot, pick an engine and carriages and buy. Press **Add orders** and click stations or depots, then **Start**. Trains cannot turn 90 degrees. Without signals a whole line between stations takes one train at a time.
 
+**Finances** shows what each year earned and cost, and lets you borrow or repay money. Loan interest is charged every month. Money amounts and prices follow OpenTTD's default low-cost settings.
+
 ## Compared with OpenTTD
 
 Built to behave like OpenTTD, with our own code:
@@ -38,18 +40,22 @@ Built to behave like OpenTTD, with our own code:
 - Trains are bought in depots and follow orders, with full load. Engines appear in their year.
 - Adjacent stops and platforms make one station.
 - Track, station, train and running costs use OpenTTD's low setting.
+- Loans, monthly interest (also on an overdraft), the monthly company fee and prices use OpenTTD's default amounts.
 
 Still different:
 
 - The map is flat, with one lake, two towns that do not grow, and a starter road and bus.
-- Buses need no depot or orders, and can be sold anywhere at a fixed price.
+- Buses need no depot or orders, and can be sold anywhere for their current value.
 - Road joins its neighbours by itself, and towns do not object to what you build.
 - Trains have no acceleration, breakdowns or crashes, and only path signals. Remove takes a whole station, or all track on a tile.
 - Road vehicles do not yet wait at level crossings; that comes with the cargo work.
+- Finances do not split fares and running costs by vehicle type.
+- Only the default low-cost price level exists, with no inflation or recessions.
+- The starter bus is free, so it sells for nothing.
 
 ## Change numbers without code
 
-Edit `Assets/Resources/settings.json` (bus speed, fares, map seed and so on), then press Play again.
+Edit `Assets/Resources/settings.json` (bus speed, fares, loan interest, map seed and so on), then press Play again.
 
 ## Layout
 

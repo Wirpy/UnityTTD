@@ -13,15 +13,11 @@ namespace UnityTTD.Core
         private readonly List<Train> trains = new List<Train>();
         private readonly Dictionary<TileCoord, Side> depots = new Dictionary<TileCoord, Side>();
         private readonly Dictionary<TileCoord, Signal> signals = new Dictionary<TileCoord, Signal>();
-        private float trainClock;
 
         public IReadOnlyList<Train> Trains => trains;
         /// <summary>Each rail depot and the side its door faces.</summary>
         public IReadOnlyDictionary<TileCoord, Side> Depots => depots;
         public IReadOnlyDictionary<TileCoord, Signal> Signals => signals;
-
-        /// <summary>The year, for which engines can be bought. A year is 365 game days.</summary>
-        public int Year => 1950 + (int)(trainClock / (Settings.daySeconds * 365f));
 
         public bool IsDepot(TileCoord tile) => depots.ContainsKey(tile);
 
@@ -57,7 +53,7 @@ namespace UnityTTD.Core
                 }
             }
 
-            var result = Pay(Settings.depotCost + (type == TileType.Trees ? Settings.clearTreesCost : 0));
+            var result = Pay(Settings.depotCost + (type == TileType.Trees ? Settings.clearTreesCost : Settings.clearGrassCost));
             if (!result.Ok) return result;
             Map[tile] = TileType.RailDepot;
             depots[tile] = door;
@@ -107,7 +103,7 @@ namespace UnityTTD.Core
             return result;
         }
 
-        public bool CanBuy(EngineType engine) => engine.year <= Year;
+        public bool CanBuy(EngineType engine) => engine.year <= Calendar.Date.Year;
 
         public int TrainPrice(EngineType engine, int carriages) => engine.price + carriages * Settings.carriagePrice;
 
@@ -118,7 +114,7 @@ namespace UnityTTD.Core
             if (engine == null || !CanBuy(engine)) return CommandResult.Fail("That engine is not available yet.");
             if (carriages < 1 || carriages > Settings.maxCarriages) return CommandResult.Fail($"A train has 1 to {Settings.maxCarriages} carriages.");
             int price = TrainPrice(engine, carriages);
-            var result = Pay(price);
+            var result = Pay(price, FinanceCategory.Vehicles);
             if (result.Ok) trains.Add(new Train(engine, carriages, price, depot));
             return result;
         }
@@ -128,7 +124,7 @@ namespace UnityTTD.Core
         {
             if (train.State != TrainState.InDepot) return CommandResult.Fail("A train has to be in a depot to be sold.");
             trains.Remove(train);
-            Company.Earn(train.Price * Math.Pow(0.85, train.AgeYears(Settings)));
+            Company.Earn(train.Price * Math.Pow(0.85, train.AgeYears(Settings)), FinanceCategory.Vehicles);
             return CommandResult.Success;
         }
 
@@ -270,7 +266,6 @@ namespace UnityTTD.Core
 
         private void StepTrains()
         {
-            trainClock += StepSeconds;
             foreach (var train in trains)
             {
                 train.Age += StepSeconds;
@@ -282,7 +277,7 @@ namespace UnityTTD.Core
                     continue;
                 }
 
-                Company.Spend(train.Engine.runningCostPerYear / (Settings.daySeconds * 365f) * StepSeconds);
+                Company.Spend(train.Engine.runningCostPerYear / (Settings.daySeconds * 365.0) * StepSeconds, FinanceCategory.RunningCosts);
                 if (!train.Started) continue;
                 if (train.State == TrainState.Loading) Load(train);
                 else Drive(train);

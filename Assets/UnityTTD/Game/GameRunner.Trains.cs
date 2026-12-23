@@ -14,7 +14,9 @@ namespace UnityTTD.Game
         private int carriages = 2;
         private bool addingOrders;
 
-        private bool OverUi(Vector2 point) => Panel.Contains(point) || (tool == Tool.Train && TrainPanel.Contains(point));
+        private bool OverUi(Vector2 point) => Panel.Contains(point)
+            || (showFinances && FinancePanel.Area.Contains(point))
+            || (tool == Tool.Train && !showFinances && TrainPanel.Contains(point));
 
         private void ResetTrainPanel()
         {
@@ -25,7 +27,7 @@ namespace UnityTTD.Game
 
         private void DrawTrainPanel()
         {
-            if (tool != Tool.Train) return;
+            if (tool != Tool.Train || showFinances) return;
             GUILayout.BeginArea(TrainPanel, GUI.skin.box);
             DrawDepot();
 
@@ -58,7 +60,7 @@ namespace UnityTTD.Game
                 return;
             }
 
-            GUILayout.Label($"Depot, year {simulation.Year}");
+            GUILayout.Label($"Depot, year {simulation.Calendar.Date.Year}");
             var engines = simulation.Settings.engines;
             for (int i = 0; i < engines.Length; i++)
             {

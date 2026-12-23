@@ -129,11 +129,11 @@ namespace UnityTTD.Tests
         {
             var simulation = Rich();
             var engines = simulation.Settings.engines;
-            Assert.AreEqual(1950, simulation.Year);
+            Assert.AreEqual(1950, simulation.Calendar.Date.Year);
             Assert.IsTrue(simulation.CanBuy(engines[2]));
             Assert.IsFalse(simulation.CanBuy(engines[3]));
             Assert.AreEqual(8203 + 2 * 1447, simulation.TrainPrice(engines[0], 2));
-            Run(simulation, 365f * 2f * 4f + 1f);
+            Run(simulation, 365f * 2f * 4f + 4f);
             Assert.IsTrue(simulation.CanBuy(engines[3]));
         }
 
@@ -406,8 +406,8 @@ namespace UnityTTD.Tests
                 Assert.AreEqual(money - amount, simulation.Company.Money, 0.001);
                 money = simulation.Company.Money;
             }
-            Costs(10 * 75, simulation.BuildRailLine(line));
-            Costs(450, simulation.BuildDepot(line[0].Offset(-1, 0)));
+            Costs(10 * (75 + 15), simulation.BuildRailLine(line));
+            Costs(450 + 15, simulation.BuildDepot(line[0].Offset(-1, 0)));
             Costs(3 * 150 + 135, simulation.BuildRailStation(line[0], line[2]));
             Costs(49, simulation.BuildSignal(line[5]));
             Costs(7, simulation.RemoveRail(line[5]));

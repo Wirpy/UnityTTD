@@ -14,6 +14,7 @@ namespace UnityTTD.Core
         private float untilLoad;
         private float age;
         private float aboard;
+        private int daysOwned;
 
         public BusStop From => first;
         public BusStop To => last;
@@ -23,13 +24,22 @@ namespace UnityTTD.Core
         /// <summary>Distance travelled along the route, in tiles, counted from the first stop.</summary>
         public float Position { get; private set; }
         public int Passengers { get; private set; }
+        /// <summary>What the bus can be sold for. It falls as the bus ages.</summary>
+        public double Value { get; private set; }
 
-        public Bus(List<TileCoord> route, BusStop first, BusStop last)
+        public Bus(List<TileCoord> route, BusStop first, BusStop last, double value = 0)
         {
             if (route == null || route.Count < 2) throw new ArgumentException("A route needs at least two tiles.", nameof(route));
             this.route = route;
             this.first = first;
             this.last = last;
+            Value = value;
+        }
+
+        /// <summary>Called once a game day. Every eighth day the bus loses 1/256 of its value.</summary>
+        internal void AgeOneDay()
+        {
+            if (++daysOwned % 8 == 0) Value -= Value / 256;
         }
         /// <summary>Where the bus is now: between the two tiles, this far (0 to 1) from the first of them.</summary>
         public void GetSegment(out TileCoord from, out TileCoord to, out float fraction)
@@ -42,7 +52,7 @@ namespace UnityTTD.Core
         }
 
         /// <summary>Advances the bus and returns the fare earned during this step.</summary>
-        internal float Tick(float seconds, GameSettings settings)
+        internal double Tick(float seconds, GameSettings settings)
         {
             age += seconds;
             aboard += seconds;
@@ -50,16 +60,16 @@ namespace UnityTTD.Core
             if (atStop)
             {
                 Load(seconds, settings);
-                return 0f;
+                return 0;
             }
 
             float end = route.Count - 1;
             float step = settings.busTilesPerSecond * seconds;
             Position = forward ? Math.Min(end, Position + step) : Math.Max(0f, Position - step);
 
-            if (forward ? Position < end : Position > 0f) return 0f;
+            if (forward ? Position < end : Position > 0f) return 0;
 
-            float fare = Fares.ForPassengers(Passengers, first.Tile.ManhattanDistance(last.Tile), aboard, settings);
+            double fare = Fares.ForPassengers(Passengers, first.Tile.ManhattanDistance(last.Tile), aboard, settings);
             Passengers = 0;
             forward = !forward;
             atStop = true;
