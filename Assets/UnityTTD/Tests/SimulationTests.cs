@@ -28,8 +28,9 @@ namespace UnityTTD.Tests
         {
             var simulation = new Simulation(new GameSettings());
             Run(simulation, 120f);
-            Assert.Greater(simulation.Company.TotalEarned, simulation.Company.TotalSpent);
-            Assert.Greater(simulation.Company.Money, simulation.Settings.startMoney);
+            // The fares have to beat the bus's own costs. One bus does not cover the interest on the starting loan.
+            var year = simulation.Company.ThisYear;
+            Assert.Greater(year[FinanceCategory.TransportIncome], -year[FinanceCategory.RunningCosts]);
         }
 
         [Test]
@@ -102,7 +103,7 @@ namespace UnityTTD.Tests
             Assert.IsTrue(simulation.BuildDepot(spot).Ok);
             Assert.IsTrue(simulation.BuyBus(simulation.StopAt(row[0]), simulation.StopAt(row[4])).Ok);
             Assert.AreEqual(2, simulation.Buses.Count);
-            Assert.AreEqual(10000 - 5 * 100 - 2 * 200 - 375 - 1500, simulation.Company.Money);
+            Assert.AreEqual(100000 - 5 * (142 + 15) - 2 * 150 - (375 + 15) - 4921, simulation.Company.Money);
         }
 
         [Test]
@@ -117,7 +118,7 @@ namespace UnityTTD.Tests
             Assert.IsFalse(simulation.BuyBus(stop, stop).Ok);
             var row = OpenRow(simulation, 1);
             Assert.IsFalse(simulation.BuildStop(row[0]).Ok);
-            Assert.AreEqual(10000, simulation.Company.Money);
+            Assert.AreEqual(100000, simulation.Company.Money);
 
             var poor = new Simulation(new GameSettings { startMoney = 10 });
             Assert.IsFalse(poor.BuildRoad(OpenRow(poor, 1)[0]).Ok);

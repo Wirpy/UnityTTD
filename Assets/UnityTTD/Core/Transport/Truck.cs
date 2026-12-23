@@ -25,7 +25,7 @@ namespace UnityTTD.Core
         public bool FullLoad { get; }
         public int Load { get; private set; }
 
-        public Truck(List<TileCoord> route, TruckStop from, TruckStop to, string cargoId, bool fullLoad, CargoNetwork cargo) : base(route)
+        public Truck(List<TileCoord> route, TruckStop from, TruckStop to, string cargoId, bool fullLoad, CargoNetwork cargo, double value) : base(route, value)
         {
             From = from;
             To = to;
@@ -33,9 +33,6 @@ namespace UnityTTD.Core
             FullLoad = fullLoad;
             this.cargo = cargo;
         }
-
-        /// <summary>What it sells for: a little less for every day since it was bought.</summary>
-        public double Value(double price) => Math.Floor(price * Math.Pow(255.0 / 256.0, (int)(ageSeconds / daySeconds)));
 
         protected override float TilesPerSecond(GameSettings settings) => settings.truckTilesPerSecond;
 
@@ -45,7 +42,7 @@ namespace UnityTTD.Core
             if (Load > 0) cargoSeconds += seconds;
         }
 
-        protected override bool HeldAtStop(float seconds, bool atFirstEnd, GameSettings settings, ref float earned)
+        protected override bool HeldAtStop(float seconds, bool atFirstEnd, GameSettings settings, ref double earned)
         {
             daySeconds = settings.daySeconds;
             if (!atFirstEnd && !unloading) return false;
@@ -73,7 +70,7 @@ namespace UnityTTD.Core
             return got == wanted; // More is waiting.
         }
 
-        private float Unload(GameSettings settings)
+        private double Unload(GameSettings settings)
         {
             int slice = Math.Min(UnitsPerSlice, Load);
             int delivered = cargo.Deliver(To.Tile, To.Cargo.Reach, CargoId, slice);
@@ -81,14 +78,14 @@ namespace UnityTTD.Core
             unloading = Load > 0 && delivered > 0;
 
             var type = cargo.Content.Cargo(CargoId);
-            return (float)CargoPayment.Income(type.basePayment, From.Tile.ManhattanDistance(To.Tile), delivered,
+            return CargoPayment.Income(type.basePayment, From.Tile.ManhattanDistance(To.Tile), delivered,
                 (int)(cargoSeconds / settings.daySeconds), type.fastPeriods, type.slowPeriods);
         }
 
-        protected override float Arrive(bool atFarEnd, GameSettings settings)
+        protected override double Arrive(bool atFarEnd, GameSettings settings)
         {
             unloading = atFarEnd && Load > 0;
-            return 0f;
+            return 0;
         }
     }
 }

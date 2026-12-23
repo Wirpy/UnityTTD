@@ -18,11 +18,12 @@ namespace UnityTTD.Core
         public BusStop To => last;
         public int Passengers { get; private set; }
 
-        public Bus(List<TileCoord> route, BusStop first, BusStop last) : base(route)
+        public Bus(List<TileCoord> route, BusStop first, BusStop last, double value = 0) : base(route, value)
         {
             this.first = first;
             this.last = last;
         }
+
 
         protected override float TilesPerSecond(GameSettings settings) => settings.busTilesPerSecond;
 
@@ -33,7 +34,7 @@ namespace UnityTTD.Core
         }
 
         /// <summary>Takes people on a few at a time, and leaves when full or nobody is left.</summary>
-        protected override bool HeldAtStop(float seconds, bool atFirstEnd, GameSettings settings, ref float earned)
+        protected override bool HeldAtStop(float seconds, bool atFirstEnd, GameSettings settings, ref double earned)
         {
             if (!atStop) return false;
 
@@ -51,9 +52,9 @@ namespace UnityTTD.Core
             return true;
         }
 
-        protected override float Arrive(bool atFarEnd, GameSettings settings)
+        protected override double Arrive(bool atFarEnd, GameSettings settings)
         {
-            float fare = Fares.ForPassengers(Passengers, first.Tile.ManhattanDistance(last.Tile), aboard, settings);
+            double fare = Fares.ForPassengers(Passengers, first.Tile.ManhattanDistance(last.Tile), aboard, settings);
             Passengers = 0;
             atFar = atFarEnd;
             atStop = true;

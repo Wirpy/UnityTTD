@@ -53,10 +53,10 @@ namespace UnityTTD.Core
             if (route == null) return CommandResult.Fail("No road connects those stops.");
             var lead = PathFromDepot(from.Tile);
             if (lead == null) return CommandResult.Fail("No road depot is connected to the first stop.");
-            var result = Pay(Settings.truckCost);
+            var result = Pay(Settings.truckCost, FinanceCategory.Vehicles);
             if (result.Ok)
             {
-                var truck = new Truck(route, from, to, cargoId, fullLoad, Cargo);
+                var truck = new Truck(route, from, to, cargoId, fullLoad, Cargo, Settings.truckCost);
                 truck.StartFrom(lead);
                 trucks.Add(truck);
             }
@@ -146,12 +146,12 @@ namespace UnityTTD.Core
             for (int i = 0; i < trucks.Count; i++)
             {
                 var truck = trucks[i];
-                Company.Spend(Settings.truckRunningCostPerYear / (365 * Settings.daySeconds) * StepSeconds);
+                Company.Spend(Settings.truckRunningCostPerYear * (StepSeconds / (Settings.daySeconds * 365.0)), FinanceCategory.RunningCosts);
                 Company.Earn(truck.Tick(StepSeconds, Settings, RoadVehicles, breakdownRandom));
                 if (truck.WantsService(Settings)) SendForService(truck);
                 if (!truck.InDepot) continue;
                 trucks.RemoveAt(i--);
-                Company.Earn(truck.Value(Settings.truckCost));
+                Company.Earn(truck.Value, FinanceCategory.Vehicles);
             }
         }
     }

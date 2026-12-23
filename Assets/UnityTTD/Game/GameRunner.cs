@@ -16,8 +16,9 @@ namespace UnityTTD.Game
 
         private enum Tool { Look, Road, Remove, Stop, Bus, TruckStop, Truck, Depot }
         private static readonly string[] ToolNames = { "Look", "Road", "Remove", "Bus stop", "Bus", "Truck stop", "Truck", "Depot" };
-        private static readonly Rect Panel = new Rect(10, 10, 300, 500);
+        private static readonly Rect Panel = new Rect(10, 10, 300, 560);
         private Tool tool;
+        private bool showFinances;
         private BusStop busFrom;
         private TileCoord lastTile;
         private string message = "";
@@ -77,6 +78,7 @@ namespace UnityTTD.Game
         private void OnGUI()
         {
             GUILayout.BeginArea(Panel, GUI.skin.box);
+            GUILayout.Label($"{simulation.Calendar.Date:d MMM yyyy}");
             GUILayout.Label($"Money: {simulation.Company.Money:N0}   Buses: {simulation.Buses.Count}   Trucks: {simulation.Trucks.Count}");
             foreach (var town in simulation.Towns)
             {
@@ -110,6 +112,7 @@ namespace UnityTTD.Game
             if (GUILayout.Button("Sell newest bus (via depot)")) message = simulation.SellBus().Error ?? "Bus heading to a depot to be sold.";
             fullLoad = GUILayout.Toggle(fullLoad, "New trucks wait for a full load");
             if (GUILayout.Button("Sell newest truck (via depot)")) message = simulation.SellTruck().Error ?? "Truck heading to a depot to be sold.";
+            if (GUILayout.Button(showFinances ? "Hide finances" : "Finances")) showFinances = !showFinances;
             if (GUILayout.Button("Restart")) NewGame();
             GUILayout.Label(message);
             var news = simulation.Cargo.News;
@@ -118,6 +121,8 @@ namespace UnityTTD.Game
             GUILayout.EndArea();
 
             DrawCargoLabels();
+            if (showFinances) message = FinancePanel.Draw(simulation) ?? message;
+
             HandleMapClick(Event.current);
         }
 
@@ -126,6 +131,7 @@ namespace UnityTTD.Game
             bool down = e.type == EventType.MouseDown;
             bool drag = e.type == EventType.MouseDrag;
             if ((!down && !drag) || e.button != 0 || tool == Tool.Look || Panel.Contains(e.mousePosition)) return;
+            if (showFinances && FinancePanel.Area.Contains(e.mousePosition)) return;
             if (drag && tool != Tool.Road && tool != Tool.Remove) return;
             if (!TileUnder(e.mousePosition, out var tile) || (drag && tile.Equals(lastTile))) return;
             lastTile = tile;

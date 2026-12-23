@@ -43,6 +43,9 @@ namespace UnityTTD.Core
         private bool savedForward;
 
         public bool BrokenDown => brokenFor > 0f;
+        /// <summary>What the vehicle can be sold for. It falls as it ages.</summary>
+        public double Value { get; private set; }
+        private int daysOwned;
         /// <summary>0 to 100. Falls with use; a visit to a depot restores it.</summary>
         public int ReliabilityPercent => reliability * 100 / FullReliability;
 
@@ -58,8 +61,9 @@ namespace UnityTTD.Core
         private bool Waiting => phase == Phase.LeavingDepot && Position <= 0f;
         private bool Indoors => InDepot || Waiting;
 
-        protected RoadVehicle(List<TileCoord> route)
+        protected RoadVehicle(List<TileCoord> route, double value)
         {
+            Value = value;
             if (route == null || route.Count < 2) throw new ArgumentException("A route needs at least two tiles.", nameof(route));
             this.route = route;
             path = route;
@@ -113,27 +117,33 @@ namespace UnityTTD.Core
             if (!forward) fraction = 1f - fraction;
         }
 
+        /// <summary>Called once a game day. Every eighth day the vehicle loses 1/256 of its value.</summary>
+        internal void AgeOneDay()
+        {
+            if (++daysOwned % 8 == 0) Value -= Value / 256;
+        }
+
         protected abstract float TilesPerSecond(GameSettings settings);
 
         /// <summary>Unloads at one end of the route, and returns the money earned.</summary>
-        protected abstract float Arrive(bool atFarEnd, GameSettings settings);
+        protected abstract double Arrive(bool atFarEnd, GameSettings settings);
 
         /// <summary>
         /// Asked every step while on the route. Returning true keeps the vehicle where it is,
         /// for example while it loads. Money earned meanwhile goes in <paramref name="earned"/>.
         /// </summary>
-        protected virtual bool HeldAtStop(float seconds, bool atFirstEnd, GameSettings settings, ref float earned) => false;
+        protected virtual bool HeldAtStop(float seconds, bool atFirstEnd, GameSettings settings, ref double earned) => false;
 
         protected virtual void Age(float seconds) { }
 
         /// <summary>Advances the vehicle and returns the money earned during this step.</summary>
-        internal float Tick(float seconds, GameSettings settings, IEnumerable<RoadVehicle> others, Random random)
+        internal double Tick(float seconds, GameSettings settings, IEnumerable<RoadVehicle> others, Random random)
         {
             Age(seconds);
-            if (phase == Phase.InDepot) return 0f;
+            if (phase == Phase.InDepot) return 0;
             if (!Waiting) Wear(seconds, settings, random);
 
-            float earned = 0f;
+            double earned = 0;
             if (BrokenDown)
             {
                 brokenFor -= seconds;
