@@ -103,6 +103,7 @@ namespace UnityTTD.Core
         private bool TrackFitsSlope(TileCoord tile, TrackPieces piece)
         {
             if (Map.IsFlat(tile)) return true;
+            if (OnCurve(tile)) return false;
             if (piece == TrackPieces.WestEast) return Map.SlopeAt(tile) == Slope.AlongX;
             if (piece == TrackPieces.SouthNorth) return Map.SlopeAt(tile) == Slope.AlongY;
             return false;

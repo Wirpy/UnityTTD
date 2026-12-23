@@ -106,6 +106,9 @@ namespace UnityTTD.Core
             var tiles = station == null ? new List<TileCoord> { tile } : new List<TileCoord>(station.Tiles);
             if (trains.Exists(t => tiles.Exists(t.Uses))) return CommandResult.Fail("A train uses that track.");
             if (station == null && signals.ContainsKey(tile)) return RemoveSignal(tile);
+            // A wide curve comes up as a whole, the newest first.
+            var curve = curves.FindLast(c => Covers(c, tile));
+            if (curve != null) return RemoveCurve(curve);
 
             // Lifting track gives some of its cost back, as in OpenTTD.
             int cost = 0;
@@ -162,7 +165,7 @@ namespace UnityTTD.Core
                 if (!Map.IsFlat(tile) || Map.TileHeight(tile) != Map.TileHeight(all[0])) return CommandResult.Fail(NeedsFlat);
                 cost += Settings.stationCost;
                 if (Map.SpanAt(tile) != null || Map.UnderBridge(tile)) return CommandResult.Fail("A bridge or tunnel is in the way.");
-                if (type == TileType.Rail && Map.TrackAt(tile) == axis && RailStationAt(tile) == null && !signals.ContainsKey(tile))
+                if (type == TileType.Rail && Map.TrackAt(tile) == axis && !OnCurve(tile) && RailStationAt(tile) == null && !signals.ContainsKey(tile))
                 {
                     if (trains.Exists(t => t.Uses(tile))) return CommandResult.Fail("A train uses that track.");
                     continue;
@@ -200,6 +203,7 @@ namespace UnityTTD.Core
         private bool CanCross(TileCoord road, TrackPieces piece)
         {
             if (piece != TrackPieces.WestEast && piece != TrackPieces.SouthNorth) return false;
+            if (OnCurve(road)) return false;
             Track.Ends(piece, out var a, out var b);
             foreach (var side in new[] { a, b })
             {

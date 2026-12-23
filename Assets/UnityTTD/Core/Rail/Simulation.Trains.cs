@@ -81,7 +81,8 @@ namespace UnityTTD.Core
         /// </summary>
         public CommandResult BuildSignal(TileCoord tile)
         {
-            if (!Map.Contains(tile) || Map[tile] != TileType.Rail || RailStationAt(tile) != null || Map.SpanAt(tile) != null || Track.Count(Map.TrackAt(tile)) != 1)
+            if (!Map.Contains(tile) || Map[tile] != TileType.Rail || RailStationAt(tile) != null || Map.SpanAt(tile) != null
+                || Track.Count(Map.TrackAt(tile)) != 1 || OnCurve(tile))
             {
                 return CommandResult.Fail("A signal goes on a plain piece of track.");
             }
@@ -335,7 +336,7 @@ namespace UnityTTD.Core
             }
 
             var arrived = Arrival(destination.Value);
-            float step = train.Engine.tilesPerSecond * StepSeconds;
+            float step = Math.Min(train.Engine.tilesPerSecond, BendSpeedLimit(train)) * StepSeconds;
             int end = train.Path.Count - 1;
             bool atEnd = arrived(train.Path[end]);
 

@@ -114,6 +114,40 @@ namespace UnityTTD.Tests
             AssertSame(simulation, loaded);
         }
 
+        [Test]
+        public void WideCurvesSurviveALoadAndStillComeUpWhole()
+        {
+            var simulation = new Simulation(new GameSettings { startMoney = 1000000 });
+            var start = FlatSquare(simulation, 5);
+            var built = simulation.BuildCurve(start, Side.East, true, 5);
+            Assert.IsTrue(built.Ok, built.Error);
+
+            var loaded = SaveGame.Read(SaveGame.Write(simulation));
+            AssertSame(simulation, loaded);
+            Assert.AreEqual(1, loaded.Curves.Count);
+            Assert.IsTrue(simulation.RemoveRail(start).Ok);
+            Assert.IsTrue(loaded.RemoveRail(start).Ok);
+            Assert.AreEqual(0, loaded.Curves.Count);
+            AssertSame(simulation, loaded);
+        }
+
+        /// <summary>The south west corner of an open flat square.</summary>
+        private static TileCoord FlatSquare(Simulation simulation, int size)
+        {
+            var map = simulation.Map;
+            var offsets = Enumerable.Range(0, size * size).Select(i => new TileCoord(i % size, i / size)).ToList();
+            for (int y = 0; y + size < map.Size; y++)
+            {
+                for (int x = 0; x + size < map.Size; x++)
+                {
+                    var corner = new TileCoord(x, y);
+                    if (offsets.All(o => map[corner.Offset(o.X, o.Y)] == TileType.Grass && map.IsFlat(corner.Offset(o.X, o.Y)))) return corner;
+                }
+            }
+            Assert.Fail("No flat ground.");
+            return default;
+        }
+
         /// <summary>A row of flat open tiles, with one more before it for a depot.</summary>
         private static List<TileCoord> FlatLine(Simulation simulation, int length)
         {
@@ -205,9 +239,10 @@ namespace UnityTTD.Tests
         // there, then name it here. Classes of plain public fields are saved without help.
         private static readonly Dictionary<string, string> Accounted = new Dictionary<string, string>
         {
-            { "Simulation", "Settings Map Company Calendar Towns Cargo stops buses houseStops roadDepots breakdownRandom railStations trains depots signals truckStops trucks wantedIndustries builder" },
+            { "Simulation", "Settings Map Company Calendar Towns Cargo stops buses houseStops roadDepots breakdownRandom railStations trains depots signals truckStops trucks wantedIndustries builder curves" },
             { "GameMap", "Size tiles track heights layers spans ends" },
             { "Span", "A B Tunnel Road Level" },
+            { "TrackCurve", "Legs Size Heading Left Added" },
             { "Calendar", "stepsPerDay stepsToday Date" },
             { "Company", "years Money Loan TotalEarned TotalSpent MonthsInTrouble" },
             { "YearlyFinances", "amounts Year" },

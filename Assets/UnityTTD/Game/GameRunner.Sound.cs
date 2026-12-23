@@ -28,7 +28,7 @@ namespace UnityTTD.Game
         private SoundId BuildSound()
         {
             if (tool == Tool.Remove) return SoundId.Demolish;
-            if (tool == Tool.Rail || tool == Tool.Station || tool == Tool.Signal || tool == Tool.Depot || tool == Tool.RailBridge) return SoundId.BuildRail;
+            if (tool == Tool.Rail || tool == Tool.Curve || tool == Tool.Station || tool == Tool.Signal || tool == Tool.Depot || tool == Tool.RailBridge) return SoundId.BuildRail;
             return SoundId.Build;
         }
     }

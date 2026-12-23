@@ -71,6 +71,12 @@ namespace UnityTTD.Core
         public int carriagePrice = 1447;
         public int carriageCapacity = 40;
         public int maxCarriages = 13;
+        /// <summary>Top speeds through bends, in tiles a second.</summary>
+        public float tightBendSpeed = 1.2f;
+        public float shortBendSpeed = 2f;
+        public float smallCurveSpeed = 1.4f;
+        public float mediumCurveSpeed = 2f;
+        public float wideCurveSpeed = 2.7f;
         public int trainLoadAmount = 5;
         public float trainLoadStepSeconds = 0.54f;
         /// <summary>Road traffic stops when a train is this close to a level crossing.</summary>

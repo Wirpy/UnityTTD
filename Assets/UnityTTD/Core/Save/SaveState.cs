@@ -78,6 +78,7 @@ namespace UnityTTD.Core
                 truck.ToSave(saved);
                 return saved;
             });
+            node.SetNodes("curves", curves, c => c.ToSave());
             var spanList = new List<Span>(Map.Spans);
             node.SetNodes("trains", trains, t => t.ToSave(spanList));
 
@@ -143,6 +144,8 @@ namespace UnityTTD.Core
             {
                 signals.Add(saved.GetTile("tile"), new Signal(saved.GetEnum<Side>("facing"), saved.GetBool("oneWay")));
             }
+
+            foreach (var saved in node.GetNodes("curves")) curves.Add(TrackCurve.FromSave(saved));
 
             foreach (var saved in node.GetNodes("buses"))
             {
@@ -231,6 +234,34 @@ namespace UnityTTD.Core
                 map.AddSpan(new Span(saved.GetTile("a"), saved.GetTile("b"), saved.GetBool("tunnel"), saved.GetBool("road"), saved.GetInt("level")));
             }
             return map;
+        }
+    }
+
+    public partial class TrackCurve
+    {
+        /// <summary>The legs follow from how the curve was planned; which pieces it laid do not.</summary>
+        internal SaveNode ToSave()
+        {
+            var node = new SaveNode();
+            node.Set("start", Legs[0].Tile);
+            node.Set("heading", Heading.ToString());
+            node.Set("left", Left);
+            node.Set("size", Size);
+            node.SetNodes("added", Added, pair =>
+            {
+                var saved = new SaveNode();
+                saved.Set("tile", pair.Item1);
+                saved.Set("piece", (long)pair.Item2);
+                return saved;
+            });
+            return node;
+        }
+
+        internal static TrackCurve FromSave(SaveNode node)
+        {
+            var curve = Plan(node.GetTile("start"), node.GetEnum<Side>("heading"), node.GetBool("left"), node.GetInt("size"));
+            foreach (var saved in node.GetNodes("added")) curve.Added.Add((saved.GetTile("tile"), (TrackPieces)saved.GetInt("piece")));
+            return curve;
         }
     }
 

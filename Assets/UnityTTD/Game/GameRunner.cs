@@ -16,8 +16,8 @@ namespace UnityTTD.Game
         private float pending;
         private float speed = 1f;
 
-        private enum Tool { Look, Road, Remove, Stop, Bus, Rail, Station, Signal, Depot, Train, TruckStop, Truck, RoadDepot, Raise, Lower, RoadBridge, RailBridge, RoadTunnel, RailTunnel }
-        private static readonly string[] ToolNames = { "Look", "Road", "Remove", "Bus stop", "Bus", "Rail", "Station", "Signal", "Rail depot", "Train", "Truck stop", "Truck", "Road depot", "Raise land", "Lower land", "Road bridge", "Rail bridge", "Road tunnel", "Rail tunnel" };
+        private enum Tool { Look, Road, Remove, Stop, Bus, Rail, Station, Signal, Depot, Train, TruckStop, Truck, RoadDepot, Curve, Raise, Lower, RoadBridge, RailBridge, RoadTunnel, RailTunnel }
+        private static readonly string[] ToolNames = { "Look", "Road", "Remove", "Bus stop", "Bus", "Rail", "Station", "Signal", "Rail depot", "Train", "Truck stop", "Truck", "Road depot", "Curve", "Raise land", "Lower land", "Road bridge", "Rail bridge", "Road tunnel", "Rail tunnel" };
         private static readonly Rect Panel = new Rect(10, 10, 300, 660);
         private Tool tool;
         private bool showFinances;
@@ -144,7 +144,7 @@ namespace UnityTTD.Game
                 truckFrom = null;
                 ResetTrainPanel();
                 drag.Clear();
-                message = tool == Tool.Bus ? "Click the first stop." : tool == Tool.Rail ? "Drag to lay track."
+                message = tool == Tool.Bus ? "Click the first stop." : tool == Tool.Rail ? "Drag to lay track." : tool == Tool.Curve ? "Drag ahead and to one side."
                     : tool == Tool.Station ? "Drag along the platforms." : tool == Tool.Depot ? "Click next to a track end."
                     : tool == Tool.Signal ? "Click track. Click again to turn the signal."
                     : tool == Tool.RoadBridge || tool == Tool.RailBridge ? "Drag from one end to the other."
@@ -180,7 +180,7 @@ namespace UnityTTD.Game
         private void HandleMapClick(Event e)
         {
             if (e.button != 0) return;
-            if (tool == Tool.Rail || tool == Tool.Station || tool == Tool.RoadBridge || tool == Tool.RailBridge)
+            if (tool == Tool.Rail || tool == Tool.Station || tool == Tool.Curve || tool == Tool.RoadBridge || tool == Tool.RailBridge)
             {
                 HandleDrag(e);
                 return;
@@ -233,6 +233,10 @@ namespace UnityTTD.Game
             if (tool == Tool.Road) result = simulation.BuildRoad(tile);
             else if (tool == Tool.Remove)
             {
+                foreach (var curve in simulation.Curves)
+                {
+                    foreach (var leg in curve.Legs) changed.Add(leg.Tile);
+                }
                 var station = simulation.RailStationAt(tile);
                 if (station != null) changed.AddRange(station.Tiles);
                 var span = simulation.Map.SpanAt(tile);
@@ -300,12 +304,18 @@ namespace UnityTTD.Game
             else if (e.type == EventType.MouseUp && drag.Count > 0)
             {
                 var result = tool == Tool.Rail ? simulation.BuildRailLine(drag)
+                    : tool == Tool.Curve ? simulation.BuildCurveByDrag(drag)
                     : tool == Tool.Station ? simulation.BuildRailStation(drag[0], drag[drag.Count - 1])
                     : simulation.BuildBridge(drag[0], drag[drag.Count - 1], tool == Tool.RoadBridge);
                 message = result.Error ?? "";
                 PlayResult(result, BuildSound());
-                if (result.Ok) DrawSpan(drag[0]);
-                foreach (var t in drag) world.DrawTile(t);
+                if (result.Ok && (tool == Tool.RoadBridge || tool == Tool.RailBridge)) DrawSpan(drag[0]);
+                foreach (var t in drag) world.DrawAround(t);
+                // A curve covers tiles the mouse never crossed.
+                if (tool == Tool.Curve && result.Ok)
+                {
+                    foreach (var leg in simulation.Curves[simulation.Curves.Count - 1].Legs) world.DrawAround(leg.Tile);
+                }
                 if (tool == Tool.Station && result.Ok)
                 {
                     foreach (var station in simulation.RailStations)
