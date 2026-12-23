@@ -78,7 +78,11 @@ Still different:
 - The **Raise land** and **Lower land** tools move the nearest tile corner one level. Land with something on it stays put.
 - Road and track climb only straight up or down a slope. Stops, stations and depots need flat ground.
 - `hillHeight` in `settings.json` sets how high the hills get; 0 gives a flat map.
-- Not done yet: bridges, tunnels, foundations on awkward slopes, and vehicles slowing on climbs.
+- **Road bridge** and **Rail bridge**: drag from one end to the other. Each end needs flat ground, or a slope going down under the bridge, at the same height.
+- **Road tunnel** and **Rail tunnel**: click a slope going into a hill. The tunnel comes out on the first slope facing the other way at the same height.
+- **Remove** on either end takes the whole bridge or tunnel away.
+- Unlike OpenTTD, a bridge can cross over another bridge if it is higher up.
+- Not done yet: foundations on awkward slopes, vehicles slowing on climbs, signals on bridges and in tunnels (so only one train at a time gets through), and different bridge types. Bridge and tunnel prices are placeholders.
 
 ## Change numbers without code
 
