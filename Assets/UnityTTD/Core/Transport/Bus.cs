@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace UnityTTD.Core
@@ -7,26 +8,53 @@ namespace UnityTTD.Core
     {
         private readonly BusStop first;
         private readonly BusStop last;
+        private bool atStop = true;
+        private bool atFar;
+        private float untilLoad;
+        private float age;
+        private float aboard;
 
         public BusStop From => first;
         public BusStop To => last;
         public int Passengers { get; private set; }
 
-        public Bus(List<TileCoord> route, BusStop first, BusStop last, int capacity) : base(route)
+        public Bus(List<TileCoord> route, BusStop first, BusStop last) : base(route)
         {
             this.first = first;
             this.last = last;
-            Passengers = first.Board(capacity);
         }
 
         protected override float TilesPerSecond(GameSettings settings) => settings.busTilesPerSecond;
-        protected override float LoadSeconds(GameSettings settings) => settings.busLoadSeconds;
+        protected override float LoadSeconds(GameSettings settings) => 0f;
+
+        /// <summary>Takes people on a few at a time, and leaves when full or nobody is left.</summary>
+        protected override bool HeldAtStop(float seconds, bool atFirstEnd, GameSettings settings, ref float earned)
+        {
+            age += seconds;
+            aboard += seconds;
+            if (!atStop) return false;
+
+            untilLoad -= seconds;
+            if (untilLoad > 0f) return true;
+            untilLoad += settings.busLoadStepSeconds;
+
+            var stop = atFar ? last : first;
+            int years = (int)(age / (settings.daySeconds * 365f));
+            int boarded = stop.Board(Math.Min(settings.busLoadAmount, settings.busCapacity - Passengers), years);
+            if (Passengers == 0) aboard = 0f;
+            Passengers += boarded;
+
+            if (Passengers >= settings.busCapacity || stop.Waiting == 0) atStop = false;
+            return true;
+        }
 
         protected override float Arrive(bool atFarEnd, GameSettings settings)
         {
-            var arrived = atFarEnd ? last : first;
-            float fare = Passengers * first.Tile.ManhattanDistance(last.Tile) * settings.farePerPassengerPerTile;
-            Passengers = arrived.Board(settings.busCapacity);
+            float fare = Fares.ForPassengers(Passengers, first.Tile.ManhattanDistance(last.Tile), aboard, settings);
+            Passengers = 0;
+            atFar = atFarEnd;
+            atStop = true;
+            untilLoad = settings.busLoadStepSeconds;
             return fare;
         }
     }

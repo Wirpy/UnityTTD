@@ -9,8 +9,6 @@ namespace UnityTTD.Core
     /// </summary>
     public class CargoStation
     {
-        public const int StartRating = 175;
-        public const int TopRating = 255;
         private const int ForgetAfterPeriods = 255;
         private const int MostWaiting = 4096;
 
@@ -19,7 +17,7 @@ namespace UnityTTD.Core
             public int Waiting;
             public int Fraction;
             public float AgeSeconds;
-            public int Rating = StartRating;
+            public int Rating = StationRating.Initial;
             /// <summary>Set once a vehicle has tried to load here. Until then nothing is sent here.</summary>
             public bool Served;
             public int PeriodsSincePickup;
@@ -39,8 +37,8 @@ namespace UnityTTD.Core
 
         public int Waiting(string cargoId) => goods.TryGetValue(cargoId, out var g) ? g.Waiting : 0;
 
-        /// <summary>0 to 255. Better rated stations are sent more of what is produced nearby.</summary>
-        public int Rating(string cargoId) => goods.TryGetValue(cargoId, out var g) ? g.Rating : StartRating;
+        /// <summary>0 to 255, as for bus stops. Better rated stations are sent more of what is produced nearby.</summary>
+        public int Rating(string cargoId) => goods.TryGetValue(cargoId, out var g) ? g.Rating : StationRating.Initial;
 
         public bool Serves(string cargoId) => goods.TryGetValue(cargoId, out var g) && g.Served;
 
@@ -107,8 +105,7 @@ namespace UnityTTD.Core
                     continue;
                 }
 
-                g.Rating += Math.Max(-2, Math.Min(2, Deserved(g) - g.Rating));
-                g.Rating = Math.Max(0, Math.Min(TopRating, g.Rating));
+                g.Rating = StationRating.Next(g.Rating, g.PeriodsSincePickup, g.Waiting, (int)g.VehicleAgeYears);
 
                 if (g.Rating <= 64 && g.Waiting >= 100)
                 {
@@ -119,32 +116,6 @@ namespace UnityTTD.Core
                     g.Waiting = Math.Max(0, g.Waiting - 1 - random.Next(4));
                 }
             }
-        }
-
-        private static int Deserved(Goods g)
-        {
-            int rating = -90;
-
-            // Recent visits.
-            int since = g.PeriodsSincePickup;
-            if (since <= 21) rating += 25;
-            if (since <= 12) rating += 25;
-            if (since <= 6) rating += 45;
-            if (since <= 3) rating += 35;
-
-            // Little cargo left waiting.
-            if (g.Waiting <= 1500) rating += 55;
-            if (g.Waiting <= 1000) rating += 35;
-            if (g.Waiting <= 600) rating += 10;
-            if (g.Waiting <= 300) rating += 20;
-            if (g.Waiting <= 100) rating += 10;
-
-            // New vehicles.
-            if (g.VehicleAgeYears < 3f) rating += 10;
-            if (g.VehicleAgeYears < 2f) rating += 10;
-            if (g.VehicleAgeYears < 1f) rating += 13;
-
-            return rating;
         }
 
         private Goods Entry(string cargoId)

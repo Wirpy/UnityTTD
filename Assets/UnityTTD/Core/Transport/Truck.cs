@@ -11,13 +11,13 @@ namespace UnityTTD.Core
     {
         private const int UnitsPerSlice = 5;
         private const float SliceSeconds = 20 * CargoNetwork.TickSeconds;
-        private const float SecondsPerYear = 365 * CargoNetwork.SecondsPerDay;
 
         private readonly CargoNetwork cargo;
         private float untilSlice;
         private float cargoSeconds;
         private float ageSeconds;
         private bool unloading;
+        private float daySeconds = 2f;
 
         public TruckStop From { get; }
         public TruckStop To { get; }
@@ -35,7 +35,7 @@ namespace UnityTTD.Core
         }
 
         /// <summary>What it sells for: a little less for every day since it was bought.</summary>
-        public double Value(double price) => Math.Floor(price * Math.Pow(255.0 / 256.0, (int)(ageSeconds / CargoNetwork.SecondsPerDay)));
+        public double Value(double price) => Math.Floor(price * Math.Pow(255.0 / 256.0, (int)(ageSeconds / daySeconds)));
 
         protected override float TilesPerSecond(GameSettings settings) => settings.truckTilesPerSecond;
         protected override float LoadSeconds(GameSettings settings) => 0f;
@@ -48,6 +48,7 @@ namespace UnityTTD.Core
 
         protected override bool HeldAtStop(float seconds, bool atFirstEnd, GameSettings settings, ref float earned)
         {
+            daySeconds = settings.daySeconds;
             if (!atFirstEnd && !unloading) return false;
 
             untilSlice -= seconds;
@@ -56,12 +57,12 @@ namespace UnityTTD.Core
 
             if (unloading)
             {
-                earned = Unload();
+                earned = Unload(settings);
                 return unloading;
             }
 
             int wanted = Math.Min(UnitsPerSlice, settings.truckCapacity - Load);
-            int got = From.Cargo.Load(CargoId, wanted, ageSeconds / SecondsPerYear, out var age);
+            int got = From.Cargo.Load(CargoId, wanted, ageSeconds / (365f * daySeconds), out var age);
             if (got > 0)
             {
                 cargoSeconds = (cargoSeconds * Load + age * got) / (Load + got);
@@ -73,7 +74,7 @@ namespace UnityTTD.Core
             return got == wanted; // More is waiting.
         }
 
-        private float Unload()
+        private float Unload(GameSettings settings)
         {
             int slice = Math.Min(UnitsPerSlice, Load);
             int delivered = cargo.Deliver(To.Tile, To.Cargo.Reach, CargoId, slice);
@@ -82,7 +83,7 @@ namespace UnityTTD.Core
 
             var type = cargo.Content.Cargo(CargoId);
             return (float)CargoPayment.Income(type.basePayment, From.Tile.ManhattanDistance(To.Tile), delivered,
-                (int)(cargoSeconds / CargoNetwork.SecondsPerDay), type.fastPeriods, type.slowPeriods);
+                (int)(cargoSeconds / settings.daySeconds), type.fastPeriods, type.slowPeriods);
         }
 
         protected override float Arrive(bool atFarEnd, GameSettings settings)

@@ -18,6 +18,7 @@ namespace UnityTTD.Core
         {
             if (!Map.Contains(tile) || Map[tile] != TileType.Road) return CommandResult.Fail("A truck stop has to be on a road.");
             if (StopAt(tile) != null || TruckStopAt(tile) != null) return CommandResult.Fail("There is already a stop there.");
+            if (!IsStraightRoad(tile)) return CommandResult.Fail("A stop cannot go on a corner or junction.");
             if (!CargoInReach(tile)) return CommandResult.Fail("No industry or big enough group of houses is close enough.");
             var result = Pay(Settings.truckStopCost);
             if (result.Ok) truckStops.Add(new TruckStop(Cargo.AddStation(tile, Settings.stopCatchmentTiles)));
@@ -88,7 +89,7 @@ namespace UnityTTD.Core
 
         private void CreateIndustries(Content content)
         {
-            Cargo = new CargoNetwork(content ?? new Content(), HousesNear, Settings.seed);
+            Cargo = new CargoNetwork(content ?? new Content(), HousesNear, Settings);
             MapGenerator.AddIndustries(Map, Cargo, Settings.seed, Towns);
         }
 
@@ -97,7 +98,7 @@ namespace UnityTTD.Core
             Cargo.Step(StepSeconds);
             foreach (var truck in trucks)
             {
-                Company.Spend(Settings.truckRunningCostPerYear / (365 * CargoNetwork.SecondsPerDay) * StepSeconds);
+                Company.Spend(Settings.truckRunningCostPerYear / (365 * Settings.daySeconds) * StepSeconds);
                 truck.Age(StepSeconds);
                 Company.Earn(truck.Tick(StepSeconds, Settings));
             }

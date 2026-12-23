@@ -61,9 +61,31 @@ namespace UnityTTD.Tests
             {
                 if (map[tile] != TileType.Road) Assert.IsTrue(simulation.BuildRoad(tile).Ok);
             }
-            Assert.IsTrue(simulation.BuildTruckStop(from).Ok);
-            Assert.IsTrue(simulation.BuildTruckStop(to).Ok);
-            return (simulation.TruckStopAt(from), simulation.TruckStopAt(to));
+            var back = new System.Collections.Generic.List<TileCoord>(path);
+            back.Reverse();
+            return (StopNear(simulation, path, a), StopNear(simulation, back, b));
+        }
+
+        /// <summary>A truck stop on the first tile of the path that takes one, still in reach of the industry.</summary>
+        private static TruckStop StopNear(Simulation simulation, System.Collections.Generic.List<TileCoord> path, Industry industry)
+        {
+            foreach (var tile in path)
+            {
+                bool inReach = System.Math.Abs(tile.X - industry.Tile.X) <= 3 && System.Math.Abs(tile.Y - industry.Tile.Y) <= 3;
+                if (inReach && simulation.BuildTruckStop(tile).Ok) return simulation.TruckStopAt(tile);
+            }
+
+            // The road only turns here, so build a short side road and stop at its end.
+            foreach (var tile in path)
+            {
+                foreach (var side in simulation.Map.Neighbours(tile))
+                {
+                    bool inReach = System.Math.Abs(side.X - industry.Tile.X) <= 3 && System.Math.Abs(side.Y - industry.Tile.Y) <= 3;
+                    if (inReach && simulation.BuildRoad(side).Ok && simulation.BuildTruckStop(side).Ok) return simulation.TruckStopAt(side);
+                }
+            }
+            Assert.Fail("No straight road for a stop near the industry.");
+            return null;
         }
 
         [Test]
@@ -122,7 +144,7 @@ namespace UnityTTD.Tests
             var station = simulation.Cargo.AddStation(Named(simulation, "mine").Tile.Offset(1, 0), 3);
             station.Load("coal", 0, 0f, out _);
             Run(simulation, 600f);
-            Assert.Less(station.Rating("coal"), CargoStation.StartRating);
+            Assert.Less(station.Rating("coal"), StationRating.Initial);
         }
 
         [Test]

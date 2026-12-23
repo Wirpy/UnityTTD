@@ -61,7 +61,7 @@ namespace UnityTTD.Game
                 foreach (var cargoId in stop.Cargo.ServedCargo)
                 {
                     var name = simulation.Cargo.Content.Cargo(cargoId).name.ToLowerInvariant();
-                    text += $"{stop.Cargo.Waiting(cargoId)} {name} ({stop.Cargo.Rating(cargoId) * 100 / CargoStation.TopRating}%)\n";
+                    text += $"{stop.Cargo.Waiting(cargoId)} {name} ({stop.Cargo.Rating(cargoId) * 100 / StationRating.Maximum}%)\n";
                 }
                 if (text != "") Label(new Vector3(stop.Tile.X + 0.1f, 1.1f, stop.Tile.Y + 0.1f), text.TrimEnd());
             }

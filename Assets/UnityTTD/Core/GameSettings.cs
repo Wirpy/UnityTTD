@@ -10,13 +10,18 @@ namespace UnityTTD.Core
         public int seed = 1;
         public int startMoney = 10000;
         public int housesPerTown = 24;
-        public int busCapacity = 30;
-        public float busTilesPerSecond = 3f;
-        public float busLoadSeconds = 1.5f;
-        public float farePerPassengerPerTile = 0.5f;
+        public int busCapacity = 31;
+        public float busTilesPerSecond = 1f;
+        public int busLoadAmount = 5;
+        public float busLoadStepSeconds = 0.54f;
+        public float passengerPayment = 3185f;
+        /// <summary>One cargo ageing period. Station ratings also update this often.</summary>
+        public float periodSeconds = 5f;
+        /// <summary>Game days are this long, so a year is 365 of them.</summary>
+        public float daySeconds = 2f;
         public float busRunningCostPerSecond = 2f;
-        public float passengersPerHousePerSecond = 0.05f;
-        public int maxWaitingPassengers = 120;
+        public float passengersPerHousePerSecond = 0.036f;
+        public int maxWaitingPassengers = 4096;
         public int stopCatchmentTiles = 3;
         public int roadCost = 100;
         public int clearTreesCost = 20;

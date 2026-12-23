@@ -11,26 +11,26 @@ namespace UnityTTD.Core
     {
         /// <summary>One OpenTTD game tick. Its industry and station timings are counted in these.</summary>
         public const float TickSeconds = 0.027f;
-        public const float SecondsPerDay = 74 * TickSeconds;
         public const float ProductionSeconds = 256 * TickSeconds;
-        public const float RatingSeconds = 185 * TickSeconds;
 
         private readonly List<Industry> industries = new List<Industry>();
         private readonly List<CargoStation> stations = new List<CargoStation>();
         private readonly Func<TileCoord, int, int> housesNear;
         private readonly Random random;
         private float untilProduction = ProductionSeconds;
-        private float untilRating = RatingSeconds;
+        private readonly float ratingSeconds;
+        private float untilRating;
 
         public Content Content { get; }
         public IReadOnlyList<Industry> Industries => industries;
         public IReadOnlyList<CargoStation> Stations => stations;
 
-        public CargoNetwork(Content content, Func<TileCoord, int, int> housesNear, int seed)
+        public CargoNetwork(Content content, Func<TileCoord, int, int> housesNear, GameSettings settings)
         {
             Content = content;
             this.housesNear = housesNear;
-            random = new Random(seed);
+            random = new Random(settings.seed);
+            ratingSeconds = untilRating = settings.periodSeconds;
         }
 
         internal void Add(IndustryType type, TileCoord tile) => industries.Add(new Industry(type, tile));
@@ -82,7 +82,7 @@ namespace UnityTTD.Core
             untilRating -= seconds;
             if (untilRating <= 0f)
             {
-                untilRating += RatingSeconds;
+                untilRating += ratingSeconds;
                 foreach (var station in stations) station.UpdateRatings(random);
             }
 

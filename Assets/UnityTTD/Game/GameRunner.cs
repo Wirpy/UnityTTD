@@ -80,12 +80,16 @@ namespace UnityTTD.Game
             GUILayout.Label($"Money: {simulation.Company.Money:N0}   Buses: {simulation.Buses.Count}   Trucks: {simulation.Trucks.Count}");
             foreach (var town in simulation.Towns)
             {
-                int waiting = 0;
+                int waiting = 0, rating = 0, count = 0;
                 foreach (var stop in simulation.Stops)
                 {
-                    if (stop.Town == town) waiting += stop.Waiting;
+                    if (stop.Town != town) continue;
+                    waiting += stop.Waiting;
+                    rating += stop.Rating;
+                    count++;
                 }
-                GUILayout.Label($"{town.Name}: {waiting} waiting");
+                string liked = count > 0 ? $", rating {rating * 100 / (count * StationRating.Maximum)}%" : "";
+                GUILayout.Label($"{town.Name}: {waiting} waiting{liked}");
             }
 
             var picked = (Tool)GUILayout.SelectionGrid((int)tool, ToolNames, 4);
