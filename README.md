@@ -137,6 +137,8 @@ Unity creates `.meta` files the first time it opens the project. Commit them.
 
 `Assets/Resources/OpenGFX` holds the temperate OpenGFX sprites and the 3D models built from them. Ground, houses, trees, road vehicles, trains and the coal mine, power station, forest and sawmill are drawn with these; see `tools/gfx`.
 
+[docs/GRAPHICS.md](docs/GRAPHICS.md) has the rules and lessons for making models, mostly learned from SovietGFX.
+
 ## Licence
 
 GPL version 2.
