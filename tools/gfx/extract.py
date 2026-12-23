@@ -21,7 +21,8 @@ def read_list(nfo):
             continue
         number, name = int(m[1]), m[2]
         short = name.replace('sprites/png/', '')
-        if short.split('/')[0] in UI or OTHER.search(short):
+        temperate_tree = 1576 <= number < 1709        # some share pictures filed under arctic
+        if short.split('/')[0] in UI or (OTHER.search(short) and not temperate_tree):
             continue
         if 3017 <= number < 3073 or 4404 <= number < 4790:  # arctic trains, other climates
             continue

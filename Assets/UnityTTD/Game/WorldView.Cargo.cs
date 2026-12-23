@@ -72,7 +72,8 @@ namespace UnityTTD.Game
 
             while (trucks.Count < simulation.Trucks.Count)
             {
-                trucks.Add(Shape(PrimitiveType.Cube, Vector3.zero, new Vector3(0.32f, 0.28f, 0.55f), new Color(0.95f, 0.7f, 0.1f)));
+                trucks.Add(TruckModel(simulation.Trucks[trucks.Count].CargoId, 0.16f)
+                    ?? Shape(PrimitiveType.Cube, Vector3.zero, new Vector3(0.32f, 0.28f, 0.55f), new Color(0.95f, 0.7f, 0.1f)));
             }
             while (trucks.Count > simulation.Trucks.Count)
             {
@@ -80,7 +81,17 @@ namespace UnityTTD.Game
                 trucks.RemoveAt(trucks.Count - 1);
             }
 
-            for (int i = 0; i < trucks.Count; i++) Place(trucks[i], simulation.Trucks[i]);
+            for (int i = 0; i < trucks.Count; i++)
+            {
+                // Selling one truck moves the others down the list, maybe onto a model for other cargo.
+                if (trucks[i].childCount > 0 && trucks[i].name != simulation.Trucks[i].CargoId)
+                {
+                    Destroy(trucks[i].gameObject);
+                    trucks[i] = TruckModel(simulation.Trucks[i].CargoId, 0.16f);
+                }
+                Place(trucks[i], simulation.Trucks[i]);
+                ShowLoad(trucks[i], simulation.Trucks[i].Load > 0);
+            }
         }
     }
 }

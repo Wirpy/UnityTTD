@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Voxel models of the road and rail vehicles, written to Assets/Resources/OpenGFX/vehicles.json.
+"""Voxel models of the road and rail vehicles, carved from their eight views.
 
 OpenGFX draws every vehicle from eight directions, so its shape can be carved out:
 a little cube stays if it lands inside the drawing in (nearly) every direction. It is
@@ -10,9 +10,7 @@ from its own outline instead: centred left to right, its lowest pixel on the gro
 The four straight-on views (N, E, S, W) are also drawn longer than the diagonal ones.
 The diagonal ones are what you see on a road or track, so they set the length.
 
-The file maps the first sprite number of a vehicle to its surface cubes, four numbers
-per cube: forward, right, up (in sprite pixels from the vehicle's middle) and colour
-(an index into "palette").
+meshes.py uses `carve`: it returns {(forward, right, up): colour}, in sprite pixels.
 """
 import json, math, os
 from PIL import Image
@@ -66,37 +64,16 @@ def carve(first, by_id, pages, allowed_misses=0):
                 else:
                     solid.add((f, r, u))
 
-    cubes = []
+    cubes = {}
     # Each open side of a cube, and the view (0..7) that faces it: view k shows the
     # vehicle heading 45k degrees, so its front faces the camera when heading south (4).
     sides = {(1, 0, 0): 4, (-1, 0, 0): 0, (0, 1, 0): 2, (0, -1, 0): 6, (0, 0, 1): 2}
     for f, r, u in sorted(solid):
         open_sides = [d for d in sides if (f + d[0], r + d[1], u + d[2]) not in solid]
-        if not open_sides:
-            continue
-        side = max(open_sides, key=lambda d: (d[2] == 0, d[1] != 0))   # sides tell more than the top
-        order = [sides[side], (sides[side] + 1) % 8, (sides[side] - 1) % 8, 3, 5, 2, 6, 4, 0]
-        colour = next((c for c in (sample(views[k], f, r, u) for k in order) if c), (64, 64, 64))
-        cubes.append((f, r, u, colour))
+        colour = (64, 64, 64)
+        if open_sides:
+            side = max(open_sides, key=lambda d: (d[2] == 0, d[1] != 0))   # sides tell more than the top
+            order = [sides[side], (sides[side] + 1) % 8, (sides[side] - 1) % 8, 3, 5, 2, 6, 4, 0]
+            colour = next((c for c in (sample(views[k], f, r, u) for k in order) if c), colour)
+        cubes[f, r, u] = colour
     return cubes
-
-
-def main():
-    data, by_id, pages = load()
-    palette, models = {}, {}
-    for vehicle in data['vehicles']:
-        first = vehicle['first']
-        cubes = carve(first, by_id, pages)
-        if len(cubes) < 120:                            # thin parts: forgive one bad view
-            cubes = carve(first, by_id, pages, 1)
-        models[first] = [n for f, r, u, c in cubes for n in (f, r, u, palette.setdefault(c, len(palette)))]
-    with open(os.path.join(OUT, 'vehicles.json'), 'w') as out:
-        out.write('{"palette":' + json.dumps([list(c) for c in palette], separators=(',', ':')) + ',\n"models":{\n')
-        out.write(',\n'.join(f'"{k}":' + json.dumps(v, separators=(',', ':')) for k, v in models.items()))
-        out.write('\n}}\n')
-    sizes = sorted(len(v) // 4 for v in models.values())
-    print(len(models), 'vehicles; cubes min/median/max', sizes[0], sizes[len(sizes) // 2], sizes[-1])
-
-
-if __name__ == '__main__':
-    main()

@@ -107,7 +107,7 @@ Unity creates `.meta` files the first time it opens the project. Commit them.
 
 ## Graphics
 
-`Assets/Resources/OpenGFX` holds the temperate OpenGFX sprites, packed for building 3D models. The game does not draw with them yet. See `tools/gfx`.
+`Assets/Resources/OpenGFX` holds the temperate OpenGFX sprites and the 3D models built from them. Houses, trees, road vehicles and trains are drawn with these; see `tools/gfx`.
 
 ## Licence
 
