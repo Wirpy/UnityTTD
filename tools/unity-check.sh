@@ -39,8 +39,9 @@ print(max(json.load(sys.stdin)["layers"], key=lambda l: l["size"])["digest"])')
     touch "$cache/complete"
 fi
 
-# This script only knows these three assemblies and the built-in packages.
-unknown=$(find Assets -name '*.cs' ! -path 'Assets/UnityTTD/Core/*' ! -path 'Assets/UnityTTD/Game/*' ! -path 'Assets/UnityTTD/Tests/*')
+# This script only knows these three assemblies, editor scripts and the built-in packages.
+unknown=$(find Assets -name '*.cs' ! -path 'Assets/UnityTTD/Core/*' ! -path 'Assets/UnityTTD/Game/*' ! -path 'Assets/UnityTTD/Tests/*' \
+    ! -path 'Assets/UnityTTD/Editor/*')
 unknown+=$(find Assets -name '*.asmdef' ! -name 'UnityTTD.Core.asmdef' ! -name 'UnityTTD.Game.asmdef' ! -name 'UnityTTD.Tests.asmdef')
 unknown+=$(grep -o '"com\.[^"]*": *"' Packages/manifest.json | grep -v -e 'com\.unity\.modules\.' -e 'com\.unity\.test-framework' || true)
 if [ -n "$unknown" ]; then
@@ -90,8 +91,12 @@ compile() {
 compile "UnityTTD.Core" UnityTTD.Core Core
 # The game is compiled as the editor does it, then as a built game would, with no editor code.
 game=("${engine[@]}" "-r:$out/UnityTTD.Core.dll")
-compile "UnityTTD.Game in the editor" UnityTTD.Game Game "${game[@]}" "${editor[@]}"
 compile "UnityTTD.Game in a built game" UnityTTD.Game Game "${game[@]}"
+compile "UnityTTD.Game in the editor" UnityTTD.Game Game "${game[@]}" "${editor[@]}"
+# Editor scripts have no asmdef, so Unity puts them in an assembly of their own that sees the rest.
+if [ -n "$(find Assets/UnityTTD/Editor -name '*.cs' 2>/dev/null)" ]; then
+    compile "editor scripts" Assembly-CSharp-Editor Editor "${game[@]}" "${editor[@]}" "-r:$out/UnityTTD.Game.dll"
+fi
 nunit=$(find "$data/Resources/PackageManager/BuiltInPackages/com.unity.ext.nunit" -name nunit.framework.dll)
 compile "UnityTTD.Tests" UnityTTD.Tests Tests "${editor[@]}" -define:UNITY_INCLUDE_TESTS \
     "-r:$out/UnityTTD.Core.dll" "-r:$nunit" "-r:$standard/compat/2.1.0/shims/netfx/mscorlib.dll"
