@@ -29,26 +29,48 @@ namespace UnityTTD.Core
             return result;
         }
 
-        /// <summary>Buys a truck that carries whatever the first stop can supply and the second can take.</summary>
-        public CommandResult BuyTruck(TruckStop from, TruckStop to, bool fullLoad = false)
+        /// <summary>The cargoes made near the first stop that something near the second accepts.</summary>
+        public List<string> CargoBetween(TruckStop from, TruckStop to)
+        {
+            var result = new List<string>();
+            foreach (var cargoId in CargoMadeNear(from.Tile))
+            {
+                if (Cargo.Accepts(to.Tile, Settings.stopCatchmentTiles, cargoId)) result.Add(cargoId);
+            }
+            return result;
+        }
+
+        private List<string> CargoMadeNear(TileCoord tile)
+        {
+            var result = new List<string>();
+            foreach (var industry in Cargo.Near(tile, Settings.stopCatchmentTiles))
+            {
+                foreach (var output in industry.Type.produces)
+                {
+                    if (!result.Contains(output.cargo)) result.Add(output.cargo);
+                }
+            }
+            return result;
+        }
+
+        /// <summary>
+        /// Buys a truck to carry one cargo from the first stop to the second. Left out, it is the
+        /// first cargo the two stops have in common.
+        /// </summary>
+        public CommandResult BuyTruck(TruckStop from, TruckStop to, bool fullLoad = false, string cargoId = null)
         {
             if (from == null || to == null || from == to) return CommandResult.Fail("Pick two different truck stops.");
 
-            string cargoId = null;
-            string unwanted = null;
-            foreach (var industry in Cargo.Near(from.Tile, Settings.stopCatchmentTiles))
+            var made = CargoMadeNear(from.Tile);
+            if (made.Count == 0) return CommandResult.Fail("Nothing near the first stop produces cargo.");
+            var wanted = CargoBetween(from, to);
+            if (wanted.Count == 0)
             {
-                if (string.IsNullOrEmpty(industry.Type.produces)) continue;
-                unwanted = industry.Type.produces;
-                if (Cargo.Accepts(to.Tile, Settings.stopCatchmentTiles, unwanted))
-                {
-                    cargoId = unwanted;
-                    break;
-                }
+                var names = string.Join(" or ", made.ConvertAll(id => Cargo.Content.Cargo(id).name.ToLowerInvariant()));
+                return CommandResult.Fail($"Nothing near the second stop accepts {names}.");
             }
-
-            if (unwanted == null) return CommandResult.Fail("Nothing near the first stop produces cargo.");
-            if (cargoId == null) return CommandResult.Fail($"Nothing near the second stop accepts {Cargo.Content.Cargo(unwanted).name.ToLowerInvariant()}.");
+            if (cargoId == null) cargoId = wanted[0];
+            else if (!wanted.Contains(cargoId)) return CommandResult.Fail("Those stops cannot trade that cargo.");
 
             var route = PathFinder.FindRoad(Map, from.Tile, to.Tile);
             if (route == null) return CommandResult.Fail("No road connects those stops.");

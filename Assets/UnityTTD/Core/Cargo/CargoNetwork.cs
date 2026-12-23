@@ -90,7 +90,7 @@ namespace UnityTTD.Core
             foreach (var industry in Near(tile, reach))
             {
                 if (!industry.Accepts(cargoId)) continue;
-                industry.Receive(amount);
+                industry.Receive(cargoId, amount);
                 return amount;
             }
             return TownAccepts(tile, reach, cargoId) ? amount : 0;
@@ -122,16 +122,21 @@ namespace UnityTTD.Core
             }
         }
 
-        /// <summary>
-        /// Shares a batch between the stations in reach that have been visited. How much arrives
-        /// depends on the best rating; the split depends on each rating. With no station, it is lost.
-        /// </summary>
         private void Send(Industry industry)
         {
-            int amount = industry.Produce();
-            if (amount == 0) return;
+            var batch = industry.Produce();
+            for (int i = 0; i < batch.Length; i++)
+            {
+                if (batch[i] > 0) Send(industry, industry.Type.produces[i].cargo, batch[i]);
+            }
+        }
 
-            string cargoId = industry.Type.produces;
+        /// <summary>
+        /// Shares a batch of one cargo between the stations in reach that have been visited. How much
+        /// arrives depends on the best rating; the split depends on each rating. With no station, it is lost.
+        /// </summary>
+        private void Send(Industry industry, string cargoId, int amount)
+        {
             int best = 0, sum = 0;
             foreach (var station in stations)
             {

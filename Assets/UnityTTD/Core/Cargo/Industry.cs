@@ -6,7 +6,21 @@ namespace UnityTTD.Core
     /// <summary>One industry on the map. It covers a rectangle of tiles.</summary>
     public class Industry
     {
-        private int delivered;
+        /// <summary>Production periods a delivery still counts for: about three months.</summary>
+        private const int SupplyPeriods = 27;
+        /// <summary>Deliveries to a boosted source in that time for the first and second step up.</summary>
+        public const int BoostAt = 16, BoostMoreAt = 80;
+        /// <summary>A processor waiting for its other cargoes keeps this much of each.</summary>
+        private const int MostStored = 32;
+
+        /// <summary>For each output, what is made but not yet sent, in 64ths of a unit.</summary>
+        private readonly int[] pending;
+        /// <summary>For each input, how many more periods it counts as supplied.</summary>
+        private readonly int[] suppliedFor;
+        /// <summary>For each input, what a processor still waiting for the others has stored.</summary>
+        private readonly int[] stored;
+        private readonly int[] boostDeliveries = new int[SupplyPeriods];
+        private int period;
         private int madeThisMonth;
         private int sentThisMonth;
         private float monthsIdle;
@@ -18,10 +32,25 @@ namespace UnityTTD.Core
         public IReadOnlyList<TileCoord> Cells { get; }
         public int Width { get; }
         public int Depth { get; }
-        /// <summary>Units it makes by itself in each batch. Changes over time.</summary>
+        /// <summary>
+        /// For a raw source, units of its first cargo in each batch before any boost. Changes over
+        /// time, and its other cargoes change with it. 0 for anything else.
+        /// </summary>
         public int Rate { get; private set; }
         /// <summary>Units ever delivered here.</summary>
         public int Received { get; private set; }
+
+        /// <summary>100, or more while a boosted source is supplied.</summary>
+        public int BoostPercent
+        {
+            get
+            {
+                if (!Type.boost) return 100;
+                int total = 0;
+                foreach (var amount in boostDeliveries) total += amount;
+                return total >= BoostMoreAt ? 250 : total >= BoostAt ? 150 : 100;
+            }
+        }
 
         public Industry(IndustryType type, TileCoord tile, IReadOnlyList<TileCoord> shape)
         {
@@ -35,7 +64,10 @@ namespace UnityTTD.Core
                 Depth = Math.Max(Depth, offset.Y + 1);
             }
             Cells = cells;
-            Rate = type.unitsPerBatch;
+            Rate = Makes && !Processes ? type.produces[0].amount : 0;
+            pending = new int[type.produces?.Length ?? 0];
+            suppliedFor = new int[type.accepts?.Length ?? 0];
+            stored = new int[suppliedFor.Length];
         }
 
         public bool Covers(TileCoord at) => Within(at, 0);
@@ -50,28 +82,97 @@ namespace UnityTTD.Core
             return false;
         }
 
-        public bool Accepts(string cargoId) => Type.accepts != null && Array.IndexOf(Type.accepts, cargoId) >= 0;
+        public bool Accepts(string cargoId) => InputIndex(cargoId) >= 0;
 
-        private bool Makes => !string.IsNullOrEmpty(Type.produces);
-        private bool Processes => Type.accepts != null && Type.accepts.Length > 0;
+        private bool Makes => Type.Produces;
+        private bool Processes => Type.Processes;
 
-        /// <summary>The next batch: what it makes by itself, plus what it made from deliveries.</summary>
-        internal int Produce()
+        private int InputIndex(string cargoId)
         {
-            if (!Makes) return 0;
-            int batch = Rate + delivered;
-            delivered = 0;
-            madeThisMonth += batch;
+            for (int i = 0; i < suppliedFor.Length; i++)
+            {
+                if (Type.accepts[i].cargo == cargoId) return i;
+            }
+            return -1;
+        }
+
+        /// <summary>Whether this cargo has been delivered in the last three months or so.</summary>
+        public bool Supplied(string cargoId)
+        {
+            int i = InputIndex(cargoId);
+            return i >= 0 && suppliedFor[i] > 0;
+        }
+
+        /// <summary>
+        /// Eighths of each delivery a processor turns into goods. Each kind of cargo supplied lately
+        /// adds its share, up to all of it.
+        /// </summary>
+        public int Conversion
+        {
+            get
+            {
+                int total = 0;
+                for (int i = 0; i < suppliedFor.Length; i++)
+                {
+                    if (suppliedFor[i] > 0) total += Type.accepts[i].Eighths;
+                    else if (Type.needsAll) return 0;
+                }
+                return Math.Min(8, total);
+            }
+        }
+
+        /// <summary>The units of each output in the next batch, in the order the type lists them.</summary>
+        internal int[] Produce()
+        {
+            var batch = new int[pending.Length];
+            for (int i = 0; i < batch.Length; i++)
+            {
+                if (!Processes)
+                {
+                    var type = Type.produces;
+                    pending[i] += (int)((long)type[i].amount * Rate * BoostPercent * 64 / (type[0].amount * 100));
+                }
+                batch[i] = pending[i] / 64;
+                pending[i] %= 64;
+                madeThisMonth += batch[i];
+            }
+
+            period = (period + 1) % SupplyPeriods;
+            boostDeliveries[period] = 0;
+            for (int i = 0; i < suppliedFor.Length; i++)
+            {
+                if (suppliedFor[i] > 0) suppliedFor[i]--;
+            }
             return batch;
         }
 
         internal void Sent(int units) => sentThisMonth += units;
 
-        internal void Receive(int amount)
+        internal void Receive(string cargoId, int amount)
         {
+            int input = InputIndex(cargoId);
+            if (input < 0 || amount <= 0) return;
+
             Received += amount;
-            if (Makes) delivered += amount;
+            suppliedFor[input] = SupplyPeriods;
             monthsIdle = 0;
+            if (Type.boost) boostDeliveries[period] += amount;
+            if (!Processes) return;
+
+            int conversion = Conversion;
+            if (conversion == 0)
+            {
+                stored[input] = Math.Min(MostStored, stored[input] + amount);
+                return;
+            }
+
+            int units = amount;
+            for (int i = 0; i < stored.Length; i++)
+            {
+                units += stored[i];
+                stored[i] = 0;
+            }
+            for (int i = 0; i < pending.Length; i++) pending[i] += units * conversion * Type.produces[i].amount;
         }
 
         /// <summary>A new industry starts at anything from half to one and a half times its usual rate.</summary>

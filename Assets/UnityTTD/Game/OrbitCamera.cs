@@ -26,7 +26,7 @@ namespace UnityTTD.Game
             var e = Event.current;
             if (e.type == EventType.KeyDown) held.Add(e.keyCode);
             else if (e.type == EventType.KeyUp) held.Remove(e.keyCode);
-            else if (e.type == EventType.ScrollWheel) distance = Mathf.Clamp(distance * (e.delta.y > 0 ? 1.1f : 0.9f), 5f, 100f);
+            else if (e.type == EventType.ScrollWheel) distance = Mathf.Clamp(distance * (e.delta.y > 0 ? 1.1f : 0.9f), 5f, 150f);
             else if (e.type == EventType.MouseDrag && e.button == 1)
             {
                 yaw += e.delta.x * 0.3f;

@@ -26,7 +26,7 @@ namespace UnityTTD.Core
             Settings = settings;
             breakdownRandom = new Random(unchecked(settings.seed * 101 + 11));
             var random = new Random(settings.seed);
-            Map = new GameMap(Math.Max(32, settings.mapSize));
+            Map = new GameMap(Math.Max(32, Math.Max(settings.mapSize, content?.mapSize ?? 0)));
             Calendar = new Calendar(settings.startYear, settings.daySeconds);
             Company = new Company(settings.startMoney, settings.startLoan, Calendar.Date.Year);
 

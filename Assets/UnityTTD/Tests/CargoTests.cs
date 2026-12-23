@@ -14,9 +14,9 @@ namespace UnityTTD.Tests
             },
             industries = new[]
             {
-                new IndustryType { id = "mine", name = "Mine", produces = "coal", unitsPerBatch = 15 },
-                new IndustryType { id = "plant", name = "Plant", accepts = new[] { "coal" } },
-                new IndustryType { id = "factory", name = "Factory", produces = "goods", accepts = new[] { "coal" } },
+                new IndustryType { id = "mine", name = "Mine", produces = new[] { new IndustryOutput("coal", 15) } },
+                new IndustryType { id = "plant", name = "Plant", accepts = new[] { new IndustryInput("coal") } },
+                new IndustryType { id = "factory", name = "Factory", produces = new[] { new IndustryOutput("goods") }, accepts = new[] { new IndustryInput("coal") } },
             },
         };
 
@@ -380,12 +380,82 @@ namespace UnityTTD.Tests
             Assert.AreEqual(money, simulation.Company.Money);
         }
 
+        private static Industry Build(IndustryType type) =>
+            new Industry(type, new TileCoord(0, 0), IndustryShape.Parse("X"));
+
+        [Test]
+        public void EachKindOfCargoSuppliedAddsToWhatAProcessorConverts()
+        {
+            var plant = Build(new IndustryType
+            {
+                accepts = new[] { new IndustryInput("a", 5), new IndustryInput("b", 3) },
+                produces = new[] { new IndustryOutput("x", 6), new IndustryOutput("y", 2) },
+            });
+
+            plant.Receive("a", 64);
+            CollectionAssert.AreEqual(new[] { 30, 10 }, plant.Produce(), "Five eighths, split six to two.");
+            plant.Receive("b", 64);
+            CollectionAssert.AreEqual(new[] { 48, 16 }, plant.Produce(), "Both supplied, so all of it.");
+            for (int i = 0; i < 30; i++) plant.Produce();
+            Assert.AreEqual(0, plant.Conversion, "Deliveries stop counting after about three months.");
+        }
+
+        [Test]
+        public void AProcessorThatNeedsEverythingStoresALittleAndThenUsesIt()
+        {
+            var plant = Build(new IndustryType
+            {
+                needsAll = true,
+                accepts = new[] { new IndustryInput("a"), new IndustryInput("b") },
+                produces = new[] { new IndustryOutput("x") },
+            });
+
+            plant.Receive("a", 100);
+            CollectionAssert.AreEqual(new[] { 0 }, plant.Produce());
+            plant.Receive("b", 10);
+            CollectionAssert.AreEqual(new[] { 42 }, plant.Produce(), "Ten delivered and the 32 kept.");
+        }
+
+        [Test]
+        public void SuppliesRaiseWhatARawSourceMakes()
+        {
+            var wells = Build(new IndustryType
+            {
+                boost = true,
+                accepts = new[] { new IndustryInput("supplies") },
+                produces = new[] { new IndustryOutput("oil", 28), new IndustryOutput("gas", 4) },
+            });
+
+            CollectionAssert.AreEqual(new[] { 28, 4 }, wells.Produce());
+            wells.Receive("supplies", 16);
+            CollectionAssert.AreEqual(new[] { 42, 6 }, wells.Produce());
+            wells.Receive("supplies", 64);
+            CollectionAssert.AreEqual(new[] { 70, 10 }, wells.Produce());
+            for (int i = 0; i < 30; i++) wells.Produce();
+            CollectionAssert.AreEqual(new[] { 28, 4 }, wells.Produce());
+        }
+
+        [Test]
+        public void ATruckCanBeToldWhichCargoToCarry()
+        {
+            var content = TestContent();
+            content.industries[0].produces = new[] { new IndustryOutput("coal", 15), new IndustryOutput("goods", 4) };
+            content.industries[1].accepts = new[] { new IndustryInput("coal"), new IndustryInput("goods") };
+            var simulation = new Simulation(new GameSettings { startMoney = 100000 }, content);
+            var (from, to) = Connect(simulation, Named(simulation, "mine"), Named(simulation, "plant"));
+
+            CollectionAssert.AreEqual(new[] { "coal", "goods" }, simulation.CargoBetween(from, to));
+            Assert.IsFalse(simulation.BuyTruck(from, to, false, "wood").Ok);
+            Assert.IsTrue(simulation.BuyTruck(from, to, false, "goods").Ok);
+            Assert.AreEqual("goods", simulation.Trucks[0].CargoId);
+        }
+
         [Test]
         public void MistakesInTheContentFileAreExplained()
         {
             Assert.IsEmpty(TestContent().Problems());
             var broken = TestContent();
-            broken.industries[0].produces = "gold";
+            broken.industries[0].produces[0].cargo = "gold";
             broken.cargo[0].basePayment = 0;
             Assert.AreEqual(2, broken.Problems().Count, string.Join(" ", broken.Problems()));
         }

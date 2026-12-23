@@ -6,6 +6,8 @@ namespace UnityTTD.Core
     [Serializable]
     public class GameSettings
     {
+        /// <summary>Which cargo and industries to play: "" is content.json, "oiltown" is content_oiltown.json.</summary>
+        public string economy = "";
         public int mapSize = 48;
         public int seed = 1;
         public int startMoney = 100000;
