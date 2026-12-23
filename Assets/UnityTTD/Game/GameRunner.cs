@@ -133,7 +133,8 @@ namespace UnityTTD.Game
                     count++;
                 }
                 string liked = count > 0 ? $", rating {rating * 100 / (count * StationRating.Maximum)}%" : "";
-                GUILayout.Label($"{town.Name}: {waiting} waiting{liked}");
+                GUILayout.Label($"{town.Name}: {town.Houses} houses{(town.Growing ? ", growing" : "")}, {waiting} waiting{liked}");
+                GUILayout.Label($"   Council: {town.RatingName}");
             }
 
             var picked = (Tool)GUILayout.SelectionGrid((int)tool, ToolNames, 4);
@@ -245,8 +246,9 @@ namespace UnityTTD.Game
                     changed.AddRange(span.Between());
                     changed.Add(span.Other(tile));
                 }
-                result = simulation.Map[tile] == TileType.Road || simulation.Map[tile] == TileType.RoadDepot
-                    ? simulation.RemoveRoad(tile) : simulation.RemoveRail(tile);
+                var type = simulation.Map[tile];
+                result = type == TileType.House ? simulation.DemolishHouse(tile)
+                    : type == TileType.Road || type == TileType.RoadDepot ? simulation.RemoveRoad(tile) : simulation.RemoveRail(tile);
             }
             else if (tool == Tool.Stop) result = simulation.BuildStop(tile);
             else if (tool == Tool.TruckStop) result = simulation.BuildTruckStop(tile);

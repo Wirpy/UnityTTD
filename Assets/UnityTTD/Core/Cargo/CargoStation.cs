@@ -25,6 +25,7 @@ namespace UnityTTD.Core
         }
 
         private readonly Dictionary<string, Goods> goods = new Dictionary<string, Goods>();
+        private int periodsSinceUnload = ForgetAfterPeriods;
 
         public TileCoord Tile { get; }
         public int Reach { get; }
@@ -70,6 +71,19 @@ namespace UnityTTD.Core
             return taken;
         }
 
+        internal void Unloaded() => periodsSinceUnload = 0;
+
+        /// <summary>Whether a vehicle has loaded or unloaded here in the last so many rating periods.</summary>
+        internal bool UsedWithin(int periods)
+        {
+            if (periodsSinceUnload < periods) return true;
+            foreach (var g in goods.Values)
+            {
+                if (g.Served && g.PeriodsSincePickup < periods) return true;
+            }
+            return false;
+        }
+
         /// <summary>Adds produced cargo, counted in 256ths of a unit so small shares add up.</summary>
         internal void Supply(string cargoId, int amountIn256ths)
         {
@@ -94,6 +108,7 @@ namespace UnityTTD.Core
         /// <summary>Moves each rating a little towards what the service deserves, and loses neglected cargo.</summary>
         internal void UpdateRatings(Random random)
         {
+            if (periodsSinceUnload < ForgetAfterPeriods) periodsSinceUnload++;
             foreach (var g in goods.Values)
             {
                 if (!g.Served) continue;
