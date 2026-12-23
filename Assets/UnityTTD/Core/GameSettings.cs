@@ -12,6 +12,8 @@ namespace UnityTTD.Core
         public int housesPerTown = 24;
         public int busCapacity = 31;
         public float busTilesPerSecond = 1f;
+        /// <summary>OpenTTD's speed number for a bus that moves one tile a second.</summary>
+        public float speedPerTilePerSecond = 112f;
         public int busLoadAmount = 5;
         public float busLoadStepSeconds = 0.54f;
         public float passengerPayment = 3185f;

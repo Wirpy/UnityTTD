@@ -9,6 +9,7 @@ namespace UnityTTD.Core
         private float sincePickup;
         private float sinceRating;
         private int vehicleAgeYears;
+        private int vehicleSpeed;
 
         /// <summary>The nearest town, which the station is named after.</summary>
         public Town Town { get; }
@@ -37,15 +38,17 @@ namespace UnityTTD.Core
             sinceRating += seconds;
             if (sinceRating < settings.periodSeconds) return;
             sinceRating -= settings.periodSeconds;
-            Rating = StationRating.Next(Rating, (int)(sincePickup / settings.periodSeconds), Waiting, vehicleAgeYears);
+            Rating = StationRating.Next(Rating, (int)(sincePickup / settings.periodSeconds), Waiting, vehicleAgeYears, vehicleSpeed);
+            waiting = Math.Max(0f, waiting - StationRating.GivingUp(Rating, Waiting));
         }
 
         /// <summary>A vehicle is here and takes on up to this many people.</summary>
-        internal int Board(int space, int vehicleAge)
+        internal int Board(int space, int vehicleAge, int speed = 0)
         {
             Served = true;
             sincePickup = 0f;
             vehicleAgeYears = vehicleAge;
+            vehicleSpeed = speed;
             int boarding = Math.Min(space, Waiting);
             waiting -= boarding;
             return boarding;
