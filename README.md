@@ -67,13 +67,20 @@ Built to behave like OpenTTD, with our own code:
 
 Still different:
 
-- The map is flat, with one lake, two towns that do not grow, and a starter road and bus.
+- The map has hills, one lake, two towns that do not grow, and a starter road and bus.
 - Buses need no depot or orders, and can be sold anywhere for their current value.
 - Road joins its neighbours by itself, and towns do not object to what you build.
 - Trains have no acceleration, breakdowns or crashes, and only path signals. Remove takes a whole station, or all track on a tile.
 - Finances do not split fares and running costs by vehicle type.
 - Only the default low-cost price level exists, with no inflation or recessions.
 - The starter bus is free, so it sells for nothing.
+
+## Hills
+
+- The **Raise land** and **Lower land** tools move the nearest tile corner one level. Land with something on it stays put.
+- Road and track climb only straight up or down a slope. Stops, stations and depots need flat ground.
+- `hillHeight` in `settings.json` sets how high the hills get; 0 gives a flat map.
+- Not done yet: bridges, tunnels, foundations on awkward slopes, and vehicles slowing on climbs.
 
 ## Change numbers without code
 

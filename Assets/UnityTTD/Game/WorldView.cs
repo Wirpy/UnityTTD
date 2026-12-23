@@ -43,8 +43,6 @@ namespace UnityTTD.Game
             var type = map[tile];
             var ground = type == TileType.Water ? new Color(0.2f, 0.45f, 0.75f)
                 : (x + y) % 2 == 0 ? new Color(0.36f, 0.6f, 0.27f) : new Color(0.34f, 0.57f, 0.25f);
-            float top = type == TileType.Water ? -0.1f : 0f;
-            Shape(PrimitiveType.Cube, at + Vector3.up * (top - 0.1f), new Vector3(1f, 0.2f, 1f), ground);
 
             if (type == TileType.Road) DrawRoad(tile, at);
 
@@ -77,6 +75,9 @@ namespace UnityTTD.Game
                 Shape(PrimitiveType.Cylinder, post + Vector3.up * 0.4f, new Vector3(0.08f, 0.4f, 0.08f), Color.white);
                 Shape(PrimitiveType.Cube, post + Vector3.up * 0.9f, new Vector3(0.35f, 0.25f, 0.1f), Color.yellow);
             }
+
+            Settle(tile, tiles[index]);
+            DrawGround(tile, ground, tiles[index]);
         }
 
         /// <summary>Draws a tile and those around it, since road joins up with its neighbours.</summary>
@@ -129,6 +130,8 @@ namespace UnityTTD.Game
                 if (curves.ContainsKey(curve)) continue;
                 var holder = new GameObject("Curve").transform;
                 holder.SetParent(transform, false);
+                // Curves are only built on level ground, all of it one height.
+                holder.position = OnGround(Centre(curve.Legs[0].Tile)) - Centre(curve.Legs[0].Tile);
                 curves.Add(curve, holder);
                 parent = holder;
                 var drawn = curve;
@@ -253,16 +256,18 @@ namespace UnityTTD.Game
                     bool visible = simulation.CarPosition(train, car, out float x, out float y, out float dx, out float dy);
                     cars[car].gameObject.SetActive(visible);
                     if (!visible) continue;
-                    cars[car].position = new Vector3(x + 0.5f, 0.22f, y + 0.5f);
-                    cars[car].rotation = Quaternion.LookRotation(new Vector3(dx, 0f, dy));
+                    var here = new Vector3(x + 0.5f, 0f, y + 0.5f);
+                    var step = new Vector3(dx, 0f, dy).normalized * 0.2f;
+                    cars[car].position = OnGround(here) + Vector3.up * 0.22f;
+                    cars[car].rotation = Quaternion.LookRotation(OnGround(here + step) - OnGround(here - step));
                 }
             }
         }
 
-        private static void Place(Transform vehicle, TileCoord from, TileCoord to, float fraction, float height)
+        private void Place(Transform vehicle, TileCoord from, TileCoord to, float fraction, float height)
         {
-            var start = Centre(from);
-            var end = Centre(to);
+            var start = OnGround(Centre(from));
+            var end = OnGround(Centre(to));
             vehicle.position = Vector3.Lerp(start, end, fraction) + Vector3.up * height;
             vehicle.rotation = Quaternion.LookRotation(end - start);
         }
@@ -291,7 +296,7 @@ namespace UnityTTD.Game
             RefreshCargo();
         }
 
-        private static void Place(Transform shape, RoadVehicle vehicle)
+        private void Place(Transform shape, RoadVehicle vehicle)
         {
             vehicle.GetSegment(out var from, out var to, out var fraction);
             Place(shape, from, to, fraction, 0.18f);
@@ -321,6 +326,7 @@ namespace UnityTTD.Game
         private void OnDestroy()
         {
             foreach (var material in materials.Values) Destroy(material);
+            foreach (var mesh in groundMeshes.Values) Destroy(mesh);
         }
     }
 }

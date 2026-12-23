@@ -28,9 +28,9 @@ namespace UnityTTD.Game
 
             foreach (var cell in industry.Cells)
             {
-                Shape(PrimitiveType.Cube, Centre(cell) + Vector3.up * (height / 2f), new Vector3(0.92f, height, 0.92f), colour);
+                Shape(PrimitiveType.Cube, OnGround(Centre(cell)) + Vector3.up * (height / 2f), new Vector3(0.92f, height, 0.92f), colour);
             }
-            Shape(PrimitiveType.Cylinder, Centre(industry.Cells[0]) + Vector3.up * (height + 0.3f), new Vector3(0.3f, 0.3f, 0.3f), Color.grey);
+            Shape(PrimitiveType.Cylinder, OnGround(Centre(industry.Cells[0])) + Vector3.up * (height + 0.3f), new Vector3(0.3f, 0.3f, 0.3f), Color.grey);
         }
 
         /// <summary>Takes away industries that have closed and builds ones that have opened.</summary>
@@ -65,7 +65,7 @@ namespace UnityTTD.Game
             parent = transform;
             for (; truckStopsDrawn < simulation.TruckStops.Count; truckStopsDrawn++)
             {
-                var post = Centre(simulation.TruckStops[truckStopsDrawn].Tile) + new Vector3(-0.4f, 0f, -0.4f);
+                var post = OnGround(Centre(simulation.TruckStops[truckStopsDrawn].Tile)) + new Vector3(-0.4f, 0f, -0.4f);
                 Shape(PrimitiveType.Cylinder, post + Vector3.up * 0.4f, new Vector3(0.08f, 0.4f, 0.08f), Color.white);
                 Shape(PrimitiveType.Cube, post + Vector3.up * 0.9f, new Vector3(0.35f, 0.25f, 0.1f), Color.cyan);
             }

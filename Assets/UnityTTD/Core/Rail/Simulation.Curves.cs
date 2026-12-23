@@ -42,6 +42,7 @@ namespace UnityTTD.Core
                 {
                     return CommandResult.Fail("A curve needs open ground all the way round.");
                 }
+                if (!Map.IsFlat(leg.Tile) || Map.TileHeight(leg.Tile) != Map.TileHeight(start)) return CommandResult.Fail(NeedsFlat);
                 if (RailStationAt(leg.Tile) != null) return CommandResult.Fail("A station is in the way.");
                 if (signals.ContainsKey(leg.Tile)) return CommandResult.Fail("Remove the signal first.");
                 if ((Map.TrackAt(leg.Tile) & leg.Piece) != 0) continue;

@@ -98,6 +98,17 @@ namespace UnityTTD.Tests
         }
 
         [Test]
+        public void ACurveNeedsLevelGround()
+        {
+            var simulation = Rich();
+            var at = OpenBlock(simulation, 7, 7).Offset(1, 1);
+            var corner = at.Offset(3, 2);
+            Assert.IsTrue(simulation.ChangeHeight(corner.X, corner.Y, 1).Ok);
+            Assert.IsFalse(simulation.BuildCurve(at, Side.East, true, 3).Ok);
+            Assert.AreEqual(0, simulation.Curves.Count);
+        }
+
+        [Test]
         public void DraggingPicksTheSizeAndTheSide()
         {
             var simulation = Rich();
