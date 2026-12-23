@@ -37,5 +37,50 @@ namespace UnityTTD.Core
 
             return null;
         }
+
+        /// <summary>How far it is between two tiles that touch: 1, or about 1.41 across a corner.</summary>
+        public static float StepLength(TileCoord a, TileCoord b) => a.X != b.X && a.Y != b.Y ? 1.41421356f : 1f;
+
+        /// <summary>Shortest way by road, including diagonal stretches, or null if there is none.</summary>
+        public static List<TileCoord> FindRoad(GameMap map, TileCoord from, TileCoord to)
+        {
+            var distance = new Dictionary<TileCoord, float> { { from, 0f } };
+            var cameFrom = new Dictionary<TileCoord, TileCoord>();
+            var open = new List<TileCoord> { from };
+
+            while (open.Count > 0)
+            {
+                int nearest = 0;
+                for (int i = 1; i < open.Count; i++)
+                {
+                    if (distance[open[i]] < distance[open[nearest]]) nearest = i;
+                }
+                var current = open[nearest];
+                open.RemoveAt(nearest);
+
+                if (current.Equals(to))
+                {
+                    var path = new List<TileCoord> { current };
+                    while (!current.Equals(from))
+                    {
+                        current = cameFrom[current];
+                        path.Add(current);
+                    }
+                    path.Reverse();
+                    return path;
+                }
+
+                foreach (var next in map.RoadLinks(current))
+                {
+                    float total = distance[current] + StepLength(current, next);
+                    if (distance.TryGetValue(next, out var known) && known <= total) continue;
+                    distance[next] = total;
+                    cameFrom[next] = current;
+                    if (!open.Contains(next)) open.Add(next);
+                }
+            }
+
+            return null;
+        }
     }
 }

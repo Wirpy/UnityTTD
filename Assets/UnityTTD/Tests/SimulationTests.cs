@@ -187,5 +187,71 @@ namespace UnityTTD.Tests
             Assert.AreEqual(177, StationRating.Next(175, 0, 0, 0));
             Assert.AreEqual(173, StationRating.Next(175, 100, 2000, 5));
         }
+
+        /// <summary>Lays a diagonal stretch across open ground and returns its tiles.</summary>
+        private static TileCoord[] BuildDiagonal(Simulation simulation, int length)
+        {
+            for (int y = 1; y + length < simulation.Map.Size - 1; y++)
+            {
+                for (int x = 1; x + length < simulation.Map.Size - 1; x++)
+                {
+                    bool open = true;
+                    for (int j = -1; j <= length; j++)
+                    {
+                        for (int i = -1; i <= length; i++) open &= simulation.Map[new TileCoord(x + i, y + j)] == TileType.Grass;
+                    }
+                    if (!open) continue;
+
+                    var tiles = new TileCoord[length];
+                    for (int i = 0; i < length; i++)
+                    {
+                        tiles[i] = new TileCoord(x + i, y + i);
+                        Assert.IsTrue(simulation.BuildRoad(tiles[i]).Ok);
+                    }
+                    return tiles;
+                }
+            }
+            Assert.Fail("No open ground.");
+            return null;
+        }
+
+        [Test]
+        public void DiagonalRoadTakesStopsAndBuses()
+        {
+            var simulation = new Simulation(new GameSettings());
+            var road = BuildDiagonal(simulation, 4);
+            Assert.IsTrue(simulation.BuildStop(road[0]).Ok);
+            Assert.IsTrue(simulation.BuildStop(road[2]).Ok);
+            Assert.IsTrue(simulation.BuyBus(simulation.StopAt(road[0]), simulation.StopAt(road[2])).Ok);
+
+            var bus = simulation.Buses[1];
+            for (int i = 0; i < 1000; i++)
+            {
+                simulation.Step();
+                bus.GetSegment(out var from, out var to, out _);
+                Assert.AreEqual(1, System.Math.Abs(from.X - to.X));
+                Assert.AreEqual(1, System.Math.Abs(from.Y - to.Y));
+            }
+        }
+
+        [Test]
+        public void AStopRefusesABendBesideIt()
+        {
+            var simulation = new Simulation(new GameSettings());
+            var road = BuildDiagonal(simulation, 3);
+            Assert.IsTrue(simulation.BuildStop(road[1]).Ok);
+            Assert.IsFalse(simulation.BuildRoad(road[1].Offset(1, 0)).Ok);
+        }
+
+        [Test]
+        public void OrdinaryBendsDoNotCutTheCorner()
+        {
+            var simulation = new Simulation(new GameSettings());
+            var centre = simulation.Towns[0].Centre;
+            foreach (var next in simulation.Map.RoadLinks(centre.Offset(1, 0)))
+            {
+                Assert.AreNotEqual(centre.Offset(0, 1), next);
+            }
+        }
     }
 }

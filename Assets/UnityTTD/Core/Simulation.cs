@@ -40,9 +40,9 @@ namespace UnityTTD.Core
             foreach (var tile in road) Map[tile] = TileType.Road;
             MapGenerator.AddTrees(Map, random);
 
-            var westStop = AddStop(road.Find(IsStraightRoad));
-            var eastStop = AddStop(road.FindLast(IsStraightRoad));
-            var route = PathFinder.Find(Map, westStop.Tile, eastStop.Tile, t => Map[t] == TileType.Road);
+            var westStop = AddStop(road.Find(t => Map.IsStraightRoad(t)));
+            var eastStop = AddStop(road.FindLast(t => Map.IsStraightRoad(t)));
+            var route = PathFinder.FindRoad(Map, westStop.Tile, eastStop.Tile);
             buses.Add(new Bus(route, westStop, eastStop));
         }
 
@@ -83,10 +83,8 @@ namespace UnityTTD.Core
             }
             else if (type != TileType.Grass && type != TileType.Trees) return CommandResult.Fail("You can only build road on open ground.");
             if (JoinsCrossingAlongTrack(tile)) return CommandResult.Fail("Road cannot run along the track at a level crossing.");
-            foreach (var next in Map.Neighbours(tile))
-            {
-                if (StopAt(next) != null && !IsStraight(next, tile)) return CommandResult.Fail("A drive-through stop needs straight road.");
-            }
+            if (BendsIntoCrossing(tile, added: tile)) return CommandResult.Fail("Road can only cross track straight, not diagonally.");
+            if (stops.Exists(s => !Map.IsStraightRoad(s.Tile, added: tile))) return CommandResult.Fail("A drive-through stop needs straight road.");
             var result = Pay(Settings.roadCost + (type == TileType.Trees ? Settings.clearTreesCost : Settings.clearGrassCost));
             if (result.Ok) Map[tile] = TileType.Road;
             return result;
@@ -97,6 +95,8 @@ namespace UnityTTD.Core
             if (!Map.Contains(tile) || Map[tile] != TileType.Road) return CommandResult.Fail("There is no road there.");
             if (StopAt(tile) != null) return CommandResult.Fail("A bus stop is in the way.");
             if (buses.Exists(b => b.Uses(tile))) return CommandResult.Fail("A bus uses that road.");
+            if (stops.Exists(s => !Map.IsStraightRoad(s.Tile, removed: tile))) return CommandResult.Fail("That would leave a stop on a bend.");
+            if (BendsIntoCrossing(tile, removed: tile)) return CommandResult.Fail("That would bend the road into a level crossing.");
             var result = Pay(Settings.removeRoadCost);
             if (result.Ok) Map[tile] = Map.TrackAt(tile) == TrackPieces.None ? TileType.Grass : TileType.Rail;
             return result;
@@ -107,7 +107,7 @@ namespace UnityTTD.Core
             if (!Map.Contains(tile) || Map[tile] != TileType.Road) return CommandResult.Fail("A bus stop has to be on a road.");
             if (StopAt(tile) != null) return CommandResult.Fail("There is already a stop there.");
             if (Map.TrackAt(tile) != TrackPieces.None) return CommandResult.Fail("A stop cannot go on a level crossing.");
-            if (!IsStraightRoad(tile)) return CommandResult.Fail("A stop cannot go on a corner or junction.");
+            if (!Map.IsStraightRoad(tile)) return CommandResult.Fail("A stop cannot go on a corner or junction.");
             var result = Pay(Settings.stopCost);
             if (result.Ok) AddStop(tile);
             return result;
@@ -116,7 +116,7 @@ namespace UnityTTD.Core
         public CommandResult BuyBus(BusStop from, BusStop to)
         {
             if (from == null || to == null || from == to) return CommandResult.Fail("Pick two different stops.");
-            var route = PathFinder.Find(Map, from.Tile, to.Tile, t => Map[t] == TileType.Road);
+            var route = PathFinder.FindRoad(Map, from.Tile, to.Tile);
             if (route == null) return CommandResult.Fail("No road connects those stops.");
             var result = Pay(Settings.busCost, FinanceCategory.Vehicles);
             if (result.Ok) buses.Add(new Bus(route, from, to, Settings.busCost));
@@ -237,22 +237,6 @@ namespace UnityTTD.Core
             }
 
             return town;
-        }
-
-        /// <summary>Road that does not turn or branch here, so a drive-through stop fits.</summary>
-        private bool IsStraightRoad(TileCoord tile) => IsStraight(tile, null);
-
-        /// <summary>Whether the road at a tile would be straight, counting one extra road tile if given.</summary>
-        private bool IsStraight(TileCoord tile, TileCoord? extra)
-        {
-            bool alongX = false, alongY = false;
-            foreach (var next in Map.Neighbours(tile))
-            {
-                if (Map[next] != TileType.Road && !next.Equals(extra)) continue;
-                if (next.Y == tile.Y) alongX = true;
-                else alongY = true;
-            }
-            return !(alongX && alongY);
         }
 
         private void UpdateHousesInReach()
