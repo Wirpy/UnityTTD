@@ -16,14 +16,15 @@ namespace UnityTTD.Game
         private float pending;
         private float speed = 1f;
 
-        private enum Tool { Look, Road, Remove, Stop, Bus, Rail, Station, Signal, Depot, Train, TruckStop, Truck, RoadDepot }
-        private static readonly string[] ToolNames = { "Look", "Road", "Remove", "Bus stop", "Bus", "Rail", "Station", "Signal", "Rail depot", "Train", "Truck stop", "Truck", "Road depot" };
+        private enum Tool { Look, Road, Remove, Stop, Bus, Rail, Station, Signal, Depot, Train, TruckStop, Truck, RoadDepot, Raise, Lower }
+        private static readonly string[] ToolNames = { "Look", "Road", "Remove", "Bus stop", "Bus", "Rail", "Station", "Signal", "Rail depot", "Train", "Truck stop", "Truck", "Road depot", "Raise land", "Lower land" };
         private static readonly Rect Panel = new Rect(10, 10, 300, 600);
         private Tool tool;
         private bool showFinances;
         private BusStop busFrom;
         private readonly List<TileCoord> drag = new List<TileCoord>();
         private TileCoord lastTile;
+        private Vector3 lastHit;
         private string message = "";
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -172,6 +173,12 @@ namespace UnityTTD.Game
 
         private void Apply(TileCoord tile)
         {
+            if (tool == Tool.Raise || tool == Tool.Lower)
+            {
+                ChangeLand();
+                return;
+            }
+
             CommandResult result;
             var changed = new List<TileCoord> { tile };
             if (tool == Tool.Road) result = simulation.BuildRoad(tile);
@@ -259,6 +266,42 @@ namespace UnityTTD.Game
             }
         }
 
+        /// <summary>Raises or lowers the tile corner nearest the last point clicked.</summary>
+        private void ChangeLand()
+        {
+            int x = Mathf.RoundToInt(lastHit.x), y = Mathf.RoundToInt(lastHit.z);
+            var result = simulation.ChangeHeight(x, y, tool == Tool.Raise ? 1 : -1);
+            message = result.Error ?? "";
+            if (!result.Ok) return;
+
+            // Neighbouring corners may have moved too, no further out than the land is high.
+            int reach = GameMap.MaxHeight + 1;
+            for (int dy = -reach; dy < reach; dy++)
+            {
+                for (int dx = -reach; dx < reach; dx++)
+                {
+                    var near = new TileCoord(x + dx, y + dy);
+                    if (simulation.Map.Contains(near)) world.DrawTile(near);
+                }
+            }
+        }
+
+        /// <summary>Follows a ray until it goes into the ground.</summary>
+        private bool GroundUnder(Ray ray, out Vector3 hit)
+        {
+            const float step = 0.1f;
+            for (float distance = 0f; distance < 500f; distance += step)
+            {
+                hit = ray.GetPoint(distance);
+                if (hit.y <= world.GroundHeight(hit))
+                {
+                    return true;
+                }
+            }
+            hit = default;
+            return false;
+        }
+
         private bool TileUnder(Vector2 point, out TileCoord tile) => TileUnder(point, out tile, out _);
 
         /// <summary>The map tile under a point given in IMGUI coordinates (origin top left).</summary>
@@ -267,8 +310,8 @@ namespace UnityTTD.Game
             fromCentre = 0f;
             var ray = Camera.main.ScreenPointToRay(new Vector3(point.x, Screen.height - point.y, 0f));
             tile = default;
-            if (!new Plane(Vector3.up, Vector3.zero).Raycast(ray, out var distance)) return false;
-            var hit = ray.GetPoint(distance);
+            if (!GroundUnder(ray, out var hit)) return false;
+            lastHit = hit;
             tile = new TileCoord(Mathf.FloorToInt(hit.x), Mathf.FloorToInt(hit.z));
             float dx = hit.x - tile.X - 0.5f, dz = hit.z - tile.Y - 0.5f;
             fromCentre = Mathf.Sqrt(dx * dx + dz * dz);
