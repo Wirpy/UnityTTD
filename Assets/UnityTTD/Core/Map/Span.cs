@@ -1,0 +1,92 @@
+using System;
+using System.Collections.Generic;
+
+namespace UnityTTD.Core
+{
+    /// <summary>
+    /// A bridge or a tunnel: two end tiles in a straight line, joined over or under whatever lies
+    /// between. Vehicles go from one end to the other without touching the tiles between.
+    /// </summary>
+    public sealed class Span
+    {
+        public readonly TileCoord A;
+        public readonly TileCoord B;
+        public readonly bool Tunnel;
+        /// <summary>A road span, or else a rail one.</summary>
+        public readonly bool Road;
+        /// <summary>The height of the bridge deck or the tunnel floor.</summary>
+        public readonly int Level;
+
+        internal Span(TileCoord a, TileCoord b, bool tunnel, bool road, int level)
+        {
+            A = a;
+            B = b;
+            Tunnel = tunnel;
+            Road = road;
+            Level = level;
+        }
+
+        /// <summary>Tiles from one end to the other.</summary>
+        public int Length => A.ManhattanDistance(B);
+
+        public TileCoord Other(TileCoord end) => end.Equals(A) ? B : A;
+
+        /// <summary>The side of an end tile that faces along the span.</summary>
+        public Side Inward(TileCoord end) => Track.Toward(end, Other(end));
+
+        /// <summary>The end reached by going this way along the span.</summary>
+        public TileCoord FarEnd(Side going) => going == Track.Toward(A, B) ? B : A;
+
+        /// <summary>The tiles between the two ends.</summary>
+        public IEnumerable<TileCoord> Between()
+        {
+            var side = Track.Toward(A, B);
+            for (var tile = Track.Next(A, side); !tile.Equals(B); tile = Track.Next(tile, side)) yield return tile;
+        }
+
+        internal TrackPieces Piece => A.Y == B.Y ? TrackPieces.WestEast : TrackPieces.SouthNorth;
+
+        internal TileLayer Layer => new TileLayer(Level, Level + 1, Road, Road ? TrackPieces.None : Piece);
+    }
+
+    public partial class GameMap
+    {
+        private readonly List<Span> spans = new List<Span>();
+        private readonly Dictionary<TileCoord, Span> ends = new Dictionary<TileCoord, Span>();
+
+        public IReadOnlyList<Span> Spans => spans;
+
+        /// <summary>The bridge or tunnel that starts or ends on this tile, or null.</summary>
+        public Span SpanAt(TileCoord c) => ends.TryGetValue(c, out var span) ? span : null;
+
+        /// <summary>Whether a bridge passes over this tile.</summary>
+        public bool UnderBridge(TileCoord c)
+        {
+            foreach (var span in spans)
+            {
+                if (span.Tunnel) continue;
+                foreach (var tile in span.Between())
+                {
+                    if (tile.Equals(c)) return true;
+                }
+            }
+            return false;
+        }
+
+        internal void AddSpan(Span span)
+        {
+            spans.Add(span);
+            ends.Add(span.A, span);
+            ends.Add(span.B, span);
+            foreach (var tile in span.Between()) TryAddLayer(tile, span.Layer);
+        }
+
+        internal void RemoveSpan(Span span)
+        {
+            spans.Remove(span);
+            ends.Remove(span.A);
+            ends.Remove(span.B);
+            foreach (var tile in span.Between()) RemoveLayer(tile, span.Layer);
+        }
+    }
+}

@@ -22,6 +22,7 @@ namespace UnityTTD.Core
             var type = Map[tile];
             var existing = Map.TrackAt(tile);
             int cost = Settings.railCost;
+            if (Map.SpanAt(tile) != null) return CommandResult.Fail("A bridge or tunnel ends there.");
 
             if (type == TileType.Road)
             {
@@ -40,6 +41,8 @@ namespace UnityTTD.Core
             else if (type == TileType.Grass) cost += Settings.clearGrassCost;
             else return CommandResult.Fail("You can only lay track on open ground.");
 
+            if (type == TileType.Road && !Map.IsFlat(tile)) return CommandResult.Fail(NeedsFlat);
+            if (!TrackFitsSlope(tile, piece)) return CommandResult.Fail(WrongSlope);
             var result = Pay(cost);
             if (!result.Ok) return result;
             Map.SetTrack(tile, existing | piece);
@@ -97,6 +100,7 @@ namespace UnityTTD.Core
             if (!Map.Contains(tile)) return CommandResult.Fail("There is no track there.");
             if (IsDepot(tile)) return RemoveDepot(tile);
             if (Map.TrackAt(tile) == TrackPieces.None) return CommandResult.Fail("There is no track there.");
+            if (Map.SpanAt(tile) != null) return RemoveSpan(Map.SpanAt(tile));
 
             var station = RailStationAt(tile);
             var tiles = station == null ? new List<TileCoord> { tile } : new List<TileCoord>(station.Tiles);
@@ -155,7 +159,9 @@ namespace UnityTTD.Core
             foreach (var tile in all)
             {
                 var type = Map[tile];
+                if (!Map.IsFlat(tile) || Map.TileHeight(tile) != Map.TileHeight(all[0])) return CommandResult.Fail(NeedsFlat);
                 cost += Settings.stationCost;
+                if (Map.SpanAt(tile) != null || Map.UnderBridge(tile)) return CommandResult.Fail("A bridge or tunnel is in the way.");
                 if (type == TileType.Rail && Map.TrackAt(tile) == axis && RailStationAt(tile) == null && !signals.ContainsKey(tile))
                 {
                     if (trains.Exists(t => t.Uses(tile))) return CommandResult.Fail("A train uses that track.");
