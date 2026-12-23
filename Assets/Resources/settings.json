@@ -16,5 +16,12 @@
     "removeRoadCost": 50,
     "stopCost": 200,
     "busCost": 1500,
-    "busSaleValue": 750
+    "busSaleValue": 750,
+    "truckCapacity": 20,
+    "truckTilesPerSecond": 2.5,
+    "truckLoadSeconds": 1.5,
+    "truckRunningCostPerSecond": 2.0,
+    "truckStopCost": 200,
+    "truckCost": 1800,
+    "truckSaleValue": 900
 }

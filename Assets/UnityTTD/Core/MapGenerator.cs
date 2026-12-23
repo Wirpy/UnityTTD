@@ -51,6 +51,37 @@ namespace UnityTTD.Core
             return town;
         }
 
+        /// <summary>Scatters industries on open ground, well away from towns and from each other.</summary>
+        public static void AddIndustries(GameMap map, CargoNetwork cargo, int seed, IReadOnlyList<Town> towns)
+        {
+            // Its own random numbers, so that editing the industry list does not reshape the rest of the map.
+            var random = new Random(unchecked(seed * 31 + 7));
+            foreach (var type in cargo.Content.industries)
+            {
+                for (int n = 0; n < type.count; n++)
+                {
+                    for (int attempt = 0; attempt < 5000; attempt++)
+                    {
+                        var tile = new TileCoord(random.Next(3, map.Size - 3), random.Next(3, map.Size - 3));
+                        if (map[tile] != TileType.Grass || !FarFrom(tile, towns, cargo)) continue;
+                        map[tile] = TileType.Industry;
+                        cargo.Add(type, tile);
+                        break;
+                    }
+                }
+            }
+        }
+
+        private static bool FarFrom(TileCoord tile, IReadOnlyList<Town> towns, CargoNetwork cargo)
+        {
+            foreach (var town in towns)
+            {
+                if (Math.Abs(town.Centre.X - tile.X) < 8 && Math.Abs(town.Centre.Y - tile.Y) < 8) return false;
+            }
+            foreach (var _ in cargo.Near(tile, 6)) return false;
+            return true;
+        }
+
         public static void AddTrees(GameMap map, Random random)
         {
             for (int i = 0; i < map.Size * map.Size / 12; i++)

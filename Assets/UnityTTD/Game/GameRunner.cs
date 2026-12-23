@@ -7,16 +7,16 @@ namespace UnityTTD.Game
     /// Starts the game when Play is pressed, in any scene. Everything is created from code,
     /// so there is no scene to set up.
     /// </summary>
-    public class GameRunner : MonoBehaviour
+    public partial class GameRunner : MonoBehaviour
     {
         private Simulation simulation;
         private WorldView world;
         private float pending;
         private float speed = 1f;
 
-        private enum Tool { Look, Road, Remove, Stop, Bus }
-        private static readonly string[] ToolNames = { "Look", "Road", "Remove", "Stop", "Bus" };
-        private static readonly Rect Panel = new Rect(10, 10, 300, 330);
+        private enum Tool { Look, Road, Remove, Stop, Bus, TruckStop, Truck }
+        private static readonly string[] ToolNames = { "Look", "Road", "Remove", "Bus stop", "Bus", "Truck stop", "Truck" };
+        private static readonly Rect Panel = new Rect(10, 10, 300, 440);
         private Tool tool;
         private BusStop busFrom;
         private TileCoord lastTile;
@@ -35,13 +35,14 @@ namespace UnityTTD.Game
             var file = Resources.Load<TextAsset>("settings");
             if (file != null) JsonUtility.FromJsonOverwrite(file.text, settings);
 
-            simulation = new Simulation(settings);
+            simulation = new Simulation(settings, LoadContent());
             world = new GameObject("World").AddComponent<WorldView>();
             world.transform.SetParent(transform);
             world.Build(simulation);
             pending = 0f;
             busFrom = null;
-            message = "";
+            truckFrom = null;
+            message = contentProblem;
 
             var camera = Camera.main;
             if (camera == null)
@@ -76,7 +77,7 @@ namespace UnityTTD.Game
         private void OnGUI()
         {
             GUILayout.BeginArea(Panel, GUI.skin.box);
-            GUILayout.Label($"Money: {simulation.Company.Money:N0}   Buses: {simulation.Buses.Count}");
+            GUILayout.Label($"Money: {simulation.Company.Money:N0}   Buses: {simulation.Buses.Count}   Trucks: {simulation.Trucks.Count}");
             foreach (var town in simulation.Towns)
             {
                 int waiting = 0;
@@ -87,12 +88,14 @@ namespace UnityTTD.Game
                 GUILayout.Label($"{town.Name}: {waiting} waiting");
             }
 
-            var picked = (Tool)GUILayout.Toolbar((int)tool, ToolNames);
+            var picked = (Tool)GUILayout.SelectionGrid((int)tool, ToolNames, 4);
             if (picked != tool)
             {
                 tool = picked;
                 busFrom = null;
-                message = tool == Tool.Bus ? "Click the first stop." : "";
+                truckFrom = null;
+                message = tool == Tool.Bus ? "Click the first stop."
+                    : tool == Tool.Truck ? "Click the truck stop to load at." : "";
             }
 
             GUILayout.BeginHorizontal();
@@ -101,11 +104,13 @@ namespace UnityTTD.Game
             if (GUILayout.Button("4x")) speed = 4f;
             GUILayout.EndHorizontal();
             if (GUILayout.Button("Sell newest bus")) message = simulation.SellBus().Error ?? "Bus sold.";
+            if (GUILayout.Button("Sell newest truck")) message = simulation.SellTruck().Error ?? "Truck sold.";
             if (GUILayout.Button("Restart")) NewGame();
             GUILayout.Label(message);
             GUILayout.Label("Right-drag: turn. Scroll: zoom. WASD: move.");
             GUILayout.EndArea();
 
+            DrawCargoLabels();
             HandleMapClick(Event.current);
         }
 
@@ -122,6 +127,12 @@ namespace UnityTTD.Game
             if (tool == Tool.Road) result = simulation.BuildRoad(tile);
             else if (tool == Tool.Remove) result = simulation.RemoveRoad(tile);
             else if (tool == Tool.Stop) result = simulation.BuildStop(tile);
+            else if (tool == Tool.TruckStop) result = simulation.BuildTruckStop(tile);
+            else if (tool == Tool.Truck)
+            {
+                PickTruckStop(tile);
+                return;
+            }
             else
             {
                 var stop = simulation.StopAt(tile);
@@ -140,7 +151,11 @@ namespace UnityTTD.Game
             }
 
             message = result.Error ?? "";
-            if (result.Ok) world.DrawTile(tile);
+            if (result.Ok)
+            {
+                world.DrawTile(tile);
+                world.Refresh();
+            }
         }
 
         /// <summary>The map tile under a point given in IMGUI coordinates (origin top left).</summary>

@@ -1,0 +1,79 @@
+using UnityEngine;
+using UnityTTD.Core;
+
+namespace UnityTTD.Game
+{
+    /// <summary>The parts of the screen and controls that deal with cargo.</summary>
+    public partial class GameRunner
+    {
+        private TruckStop truckFrom;
+        private string contentProblem = "";
+
+        /// <summary>Reads content.json. If it has a mistake, the game starts without industries and says why.</summary>
+        private Content LoadContent()
+        {
+            contentProblem = "";
+            var file = Resources.Load<TextAsset>("content");
+            if (file == null) return new Content();
+
+            try
+            {
+                var content = JsonUtility.FromJson<Content>(file.text);
+                var problems = content.Problems();
+                if (problems.Count == 0) return content;
+                contentProblem = "content.json: " + string.Join(" ", problems);
+            }
+            catch (System.ArgumentException error)
+            {
+                contentProblem = "content.json could not be read: " + error.Message;
+            }
+            return new Content();
+        }
+
+        private void PickTruckStop(TileCoord tile)
+        {
+            var stop = simulation.TruckStopAt(tile);
+            if (stop == null) message = "Click on a truck stop.";
+            else if (truckFrom == null)
+            {
+                truckFrom = stop;
+                message = "Now click where to deliver.";
+            }
+            else
+            {
+                message = simulation.BuyTruck(truckFrom, stop).Error ?? "Truck bought.";
+                truckFrom = null;
+            }
+        }
+
+        /// <summary>Writes each industry's name and stock above it, and each truck's load.</summary>
+        private void DrawCargoLabels()
+        {
+            foreach (var industry in simulation.Cargo.Industries)
+            {
+                var text = industry.Type.name;
+                var made = simulation.Cargo.Content.Cargo(industry.Type.produces);
+                if (made != null) text += $"\n{industry.Stock} {made.name.ToLowerInvariant()}";
+                Label(new Vector3(industry.Tile.X + 0.5f, industry.Type.height + 0.6f, industry.Tile.Y + 0.5f), text);
+            }
+
+            foreach (var truck in simulation.Trucks)
+            {
+                truck.GetSegment(out var from, out var to, out var fraction);
+                var x = Mathf.Lerp(from.X, to.X, fraction) + 0.5f;
+                var z = Mathf.Lerp(from.Y, to.Y, fraction) + 0.5f;
+                Label(new Vector3(x, 0.8f, z), $"{truck.Load} {simulation.Cargo.Content.Cargo(truck.CargoId).name.ToLowerInvariant()}");
+            }
+        }
+
+        private static void Label(Vector3 world, string text)
+        {
+            var point = Camera.main.WorldToScreenPoint(world);
+            if (point.z <= 0f) return;
+            var area = new Rect(point.x - 60f, Screen.height - point.y - 34f, 120f, 36f);
+            if (area.Overlaps(Panel)) return;
+            var style = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.LowerCenter };
+            GUI.Label(area, text, style);
+        }
+    }
+}

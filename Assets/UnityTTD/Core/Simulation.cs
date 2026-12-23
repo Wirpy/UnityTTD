@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace UnityTTD.Core
 {
     /// <summary>Ties the modules together and advances them in fixed steps.</summary>
-    public class Simulation
+    public partial class Simulation
     {
         public const float StepSeconds = 0.05f;
 
@@ -18,7 +18,7 @@ namespace UnityTTD.Core
         private readonly List<BusStop> stops = new List<BusStop>();
         private readonly List<Bus> buses = new List<Bus>();
 
-        public Simulation(GameSettings settings)
+        public Simulation(GameSettings settings, Content content = null)
         {
             Settings = settings;
             var random = new Random(settings.seed);
@@ -34,6 +34,7 @@ namespace UnityTTD.Core
                 t => Map[t] != TileType.Water && Map[t] != TileType.House);
             if (road == null) throw new InvalidOperationException("No road can be built between the towns.");
             foreach (var tile in road) Map[tile] = TileType.Road;
+            CreateIndustries(content);
             MapGenerator.AddTrees(Map, random);
 
             var westStop = AddStop(west.Centre);
@@ -54,6 +55,8 @@ namespace UnityTTD.Core
                 Company.Spend(Settings.busRunningCostPerSecond * StepSeconds);
                 Company.Earn(bus.Tick(StepSeconds, Settings));
             }
+
+            StepCargo();
         }
 
         public BusStop StopAt(TileCoord tile) => stops.Find(s => s.Tile.Equals(tile));
@@ -71,8 +74,9 @@ namespace UnityTTD.Core
         public CommandResult RemoveRoad(TileCoord tile)
         {
             if (!Map.Contains(tile) || Map[tile] != TileType.Road) return CommandResult.Fail("There is no road there.");
-            if (StopAt(tile) != null) return CommandResult.Fail("A bus stop is in the way.");
+            if (StopAt(tile) != null || TruckStopAt(tile) != null) return CommandResult.Fail("A stop is in the way.");
             if (buses.Exists(b => b.Uses(tile))) return CommandResult.Fail("A bus uses that road.");
+            if (trucks.Exists(t => t.Uses(tile))) return CommandResult.Fail("A truck uses that road.");
             var result = Pay(Settings.removeRoadCost);
             if (result.Ok) Map[tile] = TileType.Grass;
             return result;
@@ -81,7 +85,7 @@ namespace UnityTTD.Core
         public CommandResult BuildStop(TileCoord tile)
         {
             if (!Map.Contains(tile) || Map[tile] != TileType.Road) return CommandResult.Fail("A bus stop has to be on a road.");
-            if (StopAt(tile) != null) return CommandResult.Fail("There is already a stop there.");
+            if (StopAt(tile) != null || TruckStopAt(tile) != null) return CommandResult.Fail("There is already a stop there.");
             var result = Pay(Settings.stopCost);
             if (result.Ok) AddStop(tile);
             return result;
