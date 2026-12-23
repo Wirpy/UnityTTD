@@ -3,13 +3,13 @@ using System.Collections.Generic;
 
 namespace UnityTTD.Core
 {
-    /// <summary>Road depots: where vehicles are bought, and where they go to be sold.</summary>
+    /// <summary>Road roadDepots: where vehicles are bought, and where they go to be sold.</summary>
     public partial class Simulation
     {
-        private readonly List<TileCoord> depots = new List<TileCoord>();
+        private readonly List<TileCoord> roadDepots = new List<TileCoord>();
         private readonly Random breakdownRandom;
 
-        public IReadOnlyList<TileCoord> Depots => depots;
+        public IReadOnlyList<TileCoord> RoadDepots => roadDepots;
 
         private IEnumerable<RoadVehicle> RoadVehicles
         {
@@ -20,29 +20,29 @@ namespace UnityTTD.Core
             }
         }
 
-        public CommandResult BuildDepot(TileCoord tile)
+        public CommandResult BuildRoadDepot(TileCoord tile)
         {
             if (!Map.Contains(tile)) return CommandResult.Fail("That is outside the map.");
             var type = Map[tile];
             if (type != TileType.Grass && type != TileType.Trees) return CommandResult.Fail("A depot needs open ground.");
-            if (!Entrance(tile, out _)) return CommandResult.Fail("A depot has to be next to a road without a stop.");
+            if (!RoadDepotEntrance(tile, out _)) return CommandResult.Fail("A depot has to be next to a road without a stop or level crossing.");
             var result = Pay(Settings.roadDepotCost + (type == TileType.Trees ? Settings.clearTreesCost : Settings.clearGrassCost));
-            if (result.Ok) AddDepot(tile);
+            if (result.Ok) AddRoadDepot(tile);
             return result;
         }
 
-        private void AddDepot(TileCoord tile)
+        private void AddRoadDepot(TileCoord tile)
         {
-            Map[tile] = TileType.Depot;
-            depots.Add(tile);
+            Map[tile] = TileType.RoadDepot;
+            roadDepots.Add(tile);
         }
 
         /// <summary>The road tile the depot opens onto: the first neighbouring road with no stop on it.</summary>
-        public bool Entrance(TileCoord depot, out TileCoord road)
+        public bool RoadDepotEntrance(TileCoord depot, out TileCoord road)
         {
             foreach (var next in Map.Neighbours(depot))
             {
-                if (Map[next] != TileType.Road || StopAt(next) != null || TruckStopAt(next) != null) continue;
+                if (Map[next] != TileType.Road || Map.TrackAt(next) != TrackPieces.None || StopAt(next) != null || TruckStopAt(next) != null) continue;
                 road = next;
                 return true;
             }
@@ -50,7 +50,7 @@ namespace UnityTTD.Core
             return false;
         }
 
-        private CommandResult RemoveDepot(TileCoord tile)
+        private CommandResult RemoveRoadDepot(TileCoord tile)
         {
             foreach (var vehicle in RoadVehicles)
             {
@@ -60,21 +60,21 @@ namespace UnityTTD.Core
             if (result.Ok)
             {
                 Map[tile] = TileType.Grass;
-                depots.Remove(tile);
+                roadDepots.Remove(tile);
             }
             return result;
         }
 
         /// <summary>Puts a depot beside the starting road, so there is one from the beginning.</summary>
-        private void AddStartingDepot(List<TileCoord> road)
+        private void AddStartingRoadDepot(List<TileCoord> road)
         {
             foreach (var tile in road)
             {
                 foreach (var next in Map.Neighbours(tile))
                 {
-                    if (Map[next] == TileType.Grass && Entrance(next, out var entrance) && entrance.Equals(tile))
+                    if (Map[next] == TileType.Grass && RoadDepotEntrance(next, out var entrance) && entrance.Equals(tile))
                     {
-                        AddDepot(next);
+                        AddRoadDepot(next);
                         return;
                     }
                 }
@@ -85,9 +85,9 @@ namespace UnityTTD.Core
         private List<TileCoord> PathFromDepot(TileCoord to)
         {
             List<TileCoord> best = null;
-            foreach (var depot in depots)
+            foreach (var depot in roadDepots)
             {
-                if (!Entrance(depot, out var entrance)) continue;
+                if (!RoadDepotEntrance(depot, out var entrance)) continue;
                 var path = PathFinder.Find(Map, entrance, to, t => Map[t] == TileType.Road);
                 if (path == null || (best != null && path.Count + 1 >= best.Count)) continue;
                 path.Insert(0, depot);
@@ -126,7 +126,7 @@ namespace UnityTTD.Core
         {
             vehicle.GetSegment(out var from, out var to, out fraction);
             var way = PathFromDepot(to);
-            if (Map[from] == TileType.Depot)
+            if (Map[from] == TileType.RoadDepot)
             {
                 // Still in the depot doorway: turn straight back.
                 fraction = 1f - fraction;

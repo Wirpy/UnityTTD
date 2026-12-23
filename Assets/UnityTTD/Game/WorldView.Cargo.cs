@@ -51,10 +51,10 @@ namespace UnityTTD.Game
             }
         }
 
-        private void DrawDepot(TileCoord tile, Vector3 at)
+        private void DrawRoadDepot(TileCoord tile, Vector3 at)
         {
             Shape(PrimitiveType.Cube, at + Vector3.up * 0.25f, new Vector3(0.8f, 0.5f, 0.8f), new Color(0.5f, 0.45f, 0.4f));
-            if (!simulation.Entrance(tile, out var road)) return;
+            if (!simulation.RoadDepotEntrance(tile, out var road)) return;
             var door = Vector3.Lerp(at, Centre(road), 0.4f);
             Shape(PrimitiveType.Cube, door + Vector3.up * 0.15f, new Vector3(0.3f, 0.3f, 0.3f), new Color(0.15f, 0.15f, 0.15f));
         }

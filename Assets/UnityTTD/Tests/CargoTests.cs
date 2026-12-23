@@ -46,7 +46,7 @@ namespace UnityTTD.Tests
                 {
                     var n = industry.Tile.Offset(x, y);
                     var type = simulation.Map[n];
-                    if (type != TileType.Water && type != TileType.Industry && type != TileType.House && type != TileType.Depot) return n;
+                    if (type != TileType.Water && type != TileType.Industry && type != TileType.House && type != TileType.RoadDepot) return n;
                 }
             }
             Assert.Fail("Industry is walled in.");
@@ -94,7 +94,7 @@ namespace UnityTTD.Tests
             {
                 foreach (var side in simulation.Map.Neighbours(tile))
                 {
-                    if (simulation.BuildDepot(side).Ok) return;
+                    if (simulation.BuildRoadDepot(side).Ok) return;
                 }
             }
             Assert.Fail("No room for a depot.");
@@ -129,7 +129,7 @@ namespace UnityTTD.Tests
             {
                 var simulation = NewGame(seed);
                 Assert.AreEqual(3, simulation.Cargo.Industries.Count, $"seed {seed}");
-                Assert.AreEqual(1, simulation.Depots.Count, $"seed {seed}");
+                Assert.AreEqual(1, simulation.RoadDepots.Count, $"seed {seed}");
                 Connect(simulation, Named(simulation, "mine"), Named(simulation, "plant"));
             }
         }
@@ -243,7 +243,7 @@ namespace UnityTTD.Tests
             Assert.IsTrue(simulation.BuyTruck(from, to).Ok);
             var truck = simulation.Trucks[0];
             truck.GetSegment(out var start, out _, out _);
-            Assert.AreEqual(TileType.Depot, simulation.Map[start]);
+            Assert.AreEqual(TileType.RoadDepot, simulation.Map[start]);
 
             Run(simulation, 60f);
             Assert.IsTrue(simulation.SellTruck().Ok);
@@ -316,7 +316,7 @@ namespace UnityTTD.Tests
                 simulation.Step();
                 broke |= bus.BrokenDown;
                 bus.GetSegment(out _, out var to, out _);
-                visited |= simulation.Map[to] == TileType.Depot;
+                visited |= simulation.Map[to] == TileType.RoadDepot;
                 lowest = System.Math.Min(lowest, bus.ReliabilityPercent);
             }
             Assert.IsTrue(broke);

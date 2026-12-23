@@ -42,8 +42,8 @@ namespace UnityTTD.Tests
                 simulation.Step();
                 simulation.Buses[0].GetSegment(out var from, out var to, out var fraction);
                 // It may turn off to a depot to be serviced.
-                Assert.That(simulation.Map[from], Is.EqualTo(TileType.Road).Or.EqualTo(TileType.Depot));
-                Assert.That(simulation.Map[to], Is.EqualTo(TileType.Road).Or.EqualTo(TileType.Depot));
+                Assert.That(simulation.Map[from], Is.EqualTo(TileType.Road).Or.EqualTo(TileType.RoadDepot));
+                Assert.That(simulation.Map[to], Is.EqualTo(TileType.Road).Or.EqualTo(TileType.RoadDepot));
                 Assert.AreEqual(1, from.ManhattanDistance(to));
                 Assert.That(fraction, Is.InRange(0f, 1f));
                 Assert.That(simulation.Buses[0].Passengers, Is.InRange(0, simulation.Settings.busCapacity));
@@ -100,7 +100,7 @@ namespace UnityTTD.Tests
             Assert.IsFalse(simulation.BuyBus(simulation.StopAt(row[0]), simulation.StopAt(row[4])).Ok, "No depot yet.");
             var spot = row[2].Offset(0, 1);
             if (simulation.Map[spot] != TileType.Grass) spot = row[2].Offset(0, -1);
-            Assert.IsTrue(simulation.BuildDepot(spot).Ok);
+            Assert.IsTrue(simulation.BuildRoadDepot(spot).Ok);
             Assert.IsTrue(simulation.BuyBus(simulation.StopAt(row[0]), simulation.StopAt(row[4])).Ok);
             Assert.AreEqual(2, simulation.Buses.Count);
             Assert.AreEqual(100000 - 5 * (142 + 15) - 2 * 150 - (375 + 15) - 4921, simulation.Company.Money);
@@ -168,6 +168,24 @@ namespace UnityTTD.Tests
             Assert.That(fast, Is.EqualTo(31 * 30 * 255 * 3185f / 2097152f).Within(0.01f));
             Assert.Less(Fares.ForPassengers(31, 30, 60f, settings), fast);
             Assert.That(Fares.ForPassengers(31, 30, 100000f, settings), Is.EqualTo(fast * 31f / 255f).Within(0.01f));
+        }
+
+        [Test]
+        public void PeopleGiveUpOnlyAtPoorStops()
+        {
+            Assert.AreEqual(0f, StationRating.GivingUp(175, 500));
+            Assert.Greater(StationRating.GivingUp(100, 50), 0f);
+            Assert.Greater(StationRating.GivingUp(40, 500), StationRating.GivingUp(100, 500));
+            Assert.LessOrEqual(StationRating.GivingUp(0, 1), 1f);
+        }
+
+        [Test]
+        public void FasterVehiclesRaiseTheRating()
+        {
+            // An old vehicle, so that without speed the target sits just below the current rating.
+            int slow = StationRating.Next(175, 0, 100, 5);
+            int fast = StationRating.Next(175, 0, 100, 5, 255);
+            Assert.Greater(fast, slow);
         }
 
         [Test]

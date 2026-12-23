@@ -21,6 +21,7 @@ namespace UnityTTD.Core
         {
             if (!Map.Contains(tile) || Map[tile] != TileType.Road) return CommandResult.Fail("A truck stop has to be on a road.");
             if (StopAt(tile) != null || TruckStopAt(tile) != null) return CommandResult.Fail("There is already a stop there.");
+            if (Map.TrackAt(tile) != TrackPieces.None) return CommandResult.Fail("A stop cannot go on a level crossing.");
             if (!IsStraightRoad(tile)) return CommandResult.Fail("A stop cannot go on a corner or junction.");
             if (!CargoInReach(tile)) return CommandResult.Fail("No industry or big enough group of houses is close enough.");
             var result = Pay(Settings.truckStopCost);
@@ -146,6 +147,7 @@ namespace UnityTTD.Core
             for (int i = 0; i < trucks.Count; i++)
             {
                 var truck = trucks[i];
+                if (truck.TileClosed == null) truck.TileClosed = CrossingClosed;
                 Company.Spend(Settings.truckRunningCostPerYear * (StepSeconds / (Settings.daySeconds * 365.0)), FinanceCategory.RunningCosts);
                 Company.Earn(truck.Tick(StepSeconds, Settings, RoadVehicles, breakdownRandom));
                 if (truck.WantsService(Settings)) SendForService(truck);
