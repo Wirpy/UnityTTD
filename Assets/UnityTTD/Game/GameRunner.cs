@@ -16,8 +16,9 @@ namespace UnityTTD.Game
 
         private enum Tool { Look, Road, Remove, Stop, Bus }
         private static readonly string[] ToolNames = { "Look", "Road", "Remove", "Stop", "Bus" };
-        private static readonly Rect Panel = new Rect(10, 10, 300, 330);
+        private static readonly Rect Panel = new Rect(10, 10, 300, 380);
         private Tool tool;
+        private bool showFinances;
         private BusStop busFrom;
         private TileCoord lastTile;
         private string message = "";
@@ -76,6 +77,7 @@ namespace UnityTTD.Game
         private void OnGUI()
         {
             GUILayout.BeginArea(Panel, GUI.skin.box);
+            GUILayout.Label($"{simulation.Calendar.Date:d MMM yyyy}");
             GUILayout.Label($"Money: {simulation.Company.Money:N0}   Buses: {simulation.Buses.Count}");
             foreach (var town in simulation.Towns)
             {
@@ -105,10 +107,13 @@ namespace UnityTTD.Game
             if (GUILayout.Button("4x")) speed = 4f;
             GUILayout.EndHorizontal();
             if (GUILayout.Button("Sell newest bus")) message = simulation.SellBus().Error ?? "Bus sold.";
+            if (GUILayout.Button(showFinances ? "Hide finances" : "Finances")) showFinances = !showFinances;
             if (GUILayout.Button("Restart")) NewGame();
             GUILayout.Label(message);
             GUILayout.Label("Right-drag: turn. Scroll: zoom. WASD: move.");
             GUILayout.EndArea();
+
+            if (showFinances) message = FinancePanel.Draw(simulation) ?? message;
 
             HandleMapClick(Event.current);
         }
@@ -118,6 +123,7 @@ namespace UnityTTD.Game
             bool down = e.type == EventType.MouseDown;
             bool drag = e.type == EventType.MouseDrag;
             if ((!down && !drag) || e.button != 0 || tool == Tool.Look || Panel.Contains(e.mousePosition)) return;
+            if (showFinances && FinancePanel.Area.Contains(e.mousePosition)) return;
             if (drag && tool != Tool.Road && tool != Tool.Remove) return;
             if (!TileUnder(e.mousePosition, out var tile) || (drag && tile.Equals(lastTile))) return;
             lastTile = tile;
