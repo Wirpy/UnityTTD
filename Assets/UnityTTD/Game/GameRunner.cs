@@ -57,16 +57,16 @@ namespace UnityTTD.Game
         }
 
         /// <summary>Puts a new or loaded game on screen in place of the current one.</summary>
-        private void Begin(Simulation game)
+        private void Begin(Simulation game, bool keepView = false)
         {
             if (world != null) Destroy(world.gameObject);
 
             simulation = game;
-            watcher = new SoundWatcher(simulation);
+            localCompany = session?.Company ?? 0;
+            watcher = new SoundWatcher(simulation, localCompany);
             world = new GameObject("World").AddComponent<WorldView>();
             world.transform.SetParent(transform);
             world.Build(simulation);
-            localCompany = 0;
             pending = 0f;
             busFrom = null;
             truckFrom = null;
@@ -84,7 +84,7 @@ namespace UnityTTD.Game
             if (orbit == null) orbit = camera.gameObject.AddComponent<OrbitCamera>();
             if (FindAnyObjectByType<AudioListener>() == null) camera.gameObject.AddComponent<AudioListener>();
             float middle = simulation.Map.Size / 2f;
-            orbit.Frame(new Vector3(middle, 0f, middle), simulation.Map.Size);
+            if (!keepView) orbit.Frame(new Vector3(middle, 0f, middle), simulation.Map.Size);
 
             if (FindAnyObjectByType<Light>() == null)
             {
@@ -97,10 +97,13 @@ namespace UnityTTD.Game
 
         private void Update()
         {
+            PollNetwork();
             if (Running) pending += Mathf.Min(Time.deltaTime, 0.1f) * (inGame ? speed : 1f);
             while (pending >= Simulation.StepSeconds)
             {
-                simulation.Step();
+                // A host steps the game for everyone; a player who has joined waits to be told.
+                if (Hosting != null) Hosting.Step();
+                else if (!Joined) simulation.Step();
                 pending -= Simulation.StepSeconds;
             }
             world.Refresh();
@@ -157,11 +160,16 @@ namespace UnityTTD.Game
                     : tool == Tool.Truck ? "Click the truck stop to load at." : "");
             }
 
-            GUILayout.BeginHorizontal();
-            if (GUILayout.Button("Pause")) speed = 0f;
-            if (GUILayout.Button("1x")) speed = 1f;
-            if (GUILayout.Button("4x")) speed = 4f;
-            GUILayout.EndHorizontal();
+            DrawCompanies();
+            if (Joined) GUILayout.Label("The host sets the speed.");
+            else
+            {
+                GUILayout.BeginHorizontal();
+                if (GUILayout.Button("Pause")) speed = 0f;
+                if (GUILayout.Button("1x")) speed = 1f;
+                if (GUILayout.Button("4x")) speed = 4f;
+                GUILayout.EndHorizontal();
+            }
             if (GUILayout.Button("Sell newest bus (via depot)")) Do(new SellBusCommand(), r => message = r.Error ?? "Bus heading to a depot to be sold.");
             fullLoad = GUILayout.Toggle(fullLoad, "New trucks wait for a full load");
             if (GUILayout.Button("Sell newest truck (via depot)")) Do(new SellTruckCommand(), r => message = r.Error ?? "Truck heading to a depot to be sold.");
