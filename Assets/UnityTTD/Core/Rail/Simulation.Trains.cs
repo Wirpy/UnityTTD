@@ -412,12 +412,17 @@ namespace UnityTTD.Core
                 double cost = runningCost * Economy.PriceFactor / (Settings.daySeconds * 365.0) * StepSeconds;
                 Company.Spend(cost, FinanceCategory.RunningCosts);
                 train.ProfitThisYear -= cost;
-                if (!train.Started) continue;
+                if (!train.Started)
+                {
+                    train.Pace = 0f;
+                    continue;
+                }
                 train.Orders.Clock(StepSeconds);
                 train.Upkeep.Wear(StepSeconds, Settings, breakdownRandom, train.State == TrainState.Loading, train.State != TrainState.Running);
                 if (train.BrokenDown)
                 {
                     train.Upkeep.Mend(StepSeconds);
+                    train.Pace = 0f;
                     continue;
                 }
                 if (train.State == TrainState.Loading) Load(train);
@@ -469,7 +474,7 @@ namespace UnityTTD.Core
                 return;
             }
             train.Head = 0.5f;
-            train.Pace = train.TopSpeed;
+            train.Pace = 0f;
             train.State = TrainState.Running;
         }
 
@@ -508,7 +513,7 @@ namespace UnityTTD.Core
                         // Only turn round at the end of a line, never at a signal.
                         if (noWay && CanTurn(train)) TurnIfThatHelps(train, arrived);
                         train.State = TrainState.Waiting;
-                        train.Pace = train.TopSpeed;
+                        train.Pace = 0f;
                         return;
                     }
                 }
@@ -540,7 +545,7 @@ namespace UnityTTD.Core
 
         private void Arrive(Train train, TileCoord destination)
         {
-            train.Pace = train.TopSpeed;
+            train.Pace = 0f;
             if (IsDepot(destination))
             {
                 train.Depot = destination;
@@ -743,7 +748,7 @@ namespace UnityTTD.Core
         private void Depart(Train train)
         {
             train.State = TrainState.Running;
-            train.Pace = train.TopSpeed;
+            train.Pace = 0f;
             var destination = Destination(train);
             if (!destination.HasValue || RailStationAt(train.Path[train.Path.Count - 1].Tile)?.Covers(destination.Value) == true)
             {

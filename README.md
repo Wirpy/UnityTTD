@@ -33,6 +33,8 @@ Pick a tool in the panel, then click the map:
 - **Sign**: click to put up a sign, or click a sign to change or remove it.
 - **HQ, colour**: click to build your 2 by 2 headquarters, or elsewhere to move it (1% of your company's value). It grows as you do better. The same window sets your company colour.
 
+Trains, buses, trucks and trams gather speed from a standstill. A train with a weak engine or a long load takes longer.
+
 ## Menu and sound
 
 The start menu has **New game** (map size, terrain, how many industries, starting year, vehicle breakdowns and map number), **Load game**, **Options** (sound volume and which sounds play) and **Quit**. During a game, press **Esc** or the **Menu** button; the game waits while the menu is open. What you pick on the new game screen replaces those values in `settings.json`.
