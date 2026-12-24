@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace UnityTTD.Core
 {
@@ -318,6 +319,12 @@ namespace UnityTTD.Core
             for (int i = 0; i < train.Orders.All.Count; i++)
             {
                 train.Orders.Resolve(o => Holds(o, train));
+                if (train.Orders.Current.Nearest && !IsDepot(train.Orders.Current.Tile)) train.Orders.Unsettle();
+                if (!train.Orders.Settle(() => NearestRailDepot(train)))
+                {
+                    train.Orders.Advance();
+                    continue;
+                }
                 var order = train.Orders.Current;
                 if (order.Kind == OrderKind.Conditional) return null;
                 bool there = order.Kind == OrderKind.Depot ? IsDepot(order.Tile)
@@ -528,14 +535,20 @@ namespace UnityTTD.Core
             }
 
             train.State = TrainState.Running;
-            float step = Speed(train) * StepSeconds;
+            float speed = Speed(train);
+            if (!train.HeadingToDepot.HasValue) speed = Math.Min(speed, OrderedSpeed(train.Orders));
+            float step = speed * StepSeconds;
             bool intoDepot = atEnd && IsDepot(destination.Value);
-            float limit = train.Path.Count - (intoDepot ? 0.5f : 0f);
-            train.Head = Math.Min(limit, train.Head + step);
+            float short_ = intoDepot ? 0.5f : atEnd ? ShortOfFarEnd(train, destination.Value) : 0f;
+            var passed = StopOnTheWay(train, destination.Value, step, out float stopAt);
+            float limit = passed != null ? stopAt : train.Path.Count - short_;
+            // Never backwards, if the place to stop is already behind the front.
+            train.Head = Math.Max(train.Head, Math.Min(limit, train.Head + step));
+            bool stopping = passed != null && train.Head >= stopAt - 0.001f;
             train.ReleaseBehind();
 
-            limit = train.Path.Count - (intoDepot ? 0.5f : 0f);
-            if (atEnd && train.Head >= limit - 0.001f) Arrive(train, destination.Value);
+            if (stopping) CallAt(train, passed, onTheWay: true);
+            else if (atEnd && train.Head >= train.Path.Count - short_ - 0.001f) Arrive(train, destination.Value);
         }
 
         private bool CanTurn(Train train)
@@ -569,7 +582,12 @@ namespace UnityTTD.Core
                 }
                 else
                 {
-                    if (train.Orders.Current?.Depot == DepotChoice.Stop) train.Started = false;
+                    var order = train.Orders.Current;
+                    if (order != null && order.IsDepot)
+                    {
+                        if (order.Depot == DepotChoice.Stop) train.Started = false;
+                        RefitWagons(train, order, null);
+                    }
                     train.Orders.Arrived(Settings.daySeconds);
                     train.Orders.Leaving(Settings.daySeconds);
                     train.Orders.Advance();
@@ -579,9 +597,63 @@ namespace UnityTTD.Core
             }
             // Only a station is stopped at.
             var station = RailStationAt(destination);
-            if (station == null) return;
+            if (station != null) CallAt(train, station, onTheWay: false);
+        }
 
-            var front = train.Path[train.Path.Count - 1].Tile;
+        /// <summary>The tile under the front of a train standing at a station.</summary>
+        private static TileCoord FrontTile(Train train) =>
+            train.Path[Math.Max(0, Math.Min(train.Path.Count - 1, (int)Math.Ceiling(train.Head - 0.001f) - 1))].Tile;
+
+        /// <summary>
+        /// How far short of the far end of a platform a train pulls up, for the place its order
+        /// names. One longer than the platform always goes to the far end.
+        /// </summary>
+        private static float ShortBy(Train train, RailStation station, TileCoord platform, PlatformStop stopAt)
+        {
+            float spare = Math.Max(0f, station.PlatformLength(platform) - train.Length);
+            return stopAt == PlatformStop.NearEnd ? spare : stopAt == PlatformStop.Middle ? spare / 2f : 0f;
+        }
+
+        private float ShortOfFarEnd(Train train, TileCoord destination)
+        {
+            var station = RailStationAt(destination);
+            if (station == null || !IsCurrentStop(train, station)) return 0f;
+            return ShortBy(train, station, train.Path[train.Path.Count - 1].Tile, train.Orders.Current.StopAt);
+        }
+
+        /// <summary>
+        /// A station to call at within this step, on the way to the destination, and where along
+        /// the path the front comes to a stop there. Trains stop mid-platform on such calls.
+        /// </summary>
+        private RailStation StopOnTheWay(Train train, TileCoord destination, float step, out float stopAt)
+        {
+            stopAt = 0f;
+            var order = train.Orders.Current;
+            if (order == null || !order.CallsOnTheWay || train.HeadingToDepot.HasValue) return null;
+            var last = train.CalledAt.HasValue ? RailStationAt(train.CalledAt.Value) : null;
+            var goal = RailStationAt(destination);
+            for (int i = Math.Max(0, (int)train.Head - 1); i < train.Path.Count && i <= train.Head + step + Settings.maxCarriages; i++)
+            {
+                var leg = train.Path[i];
+                if (leg.Span != null) continue;
+                var station = RailStationAt(leg.Tile);
+                if (station == null || station == goal || station == last || station.Owner != train.Owner) continue;
+                // Only at the far end of a platform, in the direction of travel.
+                if (station.Covers(Track.Next(leg.Tile, leg.Out))) continue;
+                float at = i + 1 - ShortBy(train, station, leg.Tile, PlatformStop.Middle);
+                if (at < train.Head || train.Head + step < at) continue;
+                stopAt = at;
+                return station;
+            }
+            return null;
+        }
+
+        private void CallAt(Train train, RailStation station, bool onTheWay)
+        {
+            train.Pace = train.Engine.tilesPerSecond;
+            train.CalledAt = station.Tile;
+            train.OnTheWayCall = onTheWay;
+            var front = FrontTile(train);
             UnloadPassengers(train, station, ChoiceAt(train, station, out _));
             var unload = ChoiceAt(train, station, out _);
             if (IsCurrentStop(train, station)) train.Orders.Arrived(Settings.daySeconds);
@@ -653,7 +725,7 @@ namespace UnityTTD.Core
 
         private void Load(Train train)
         {
-            var front = train.Path[train.Path.Count - 1].Tile;
+            var front = FrontTile(train);
             var station = RailStationAt(front);
             if (station == null)
             {
@@ -668,9 +740,12 @@ namespace UnityTTD.Core
             var order = train.Orders.Current;
             var unload = ChoiceAt(train, station, out var load);
             // Every carriage and wagon loads at once.
-            bool passengersDone = load == LoadChoice.None || LoadPassengers(train, station, load == LoadChoice.Full);
-            bool cargoDone = LoadCargo(train, station, load, unload);
-            if (!passengersDone || !cargoDone) return;
+            if (IsCurrentStop(train, station)) RefitWagons(train, order, station.Cargo);
+            bool any = load == LoadChoice.FullAny, full = any || load == LoadChoice.Full;
+            bool passengersDone = load == LoadChoice.None || LoadPassengers(train, station, full);
+            bool cargoDone = LoadCargo(train, station, any ? LoadChoice.Full : load, unload);
+            // For a full load of any one cargo, the others need not be full, only unloaded.
+            if (any ? train.Wagons.Any(w => w.Unloading) || !AnyCargoFull(train) : !passengersDone || !cargoDone) return;
 
             if (order != null && order.Kind == OrderKind.Station && station.Covers(order.Tile))
             {
@@ -678,7 +753,19 @@ namespace UnityTTD.Core
                 train.Orders.Leaving(Settings.daySeconds);
                 train.Orders.Advance();
             }
-            Depart(train);
+            // A call on the way goes straight on towards where it was heading.
+            if (train.OnTheWayCall) train.State = TrainState.Running;
+            else Depart(train);
+            train.OnTheWayCall = false;
+        }
+
+        /// <summary>Whether every car of one of the cargoes it carries, passengers among them, is full.</summary>
+        private bool AnyCargoFull(Train train)
+        {
+            int carriages = train.PassengerCarriages;
+            if (carriages > 0 && train.Passengers >= carriages * Settings.carriageCapacity) return true;
+            return train.Wagons.Where(w => !w.IsCarriage).GroupBy(w => w.CargoId)
+                .Any(cargo => cargo.All(w => w.Load >= WagonCapacity(w)));
         }
 
         /// <summary>Takes people aboard the passenger carriages. True once there is no reason to wait.</summary>
@@ -780,7 +867,7 @@ namespace UnityTTD.Core
             train.State = TrainState.Running;
             train.Pace = 0f;
             var destination = Destination(train);
-            if (!destination.HasValue || RailStationAt(train.Path[train.Path.Count - 1].Tile)?.Covers(destination.Value) == true)
+            if (!destination.HasValue || RailStationAt(FrontTile(train))?.Covers(destination.Value) == true)
             {
                 return;
             }

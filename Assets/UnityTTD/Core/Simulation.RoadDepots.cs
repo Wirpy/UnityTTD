@@ -106,6 +106,9 @@ namespace UnityTTD.Core
             vehicle.Route = (from, to) => WayFor(vehicle, from, to);
             var depot = vehicle is Tram ? TileType.TramDepot : TileType.RoadDepot;
             vehicle.IsRoadDepot = t => Map[t] == depot;
+            vehicle.FindNearestDepot = from => NearestRoadDepot(vehicle, from);
+            vehicle.CallsAt = t => vehicle is Truck ? TruckStopAt(t)?.Owner == vehicle.Owner
+                : StopAt(t)?.Owner == vehicle.Owner && (!(vehicle is Tram) || Map.HasTram(t));
         }
 
         /// <summary>The way by road between two tiles, either of which may be a depot. Null if there is none.</summary>
@@ -135,7 +138,7 @@ namespace UnityTTD.Core
             {
                 var from = LastPlace(vehicle.Orders, i + 1) ?? LastPlace(vehicle.Orders, orders.Count);
                 int next = orders[i].Kind == OrderKind.Conditional ? orders[i].JumpTo : (i + 1) % orders.Count;
-                if (from == null || orders[next].Kind == OrderKind.Conditional) continue;
+                if (from == null || orders[next].Kind == OrderKind.Conditional || orders[next].Nearest) continue;
                 var way = WayFor(vehicle, from.Value, orders[next].Tile);
                 if (way != null && way.Contains(tile)) return true;
             }

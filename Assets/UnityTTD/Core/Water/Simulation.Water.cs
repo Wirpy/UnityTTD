@@ -355,6 +355,12 @@ namespace UnityTTD.Core
             for (int i = 0; i < ship.Orders.All.Count; i++)
             {
                 ship.Orders.Resolve(o => Holds(o, ship));
+                if (ship.Orders.Current.Nearest && !shipDepots.Contains(ship.Orders.Current.Tile)) ship.Orders.Unsettle();
+                if (!ship.Orders.Settle(() => NearestShipDepot(ship)))
+                {
+                    ship.Orders.Advance();
+                    continue;
+                }
                 var order = ship.Orders.Current;
                 target = order.Tile;
                 if (order.Kind == OrderKind.Conditional) break;
@@ -410,6 +416,7 @@ namespace UnityTTD.Core
                 if (dock == null || !dock.Berth.Equals(ship.Tile)) ship.State = CraftState.Moving;
                 else
                 {
+                    RefitCraft(ship, order, dock.Cargo);
                     var plan = ship.CargoId == null ? PassengerCall(ship, ship.Orders, dock) : CargoCall(ship, ship.Orders, dock.Cargo, ship.CargoId);
                     bool done = ship.Serve(StepSeconds, dock, Cargo, Settings, plan, ref earned);
                     CraftEarns(ship, earned);
@@ -465,7 +472,7 @@ namespace UnityTTD.Core
                 return;
             }
             bool locking = Map[from] == TileType.Lock || Map[to] == TileType.Lock;
-            float step = ship.Type.tilesPerSecond * (locking ? LockSpeed : 1f) * StepSeconds / PathFinder.StepLength(from, to);
+            float step = Math.Min(ship.Type.tilesPerSecond, OrderedSpeed(ship.Orders)) * (locking ? LockSpeed : 1f) * StepSeconds / PathFinder.StepLength(from, to);
             ship.Position = Math.Min((float)Math.Floor(ship.Position) + 1f, ship.Position + step);
         }
 
@@ -502,6 +509,7 @@ namespace UnityTTD.Core
             ship.State = CraftState.Moving;
             if (!order.IsDepot) return;
             ship.Depot = here;
+            RefitCraft(ship, order, null);
             if (order.Depot == DepotChoice.Stop)
             {
                 ship.Started = false;

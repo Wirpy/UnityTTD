@@ -29,7 +29,7 @@ namespace UnityTTD.Core
         public int Owner { get; internal set; }
         public CraftType Type { get; internal set; }
         /// <summary>The cargo it was fitted for, or null for passengers.</summary>
-        public string CargoId { get; }
+        public string CargoId { get; internal set; }
         public OrderList Orders { get; } = new OrderList();
         public CraftState State { get; internal set; } = CraftState.InDepot;
         public bool Started { get; internal set; }

@@ -31,6 +31,8 @@ namespace UnityTTD.Core
         private int best = NewReliability;
         /// <summary>Set while it has yet to be given its model's reliability, as when new.</summary>
         private bool fresh = true;
+        /// <summary>What a service brings reliability back to, 0 to 100.</summary>
+        internal int BestPercent => best * 100 / FullReliability;
 
         public bool BrokenDown => brokenFor > 0f;
         /// <summary>0 to 100.</summary>

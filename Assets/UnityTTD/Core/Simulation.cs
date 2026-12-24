@@ -111,6 +111,7 @@ namespace UnityTTD.Core
                 foreach (var vehicle in RoadVehicles) vehicle.AgeOneDay();
                 foreach (var ship in ships) ship.AgeOneDay();
                 foreach (var plane in aircraft) plane.AgeOneDay();
+                foreach (var vehicle in Vehicles) ((IHasOrders)vehicle).Orders.DayPassed();
                 if (Calendar.Date.Day == 1)
                 {
                     StartMonth();
@@ -155,7 +156,14 @@ namespace UnityTTD.Core
         /// <summary>Moves one road vehicle and books what it cost and earned.</summary>
         private void Drive(RoadVehicle vehicle, double cost)
         {
+            var carried = (vehicle as Truck)?.CargoId;
             double earned = vehicle.Tick(StepSeconds, Settings, RoadVehicles, breakdownRandom);
+            // An order can change a truck's cargo on the way, which costs money and may mean another model.
+            if (vehicle is Truck truck && truck.CargoId != carried)
+            {
+                Company.Spend(Price(Settings.truckRefitCost), FinanceCategory.Vehicles);
+                truck.Type = SameShape(truck.CargoId, truck.Type.shape);
+            }
             // Subsidies can add to what the deliveries earned.
             foreach (var delivery in vehicle.Delivered) earned += Deliver(delivery) - delivery.Earned;
             vehicle.Delivered.Clear();

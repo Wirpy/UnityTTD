@@ -102,6 +102,10 @@ namespace UnityTTD.Core
         /// <summary>How many of them carry passengers.</summary>
         public int PassengerCarriages => wagons.FindAll(w => w.IsCarriage).Count;
         public OrderList Orders { get; } = new OrderList();
+        /// <summary>A tile of the station last called at, so it is not called at twice in passing.</summary>
+        internal TileCoord? CalledAt;
+        /// <summary>Set while calling at a station that is only on the way to the order's.</summary>
+        internal bool OnTheWayCall;
         public TrainState State { get; internal set; } = TrainState.InDepot;
         /// <summary>Whether the player has started the train.</summary>
         public bool Started { get; internal set; }

@@ -280,6 +280,12 @@ namespace UnityTTD.Core
             for (int i = 0; i < plane.Orders.All.Count; i++)
             {
                 plane.Orders.Resolve(o => Holds(o, plane));
+                if (plane.Orders.Current.Nearest && AirportAt(plane.Orders.Current.Tile) == null) plane.Orders.Unsettle();
+                if (!plane.Orders.Settle(() => NearestHangar(plane)))
+                {
+                    plane.Orders.Advance();
+                    continue;
+                }
                 var order = plane.Orders.Current;
                 if (order.Kind == OrderKind.Conditional) break;
                 // A hangar only wanted for a service that is not due is passed by.
@@ -366,7 +372,7 @@ namespace UnityTTD.Core
             var target = AircraftTarget(plane, out bool hangar);
             if (airport == null) return;
             float ground = Map.TileHeight(airport.Corner);
-            float speed = plane.Type.tilesPerSecond * (plane.BrokenDown ? FaultySpeed : 1f);
+            float speed = Math.Min(plane.Type.tilesPerSecond, OrderedSpeed(plane.Orders)) * (plane.BrokenDown ? FaultySpeed : 1f);
             float x, y;
 
             switch (plane.Phase)
@@ -411,6 +417,7 @@ namespace UnityTTD.Core
                             return;
                         }
                         double earned = 0;
+                        RefitCraft(plane, plane.Orders.Current, airport.Cargo);
                         var plan = plane.CargoId == null ? PassengerCall(plane, plane.Orders, airport) : CargoCall(plane, plane.Orders, airport.Cargo, plane.CargoId);
                         var mail = plane.MailCapacity > 0 ? CargoCall(plane, plane.Orders, airport.Cargo, "mail") : null;
                         bool done = plane.Serve(StepSeconds, airport, Cargo, Settings, plan, ref earned, mail);
@@ -534,6 +541,7 @@ namespace UnityTTD.Core
                     else
                     {
                         if (plane.Orders.Current?.Depot == DepotChoice.Stop) plane.Started = false;
+                        RefitCraft(plane, plane.Orders.Current, null);
                         plane.Orders.Arrived(Settings.daySeconds);
                         plane.Orders.Leaving(Settings.daySeconds);
                         plane.Orders.Advance();
