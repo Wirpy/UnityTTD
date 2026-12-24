@@ -88,6 +88,7 @@ namespace UnityTTD.Core
                 else if (CanCollapse(tile))
                 {
                     Map.SetTrack(tile, TrackPieces.None);
+                    Map.SetOwner(tile, Nobody);
                     signals.Remove(tile);
                     if (Map[tile] == TileType.Rail) Map[tile] = TileType.Grass;
                 }

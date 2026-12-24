@@ -20,7 +20,7 @@ namespace UnityTTD.Game
             }
             else
             {
-                message = simulation.BuyTruck(truckFrom, stop, fullLoad).Error ?? "Truck bought.";
+                Do(new BuyTruckCommand(truckFrom.Tile, stop.Tile, fullLoad), r => message = r.Error ?? "Truck bought.");
                 truckFrom = null;
             }
         }

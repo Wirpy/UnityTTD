@@ -11,23 +11,23 @@ namespace UnityTTD.Core
 
         private void StartGoals() => goalStates = new GoalState[Settings.goals.Length];
 
-        /// <summary>How far the company has got towards a goal, in the goal's own units.</summary>
+        /// <summary>How far the first company has got towards a goal, in the goal's own units.</summary>
         public double GoalProgress(Goal goal)
         {
             switch (goal.kind)
             {
                 case Goal.Income:
-                    return Company.ThisYear[FinanceCategory.TransportIncome];
+                    return companies[0].ThisYear[FinanceCategory.TransportIncome];
                 case Goal.Houses:
                     int houses = 0;
                     foreach (var town in Towns) houses += town.Houses;
                     return houses;
                 case Goal.Stations:
-                    int stations = truckStops.Count;
-                    foreach (var _ in Stations) stations++;
+                    int stations = truckStops.FindAll(s => s.Owner == 0).Count;
+                    foreach (var station in Stations) stations += station.Owner == 0 ? 1 : 0;
                     return stations;
                 default:
-                    return Company.Money - Company.Loan;
+                    return companies[0].Money - companies[0].Loan;
             }
         }
 
