@@ -18,6 +18,8 @@ namespace UnityTTD.Core
 
     public class Aircraft : Craft
     {
+        public override VehicleKind Kind => VehicleKind.Aircraft;
+
         public FlightPhase Phase { get; internal set; } = FlightPhase.Hangar;
         /// <summary>Where it is over the ground plan, and how high in levels above sea level.</summary>
         public float X { get; internal set; }

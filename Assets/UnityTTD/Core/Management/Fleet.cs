@@ -2,7 +2,7 @@ using System.Collections.Generic;
 
 namespace UnityTTD.Core
 {
-    public enum VehicleKind { Bus, Truck, Train, Tram }
+    public enum VehicleKind { Bus, Truck, Train, Tram, Ship, Aircraft }
 
     /// <summary>What vehicle lists, groups and autoreplace need to know about any vehicle.</summary>
     public interface IVehicle

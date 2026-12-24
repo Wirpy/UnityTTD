@@ -265,7 +265,7 @@ namespace UnityTTD.Tests
         // there, then name it here. Classes of plain public fields are saved without help.
         private static readonly Dictionary<string, string> Accounted = new Dictionary<string, string>
         {
-            { "Simulation", "Settings Map companies acting nextVehicleId Calendar Towns Cargo stops buses houseStops roadDepots breakdownRandom railStations trains depots signals truckStops trucks wantedIndustries builder curves townRoads changedTiles growth signalledSpans railWaypoints roadWaypoints groups replaceRules subsidies news cargoNewsSeen NewsPosted visited management trams tramDepots docks shipDepots buoys ships airports aircraft nextCraftId Economy disasterRandom daysToDisaster goalStates rivalRandom signs routingRandom routes" },
+            { "Simulation", "Settings Map companies acting nextVehicleId Calendar Towns Cargo stops buses houseStops roadDepots breakdownRandom railStations trains depots signals truckStops trucks wantedIndustries builder curves townRoads changedTiles growth signalledSpans railWaypoints roadWaypoints groups replaceRules subsidies news cargoNewsSeen NewsPosted visited management trams tramDepots docks shipDepots buoys ships airports aircraft Economy disasterRandom daysToDisaster goalStates rivalRandom signs routingRandom routes" },
             { "GameMap", "Size tiles track owner roadOwner changedTiles heights layers spans ends railTypes oneWay tram canal tramOwner foundations" },
             { "Span", "A B Tunnel Road Level Bridge" },
             { "TrackCurve", "Legs Size Heading Left Added" },
@@ -285,8 +285,8 @@ namespace UnityTTD.Tests
             { "QuarterStats", "Year Quarter Income OperatingProfit Delivered CompanyValue" },
             { "OrderList", "orders Index LateSeconds elapsed autofill" },
             { "Order", "Tile Kind Load Unload Depot Variable Compare Value JumpTo WaitDays TravelDays" },
-            { "Ship", "Id Owner Path Position Retry Type CargoId Orders State Started HeadingToDepot Depot Price Value Hold Age UntilSlice DaysOwned" },
-            { "Aircraft", "Phase X Y Altitude HeadingX HeadingY At Gate OnRunway Circle Id Owner Type CargoId Orders State Started HeadingToDepot Depot Price Value Hold Age UntilSlice DaysOwned" },
+            { "Ship", "Id Owner Path Position Retry Type CargoId Orders State Started HeadingToDepot Depot Price Value Hold Age UntilSlice DaysOwned Number GroupId ProfitThisYear ProfitLastYear Servicing Delivered transferred" },
+            { "Aircraft", "Phase X Y Altitude HeadingX HeadingY At Gate OnRunway Circle Id Owner Type CargoId Orders State Started HeadingToDepot Depot Price Value Hold Age UntilSlice DaysOwned Number GroupId ProfitThisYear ProfitLastYear Servicing Delivered transferred" },
             { "Dock", "queue Town Tile Owner Cargo Corner Width Depth catchment Berth" },
             { "Airport", "queue Town Tile Owner Cargo Corner Width Depth catchment Type" },
             { "AirportType", "Id Name Width Depth FromYear ToYear Catchment Gates" },

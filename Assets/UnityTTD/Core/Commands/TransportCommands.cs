@@ -231,9 +231,7 @@ namespace UnityTTD.Core
 
         private protected override CommandResult Run(Simulation game, Craft craft)
         {
-            if (Index < 0 || Index >= craft.Orders.All.Count) return CommandResult.Fail("There is no such order.");
-            craft.Orders.Remove(Index);
-            return CommandResult.Success;
+            return game.RemoveOrder(craft, Index);
         }
     }
 

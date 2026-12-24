@@ -8,18 +8,18 @@ namespace UnityTTD.Tests
     /// <summary>Trams, ships and aircraft.</summary>
     public class TransportTests
     {
-        private static void Run(Simulation simulation, float seconds)
+        internal static void Run(Simulation simulation, float seconds)
         {
             for (int i = 0; i < (int)(seconds / Simulation.StepSeconds); i++) simulation.Step();
         }
 
         private static void Ok(CommandResult result) => Assert.IsTrue(result.Ok, result.Error);
 
-        private static Simulation Rich(int year = 1960) =>
+        internal static Simulation Rich(int year = 1960) =>
             new Simulation(new GameSettings { startMoney = 2000000, startYear = year, vehicleBreakdowns = 0, mapSize = 96 }, CargoTests.TestContent());
 
         /// <summary>The corner of a rectangle of flat grass, with a free tile all round it.</summary>
-        private static TileCoord Open(Simulation simulation, int width, int depth, int fromX = 1)
+        internal static TileCoord Open(Simulation simulation, int width, int depth, int fromX = 1)
         {
             var map = simulation.Map;
             for (int y = 1; y + depth < map.Size - 1; y++)
@@ -206,7 +206,7 @@ namespace UnityTTD.Tests
         }
 
         /// <summary>A canal with a dock at each end and a ship depot.</summary>
-        private static (Dock, Dock, TileCoord) Canal(Simulation simulation, int length = 14)
+        internal static (Dock, Dock, TileCoord) Canal(Simulation simulation, int length = 14)
         {
             var corner = Open(simulation, length, 3);
             for (int x = 0; x < length; x++) Ok(simulation.BuildCanal(corner.Offset(x, 1)));
@@ -217,7 +217,7 @@ namespace UnityTTD.Tests
             return (simulation.Docks[0], simulation.Docks[1], depot);
         }
 
-        private static Ship Sail(Simulation simulation, TileCoord depot, string cargo, params TileCoord[] orders)
+        internal static Ship Sail(Simulation simulation, TileCoord depot, string cargo, params TileCoord[] orders)
         {
             var type = simulation.Settings.ships[cargo == null ? 0 : 1];
             Ok(simulation.BuyShip(depot, type, cargo));
@@ -308,7 +308,7 @@ namespace UnityTTD.Tests
             Assert.IsFalse(simulation.RemoveWaterWork(simulation.Docks[0].Tile).Ok);
         }
 
-        private static (Airport, Airport) TwoAirports(Simulation simulation, string kind = "small")
+        internal static (Airport, Airport) TwoAirports(Simulation simulation, string kind = "small")
         {
             var type = AirportType.Get(kind);
             var first = Open(simulation, type.Width, type.Depth);
@@ -318,7 +318,7 @@ namespace UnityTTD.Tests
             return (simulation.Airports[0], simulation.Airports[1]);
         }
 
-        private static Aircraft Fly(Simulation simulation, int type, params TileCoord[] orders)
+        internal static Aircraft Fly(Simulation simulation, int type, params TileCoord[] orders)
         {
             Ok(simulation.BuyAircraft(orders[0], simulation.Settings.planes[type]));
             var plane = simulation.Aircraft[simulation.Aircraft.Count - 1];

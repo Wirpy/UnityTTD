@@ -18,7 +18,7 @@ namespace UnityTTD.Core
     /// What ships and aircraft share: a list of orders, a hold with people or one kind of cargo,
     /// and loading, unloading and being paid at stations.
     /// </summary>
-    public abstract partial class Craft
+    public abstract partial class Craft : IVehicle, IHasOrders
     {
         private const float SliceSeconds = 20 * CargoNetwork.TickSeconds;
         private const int UnitsPerSlice = 10;
@@ -27,7 +27,7 @@ namespace UnityTTD.Core
         public int Id { get; internal set; }
         /// <summary>The id of the company that owns it.</summary>
         public int Owner { get; internal set; }
-        public CraftType Type { get; }
+        public CraftType Type { get; internal set; }
         /// <summary>The cargo it was fitted for, or null for passengers.</summary>
         public string CargoId { get; }
         public OrderList Orders { get; } = new OrderList();
@@ -38,13 +38,28 @@ namespace UnityTTD.Core
         /// <summary>The depot or hangar it is in, or left last.</summary>
         public TileCoord Depot { get; internal set; }
         public int Load => (int)CargoPacket.Total(Hold);
-        public int Price { get; }
+        public int Price { get; internal set; }
         /// <summary>What it can be sold for. It falls as it ages.</summary>
         public double Value { get; internal set; }
         public int Capacity => CargoId == null ? Type.passengers : Type.cargo;
 
+        public abstract VehicleKind Kind { get; }
+        /// <summary>Counts from 1 for each company and kind.</summary>
+        public int Number { get; internal set; }
+        /// <summary>The group it is in, or 0 for none.</summary>
+        public int GroupId { get; internal set; }
+        public double ProfitThisYear { get; internal set; }
+        public double ProfitLastYear { get; internal set; }
+        public int AgeDays => DaysOwned;
+        /// <summary>Set while it calls at a depot to be replaced, after which it carries on.</summary>
+        internal bool Servicing;
+        /// <summary>Deliveries made during a step, taken by the simulation straight after.</summary>
+        internal readonly List<Delivery> Delivered = new List<Delivery>();
+
         /// <summary>The people or cargo aboard, by where they came from.</summary>
         internal readonly List<CargoPacket> Hold = new List<CargoPacket>();
+        /// <summary>Set once it puts something off here to be moved on, so it does not take it straight back.</summary>
+        private bool transferred;
         internal float Age;
         internal float UntilSlice;
         internal int DaysOwned;
@@ -84,7 +99,7 @@ namespace UnityTTD.Core
             var choice = order?.Unload ?? UnloadChoice.IfAccepted;
             bool loads = order == null || order.Load != LoadChoice.None;
             int years = (int)(Age / (settings.daySeconds * 365f));
-            bool transfersToo = plan.Routed && choice != UnloadChoice.Transfer;
+            bool transfersToo = plan.Routed ? choice != UnloadChoice.Transfer : !transferred;
 
             if (CargoId == null)
             {
@@ -94,8 +109,17 @@ namespace UnityTTD.Core
                     var packet = Hold[i];
                     var move = plan.Unloading(packet, station.Tile, choice, true);
                     if (move == PacketMove.Keep) continue;
-                    if (move == PacketMove.Transfer) station.Receive(packet);
-                    else earned += Fares.ForPassengers((int)packet.Units, packet.Origin.ManhattanDistance(station.Tile), packet.Seconds, settings);
+                    if (move == PacketMove.Transfer)
+                    {
+                        station.Receive(packet);
+                        transferred = true;
+                    }
+                    else
+                    {
+                        double fare = Fares.ForPassengers((int)packet.Units, packet.Origin.ManhattanDistance(station.Tile), packet.Seconds, settings);
+                        Delivered.Add(new Delivery(Delivery.Passengers, packet.Origin, station.Tile, (int)packet.Units, fare));
+                        earned += fare;
+                    }
                     Hold.RemoveAt(i--);
                     off = true;
                 }
@@ -119,11 +143,14 @@ namespace UnityTTD.Core
                 if (plan.Unloading(packet, station.Tile, choice, accepted) == PacketMove.Transfer)
                 {
                     station.Cargo.Receive(CargoId, packet);
+                    transferred = true;
                     continue;
                 }
                 int delivered = cargo.Deliver(station.Cargo, CargoId, (int)packet.Units);
-                earned += CargoPayment.Income(type.basePayment, packet.Origin.ManhattanDistance(station.Tile), delivered,
+                double paid = CargoPayment.Income(type.basePayment, packet.Origin.ManhattanDistance(station.Tile), delivered,
                     (int)(packet.Seconds / settings.daySeconds), type.fastPeriods, type.slowPeriods);
+                if (delivered > 0) Delivered.Add(new Delivery(CargoId, packet.Origin, station.Tile, delivered, paid));
+                earned += paid;
             }
             if (taken > 0f) return false;
             // Without destinations, nothing is loaded on top of what could not be delivered.
@@ -139,6 +166,7 @@ namespace UnityTTD.Core
         internal void Arrived()
         {
             UntilSlice = SliceSeconds;
+            transferred = false;
         }
     }
 }
