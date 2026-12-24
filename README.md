@@ -110,6 +110,12 @@ Each council rates you. Busy stations please it; neglected stations, felling tre
 
 In `settings.json`, `townGrowthRate` is 0 (none), 1 (slow), 2 (normal), 3 (fast) or 4 (very fast), and `townCouncilTolerance` is 0 (lenient), 1 (neutral), 2 (hostile) or 3 (they allow everything).
 
+## Commands and companies
+
+Every change a player makes is a command (`Core/Commands`), run with `Simulation.Execute`; on screen it goes through `GameRunner.Do`. That is what lets a game be played over a network. To add an action, write the `Simulation` method, then a command class that calls it (see `Core/Commands/Command.cs`). Do not change the game from `Game/` any other way.
+
+There can be up to 15 companies. Stops, stations, track, depots, roads and vehicles belong to the company that built them; town streets belong to nobody. As in OpenTTD, a company cannot change another's things, trains run only on their own company's track, and road vehicles drive on any road. Inside a command or a vehicle's step, `Simulation.Company` is the company it is for, so charge it through `Pay`, check `MayChange` before touching what exists, and set the owner of what you build.
+
 ## Change numbers without code
 
 Edit `Assets/Resources/settings.json` (bus speed, fares, loan interest, map seed and so on), then press Play again.

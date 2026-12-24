@@ -26,10 +26,12 @@ namespace UnityTTD.Core
             if (!Map.IsFlat(tile)) return CommandResult.Fail(NeedsFlat);
             if (Map.SpanAt(tile) != null || Map.UnderBridge(tile)) return CommandResult.Fail("A bridge or tunnel is in the way.");
             if (!CargoInReach(tile)) return CommandResult.Fail("No industry or big enough group of houses is close enough.");
-            var allowed = AllowsNewStation(tile);
+            var allowed = MayChange(Map.RoadOwnerAt(tile));
+            if (!allowed.Ok) return allowed;
+            allowed = AllowsNewStation(tile);
             if (!allowed.Ok) return allowed;
             var result = Pay(Settings.truckStopCost);
-            if (result.Ok) truckStops.Add(new TruckStop(Cargo.AddStation(tile, Settings.stopCatchmentTiles)));
+            if (result.Ok) truckStops.Add(new TruckStop(Cargo.AddStation(tile, Settings.stopCatchmentTiles)) { Owner = acting.Id });
             return result;
         }
 
@@ -37,6 +39,10 @@ namespace UnityTTD.Core
         public CommandResult BuyTruck(TruckStop from, TruckStop to, bool fullLoad = false)
         {
             if (from == null || to == null || from == to) return CommandResult.Fail("Pick two different truck stops.");
+
+            var allowed = MayChange(from.Owner);
+            if (allowed.Ok) allowed = MayChange(to.Owner);
+            if (!allowed.Ok) return allowed;
 
             string cargoId = null;
             string unwanted = null;
@@ -61,7 +67,7 @@ namespace UnityTTD.Core
             var result = Pay(Settings.truckCost, FinanceCategory.Vehicles);
             if (result.Ok)
             {
-                var truck = new Truck(route, from, to, cargoId, fullLoad, Cargo, Settings.truckCost);
+                var truck = new Truck(route, from, to, cargoId, fullLoad, Cargo, Settings.truckCost) { Owner = acting.Id };
                 truck.StartFrom(lead);
                 trucks.Add(truck);
             }
@@ -152,6 +158,7 @@ namespace UnityTTD.Core
             {
                 var truck = trucks[i];
                 if (truck.TileClosed == null) truck.TileClosed = CrossingClosed;
+                acting = companies[truck.Owner];
                 Company.Spend(Settings.truckRunningCostPerYear * (StepSeconds / (Settings.daySeconds * 365.0)), FinanceCategory.RunningCosts);
                 Company.Earn(truck.Tick(StepSeconds, Settings, RoadVehicles, breakdownRandom));
                 if (truck.WantsService(Settings)) SendForService(truck);
