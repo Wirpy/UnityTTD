@@ -35,7 +35,9 @@ namespace UnityTTD.Game
         {
             try
             {
-                Begin(Slots.Load(name));
+                var loaded = Slots.Load(name);
+                LeaveNetworkGame();
+                Begin(loaded);
                 return null;
             }
             catch (SaveException error)
