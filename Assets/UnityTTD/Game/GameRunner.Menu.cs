@@ -51,7 +51,7 @@ namespace UnityTTD.Game
             var matrix = GUI.matrix;
             GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1f));
             // Pausing has the most buttons.
-            float height = screen == Screens.NewGame ? 830f : screen == Screens.Load || screen == Screens.Save ? 520f : screen == Screens.Pause ? 480f : 420f;
+            float height = screen == Screens.NewGame ? 830f : screen == Screens.Load || screen == Screens.Save ? 520f : screen == Screens.Pause ? 480f : screen == Screens.Options ? 500f : 420f;
             GUILayout.BeginArea(new Rect((Screen.width / scale - MenuWidth) / 2f, Mathf.Max(0f, (Screen.height / scale - height) / 2f), MenuWidth, height), GUI.skin.box);
             var title = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 32, fontStyle = FontStyle.Bold };
             GUILayout.Label(GameInfo.Title, title);
@@ -161,6 +161,10 @@ namespace UnityTTD.Game
             options.levelCrossings = GUILayout.Toggle(options.levelCrossings, "Level crossing bells");
             options.news = GUILayout.Toggle(options.news, "News and end of year");
             GUILayout.Space(12f);
+            options.music = GUILayout.Toggle(options.music, $"Music: {music.Name}");
+            options.musicVolume = GUILayout.HorizontalSlider(options.musicVolume, 0f, 1f);
+            GUILayout.Space(8f);
+            if (MenuButton("Next tune")) music.Next();
             if (MenuButton("Back")) Back();
         }
 

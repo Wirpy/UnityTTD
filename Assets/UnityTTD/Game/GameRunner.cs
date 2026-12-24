@@ -33,6 +33,7 @@ namespace UnityTTD.Game
         private void Start()
         {
             sounds = new SoundPlayer(gameObject);
+            music = new MusicPlayer(gameObject);
             NewGame();
             Show(Screens.Title);
         }
@@ -103,6 +104,7 @@ namespace UnityTTD.Game
             }
             world.Refresh();
             PlayGameSounds();
+            music.Update(sounds.Options.music, sounds.Options.musicVolume);
         }
 
         private void OnGUI()

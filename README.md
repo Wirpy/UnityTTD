@@ -29,7 +29,7 @@ Pick a tool in the panel, then click the map:
 
 The start menu has **New game** (map size, terrain, how many industries, starting year, vehicle breakdowns and map number), **Load game**, **Options** (sound volume and which sounds play) and **Quit**. During a game, press **Esc** or the **Menu** button; the game waits while the menu is open. What you pick on the new game screen replaces those values in `settings.json`.
 
-All sounds are made by the game's own code (`Core/Audio/SoundSynth.cs`), so there are no sound files or extra licences. To use your own, put an audio file in `Assets/Resources/Sounds/` named after the sound, for example `Cash.wav`; the names are in `Core/Audio/SoundId.cs`. There is no music yet.
+All sounds are made by the game's own code (`Core/Audio/SoundSynth.cs`), so there are no sound files or extra licences. To use your own, put an audio file in `Assets/Resources/Sounds/` named after the sound, for example `Cash.wav`; the names are in `Core/Audio/SoundId.cs`. The game has four tunes of its own, also made by code (`Core/Audio/MusicSynth.cs`). **Options** turns music on or off, sets its volume and skips to the next tune. Put audio files in `Assets/Resources/Music/` to play those instead.
 
 The game's name is set in one place, `Core/GameInfo.cs`.
 

@@ -8,6 +8,7 @@ namespace UnityTTD.Game
     {
         private SoundPlayer sounds;
         private SoundWatcher watcher;
+        private MusicPlayer music;
         private readonly List<SoundId> heard = new List<SoundId>();
 
         /// <summary>Plays what has happened in the game. The demo behind the title screen is silent.</summary>

@@ -12,6 +12,8 @@ namespace UnityTTD.Core
         public bool vehicles = true;
         public bool levelCrossings = true;
         public bool news = true;
+        public bool music = true;
+        public float musicVolume = 0.4f;
 
         public static SoundGroup GroupOf(SoundId sound)
         {
