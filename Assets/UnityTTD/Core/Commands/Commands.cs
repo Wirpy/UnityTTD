@@ -245,6 +245,7 @@ namespace UnityTTD.Core
         public TileCoord To;
         public bool Road;
         public RailType Rail;
+        public BridgeKind Kind;
 
         public BuildBridgeCommand()
         {
@@ -258,8 +259,14 @@ namespace UnityTTD.Core
             Rail = rail;
         }
 
+        public BuildBridgeCommand(TileCoord from, TileCoord to, bool road, BridgeKind kind, RailType rail = RailType.Rail)
+            : this(from, to, road, rail)
+        {
+            Kind = kind;
+        }
+
         protected internal override bool AllowedInEditor => true;
-        protected internal override CommandResult Run(Simulation game) => game.BuildBridge(From, To, Road, Rail);
+        protected internal override CommandResult Run(Simulation game) => game.BuildBridge(From, To, Road, Rail, Kind);
     }
 
     public sealed class BuildTunnelCommand : Command

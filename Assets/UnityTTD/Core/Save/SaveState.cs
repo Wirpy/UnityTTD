@@ -96,6 +96,15 @@ namespace UnityTTD.Core
             var spanList = new List<Span>(Map.Spans);
             node.SetNodes("trains", trains, t => t.ToSave(spanList));
 
+            node.SetNodes("signs", signs, sign =>
+            {
+                var saved = new SaveNode();
+                saved.Set("id", sign.Id);
+                saved.Set("owner", sign.Owner);
+                saved.Set("tile", sign.Tile);
+                saved.Set("text", sign.Text);
+                return saved;
+            });
             node.Set("wantedIndustries", wantedIndustries);
             node.Set("builderRandom", unchecked((long)builder.State));
             node.Set("breakdownRandom", unchecked((long)breakdownRandom.State));
@@ -257,6 +266,7 @@ namespace UnityTTD.Core
                 if (vehicle.Id == 0) vehicle.Id = nextVehicleId++;
             }
 
+            foreach (var saved in node.GetNodes("signs")) signs.Add(new Sign(saved.GetInt("id"), saved.GetTile("tile"), saved.GetString("text")) { Owner = saved.GetInt("owner") });
             wantedIndustries = node.GetFloat("wantedIndustries", Cargo.Industries.Count);
             builder = new GameRandom(0) { State = unchecked((ulong)node.GetLong("builderRandom")) };
             breakdownRandom = new GameRandom(0) { State = unchecked((ulong)node.GetLong("breakdownRandom")) };
@@ -365,8 +375,10 @@ namespace UnityTTD.Core
                 saved.Set("tunnel", span.Tunnel);
                 saved.Set("road", span.Road);
                 saved.Set("level", span.Level);
+                if (!span.Tunnel) saved.Set("bridge", span.Bridge.ToString());
                 return saved;
             });
+            node.SetTiles("foundations", foundations);
             return node;
         }
 
@@ -421,8 +433,11 @@ namespace UnityTTD.Core
             }
             foreach (var saved in node.GetNodes("spans"))
             {
-                map.AddSpan(new Span(saved.GetTile("a"), saved.GetTile("b"), saved.GetBool("tunnel"), saved.GetBool("road"), saved.GetInt("level")));
+                map.AddSpan(new Span(saved.GetTile("a"), saved.GetTile("b"), saved.GetBool("tunnel"), saved.GetBool("road"), saved.GetInt("level"),
+                    // Bridges saved before there were kinds never slowed anyone, so they stay fast.
+                    saved.GetEnum("bridge", BridgeKind.FastCantilever)));
             }
+            foreach (var tile in node.GetTiles("foundations")) map.SetFoundation(tile, true);
             return map;
         }
     }
@@ -527,6 +542,9 @@ namespace UnityTTD.Core
             node.Set("computer", Computer);
             node.Set("closed", Closed);
             node.Set("monthsInTrouble", MonthsInTrouble);
+            node.Set("colour", Colour.ToString());
+            if (Headquarters.HasValue) node.Set("headquarters", Headquarters.Value);
+            node.Set("headquartersLevel", HeadquartersLevel);
             node.SetNodes("years", years, y => y.ToSave());
             ManagementToSave(node);
             return node;
@@ -542,6 +560,9 @@ namespace UnityTTD.Core
             Computer = node.GetBool("computer");
             Closed = node.GetBool("closed");
             MonthsInTrouble = node.GetInt("monthsInTrouble");
+            Colour = node.GetEnum("colour", CompanyColour.DarkBlue);
+            Headquarters = node.Has("headquarters") ? node.GetTile("headquarters") : (TileCoord?)null;
+            HeadquartersLevel = node.GetInt("headquartersLevel");
             years.Clear();
             foreach (var saved in node.GetNodes("years")) years.Add(YearlyFinances.FromSave(saved));
             RestoreManagement(node);

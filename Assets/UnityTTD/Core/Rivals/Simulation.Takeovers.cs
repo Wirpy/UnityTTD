@@ -84,6 +84,29 @@ namespace UnityTTD.Core
                 if (vehicle.Owner == from) SetGroupId(vehicle, 0);
             }
             groups.RemoveAll(g => g.Owner == from);
+            // Its headquarters comes down; a buyer keeps their own, and takes over the signs.
+            var headquarters = companies[from].Headquarters;
+            if (headquarters.HasValue)
+            {
+                foreach (var tile in HeadquartersTiles(headquarters.Value))
+                {
+                    Map.SetOwner(tile, Nobody);
+                    Map[tile] = TileType.Grass;
+                }
+                companies[from].Headquarters = null;
+            }
+            foreach (var sign in signs) sign.Owner = sign.Owner == from ? to : sign.Owner;
+            if (to == Nobody)
+            {
+                for (int y = 0; y < Map.Size; y++)
+                {
+                    for (int x = 0; x < Map.Size; x++)
+                    {
+                        var tile = new TileCoord(x, y);
+                        if (Map[tile] == TileType.OwnedLand && Map.OwnerAt(tile) == Nobody) Map[tile] = TileType.Grass;
+                    }
+                }
+            }
             replaceRules.RemoveAll(r => r.Owner == from);
             foreach (var subsidy in subsidies)
             {

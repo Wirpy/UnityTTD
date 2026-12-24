@@ -22,6 +22,7 @@ namespace UnityTTD.Core
         {
             Settings.editing = false;
             companies.Clear();
+            signs.Clear();
             acting = AddCompany("Company 1");
             foreach (var town in Towns) town.ResetRatings();
             townRoads.Clear();

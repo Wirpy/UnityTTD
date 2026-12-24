@@ -239,26 +239,15 @@ namespace UnityTTD.Tests
         // there, then name it here. Classes of plain public fields are saved without help.
         private static readonly Dictionary<string, string> Accounted = new Dictionary<string, string>
         {
-            { "Simulation", "Settings Map companies acting nextVehicleId Calendar Towns Cargo stops buses houseStops roadDepots breakdownRandom railStations trains depots signals truckStops trucks wantedIndustries builder curves townRoads changedTiles growth signalledSpans railWaypoints roadWaypoints groups replaceRules subsidies news cargoNewsSeen NewsPosted visited management trams tramDepots docks shipDepots buoys ships airports aircraft nextCraftId Economy disasterRandom daysToDisaster goalStates rivalRandom" },
-            { "GameMap", "Size tiles track owner roadOwner changedTiles heights layers spans ends railTypes oneWay tram canal tramOwner" },
-            { "Span", "A B Tunnel Road Level" },
+            { "Simulation", "Settings Map companies acting nextVehicleId Calendar Towns Cargo stops buses houseStops roadDepots breakdownRandom railStations trains depots signals truckStops trucks wantedIndustries builder curves townRoads changedTiles growth signalledSpans railWaypoints roadWaypoints groups replaceRules subsidies news cargoNewsSeen NewsPosted visited management trams tramDepots docks shipDepots buoys ships airports aircraft nextCraftId Economy disasterRandom daysToDisaster goalStates rivalRandom signs" },
+            { "GameMap", "Size tiles track owner roadOwner changedTiles heights layers spans ends railTypes oneWay tram canal tramOwner foundations" },
+            { "Span", "A B Tunnel Road Level Bridge" },
             { "TrackCurve", "Legs Size Heading Left Added" },
             { "Calendar", "stepsPerDay stepsToday Date" },
-            { "Company", "Id Name years Money Loan TotalEarned TotalSpent MonthsInTrouble QuarterIncome QuarterRunning QuarterDelivered history Autorenew Computer Closed" },
-            { "YearlyFinances", "amounts Year" },
-            { "Town", "Name Centre Houses ratings Growing Progress statues unwanted FundedMonths Supplied" },
-            { "BusStop", "queue Town Tile Owner" },
-            { "RailStation", "queue Town Tile Owner platformLength minX minY maxX maxY Cargo" },
-            { "Queue", "Waiting SincePickup SinceRating VehicleAgeYears VehicleSpeed Rating Served Transfers" },
-            { "CargoNetwork", "RatingBonus industries stations housesNear random untilProduction ratingSeconds untilRating monthSeconds untilMonth months news closed Content InRecession TownSupplied" },
-            { "Industry", "delivered madeThisMonth sentThisMonth monthsIdle Transported Type Tile Cells Width Depth Rate Received wreckedMonths" },
-            { "CargoStation", "goods Tile Reach Low High periodsSinceUnload" },
-            { "Goods", "Waiting Fraction AgeSeconds Rating Served PeriodsSincePickup VehicleAgeYears VehicleSpeed Transfers" },
-            { "Economy", "random fluct PriceFactor PaymentFactor" },
-            { "TruckStop", "Tile Cargo Owner" },
-            { "Bus", "stopAt aboard untilLoad age transferred path phase calling leaving servicing replan blocked retry upkeep daysOwned Id Owner Value TileClosed Route IsRoadDepot Condition Position Stopped Orders Number GroupId ProfitThisYear ProfitLastYear Delivered JustServiced" },
-            { "Tram", "stopAt aboard untilLoad age transferred path phase calling leaving servicing replan blocked retry upkeep daysOwned Id Owner Value TileClosed Route IsRoadDepot Condition Position Stopped Orders Number GroupId ProfitThisYear ProfitLastYear Delivered JustServiced" },
-            { "Truck", "cargo aboard untilSlice ageSeconds unloading transferred daySeconds CargoId path phase calling leaving servicing replan blocked retry upkeep daysOwned Id Owner Value TileClosed Route IsRoadDepot Condition Position Stopped Orders Number GroupId ProfitThisYear ProfitLastYear Delivered JustServiced RefitTo" },
+            { "Company", "Id Name years Money Loan TotalEarned TotalSpent MonthsInTrouble QuarterIncome QuarterRunning QuarterDelivered history Autorenew Computer Closed Colour Headquarters HeadquartersLevel" },
+            { "Bus", "stopAt aboard untilLoad age transferred path phase calling leaving servicing replan blocked retry upkeep daysOwned Id Owner Value TileClosed Route IsRoadDepot Condition Position Stopped Orders Number GroupId ProfitThisYear ProfitLastYear Delivered JustServiced SpeedLimit" },
+            { "Tram", "stopAt aboard untilLoad age transferred path phase calling leaving servicing replan blocked retry upkeep daysOwned Id Owner Value TileClosed Route IsRoadDepot Condition Position Stopped Orders Number GroupId ProfitThisYear ProfitLastYear Delivered JustServiced SpeedLimit" },
+            { "Truck", "cargo aboard untilSlice ageSeconds unloading transferred daySeconds CargoId path phase calling leaving servicing replan blocked retry upkeep daysOwned Id Owner Value TileClosed Route IsRoadDepot Condition Position Stopped Orders Number GroupId ProfitThisYear ProfitLastYear Delivered JustServiced RefitTo SpeedLimit" },
             { "Upkeep", "reliability daysSinceService breakdownRisk dayTimer untilBreakdown repairTime brokenFor" },
             { "CargoPacket", "Units Origin Seconds" },
             { "Train", "Id Owner Path Head Age UntilLoad Riding Transferred Upkeep Pace Forced Reckless Servicing Wreck HeadingToDepot Engine wagons Orders State Started Depot Price Number GroupId ProfitThisYear ProfitLastYear yearSeconds" },
@@ -275,6 +264,18 @@ namespace UnityTTD.Tests
             { "Dock", "queue Town Tile Owner Cargo Corner Width Depth catchment Berth" },
             { "Airport", "queue Town Tile Owner Cargo Corner Width Depth catchment Type" },
             { "AirportType", "Id Name Width Depth FromYear ToYear Catchment Gates" },
+            { "Sign", "Id Owner Tile Text" },
+            { "YearlyFinances", "amounts Year" },
+            { "Town", "Name Centre Houses ratings Growing Progress statues unwanted FundedMonths Supplied" },
+            { "BusStop", "queue Town Tile Owner" },
+            { "RailStation", "queue Town Tile Owner platformLength minX minY maxX maxY Cargo" },
+            { "Queue", "Waiting SincePickup SinceRating VehicleAgeYears VehicleSpeed Rating Served Transfers" },
+            { "CargoNetwork", "RatingBonus industries stations housesNear random untilProduction ratingSeconds untilRating monthSeconds untilMonth months news closed Content InRecession TownSupplied" },
+            { "Industry", "delivered madeThisMonth sentThisMonth monthsIdle Transported Type Tile Cells Width Depth Rate Received wreckedMonths" },
+            { "CargoStation", "goods Tile Reach Low High periodsSinceUnload" },
+            { "Goods", "Waiting Fraction AgeSeconds Rating Served PeriodsSincePickup VehicleAgeYears VehicleSpeed Transfers" },
+            { "Economy", "random fluct PriceFactor PaymentFactor" },
+            { "TruckStop", "Tile Cargo Owner" },
             { "GameRandom", "State" },
         };
 
@@ -324,6 +325,12 @@ namespace UnityTTD.Tests
             if (a is HashSet<(TileCoord, TrackPieces)> laid)
             {
                 Assert.IsTrue(laid.SetEquals((HashSet<(TileCoord, TrackPieces)>)b), path);
+                return;
+            }
+
+            if (a is HashSet<TileCoord> set)
+            {
+                Assert.IsTrue(set.SetEquals((HashSet<TileCoord>)b), path);
                 return;
             }
 

@@ -66,6 +66,9 @@ namespace UnityTTD.Core
         /// <summary>Finds the way by road from one tile to another, either of which may be a depot.</summary>
         internal Func<TileCoord, TileCoord, List<TileCoord>> Route { get; set; }
 
+        /// <summary>The fastest it may go from one tile of its path to the next, such as over a bridge.</summary>
+        public Func<TileCoord, TileCoord, float> SpeedLimit { get; set; }
+
         /// <summary>Distance travelled along the current path, in tiles.</summary>
         public float Position { get; private set; }
         /// <summary>Standing still, loading or queueing.</summary>
@@ -232,9 +235,11 @@ namespace UnityTTD.Core
             }
             if (replan && phase == Phase.Driving && !servicing && !leaving) Replan();
 
-            float step = TilesPerSecond(settings) * seconds;
-            float room = blocked < GiveUpSeconds ? RoomAhead(others) : step;
             GetSegment(out var here, out var next, out var fraction);
+            float speed = TilesPerSecond(settings);
+            if (SpeedLimit != null) speed = Math.Min(speed, SpeedLimit(here, next));
+            float step = speed * seconds;
+            float room = blocked < GiveUpSeconds ? RoomAhead(others) : step;
             // Never give up on a closed tile: wait at its edge. A vehicle already on it drives off.
             if (TileClosed != null && fraction <= 0.5f && TileClosed(next))
                 room = Math.Min(room, (0.49f - fraction) * PathFinder.StepLength(here, next));

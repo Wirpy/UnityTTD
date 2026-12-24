@@ -194,7 +194,7 @@ namespace UnityTTD.Core
             for (int i = 0; i < trucks.Count; i++)
             {
                 var truck = trucks[i];
-                if (truck.TileClosed == null) truck.TileClosed = CrossingClosed;
+                if (truck.TileClosed == null) Watch(truck);
                 acting = companies[truck.Owner];
                 double cost = Settings.truckRunningCostPerYear * Economy.PriceFactor * (StepSeconds / (Settings.daySeconds * 365.0));
                 Company.Spend(cost, FinanceCategory.RunningCosts);

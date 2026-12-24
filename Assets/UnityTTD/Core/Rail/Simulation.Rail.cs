@@ -45,13 +45,23 @@ namespace UnityTTD.Core
                 if (signals.ContainsKey(tile)) return CommandResult.Fail("Remove the signal first.");
             }
             else if (type == TileType.Trees) cost += Settings.clearTreesCost;
-            else if (type == TileType.Grass) cost += Settings.clearGrassCost;
+            else if (OpenForCompany(tile)) cost += Settings.clearGrassCost;
             else return CommandResult.Fail("You can only lay track on open ground.");
 
             if (type == TileType.Road && !Map.IsFlat(tile)) return CommandResult.Fail(NeedsFlat);
-            if (!TrackFitsSlope(tile, piece)) return CommandResult.Fail(WrongSlope);
-            var result = Pay(cost);
-            if (!result.Ok) return result;
+            bool founded = false;
+            if (!TrackFitsSlope(tile, piece))
+            {
+                if (OnCurve(tile) || !TryFound(tile)) return CommandResult.Fail(WrongSlope);
+                founded = true;
+                cost += Settings.foundationCost;
+            }
+            var result = TrackMeetsCliff(tile, piece) ? CommandResult.Fail(Cliff) : Pay(cost);
+            if (!result.Ok)
+            {
+                if (founded) Map.SetFoundation(tile, false);
+                return result;
+            }
             if (type == TileType.Trees) TreesCleared(tile);
             Map.SetTrack(tile, existing | piece);
             Map.SetRailType(tile, railType);
@@ -181,10 +191,13 @@ namespace UnityTTD.Core
             }
 
             int cost = count * Settings.platformCost;
+            var sloping = new List<TileCoord>();
+            int level = Map.IsFlat(all[0]) ? Map.TileHeight(all[0]) : Map.HighestCorner(all[0]);
             foreach (var tile in all)
             {
                 var type = Map[tile];
-                if (!Map.IsFlat(tile) || Map.TileHeight(tile) != Map.TileHeight(all[0])) return CommandResult.Fail(NeedsFlat);
+                if ((Map.IsFlat(tile) ? Map.TileHeight(tile) : Map.HighestCorner(tile)) != level) return CommandResult.Fail(NeedsFlat);
+                if (!Map.IsFlat(tile)) sloping.Add(tile);
                 cost += Settings.stationCost;
                 var allowed = MayChange(Map.OwnerAt(tile));
                 if (!allowed.Ok) return allowed;
@@ -195,7 +208,7 @@ namespace UnityTTD.Core
                     if (trains.Exists(t => t.Uses(tile))) return CommandResult.Fail("A train uses that track.");
                     continue;
                 }
-                if (type != TileType.Grass && type != TileType.Trees) return CommandResult.Fail("A station needs open ground, or straight track running the same way.");
+                if (!OpenForCompany(tile)) return CommandResult.Fail("A station needs open ground, or straight track running the same way.");
                 cost += RailCost(railType) + (type == TileType.Trees ? Settings.clearTreesCost : Settings.clearGrassCost);
             }
 
@@ -216,8 +229,22 @@ namespace UnityTTD.Core
                 var allowed = AllowsNewStation(all[0]);
                 if (!allowed.Ok) return allowed;
             }
-            var result = Pay(cost);
-            if (!result.Ok) return result;
+            var founded = new List<TileCoord>();
+            foreach (var tile in sloping)
+            {
+                if (!TryFound(tile))
+                {
+                    Unfound(founded);
+                    return CommandResult.Fail("Track already runs up that slope.");
+                }
+                founded.Add(tile);
+            }
+            var result = Pay(cost + founded.Count * Settings.foundationCost);
+            if (!result.Ok)
+            {
+                Unfound(founded);
+                return result;
+            }
             foreach (var tile in all)
             {
                 if (Map[tile] == TileType.Trees) TreesCleared(tile);
@@ -302,7 +329,7 @@ namespace UnityTTD.Core
         private bool LeadsInto(TileCoord tile, Side side)
         {
             var next = Track.Next(tile, side);
-            if (!Map.Contains(next)) return false;
+            if (!Map.Contains(next) || !Map.Joins(tile, next)) return false;
             if (depots.TryGetValue(next, out var exit)) return exit == Track.Opposite(side);
             return Track.Touches(Map.TrackAt(next), Track.Opposite(side));
         }

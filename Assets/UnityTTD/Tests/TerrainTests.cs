@@ -93,11 +93,13 @@ namespace UnityTTD.Tests
             Assert.IsTrue(simulation.ChangeHeight(at.X + 1, at.Y + 1, 1).Ok);
             Assert.AreEqual(Slope.AlongX, simulation.Map.SlopeAt(at));
 
-            Assert.IsFalse(simulation.BuildRail(at, TrackPieces.SouthNorth).Ok);
             Assert.IsFalse(simulation.BuildStop(at).Ok);
             Assert.IsTrue(simulation.BuildRoad(at).Ok);
             Assert.IsFalse(simulation.BuildStop(at).Ok);
-            Assert.IsFalse(simulation.BuildRoad(at.Offset(0, 1)).Ok);
+            Assert.IsFalse(simulation.Map.HasFoundation(at));
+            // Turning across the slope takes a foundation.
+            Assert.IsTrue(simulation.BuildRoad(at.Offset(0, 1)).Ok);
+            Assert.IsTrue(simulation.Map.HasFoundation(at));
         }
 
         [Test]

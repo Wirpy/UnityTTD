@@ -99,6 +99,7 @@ namespace UnityTTD.Game
             if (span != null) DrawSpanEnd(tile, span);
             DrawSpansOver(tile);
             DrawSpanSignal(tile);
+            DrawLand(tile);
         }
 
         /// <summary>A figure on a plinth.</summary>
@@ -421,6 +422,7 @@ namespace UnityTTD.Game
             RefreshTrains();
             RefreshCargo();
             RefreshTransport();
+            TintVehicles();
         }
 
         private void Place(Transform shape, RoadVehicle vehicle)

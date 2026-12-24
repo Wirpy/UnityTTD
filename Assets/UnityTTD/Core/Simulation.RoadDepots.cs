@@ -25,12 +25,18 @@ namespace UnityTTD.Core
         {
             if (!Map.Contains(tile)) return CommandResult.Fail("That is outside the map.");
             var type = Map[tile];
-            if (type != TileType.Grass && type != TileType.Trees) return CommandResult.Fail("A depot needs open ground.");
-            if (!Map.IsFlat(tile)) return CommandResult.Fail(NeedsFlat);
+            if (!OpenForCompany(tile)) return CommandResult.Fail("A depot needs open ground.");
             if (Map.UnderBridge(tile)) return CommandResult.Fail("A bridge is in the way.");
-            if (!RoadDepotEntrance(tile, out _)) return CommandResult.Fail("A depot has to be next to a road without a stop or level crossing.");
-            var result = Pay(Settings.roadDepotCost + (type == TileType.Trees ? Settings.clearTreesCost : Settings.clearGrassCost));
-            if (!result.Ok) return result;
+            bool founded = !Map.IsFlat(tile) && TryFound(tile);
+            if (!Map.IsFlat(tile)) return CommandResult.Fail(NeedsFlat);
+            var result = !RoadDepotEntrance(tile, out _) ? CommandResult.Fail("A depot has to be next to a road without a stop or level crossing.")
+                : Pay(Settings.roadDepotCost + (founded ? Settings.foundationCost : 0)
+                    + (type == TileType.Trees ? Settings.clearTreesCost : Settings.clearGrassCost));
+            if (!result.Ok)
+            {
+                if (founded) Map.SetFoundation(tile, false);
+                return result;
+            }
             if (type == TileType.Trees) TreesCleared(tile);
             AddRoadDepot(tile);
             return result;
@@ -48,7 +54,7 @@ namespace UnityTTD.Core
         {
             foreach (var next in Map.Neighbours(depot))
             {
-                if (Map[next] != TileType.Road || Map.TrackAt(next) != TrackPieces.None || StopAt(next) != null || TruckStopAt(next) != null || Map.SpanAt(next) != null || IsRoadWaypoint(next)) continue;
+                if (Map[next] != TileType.Road || !Map.Joins(depot, next) || Map.TrackAt(next) != TrackPieces.None || StopAt(next) != null || TruckStopAt(next) != null || Map.SpanAt(next) != null || IsRoadWaypoint(next)) continue;
                 road = next;
                 return true;
             }

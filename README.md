@@ -28,6 +28,10 @@ Pick a tool in the panel, then click the map:
 - **Truck stop**: click a road within 3 tiles of an industry or houses.
 - **Truck**: click the stop to load at, then the stop to deliver to. If both can trade several cargoes, pick one in the panel.
 - **Road depot**: click open ground next to a road. Buying a bus or truck needs a depot connected by road; one is there from the start.
+- **Level land**: drag over an area; it takes the height of the corner where you start.
+- **Plant trees** and **Buy land**: drag over an area. Towns cannot build on your land. **Remove** sells it.
+- **Sign**: click to put up a sign, or click a sign to change or remove it.
+- **HQ, colour**: click to build your 2 by 2 headquarters, or elsewhere to move it (1% of your company's value). It grows as you do better. The same window sets your company colour.
 
 ## Menu and sound
 
@@ -139,13 +143,14 @@ Still different:
 ## Hills
 
 - The **Raise land** and **Lower land** tools move the nearest tile corner one level. Land with something on it stays put.
-- Road and track climb only straight up or down a slope. Stops, stations and depots need flat ground.
+- Road and track climb only straight up or down a slope. Bus and truck stops need flat ground.
 - `hillHeight` in `settings.json` sets how high the hills get; 0 gives a flat map.
-- **Road bridge** and **Rail bridge**: drag from one end to the other. Each end needs flat ground, or a slope going down under the bridge, at the same height.
+- **Road bridge** and **Rail bridge**: pick a type, then drag from one end to the other. Types appear over the years, and differ in price, speed limit and how far they can go. Each end needs flat ground, or a slope going down under the bridge, at the same height.
 - **Road tunnel** and **Rail tunnel**: click a slope going into a hill. The tunnel comes out on the first slope facing the other way at the same height.
 - **Remove** on either end takes the whole bridge or tunnel away.
+- Road, track, stations, depots and headquarters put a stone foundation under a slope they cannot sit on. Road and track do not run off the low side of one.
 - Unlike OpenTTD, a bridge can cross over another bridge if it is higher up.
-- Not done yet: foundations on awkward slopes, road vehicles slowing on climbs, and different bridge types. Bridge and tunnel prices are placeholders.
+- Not done yet: road vehicles slowing on climbs. Tunnel prices are placeholders.
 
 ## Seas, rivers and heightmaps
 

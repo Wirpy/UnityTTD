@@ -23,6 +23,9 @@ namespace UnityTTD.Core
         ShipDepot,
         Lock,
         Airport,
+        /// <summary>Open ground the company has bought, which towns cannot build on.</summary>
+        OwnedLand,
+        Headquarters,
     }
 
     /// <summary>Owns what is on every tile.</summary>
@@ -71,9 +74,14 @@ namespace UnityTTD.Core
             set
             {
                 tiles[c.Y * Size + c.X] = value;
+                if (IsBare(value)) SetFoundation(c, false);
                 changedTiles.Add(c);
             }
         }
+
+        /// <summary>Ground with nothing built on it.</summary>
+        public static bool IsBare(TileType type) =>
+            type == TileType.Grass || type == TileType.Trees || type == TileType.Water || type == TileType.OwnedLand;
 
         /// <summary>
         /// Water that ships could sail: flat water, at any height. The sloped tiles of a river are
@@ -99,7 +107,7 @@ namespace UnityTTD.Core
                 if (!span.Road) yield break;
                 yield return span.Other(c);
                 var back = Track.Next(c, Track.Opposite(span.Inward(c)));
-                if (IsRoad(back) && LetsIn(back, c)) yield return back;
+                if (IsRoad(back) && LetsIn(back, c) && Joins(c, back)) yield return back;
                 yield break;
             }
 
@@ -109,7 +117,7 @@ namespace UnityTTD.Core
                 {
                     if (dx == 0 && dy == 0) continue;
                     var next = c.Offset(dx, dy);
-                    if (!IsRoad(next) || !LetsIn(next, c)) continue;
+                    if (!IsRoad(next) || !LetsIn(next, c) || !Joins(c, next)) continue;
                     if (dx != 0 && dy != 0 && (IsRoad(c.Offset(dx, 0)) || IsRoad(c.Offset(0, dy)))) continue;
                     yield return next;
                 }

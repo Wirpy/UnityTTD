@@ -32,8 +32,9 @@ namespace UnityTTD.Core
             if (!Available(railType)) return NotYet();
             if (!Map.Contains(tile)) return CommandResult.Fail("That is outside the map.");
             var type = Map[tile];
-            if (type != TileType.Grass && type != TileType.Trees) return CommandResult.Fail("A depot needs open ground.");
+            if (!OpenForCompany(tile)) return CommandResult.Fail("A depot needs open ground.");
             if (Map.UnderBridge(tile)) return CommandResult.Fail("A bridge is in the way.");
+            bool founded = !Map.IsFlat(tile) && TryFound(tile);
             if (!Map.IsFlat(tile)) return CommandResult.Fail(NeedsFlat);
 
             var door = Side.South;
@@ -56,8 +57,13 @@ namespace UnityTTD.Core
                 }
             }
 
-            var result = Pay(Settings.depotCost + (type == TileType.Trees ? Settings.clearTreesCost : Settings.clearGrassCost));
-            if (!result.Ok) return result;
+            var result = Pay(Settings.depotCost + (founded ? Settings.foundationCost : 0)
+                + (type == TileType.Trees ? Settings.clearTreesCost : Settings.clearGrassCost));
+            if (!result.Ok)
+            {
+                if (founded) Map.SetFoundation(tile, false);
+                return result;
+            }
             if (type == TileType.Trees) TreesCleared(tile);
             Map[tile] = TileType.RailDepot;
             Map.SetRailType(tile, railType);
@@ -247,7 +253,7 @@ namespace UnityTTD.Core
                 }
             }
             // An end cannot be driven into from underneath.
-            else if (Map.SpanAt(tile)?.Inward(tile) == entry) yield break;
+            else if (Map.SpanAt(tile)?.Inward(tile) == entry || !Map.Joins(leg.Tile, tile)) yield break;
 
             // Track of different companies does not connect.
             if (Map.OwnerAt(tile) != Map.OwnerAt(leg.Span != null ? leg.Span.A : leg.Tile)) yield break;

@@ -26,7 +26,7 @@ namespace UnityTTD.Core
             float climb = ClimbLimit(train);
             if (train.Pace > climb) train.Pace = Math.Max(climb, train.Pace - Losing * StepSeconds);
             else train.Pace = Math.Min(Math.Min(best, climb), train.Pace + Gaining * StepSeconds);
-            return Math.Min(train.Pace, BendSpeedLimit(train));
+            return Math.Min(train.Pace, Math.Min(BendSpeedLimit(train), BridgeSpeedLimit(train)));
         }
 
         /// <summary>

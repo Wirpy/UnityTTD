@@ -60,6 +60,18 @@ namespace UnityTTD.Core
         private Company AddCompany(string name)
         {
             var company = new Company(Settings.startMoney, Settings.startLoan, Calendar.Date.Year) { Id = companies.Count, Name = name, Autorenew = Settings.autorenew };
+            // Each new company gets a colour nobody has yet.
+            foreach (CompanyColour colour in new[]
+            {
+                CompanyColour.DarkBlue, CompanyColour.Red, CompanyColour.Green, CompanyColour.Yellow, CompanyColour.Purple,
+                CompanyColour.Orange, CompanyColour.LightBlue, CompanyColour.White, CompanyColour.Pink, CompanyColour.DarkGreen,
+                CompanyColour.Brown, CompanyColour.Cream, CompanyColour.Mauve, CompanyColour.Grey, CompanyColour.PaleGreen,
+            })
+            {
+                if (companies.Exists(c => c.Colour == colour)) continue;
+                company.Colour = colour;
+                break;
+            }
             companies.Add(company);
             return company;
         }

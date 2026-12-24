@@ -29,7 +29,8 @@ namespace UnityTTD.Core
         public Goal[] goals = new Goal[0];
         /// <summary>What it costs to move one corner of the ground by one level.</summary>
         public int terraformCost = 187;
-        public int bridgeCostPerTile = 300;
+        /// <summary>What a bridge's price factor applies to, for each tile.</summary>
+        public int bridgeBasePrice = 206;
         public int tunnelCostPerTile = 450;
         public int maxBridgeLength = 64;
         public int maxTunnelLength = 64;
@@ -81,6 +82,10 @@ namespace UnityTTD.Core
         public int roadCost = 142;
         public int clearGrassCost = 15;
         public int clearTreesCost = 15;
+        public int plantTreesCost = 15;
+        public int buyLandCost = 300;
+        public int sellLandRefund = 60;
+        public int foundationCost = 187;
         public int removeRoadCost = 60;
         public int stopCost = 150;
         public int busCost = 4921;
