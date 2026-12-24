@@ -22,7 +22,21 @@ namespace UnityTTD.Core
         private readonly TileType[] tiles;
         private readonly TrackPieces[] track;
 
+        // One more than the owning company's id, so that zero means nobody.
+        private readonly byte[] owner, roadOwner;
+
+        /// <summary>Tiles changed since the view last asked. It is not part of the game and is not saved.</summary>
+        internal readonly HashSet<TileCoord> changedTiles = new HashSet<TileCoord>();
+
         public int Size { get; }
+
+        /// <summary>The company that owns the track or depot on a tile, or Simulation.Nobody.</summary>
+        public int OwnerAt(TileCoord c) => owner[c.Y * Size + c.X] - 1;
+        /// <summary>The company that built the road on a tile, or Simulation.Nobody.</summary>
+        public int RoadOwnerAt(TileCoord c) => roadOwner[c.Y * Size + c.X] - 1;
+
+        internal void SetOwner(TileCoord c, int company) => owner[c.Y * Size + c.X] = (byte)(company + 1);
+        internal void SetRoadOwner(TileCoord c, int company) => roadOwner[c.Y * Size + c.X] = (byte)(company + 1);
 
         public GameMap(int size)
         {
@@ -30,6 +44,8 @@ namespace UnityTTD.Core
             Size = size;
             tiles = new TileType[size * size];
             track = new TrackPieces[size * size];
+            owner = new byte[size * size];
+            roadOwner = new byte[size * size];
             heights = new int[(size + 1) * (size + 1)];
         }
 
@@ -38,7 +54,11 @@ namespace UnityTTD.Core
         public TileType this[TileCoord c]
         {
             get => tiles[c.Y * Size + c.X];
-            set => tiles[c.Y * Size + c.X] = value;
+            set
+            {
+                tiles[c.Y * Size + c.X] = value;
+                changedTiles.Add(c);
+            }
         }
 
         /// <summary>
@@ -95,7 +115,11 @@ namespace UnityTTD.Core
         /// <summary>Track on a tile. A road tile with track on it is a level crossing.</summary>
         public TrackPieces TrackAt(TileCoord c) => track[c.Y * Size + c.X];
 
-        internal void SetTrack(TileCoord c, TrackPieces pieces) => track[c.Y * Size + c.X] = pieces;
+        internal void SetTrack(TileCoord c, TrackPieces pieces)
+        {
+            track[c.Y * Size + c.X] = pieces;
+            changedTiles.Add(c);
+        }
 
         public IEnumerable<TileCoord> Neighbours(TileCoord c)
         {
