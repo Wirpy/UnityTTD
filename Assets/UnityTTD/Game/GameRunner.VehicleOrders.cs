@@ -126,7 +126,7 @@ namespace UnityTTD.Game
             int sharing = 0;
             foreach (var _ in simulation.Sharing(follower)) sharing++;
 
-            GUILayout.Label($"{vehicle.Kind} {vehicle.Number}{(sharing > 1 ? $": {sharing} vehicles share these orders" : "")}");
+            GUILayout.Label($"{Titled(vehicle)}{(sharing > 1 ? $": {sharing} vehicles share these orders" : "")}");
             if (orders.LateSeconds != 0f)
             {
                 float days = orders.LateSeconds / simulation.Settings.daySeconds;
@@ -182,7 +182,7 @@ namespace UnityTTD.Game
                 }
             }
             if (Small("Add condition")) act = new AddConditionalOrderCommand(follower);
-            if (inWindow && vehicle is RoadVehicle road && road.Parked && Small("Start")) act = new StartVehicleCommand(road.Id);
+            if (inWindow && vehicle is RoadVehicle road) DrawRoadButtons(road);
             GUILayout.EndHorizontal();
 
             GUILayout.BeginHorizontal();

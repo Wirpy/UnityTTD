@@ -113,6 +113,7 @@ namespace UnityTTD.Core
                 StepRoadWorksDay();
                 StepRivalDay();
                 StepDestinationDay();
+                DailyModels();
             }
 
             StepSubmarines();

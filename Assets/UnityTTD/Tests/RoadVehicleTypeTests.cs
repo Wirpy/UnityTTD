@@ -6,7 +6,7 @@ namespace UnityTTD.Tests
 {
     public class RoadVehicleTypeTests
     {
-        private static Simulation Game(int year) => new Simulation(new GameSettings { startYear = year }, SaveTests.Busy().Cargo.Content);
+        private static Simulation Game(int year) => new Simulation(new GameSettings { startYear = year, modelVariation = false }, SaveTests.Busy().Cargo.Content);
 
         [Test]
         public void EveryTemperateCargoHasThreeTrucksAndThereAreFourBuses()
@@ -30,7 +30,7 @@ namespace UnityTTD.Tests
             CollectionAssert.IsEmpty(Game(1920).RoadTypesOnSale());
             Assert.AreEqual("MPS Regal Bus", Game(1950).NewestRoadType().name);
             CollectionAssert.AreEqual(new[] { "MPS Regal Bus", "Hereford Leopard Bus" }, Game(1965).RoadTypesOnSale().Select(t => t.name));
-            CollectionAssert.AreEqual(new[] { "Foster MkII Superbus" }, Game(2030).RoadTypesOnSale().Select(t => t.name));
+            CollectionAssert.AreEqual(new[] { "Foster Bus", "Foster MkII Superbus" }, Game(2030).RoadTypesOnSale().Select(t => t.name));
             Assert.AreEqual("Uhl Coal Truck", Game(1980).NewestRoadType("coal").name);
         }
 

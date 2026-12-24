@@ -193,6 +193,7 @@ namespace UnityTTD.Core
             if (!node.GetNode("map").Has("railTypes")) Settings.engines = WithNewEngines(Settings.engines);
             Settings.ships = CraftType.UpToDate(Settings.ships, CraftType.Ships());
             Settings.planes = CraftType.UpToDate(Settings.planes, CraftType.Planes());
+            AddModelFigures(Settings);
             Map = GameMap.FromSave(node.GetNode("map"));
             Calendar = new Calendar(Settings.startYear, Settings.daySeconds);
             Calendar.Restore(node.GetNode("calendar"));
@@ -893,6 +894,8 @@ namespace UnityTTD.Core
             node.Set("calling", calling);
             node.Set("leaving", leaving);
             node.Set("servicing", servicing);
+            node.Set("halted", Halted);
+            node.Set("stoppingAtDepot", StoppingAtDepot);
             node.Set("replan", replan);
             node.Set("id", Id);
             node.Set("owner", Owner);
@@ -931,6 +934,8 @@ namespace UnityTTD.Core
                 calling = node.GetBool("calling");
                 leaving = node.GetBool("leaving");
                 servicing = node.GetBool("servicing");
+                Halted = node.GetBool("halted");
+                StoppingAtDepot = node.GetBool("stoppingAtDepot");
                 replan = node.GetBool("replan");
                 retry = node.GetFloat("retry");
             }
@@ -994,11 +999,19 @@ namespace UnityTTD.Core
             node.Set("untilBreakdown", untilBreakdown);
             node.Set("repairTime", repairTime);
             node.Set("brokenFor", brokenFor);
+            node.Set("best", best);
+            node.Set("fresh", fresh);
+            if (Interval > 0) node.Set("serviceEvery", Interval);
+            if (!string.IsNullOrEmpty(Name)) node.Set("vehicleName", Name);
         }
 
         internal void Restore(SaveNode node)
         {
             reliability = node.GetInt("reliability", NewReliability);
+            best = node.GetInt("best", NewReliability);
+            fresh = node.GetBool("fresh");
+            Interval = node.GetInt("serviceEvery");
+            Name = node.GetString("vehicleName", null);
             daysSinceService = node.GetInt("daysSinceService");
             breakdownRisk = node.GetInt("breakdownRisk");
             dayTimer = node.GetFloat("dayTimer");
@@ -1127,6 +1140,7 @@ namespace UnityTTD.Core
             node.Set("state", State.ToString());
             node.Set("started", Started);
             node.SetPackets("riding", Riding);
+            node.SetNodes("engineMail", new[] { EngineMail }, mail => mail.ToSave());
             node.Set("head", Head);
             node.Set("age", Age);
             node.Set("untilLoad", UntilLoad);
@@ -1197,6 +1211,16 @@ namespace UnityTTD.Core
             if (node.Has("riding")) node.GetPackets("riding", train.Riding);
             else CargoPacket.Add(train.Riding, node.GetInt("passengers"), node.GetTile("loadedAt"), node.GetFloat("aboard"));
             foreach (var wagon in behind) train.Add(wagon);
+            if (node.Has("engineMail"))
+            {
+                foreach (var saved in node.GetNodes("engineMail"))
+                {
+                    var mail = Wagon.FromSave(saved, settings, 0, 0f);
+                    train.EngineMail.Aboard.AddRange(mail.Aboard);
+                    train.EngineMail.Unloading = mail.Unloading;
+                    train.EngineMail.Transferred = mail.Transferred;
+                }
+            }
             foreach (var leg in node.GetNodes("path"))
             {
                 var span = leg.Has("span") ? spans[leg.GetInt("span")] : null;

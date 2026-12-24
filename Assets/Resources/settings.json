@@ -42,6 +42,8 @@
     "stopCost": 150,
     "truckStopCost": 150,
     "roadDepotCost": 375,
+    "modelVariation": true,
+    "neverExpireVehicles": false,
     "vehicleBreakdowns": 1,
     "serviceIntervalDays": 90,
     "newIndustriesPerDecade": 3.5,

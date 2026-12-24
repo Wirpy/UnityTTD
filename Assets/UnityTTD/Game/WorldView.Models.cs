@@ -212,6 +212,10 @@ namespace UnityTTD.Game
 
         private static int EngineModel(string name)
         {
+            if (name.Contains("Manley")) return 2949;
+            if (name.Contains("Dash")) return 2957;
+            if (name.Contains("125")) return 2941;
+            if (name.Contains("Chimaera")) return 3001;
             if (name.Contains("Jubilee") || name.Contains("8P")) return 2905;
             if (name.Contains("A4")) return 2913;
             if (name.Contains("Kirby")) return 2921;

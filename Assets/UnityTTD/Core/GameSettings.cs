@@ -106,6 +106,10 @@ namespace UnityTTD.Core
         public bool airportNoise;
         /// <summary>How often aircraft crash landing: 0 never, 1 reduced, 2 normal. Jets on short runways always risk it.</summary>
         public int planeCrashes = 1;
+        /// <summary>Whether each game shifts the dates of new models, draws how reliable they are and offers them to one company first.</summary>
+        public bool modelVariation = true;
+        /// <summary>Old models stay on sale for ever.</summary>
+        public bool neverExpireVehicles;
         /// <summary>Days between visits to a depot for servicing. 0 turns servicing off.</summary>
         public int serviceIntervalDays = 90;
         public float newIndustriesPerDecade = 3.5f;

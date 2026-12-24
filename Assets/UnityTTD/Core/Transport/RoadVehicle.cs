@@ -99,6 +99,11 @@ namespace UnityTTD.Core
         public float Position { get; private set; }
         /// <summary>Standing still, loading or queueing.</summary>
         public bool Stopped { get; private set; }
+        /// <summary>Set while the player has it stopped out on the road.</summary>
+        public bool Halted { get; private set; }
+        /// <summary>Set while the player has sent it to a depot to stop there.</summary>
+        public bool StoppingAtDepot { get; private set; }
+
         public bool AtStop => phase == Phase.AtStop && calling;
         public bool GoingToDepot => phase == Phase.GoingHome || phase == Phase.InDepot;
         /// <summary>Stopped in a depot by an order, until started again.</summary>
@@ -141,8 +146,46 @@ namespace UnityTTD.Core
             upkeep.Repair();
             calling = false;
             servicing = false;
+            Halted = StoppingAtDepot = false;
             leaving = false;
             Position = fraction;
+        }
+
+        /// <summary>Stops where it is, or sets off again.</summary>
+        internal void ToggleHalt() => Halted = !Halted;
+
+        /// <summary>
+        /// Turns back the way it came as far as the last tile, and finds its way again from there.
+        /// False if it is not somewhere it can turn.
+        /// </summary>
+        internal bool TurnRound()
+        {
+            if (phase != Phase.Driving || leaving || servicing || BrokenDown) return false;
+            GetSegment(out var from, out var to, out var fraction);
+            path = new List<TileCoord> { to, from };
+            Position = 1f - fraction;
+            replan = false;
+            return true;
+        }
+
+        /// <summary>Drives to a depot and stops there until started again.</summary>
+        internal void StopInDepot(List<TileCoord> toDepot, float fraction)
+        {
+            GoForService(toDepot, fraction);
+            phase = Phase.Driving;
+            calling = false;
+            leaving = false;
+            Halted = false;
+            StoppingAtDepot = true;
+        }
+
+        /// <summary>Calls off the trip to the depot.</summary>
+        internal void CarryOn()
+        {
+            StoppingAtDepot = false;
+            servicing = false;
+            // The path leads to the depot: find the way on to the next order.
+            replan = true;
         }
 
         /// <summary>A vehicle that is stopped in a depot is sold on the spot.</summary>
@@ -242,6 +285,11 @@ namespace UnityTTD.Core
                 return 0;
             }
             Orders.Clock(seconds);
+            if (Halted)
+            {
+                Stopped = true;
+                return 0;
+            }
             if (!Waiting) upkeep.Wear(seconds, settings, random, calling, Stopped);
 
             double earned = 0;
@@ -315,7 +363,10 @@ namespace UnityTTD.Core
                 servicing = false;
                 upkeep.Service(settings);
                 JustServiced = true;
-                return Depart(settings);
+                if (!StoppingAtDepot) return Depart(settings);
+                StoppingAtDepot = false;
+                phase = Phase.Parked;
+                return 0;
             }
 
             Orders.Resolve(Condition);

@@ -22,6 +22,11 @@ namespace UnityTTD.Core
         /// <summary>The number of the model drawn for it.</summary>
         public int model;
 
+        /// <summary>Bags of mail a passenger aircraft carries besides its people.</summary>
+        public int mail;
+        /// <summary>Years the model stays at its best, which decides when it is withdrawn; 0 is for ever.</summary>
+        public int life;
+
         /// <summary>A fast jet, which needs a long runway.</summary>
         public bool jet;
         /// <summary>The one cargo it can be fitted for, as a tanker's oil; empty for any.</summary>
@@ -55,7 +60,7 @@ namespace UnityTTD.Core
         /// OpenTTD's ships in the temperate climate, with their price, running cost, speed and
         /// space at its low-cost prices.
         /// </summary>
-        public static CraftType[] Ships() => new[]
+        public static CraftType[] Ships() => WithFigures(new[]
         {
             new CraftType("MPS Passenger Ferry", 1926, 18281, 1477, 0.57f, 100, 0, 3685),
             new CraftType("Yate Cargo Ship", 1927, 24375, 2461, 0.43f, 0, 160, 3677),
@@ -64,13 +69,13 @@ namespace UnityTTD.Core
             new CraftType("CS-Inc. Oil Tanker", 1967, 33516, 2051, 0.71f, 0, 350, 3669) { onlyCargo = "oil" },
             new CraftType("FFP Passenger Ferry", 1971, 21328, 1313, 1.14f, 130, 0, 3685),
             new CraftType("Bakewell Cargo Ship", 1974, 27422, 1854, 0.71f, 0, 190, 3677),
-        };
+        });
 
         /// <summary>
         /// The same for aircraft and helicopters, at OpenTTD's usual quarter plane speed. Planes
         /// that OpenTTD draws alike share a model. Cargo capacities are our own.
         /// </summary>
-        public static CraftType[] Planes() => new[]
+        public static CraftType[] Planes() => WithFigures(new[]
         {
             new CraftType("Sampson U52", 1928, 28711, 2391, 2.1f, 25, 18, 3773),
             new CraftType("Bakewell Cotswald LB-3", 1933, 30762, 2757, 2.1f, 30, 18, 3805),
@@ -107,7 +112,63 @@ namespace UnityTTD.Core
             new CraftType("FFP Hyperdart 2", 2030, 38965, 4501, 10.3f, 85, 51, 3821, jet: true),
             new CraftType("Kelling K7", 2035, 41016, 6470, 4.2f, 180, 108, 3877, jet: true),
             new CraftType("Darwin 700", 2042, 43067, 6189, 4.2f, 150, 90, 3885, jet: true),
+        });
+
+        /// <summary>How long each model lasts and the mail it takes besides passengers, as in OpenTTD.</summary>
+        private static readonly Dictionary<string, (int life, int mail)> Figures = new Dictionary<string, (int, int)>
+        {
+            { "MPS Passenger Ferry", (55, 0) },
+            { "Yate Cargo Ship", (55, 0) },
+            { "MPS Oil Tanker", (50, 0) },
+            { "Bakewell 300 Hovercraft", (90, 0) },
+            { "CS-Inc. Oil Tanker", (90, 0) },
+            { "FFP Passenger Ferry", (90, 0) },
+            { "Bakewell Cargo Ship", (98, 0) },
+            { "Sampson U52", (20, 4) },
+            { "Coleman Count", (20, 8) },
+            { "FFP Dart", (20, 10) },
+            { "Yate Haugan", (35, 20) },
+            { "Bakewell Cotswald LB-3", (30, 6) },
+            { "Bakewell Luckett LB-8", (25, 30) },
+            { "Bakewell Luckett LB-9", (30, 15) },
+            { "Bakewell Luckett LB80", (30, 30) },
+            { "Bakewell Luckett LB-10", (30, 40) },
+            { "Bakewell Luckett LB-11", (30, 25) },
+            { "Yate Aerospace YAC 1-11", (25, 10) },
+            { "Darwin 100", (25, 35) },
+            { "Darwin 200", (25, 15) },
+            { "Darwin 300", (30, 50) },
+            { "Darwin 400", (35, 25) },
+            { "Darwin 500", (30, 25) },
+            { "Darwin 600", (30, 40) },
+            { "Guru Galaxy", (30, 35) },
+            { "Airtaxi A21", (35, 30) },
+            { "Airtaxi A31", (30, 25) },
+            { "Airtaxi A32", (30, 20) },
+            { "Airtaxi A33", (30, 20) },
+            { "Yate Aerospace YAe46", (30, 10) },
+            { "Dinger 100", (35, 10) },
+            { "AirTaxi A34-1000", (60, 10) },
+            { "Yate Z-Shuttle", (30, 10) },
+            { "Kelling K1", (30, 18) },
+            { "Kelling K6", (50, 25) },
+            { "Kelling K7", (30, 60) },
+            { "Darwin 700", (30, 65) },
+            { "FFP Hyperdart 2", (30, 45) },
+            { "Dinger 200", (50, 80) },
+            { "Dinger 1000", (60, 45) },
+            { "Tricario Helicopter", (40, 15) },
+            { "Guru X2 Helicopter", (50, 20) },
         };
+
+        private static CraftType[] WithFigures(CraftType[] types)
+        {
+            foreach (var type in types)
+            {
+                if (Figures.TryGetValue(type.name, out var figures)) (type.life, type.mail) = figures;
+            }
+            return types;
+        }
 
         /// <summary>What the first ships and aircraft were called, for saves and rules that use those names.</summary>
         private static readonly Dictionary<string, string> Renamed = new Dictionary<string, string>

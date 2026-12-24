@@ -174,20 +174,80 @@ namespace UnityTTD.Game
             if (vehicle is Bus bus)
             {
                 var model = vehicle is Tram ? "" : $"{bus.Type.name}, ";
-                return model + (bus.BrokenDown ? "broken down" : $"{bus.Passengers} aboard, {Route(bus)}");
+                return model + (bus.BrokenDown ? "broken down" : $"{bus.Passengers} aboard, {Route(bus)}") + Told(bus);
             }
             if (vehicle is Truck truck)
             {
                 var cargo = simulation.Cargo.Content.Cargo(truck.CargoId).name.ToLowerInvariant();
-                return $"{truck.Type.name}, " + (truck.BrokenDown ? "broken down" : $"{truck.Load} {cargo}{(truck.RefitTo != null ? ", refitting" : "")}");
+                return $"{truck.Type.name}, " + (truck.BrokenDown ? "broken down" : $"{truck.Load} {cargo}{(truck.RefitTo != null ? ", refitting" : "")}") + Told(truck);
             }
             if (vehicle is Craft craft)
             {
                 var carried = craft.CargoId == null ? "people" : simulation.Cargo.Content.Cargo(craft.CargoId).name.ToLowerInvariant();
-                return $"{craft.Type.name}, {Doing(craft)}, {craft.Load} {carried}";
+                var mail = craft.MailCapacity > 0 ? $", {craft.MailLoad} of {craft.MailCapacity} mail" : "";
+                return $"{craft.Type.name}, {Doing(craft)}, {craft.Load} {carried}{mail}";
             }
             var train = (Train)vehicle;
             return $"{train.Engine.name}, {train.State}";
+        }
+
+        private static string Told(RoadVehicle road) => road.Halted ? ", stopped"
+            : road.Parked ? ", stopped in a depot" : road.StoppingAtDepot ? ", going to a depot" : "";
+
+        private static string Titled(IVehicle vehicle) => vehicle.Name ?? $"{vehicle.Kind} {vehicle.Number}";
+
+        /// <summary>The vehicle whose name is being typed, and the text so far.</summary>
+        private IVehicle renaming;
+        private string newName = "";
+
+        /// <summary>The buttons of a bus, truck or tram.</summary>
+        private void DrawRoadButtons(RoadVehicle road)
+        {
+            if (Small(road.Halted || road.Parked ? "Start" : "Stop")) Do(new StartStopRoadVehicleCommand(road), r => Report(r, ""));
+            if (Small("Turn round")) Do(new TurnRoadVehicleCommand(road), r => Report(r, ""));
+            if (Small(road.StoppingAtDepot ? "Carry on" : "Go to depot")) Do(new SendRoadVehicleToDepotCommand(road), r => Report(r, ""));
+        }
+
+        /// <summary>A vehicle's name and how often it is serviced.</summary>
+        private void DrawNameAndService(IVehicle vehicle)
+        {
+            GUILayout.BeginHorizontal();
+            if (renaming == vehicle)
+            {
+                newName = GUILayout.TextField(newName, Simulation.MaxVehicleName, GUILayout.Width(150f));
+                if (Small("Save name"))
+                {
+                    Do(new RenameVehicleCommand(vehicle, newName), r => Report(r, "Renamed."));
+                    renaming = null;
+                }
+            }
+            else if (Small("Name"))
+            {
+                renaming = vehicle;
+                newName = vehicle.Name ?? "";
+            }
+            int own = vehicle.ServiceIntervalDays;
+            int days = own > 0 ? own : simulation.Settings.serviceIntervalDays;
+            GUILayout.Label($"Service every {days} days{(own > 0 ? "" : " (as the game)")}", GUILayout.ExpandWidth(false));
+            int step = 0;
+            if (Small("-")) step = -30;
+            if (Small("+")) step = 30;
+            if (step != 0)
+            {
+                int next = Mathf.Clamp((days > 0 ? days : 90) + step, Simulation.ShortestServiceInterval, Simulation.LongestServiceInterval);
+                Do(new SetServiceIntervalCommand(vehicle, next), r => Report(r, ""));
+            }
+            if (own > 0 && Small("As the game")) Do(new SetServiceIntervalCommand(vehicle, 0), r => Report(r, ""));
+            GUILayout.EndHorizontal();
+        }
+
+        /// <summary>A new model on offer to this company, with the button that takes it.</summary>
+        private void DrawOffer()
+        {
+            var offer = simulation.OfferFor(localCompany);
+            if (offer == null) return;
+            GUILayout.Label($"Offered to you first, for {offer.DaysLeft} more days: {offer.Model}");
+            if (GUILayout.Button("Take the offer")) Do(new AcceptOfferCommand(offer.Model), r => message = r.Error ?? $"You can buy the {offer.Model}.");
         }
 
         private static string Doing(Craft craft) => craft is Aircraft plane && plane.Crashed ? "crashed"
@@ -199,7 +259,7 @@ namespace UnityTTD.Game
         {
             GUILayout.BeginVertical(GUI.skin.box);
             var group = simulation.Group(vehicle.GroupId);
-            GUILayout.Label($"{vehicle.Kind} {vehicle.Number}{(group != null ? $" ({group.Name})" : "")}: {Describe(vehicle)}");
+            GUILayout.Label($"{Titled(vehicle)}{(group != null ? $" ({group.Name})" : "")}: {Describe(vehicle)}");
             GUILayout.Label($"Profit this year {vehicle.ProfitThisYear:N0}, last year {vehicle.ProfitLastYear:N0}");
             GUILayout.BeginHorizontal();
             if (Small("Show")) ShowVehicle(vehicle);
@@ -225,6 +285,13 @@ namespace UnityTTD.Game
                 }
             }
             GUILayout.EndHorizontal();
+            if (vehicle is RoadVehicle road)
+            {
+                GUILayout.BeginHorizontal();
+                DrawRoadButtons(road);
+                GUILayout.EndHorizontal();
+            }
+            DrawNameAndService(vehicle);
             GUILayout.EndVertical();
         }
 
@@ -283,7 +350,7 @@ namespace UnityTTD.Game
                 foreach (var engine in simulation.Settings.engines)
                 {
                     names.Add(engine.name);
-                    buyable.Add(simulation.CanBuy(engine));
+                    buyable.Add(simulation.CanBuy(engine, localCompany));
                 }
             }
             else if (listKind == VehicleKind.Bus || listKind == VehicleKind.Truck)
@@ -292,7 +359,7 @@ namespace UnityTTD.Game
                 {
                     if (type.IsBus != (listKind == VehicleKind.Bus)) continue;
                     names.Add(type.name);
-                    buyable.Add(simulation.CanBuy(type));
+                    buyable.Add(simulation.CanBuy(type, localCompany));
                 }
             }
             else
@@ -300,7 +367,7 @@ namespace UnityTTD.Game
                 foreach (var type in listKind == VehicleKind.Ship ? simulation.Settings.ships : simulation.Settings.planes)
                 {
                     names.Add(type.name);
-                    buyable.Add(simulation.CanBuy(type));
+                    buyable.Add(simulation.CanBuy(type, localCompany));
                 }
             }
 

@@ -22,6 +22,8 @@ namespace UnityTTD.Core
         /// <summary>Whether a train can be taken apart and added to.</summary>
         public bool CanRearrange(Train train) => train.State == TrainState.InDepot && !train.Started;
 
+        private static int Pieces(Wagon vehicle) => vehicle.IsEngine && vehicle.Engine.dualHeaded ? 2 : 1;
+
         private CommandResult TooLong() => CommandResult.Fail($"A train has at most {MaxVehicles} engines, carriages and wagons.");
 
         private static CommandResult Running() => CommandResult.Fail("Trains are only changed while stopped in a depot.");
@@ -67,7 +69,7 @@ namespace UnityTTD.Core
         private CommandResult BuyOnto(Train train, Wagon vehicle)
         {
             if (!CanRearrange(train)) return Running();
-            if (train.Cars >= MaxVehicles) return TooLong();
+            if (train.Units + Pieces(vehicle) > MaxVehicles) return TooLong();
             var result = BuyOne(train.Depot, vehicle);
             if (result.Ok) train.Add(vehicle);
             return result;
@@ -146,7 +148,7 @@ namespace UnityTTD.Core
             if (Lead(vehicles))
             {
                 train.Arrange(vehicles);
-                train.TrimRiders(Settings.carriageCapacity);
+                train.TrimRiders(Seats(train));
                 return;
             }
             trains.Remove(train);
@@ -194,14 +196,14 @@ namespace UnityTTD.Core
             }
             var allowed = MayChange(Map.OwnerAt(train.Depot));
             if (!allowed.Ok) return allowed;
-            if (train.Cars >= MaxVehicles) return TooLong();
+            if (train.Units + Pieces(list[all ? 0 : index]) > MaxVehicles) return TooLong();
             if (all) index = 0;
             do
             {
                 train.Add(list[index]);
                 list.RemoveAt(index);
             }
-            while (all && list.Count > 0 && train.Cars < MaxVehicles);
+            while (all && list.Count > 0 && train.Units + Pieces(list[index]) <= MaxVehicles);
             Forget(train.Depot, list);
             return CommandResult.Success;
         }
@@ -212,7 +214,7 @@ namespace UnityTTD.Core
             if (train == other) return CommandResult.Fail("That is the same train.");
             if (!CanRearrange(train) || !CanRearrange(other)) return Running();
             if (!train.Depot.Equals(other.Depot)) return CommandResult.Fail("Both trains have to be in the same depot.");
-            if (train.Cars + other.Cars > MaxVehicles) return TooLong();
+            if (train.Units + other.Units > MaxVehicles) return TooLong();
             foreach (var vehicle in other.Vehicles()) train.Add(vehicle);
             trains.Remove(other);
             return CommandResult.Success;

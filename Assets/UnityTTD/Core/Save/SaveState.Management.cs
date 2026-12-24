@@ -11,6 +11,7 @@ namespace UnityTTD.Core
         private void ManagementToSave(SaveNode node)
         {
             SharedOrdersToSave(node);
+            ModelsToSave(node);
             node.SetNodes("groups", groups, group =>
             {
                 var saved = new SaveNode();
@@ -130,6 +131,7 @@ namespace UnityTTD.Core
             cargoNewsSeen = node.GetInt("cargoNewsSeen", Cargo.News.Count);
             visited.AddRange(node.GetTiles("visited"));
             management = ManagementRandom(Settings.seed);
+            ModelsFromSave(node);
             if (node.Has("managementRandom")) management.State = unchecked((ulong)node.GetLong("managementRandom"));
 
             // Vehicles from an older save have no numbers yet.

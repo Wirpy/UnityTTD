@@ -72,6 +72,96 @@ namespace UnityTTD.Core
         private protected override CommandResult Run(Simulation game, IVehicle vehicle) => game.SetGroup(vehicle, Group);
     }
 
+    public sealed class StartStopRoadVehicleCommand : FleetCommand
+    {
+        public StartStopRoadVehicleCommand()
+        {
+        }
+
+        public StartStopRoadVehicleCommand(RoadVehicle vehicle) : base(vehicle)
+        {
+        }
+
+        private protected override CommandResult Run(Simulation game, IVehicle vehicle) =>
+            vehicle is RoadVehicle road ? game.StartStopVehicle(road) : CommandResult.Fail("That is not a road vehicle.");
+    }
+
+    public sealed class TurnRoadVehicleCommand : FleetCommand
+    {
+        public TurnRoadVehicleCommand()
+        {
+        }
+
+        public TurnRoadVehicleCommand(RoadVehicle vehicle) : base(vehicle)
+        {
+        }
+
+        private protected override CommandResult Run(Simulation game, IVehicle vehicle) =>
+            vehicle is RoadVehicle road ? game.TurnVehicleRound(road) : CommandResult.Fail("That is not a road vehicle.");
+    }
+
+    public sealed class SendRoadVehicleToDepotCommand : FleetCommand
+    {
+        public SendRoadVehicleToDepotCommand()
+        {
+        }
+
+        public SendRoadVehicleToDepotCommand(RoadVehicle vehicle) : base(vehicle)
+        {
+        }
+
+        private protected override CommandResult Run(Simulation game, IVehicle vehicle) =>
+            vehicle is RoadVehicle road ? game.SendVehicleToDepot(road) : CommandResult.Fail("That is not a road vehicle.");
+    }
+
+    public sealed class RenameVehicleCommand : FleetCommand
+    {
+        public string Name;
+
+        public RenameVehicleCommand()
+        {
+        }
+
+        public RenameVehicleCommand(IVehicle vehicle, string name) : base((IHasOrders)vehicle)
+        {
+            Name = name;
+        }
+
+        private protected override CommandResult Run(Simulation game, IVehicle vehicle) => game.RenameVehicle(vehicle, Name);
+    }
+
+    public sealed class SetServiceIntervalCommand : FleetCommand
+    {
+        public int Days;
+
+        public SetServiceIntervalCommand()
+        {
+        }
+
+        public SetServiceIntervalCommand(IVehicle vehicle, int days) : base((IHasOrders)vehicle)
+        {
+            Days = days;
+        }
+
+        private protected override CommandResult Run(Simulation game, IVehicle vehicle) => game.SetServiceInterval(vehicle, Days);
+    }
+
+    public sealed class AcceptOfferCommand : Command
+    {
+        public string Model;
+
+        public AcceptOfferCommand()
+        {
+        }
+
+        public AcceptOfferCommand(string model)
+        {
+            Model = model;
+        }
+
+        protected internal override CommandResult Run(Simulation game) => game.AcceptOffer(Model);
+    }
+
     public sealed class RefitTruckCommand : FleetCommand
     {
         public string Cargo;

@@ -55,6 +55,8 @@ namespace UnityTTD.Core
         /// <summary>0 to 100. Falls with use; a visit to a depot or hangar restores it.</summary>
         public int ReliabilityPercent => Upkeep.ReliabilityPercent;
         internal readonly Upkeep Upkeep = new Upkeep();
+        public string Name => Upkeep.Name;
+        public int ServiceIntervalDays => Upkeep.Interval;
         public int AgeDays => DaysOwned;
         /// <summary>Set while it calls at a depot to be replaced, after which it carries on.</summary>
         internal bool Servicing;
@@ -63,8 +65,13 @@ namespace UnityTTD.Core
 
         /// <summary>The people or cargo aboard, by where they came from.</summary>
         internal readonly List<CargoPacket> Hold = new List<CargoPacket>();
+        /// <summary>The mail a passenger aircraft carries besides its people.</summary>
+        internal readonly List<CargoPacket> MailHold = new List<CargoPacket>();
+        public int MailCapacity => CargoId == null ? Type.mail : 0;
+        public int MailLoad => (int)CargoPacket.Total(MailHold);
         /// <summary>Set once it puts something off here to be moved on, so it does not take it straight back.</summary>
         private bool transferred;
+        private bool mailTransferred;
         internal float Age;
         internal float UntilSlice;
         internal int DaysOwned;
@@ -87,13 +94,14 @@ namespace UnityTTD.Core
         {
             Age += seconds;
             CargoPacket.Age(Hold, seconds);
+            CargoPacket.Age(MailHold, seconds);
         }
 
         /// <summary>
         /// One step at a station: unloads what is to come off here, then takes more on. Returns
         /// true when it is ready to leave, and adds what it earned to <paramref name="earned"/>.
         /// </summary>
-        internal bool Serve(float seconds, HubStation station, CargoNetwork cargo, GameSettings settings, CallPlan plan, ref double earned)
+        internal bool Serve(float seconds, HubStation station, CargoNetwork cargo, GameSettings settings, CallPlan plan, ref double earned, CallPlan mailPlan = null)
         {
             UntilSlice -= seconds;
             if (UntilSlice > 0f) return false;
@@ -108,6 +116,8 @@ namespace UnityTTD.Core
 
             if (CargoId == null)
             {
+                // Mail moves alongside the people, who alone decide when it leaves.
+                bool mailOff = MailCapacity > 0 && ServeMail(station, cargo, settings, mailPlan ?? CallPlan.Plain, choice, loads, years, ref earned);
                 bool off = false;
                 for (int i = 0; i < Hold.Count; i++)
                 {
@@ -128,7 +138,7 @@ namespace UnityTTD.Core
                     Hold.RemoveAt(i--);
                     off = true;
                 }
-                if (off) return false;
+                if (off || mailOff) return false;
                 if (!loads) return true;
                 int space = Math.Min(UnitsPerSlice, Capacity - Load);
                 int boarded = station.Board(Hold, space, years,
@@ -167,11 +177,42 @@ namespace UnityTTD.Core
             return !waitForFull && got < UnitsPerSlice;
         }
 
+        /// <summary>Unloads or loads some mail. True while there is still mail coming off.</summary>
+        private bool ServeMail(HubStation station, CargoNetwork cargo, GameSettings settings, CallPlan plan,
+            UnloadChoice choice, bool loads, int years, ref double earned)
+        {
+            var type = cargo.Content.Cargo("mail");
+            if (type == null) return false;
+            bool accepted = cargo.Accepts(station.Cargo, type.id);
+            var slice = new List<CargoPacket>();
+            float taken = CargoPacket.Move(MailHold, slice, Math.Min(UnitsPerSlice, MailLoad),
+                p => plan.Unloading(p, station.Cargo.Place, choice, accepted) != PacketMove.Keep);
+            foreach (var packet in slice)
+            {
+                if (plan.Unloading(packet, station.Cargo.Place, choice, accepted) == PacketMove.Transfer)
+                {
+                    station.Cargo.Receive(type.id, packet);
+                    mailTransferred = true;
+                    continue;
+                }
+                int delivered = cargo.Deliver(station.Cargo, type.id, (int)packet.Units);
+                double paid = CargoPayment.Income(type.basePayment, packet.Origin.ManhattanDistance(station.Tile), delivered,
+                    (int)(packet.Seconds / settings.daySeconds), type.fastPeriods, type.slowPeriods);
+                if (delivered > 0) Delivered.Add(new Delivery(type.id, packet.Origin, station.Tile, delivered, paid));
+                earned += paid;
+            }
+            if (taken > 0f) return true;
+            if (!loads || MailLoad >= MailCapacity) return false;
+            station.Cargo.Load(type.id, MailHold, Math.Min(UnitsPerSlice, MailCapacity - MailLoad), years,
+                plan.Routed ? choice != UnloadChoice.Transfer : !mailTransferred, boards: plan.Boards);
+            return false;
+        }
+
         /// <summary>A vehicle of either kind that is about to be sent somewhere else drops what it is doing.</summary>
         internal void Arrived()
         {
             UntilSlice = SliceSeconds;
-            transferred = false;
+            transferred = mailTransferred = false;
         }
     }
 }

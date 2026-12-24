@@ -147,6 +147,8 @@ namespace UnityTTD.Core
             node.Set("started", Started);
             node.Set("age", Age);
             node.SetPackets("hold", Hold);
+            node.SetPackets("mailHold", MailHold);
+            node.Set("mailTransferred", mailTransferred);
             node.Set("transferred", transferred);
             node.Set("untilSlice", UntilSlice);
             node.Set("daysOwned", DaysOwned);
@@ -178,6 +180,8 @@ namespace UnityTTD.Core
             if (node.Has("hold")) node.GetPackets("hold", Hold);
             // Saves from before destinations kept only one origin.
             else CargoPacket.Add(Hold, node.GetInt("load"), node.GetTile("loadedAt"), node.GetFloat("aboard"));
+            if (node.Has("mailHold")) node.GetPackets("mailHold", MailHold);
+            mailTransferred = node.GetBool("mailTransferred");
             transferred = node.GetBool("transferred");
             UntilSlice = node.GetFloat("untilSlice");
             DaysOwned = node.GetInt("daysOwned");

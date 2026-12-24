@@ -99,6 +99,7 @@ namespace UnityTTD.Tests
         public void ElectricTrainsNeedWiresButSteamRunsUnderThem()
         {
             var simulation = Rich(1970);
+            simulation.Settings.neverExpireVehicles = true;
             var line = TrainTests.Line(simulation, 14);
             var electric = System.Array.Find(simulation.Settings.engines, e => e.railType == RailType.Electric);
             Assert.IsNotNull(electric);

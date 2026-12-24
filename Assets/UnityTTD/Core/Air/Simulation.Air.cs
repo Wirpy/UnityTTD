@@ -194,6 +194,7 @@ namespace UnityTTD.Core
         {
             int dead = 2 + (plane.CargoId == null ? plane.Load : 0);
             plane.Hold.Clear();
+            plane.MailHold.Clear();
             plane.Phase = FlightPhase.Crashed;
             plane.State = CraftState.Moving;
             plane.Wreck = WreckageSeconds;
@@ -411,7 +412,8 @@ namespace UnityTTD.Core
                         }
                         double earned = 0;
                         var plan = plane.CargoId == null ? PassengerCall(plane, plane.Orders, airport) : CargoCall(plane, plane.Orders, airport.Cargo, plane.CargoId);
-                        bool done = plane.Serve(StepSeconds, airport, Cargo, Settings, plan, ref earned);
+                        var mail = plane.MailCapacity > 0 ? CargoCall(plane, plane.Orders, airport.Cargo, "mail") : null;
+                        bool done = plane.Serve(StepSeconds, airport, Cargo, Settings, plan, ref earned, mail);
                         CraftEarns(plane, earned);
                         if (done && !plane.HeadingToDepot.HasValue && plane.Orders.MayLeave(Settings.daySeconds))
                         {

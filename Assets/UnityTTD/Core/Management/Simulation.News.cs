@@ -67,20 +67,8 @@ namespace UnityTTD.Core
             {
                 foreach (var company in companies) RecordQuarter(company);
             }
-            if (Calendar.Date.Month != 1) return;
-            StartFleetYear();
-            foreach (var engine in Settings.engines)
-            {
-                if (engine.year == Calendar.Date.Year) Post(NewsKind.Vehicle, $"New engine available: {engine.name}.");
-            }
-            foreach (var type in Settings.ships)
-            {
-                if (type.year == Calendar.Date.Year) Post(NewsKind.Vehicle, $"New ship available: {type.name}.");
-            }
-            foreach (var type in Settings.planes)
-            {
-                if (type.year == Calendar.Date.Year) Post(NewsKind.Vehicle, $"New aircraft available: {type.name}.");
-            }
+            MonthlyModels();
+            if (Calendar.Date.Month == 1) StartFleetYear();
         }
 
         private void RecordQuarter(Company company)

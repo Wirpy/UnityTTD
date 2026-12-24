@@ -369,11 +369,14 @@ namespace UnityTTD.Game
                 if (!trains.TryGetValue(train, out var cars))
                 {
                     parent = transform;
-                    cars = new Transform[train.Cars];
+                    var rears = new List<EngineType>(train.RearHeads);
+                    cars = new Transform[train.Units];
                     for (int i = 0; i < cars.Length; i++)
                     {
-                        var wagon = i == 0 ? null : train.Wagons[i - 1];
-                        var engine = i == 0 ? train.Engine : wagon.Engine;
+                        // The far ends of two-headed engines come after the last vehicle.
+                        bool rear = i >= train.Cars;
+                        var wagon = i == 0 || rear ? null : train.Wagons[i - 1];
+                        var engine = rear ? rears[i - train.Cars] : i == 0 ? train.Engine : wagon.Engine;
                         var colour = engine != null ? new Color(0.12f, 0.2f, 0.55f) : new Color(0.85f, 0.85f, 0.8f);
                         cars[i] = (engine != null ? VehicleModel(EngineModel(engine.name), 0.17f) : WagonModel(wagon.CargoId, 0.17f))
                             ?? Shape(PrimitiveType.Cube, Vector3.zero, new Vector3(0.28f, 0.3f, 0.4f), colour);
@@ -387,7 +390,7 @@ namespace UnityTTD.Game
                     bool visible = simulation.CarPosition(train, car, out float x, out float y, out float dx, out float dy);
                     cars[car].gameObject.SetActive(visible);
                     if (!visible) continue;
-                    if (car > 0 && !train.Wagons[car - 1].IsCarriage && !train.Wagons[car - 1].IsEngine) ShowLoad(cars[car], train.Wagons[car - 1].Load > 0);
+                    if (car > 0 && car < train.Cars && !train.Wagons[car - 1].IsCarriage && !train.Wagons[car - 1].IsEngine) ShowLoad(cars[car], train.Wagons[car - 1].Load > 0);
                     train.GetCar(car, out var leg, out var fraction);
                     if (leg.Span != null || simulation.Map.SpanAt(leg.Tile) != null)
                     {
@@ -404,6 +407,8 @@ namespace UnityTTD.Game
                         cars[car].position = OnGround(here) + Vector3.up * 0.22f;
                         cars[car].rotation = Quaternion.LookRotation(OnGround(here + step) - OnGround(here - step));
                     }
+                    // A far end faces backwards.
+                    if (car >= train.Cars) cars[car].rotation *= Quaternion.Euler(0f, 180f, 0f);
                     // The cars of a wreck lie tipped to one side and the other.
                     if (train.State == TrainState.Crashed) cars[car].rotation *= Quaternion.Euler(0f, car % 2 == 0 ? 20f : -20f, car % 2 == 0 ? 45f : -45f);
                 }

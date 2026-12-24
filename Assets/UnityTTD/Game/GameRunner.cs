@@ -189,6 +189,7 @@ namespace UnityTTD.Game
             }
             fullLoad = GUILayout.Toggle(fullLoad, "New trucks wait for a full load");
             DrawWindowButtons();
+            DrawOffer();
             DrawBusChoice();
             DrawCargoChoice();
             if (GUILayout.Button("Sell newest tram (via depot)")) Do(new SellTramCommand(), r => message = r.Error ?? "Tram heading to a depot to be sold.");
