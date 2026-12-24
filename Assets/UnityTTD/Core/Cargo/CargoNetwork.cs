@@ -65,14 +65,57 @@ namespace UnityTTD.Core
 
         public CargoStation StationAt(TileCoord tile) => stations.Find(s => s.Tile.Equals(tile));
 
-        /// <summary>Whether anything in reach of the station makes this cargo.</summary>
+        /// <summary>Whether anything in reach of the station, an industry or a house, makes this cargo.</summary>
         public bool Supplies(CargoStation station, string cargoId)
         {
-            foreach (var industry in Near(station.Tile, station.Reach))
+            foreach (var industry in Near(station))
             {
-                if (industry.Type.produces == cargoId) return true;
+                foreach (var output in industry.Type.Outputs)
+                {
+                    if (output == cargoId) return true;
+                }
+            }
+            if ((Content.Cargo(cargoId)?.perHouse ?? 0) <= 0) return false;
+            foreach (var tile in station.Catchment)
+            {
+                if (housesNear(tile, 0) > 0) return true;
             }
             return false;
+        }
+
+        /// <summary>A station that is pulled down takes what was waiting there with it.</summary>
+        internal void Remove(CargoStation station) => stations.Remove(station);
+
+        /// <summary>The industries within a station's reach.</summary>
+        public IEnumerable<Industry> Near(CargoStation station)
+        {
+            foreach (var industry in industries)
+            {
+                if (station.Reaches(industry)) yield return industry;
+            }
+        }
+
+        /// <summary>Whether cargo can be delivered to this station, to an industry or to a town.</summary>
+        public bool Accepts(CargoStation station, string cargoId)
+        {
+            foreach (var industry in Near(station))
+            {
+                if (industry.Accepts(cargoId)) return true;
+            }
+            return TownAccepts(station, cargoId);
+        }
+
+        /// <summary>Hands cargo over at a station. Returns how many units were taken.</summary>
+        public int Deliver(CargoStation station, string cargoId, int amount)
+        {
+            if (amount > 0) station.Unloaded();
+            foreach (var industry in Near(station))
+            {
+                if (!industry.Accepts(cargoId)) continue;
+                industry.Receive(amount);
+                return amount;
+            }
+            return TownAccepts(station, cargoId) ? amount : 0;
         }
 
         public Industry At(TileCoord tile) => industries.Find(i => i.Covers(tile));
@@ -134,7 +177,12 @@ namespace UnityTTD.Core
             if (untilProduction <= 0f)
             {
                 untilProduction += ProductionSeconds;
-                foreach (var industry in industries) Send(industry);
+                foreach (var industry in industries)
+                {
+                    Send(industry, industry.Type.produces, industry.Produce());
+                    Send(industry, industry.Type.producesAlso, industry.ProduceAlso());
+                }
+                SendTownCargo();
             }
         }
 
@@ -142,12 +190,10 @@ namespace UnityTTD.Core
         /// Shares a batch between the stations in reach that have been visited. How much arrives
         /// depends on the best rating; the split depends on each rating. With no station, it is lost.
         /// </summary>
-        private void Send(Industry industry)
+        private void Send(Industry industry, string cargoId, int amount)
         {
-            int amount = industry.Produce();
             if (amount == 0) return;
 
-            string cargoId = industry.Type.produces;
             int best = 0, sum = 0;
             foreach (var station in stations)
             {
@@ -164,6 +210,58 @@ namespace UnityTTD.Core
                 int share = total * station.Rating(cargoId) / sum;
                 station.Supply(cargoId, share);
                 industry.Sent(share / 256);
+            }
+        }
+
+        /// <summary>
+        /// Mail, and any other cargo that houses send, shared like an industry's batch between the
+        /// stations that reach each house.
+        /// </summary>
+        private void SendTownCargo()
+        {
+            foreach (var type in Content.cargo)
+            {
+                if (type.perHouse <= 0) continue;
+                var serving = stations.FindAll(s => s.Serves(type.id) && s.Rating(type.id) > 0);
+                if (serving.Count == 0) continue;
+
+                // A house within reach of several stations is counted once, and split between them.
+                var reaching = new Dictionary<TileCoord, List<CargoStation>>();
+                var order = new List<TileCoord>();
+                foreach (var station in serving)
+                {
+                    foreach (var house in station.Catchment)
+                    {
+                        if (housesNear(house, 0) == 0) continue;
+                        if (!reaching.TryGetValue(house, out var list))
+                        {
+                            reaching.Add(house, list = new List<CargoStation>());
+                            order.Add(house);
+                        }
+                        list.Add(station);
+                    }
+                }
+
+                var shares = new Dictionary<CargoStation, int>();
+                foreach (var house in order)
+                {
+                    int best = 0, sum = 0;
+                    foreach (var station in reaching[house])
+                    {
+                        best = Math.Max(best, station.Rating(type.id));
+                        sum += station.Rating(type.id);
+                    }
+                    int total = type.perHouse * (best + 1) / 256;
+                    foreach (var station in reaching[house])
+                    {
+                        shares.TryGetValue(station, out int share);
+                        shares[station] = share + total * station.Rating(type.id) / sum;
+                    }
+                }
+                foreach (var station in serving)
+                {
+                    if (shares.TryGetValue(station, out int share)) station.Supply(type.id, share);
+                }
             }
         }
 
@@ -197,7 +295,16 @@ namespace UnityTTD.Core
         }
 
         private static bool Takes(CargoStation station, Industry industry, string cargoId) =>
-            station.Serves(cargoId) && station.Rating(cargoId) > 0 && industry.Within(station.Tile, station.Reach);
+            station.Serves(cargoId) && station.Rating(cargoId) > 0 && station.Reaches(industry);
+
+        private bool TownAccepts(CargoStation station, string cargoId)
+        {
+            int needed = Content.Cargo(cargoId)?.townHousesNeeded ?? 0;
+            if (needed <= 0) return false;
+            int houses = 0;
+            foreach (var tile in station.Catchment) houses += housesNear(tile, 0);
+            return houses >= needed;
+        }
 
         private bool TownAccepts(TileCoord tile, int reach, string cargoId)
         {

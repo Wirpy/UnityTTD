@@ -67,7 +67,11 @@ namespace UnityTTD.Core
         {
             foreach (var station in Stations)
             {
-                if (station.Town == town && AuthorityAt(station.Tile) == town) yield return station.UsedWithin(ActivePeriods * Settings.periodSeconds);
+                if (station.Town == town && AuthorityAt(station.Tile) == town) {
+                    // A train station counts as used when only cargo trains call there, too.
+                    yield return station.UsedWithin(ActivePeriods * Settings.periodSeconds)
+                        || railStations.Exists(r => r.SameStationAs(station) && r.Cargo.UsedWithin(ActivePeriods));
+                }
             }
             foreach (var stop in truckStops)
             {

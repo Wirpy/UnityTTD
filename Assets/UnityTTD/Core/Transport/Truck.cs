@@ -75,7 +75,7 @@ namespace UnityTTD.Core
             unloading = taken > 0f && Load > 0;
             if (taken <= 0f) return 0;
 
-            bool accepted = cargo.Accepts(station.Tile, station.Reach, CargoId);
+            bool accepted = cargo.Accepts(station, CargoId);
             if (order.Unload == UnloadChoice.Transfer || (!accepted && order.Unload == UnloadChoice.Unload))
             {
                 foreach (var packet in slice) station.Receive(CargoId, packet);
@@ -93,7 +93,7 @@ namespace UnityTTD.Core
             double income = 0;
             foreach (var packet in slice)
             {
-                int delivered = cargo.Deliver(station.Tile, station.Reach, CargoId, (int)packet.Units);
+                int delivered = cargo.Deliver(station, CargoId, (int)packet.Units);
                 income += CargoPayment.Income(type.basePayment, packet.Origin.ManhattanDistance(station.Tile), delivered,
                     (int)(packet.Seconds / settings.daySeconds), type.fastPeriods, type.slowPeriods);
             }

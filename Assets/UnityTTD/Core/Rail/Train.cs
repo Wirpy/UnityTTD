@@ -15,8 +15,25 @@ namespace UnityTTD.Core
         Stopped,
     }
 
+    /// <summary>One vehicle behind the engine: a passenger carriage, or a wagon for one cargo.</summary>
+    public partial class Wagon
+    {
+        /// <summary>The cargo it carries. Empty for a passenger carriage.</summary>
+        public string CargoId { get; }
+        /// <summary>Units of cargo aboard. A passenger carriage's people are counted by its train.</summary>
+        public int Load { get; internal set; }
+        /// <summary>The station the cargo was loaded at, and how long ago on average.</summary>
+        internal TileCoord From;
+        internal float Seconds;
+        internal bool Unloading;
+
+        public bool IsCarriage => CargoId.Length == 0;
+
+        internal Wagon(string cargoId) => CargoId = cargoId ?? "";
+    }
+
     /// <summary>
-    /// An engine and its carriages. It works through its orders, holding the track it stands on
+    /// An engine and its carriages and wagons. It works through its orders, holding the track it stands on
     /// and the path it has reserved ahead, so that no other train can use them.
     /// </summary>
     public partial class Train : IHasOrders
@@ -36,7 +53,13 @@ namespace UnityTTD.Core
         internal TileCoord? HeadingToDepot;
 
         public EngineType Engine { get; }
-        public int Carriages { get; }
+        /// <summary>The carriages and wagons, from the engine backwards.</summary>
+        public IReadOnlyList<Wagon> Wagons => wagons;
+        private readonly List<Wagon> wagons;
+        /// <summary>How many carriages and wagons it has.</summary>
+        public int Carriages => wagons.Count;
+        /// <summary>How many of them carry passengers.</summary>
+        public int PassengerCarriages => wagons.FindAll(w => w.IsCarriage).Count;
         public OrderList Orders { get; } = new OrderList();
         public TrainState State { get; internal set; } = TrainState.InDepot;
         /// <summary>Whether the player has started the train.</summary>
@@ -49,10 +72,11 @@ namespace UnityTTD.Core
         /// <summary>Price when new.</summary>
         public int Price { get; }
 
-        internal Train(EngineType engine, int carriages, int price, TileCoord depot)
+        internal Train(EngineType engine, IEnumerable<string> cargo, int price, TileCoord depot)
         {
             Engine = engine;
-            Carriages = carriages;
+            wagons = new List<Wagon>();
+            foreach (var id in cargo) wagons.Add(new Wagon(id));
             Price = price;
             Depot = depot;
         }

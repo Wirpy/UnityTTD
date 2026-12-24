@@ -24,18 +24,51 @@ namespace UnityTTD.Core
             public float VehicleAgeYears;
             /// <summary>Cargo put off here to wait for another vehicle, on top of Waiting.</summary>
             public List<CargoPacket> Transfers = new List<CargoPacket>();
+            public int VehicleSpeed;
         }
 
         private readonly Dictionary<string, Goods> goods = new Dictionary<string, Goods>();
         private int periodsSinceUnload = ForgetAfterPeriods;
 
+        /// <summary>Where it is, which payment measures distances from.</summary>
         public TileCoord Tile { get; }
         public int Reach { get; }
+        /// <summary>The corners of the ground it stands on: one tile, or all of a train station.</summary>
+        public TileCoord Low { get; private set; }
+        public TileCoord High { get; private set; }
 
         internal CargoStation(TileCoord tile, int reach)
         {
-            Tile = tile;
+            Tile = Low = High = tile;
             Reach = reach;
+        }
+
+        /// <summary>Takes in another tile of the station, widening what it reaches.</summary>
+        internal void Cover(TileCoord tile)
+        {
+            Low = new TileCoord(Math.Min(Low.X, tile.X), Math.Min(Low.Y, tile.Y));
+            High = new TileCoord(Math.Max(High.X, tile.X), Math.Max(High.Y, tile.Y));
+        }
+
+        /// <summary>Every tile close enough to use the station. Some may be off the map.</summary>
+        public IEnumerable<TileCoord> Catchment
+        {
+            get
+            {
+                for (int y = Low.Y - Reach; y <= High.Y + Reach; y++)
+                {
+                    for (int x = Low.X - Reach; x <= High.X + Reach; x++) yield return new TileCoord(x, y);
+                }
+            }
+        }
+
+        public bool Reaches(Industry industry)
+        {
+            foreach (var cell in industry.Cells)
+            {
+                if (cell.X >= Low.X - Reach && cell.X <= High.X + Reach && cell.Y >= Low.Y - Reach && cell.Y <= High.Y + Reach) return true;
+            }
+            return false;
         }
 
         public int Waiting(string cargoId) =>
@@ -61,12 +94,13 @@ namespace UnityTTD.Core
         /// A vehicle collects up to this many units. Returns how many it got, and how old they are.
         /// Call it even when nothing is waiting, so the station counts as visited.
         /// </summary>
-        public int Load(string cargoId, int most, float vehicleAgeYears, out float ageSeconds)
+        public int Load(string cargoId, int most, float vehicleAgeYears, out float ageSeconds, int vehicleSpeed = 0)
         {
             var g = Entry(cargoId);
             g.Served = true;
             g.PeriodsSincePickup = 0;
             g.VehicleAgeYears = vehicleAgeYears;
+            g.VehicleSpeed = vehicleSpeed;
 
             int taken = Math.Max(0, Math.Min(most, g.Waiting));
             g.Waiting -= taken;
@@ -146,7 +180,7 @@ namespace UnityTTD.Core
                     continue;
                 }
 
-                g.Rating = StationRating.Next(g.Rating, g.PeriodsSincePickup, g.Waiting, (int)g.VehicleAgeYears);
+                g.Rating = StationRating.Next(g.Rating, g.PeriodsSincePickup, g.Waiting, (int)g.VehicleAgeYears, g.VehicleSpeed);
 
                 if (g.Rating <= 64 && g.Waiting >= 100)
                 {
