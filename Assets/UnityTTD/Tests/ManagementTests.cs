@@ -115,12 +115,14 @@ namespace UnityTTD.Tests
             var (from, to) = CargoTests.Connect(simulation, CargoTests.Named(simulation, "mine"), CargoTests.Named(simulation, "factory"));
             Assert.IsTrue(simulation.BuyTruck(from, to).Ok);
             var truck = simulation.Trucks[0];
-            CollectionAssert.IsEmpty(simulation.RefitOptions(truck));
-            Assert.IsFalse(simulation.RefitTruck(truck, "wood").Ok);
+            // Any cargo will do, even one its stops cannot handle yet, but not what it carries already.
+            CollectionAssert.DoesNotContain(simulation.RefitOptions(truck), "coal");
+            Assert.IsFalse(simulation.RefitTruck(truck, "coal").Ok);
+            Assert.IsFalse(simulation.RefitTruck(truck, "gravel").Ok);
 
             // A second industry within the first stop's reach gives the truck something else to carry.
             simulation.Cargo.Add(content.industries[3], from.Tile.Offset(2, 2), new[] { new TileCoord(0, 0) });
-            CollectionAssert.AreEqual(new[] { "wood" }, simulation.RefitOptions(truck));
+            Assert.AreEqual("wood", simulation.RefitOptions(truck)[0]);
             Assert.IsTrue(simulation.RefitTruck(truck, "wood").Ok);
             Assert.AreEqual("coal", truck.CargoId);
             Run(simulation, 120f);

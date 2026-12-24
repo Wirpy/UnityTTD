@@ -207,8 +207,15 @@ namespace UnityTTD.Game
             if (Small("Move to next group")) Do(new SetGroupCommand(vehicle, NextGroup(vehicle)), r => Report(r, "Moved."));
             if (vehicle is Truck truck)
             {
+                int shown = 0;
                 foreach (var cargo in simulation.RefitOptions(truck))
                 {
+                    // Three to a row.
+                    if (shown++ % 3 == 0)
+                    {
+                        GUILayout.EndHorizontal();
+                        GUILayout.BeginHorizontal();
+                    }
                     var name = simulation.Cargo.Content.Cargo(cargo).name.ToLowerInvariant();
                     if (Small($"Refit to {name}")) Do(new RefitTruckCommand(truck, cargo), r => Report(r, "It will change at the depot."));
                 }

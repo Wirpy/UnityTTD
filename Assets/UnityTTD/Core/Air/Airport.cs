@@ -16,6 +16,8 @@ namespace UnityTTD.Core
         public readonly int Gates;
         /// <summary>Too short a runway for jets, which are likely to crash landing on it.</summary>
         public bool ShortRunway => Id == "small" || Id == "commuter";
+        /// <summary>How loud it is at a town's centre, on OpenTTD's scale.</summary>
+        public int Noise => Id == "city" ? 5 : Id == "metropolitan" ? 8 : Id == "commuter" ? 4 : Id == "international" ? 17 : Id == "heliport" ? 1 : 3;
         /// <summary>Only helicopters can use it.</summary>
         public bool HelicoptersOnly => Width == 1;
 

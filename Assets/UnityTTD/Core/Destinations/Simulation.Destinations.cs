@@ -97,16 +97,16 @@ namespace UnityTTD.Core
                 case Bus _:
                     return PassengerPlace(StopAt(tile));
                 case Truck _:
-                    return Cargo.StationAt(tile)?.Tile;
+                    return Cargo.StationAt(tile)?.Place;
                 case Train _:
                     var rail = RailStationAt(tile);
-                    return people ? PassengerPlace(rail) : rail?.Cargo?.Tile;
+                    return people ? PassengerPlace(rail) : rail?.Cargo?.Place;
                 case Ship _:
                     var dock = DockAt(tile);
-                    return people ? PassengerPlace(dock) : dock?.Cargo.Tile;
+                    return people ? PassengerPlace(dock) : dock?.Cargo.Place;
                 case Aircraft _:
                     var airport = AirportAt(tile);
-                    return people ? PassengerPlace(airport) : airport?.Cargo.Tile;
+                    return people ? PassengerPlace(airport) : airport?.Cargo.Place;
                 default:
                     return null;
             }
@@ -281,8 +281,8 @@ namespace UnityTTD.Core
         {
             if (!HasDestinations(cargoId) || station == null) return CallPlan.Plain;
             station.ChooseDestinations(cargoId, (List<CargoPacket> waiting, ref float fresh, float seconds) =>
-                ChooseDestinations(cargoId, station.Tile, station.Tile, waiting, ref fresh, seconds));
-            return Plan(vehicle, orders, station.Tile, cargoId);
+                ChooseDestinations(cargoId, station.Place, station.Place, waiting, ref fresh, seconds));
+            return Plan(vehicle, orders, station.Place, cargoId);
         }
     }
 }
