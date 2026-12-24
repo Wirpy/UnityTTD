@@ -9,6 +9,7 @@ import bpy
 from mathutils import Vector
 from PIL import Image, ImageDraw, ImageFont
 import headquarters, kit, textures
+from craft import VEHICLES
 from build import MODELS
 
 GFX = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../Assets/Resources/OpenGFX/')
@@ -140,6 +141,8 @@ def main(out, numbers, behind, check):
         name = getattr(MODELS[number], '__name__', '').replace('<lambda>', '')
         draw.text((left + 6, top + 3), f'{number} {name}', fill='black', font=font)
         view = number if number in data else number - 300000             # transport.OWN
+        if number in VEHICLES:
+            view = number + 5
         if number < 4000 and number > 2700:                      # a vehicle driving to the lower left
             view = number + 5 if number in first and number not in (2929, 2933) and not 2733 <= number < 2905 else number + 1
         sprite = whole(data, view) if number in headquarters.MODELS else cut(data[view])

@@ -126,7 +126,8 @@ namespace UnityTTD.Core
         private static CraftType Listed(CraftType[] list, SaveNode node)
         {
             var saved = SaveFields.Read<CraftType>(node.GetNode("type"));
-            return Array.Find(list, t => t.name == saved.name) ?? saved;
+            var name = CraftType.CurrentName(saved.name);
+            return Array.Find(list, t => t.name == name) ?? saved;
         }
     }
 

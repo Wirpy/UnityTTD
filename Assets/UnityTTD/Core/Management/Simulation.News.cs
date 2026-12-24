@@ -73,6 +73,14 @@ namespace UnityTTD.Core
             {
                 if (engine.year == Calendar.Date.Year) Post(NewsKind.Vehicle, $"New engine available: {engine.name}.");
             }
+            foreach (var type in Settings.ships)
+            {
+                if (type.year == Calendar.Date.Year) Post(NewsKind.Vehicle, $"New ship available: {type.name}.");
+            }
+            foreach (var type in Settings.planes)
+            {
+                if (type.year == Calendar.Date.Year) Post(NewsKind.Vehicle, $"New aircraft available: {type.name}.");
+            }
         }
 
         private void RecordQuarter(Company company)

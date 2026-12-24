@@ -273,9 +273,9 @@ namespace UnityTTD.Core
             if (!CanBuy(type)) return CommandResult.Fail($"The {type.name.ToLowerInvariant()} is not available yet.");
             if (cargoId == null)
             {
-                return type.passengers > 0 ? CommandResult.Success : CommandResult.Fail("It does not carry passengers.");
+                return type.Carries(null) ? CommandResult.Success : CommandResult.Fail("It does not carry passengers.");
             }
-            if (type.cargo <= 0 || Cargo.Content.Cargo(cargoId) == null) return CommandResult.Fail("It does not carry that.");
+            if (!type.Carries(cargoId) || Cargo.Content.Cargo(cargoId) == null) return CommandResult.Fail("It does not carry that.");
             return CommandResult.Success;
         }
 

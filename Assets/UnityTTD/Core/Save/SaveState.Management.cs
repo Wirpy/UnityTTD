@@ -107,7 +107,8 @@ namespace UnityTTD.Core
             }
             foreach (var saved in node.GetNodes("replaceRules"))
             {
-                replaceRules.Add(new ReplaceRule(saved.GetInt("owner"), saved.GetString("from"), saved.GetString("to"), saved.GetInt("group")));
+                replaceRules.Add(new ReplaceRule(saved.GetInt("owner"), CraftType.CurrentName(saved.GetString("from")),
+                    CraftType.CurrentName(saved.GetString("to")), saved.GetInt("group")));
             }
             foreach (var saved in node.GetNodes("subsidies"))
             {

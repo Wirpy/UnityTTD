@@ -98,7 +98,7 @@ It works the way OpenTTD does, in our own code:
 - **Tramway**: click or drag, on roads or open ground. Click the end of a road bridge or tunnel to carry it over or through, or lay it straight across a railway for a level crossing. **Tram depot** beside it, a **Bus stop** on a straight piece, then **Tram** and click two stops. Trams carry 45 and are faster than buses.
 - **Canal**: dig water on flat ground, at any height. **Lock**: click a slope that rises one way, to take ships up or down a level.
 - **Dock**: click land beside water. **Ship depot** and **Buoy**: click water.
-- **Ship**: click a ship depot and buy a ferry or freighter, fitted for passengers or one cargo. **Add orders**, click docks, buoys or depots, then **Start**.
+- **Ship**: click a ship depot and buy a ferry, hovercraft, cargo ship or tanker, fitted for passengers or one cargo (a tanker takes only oil). **Add orders**, click docks, buoys or depots, then **Start**.
 - **Airport**: pick a kind and click the corner of level ground. A town takes two at most.
 - **Aircraft**: click an airport to buy one, give it orders and start it. Planes share one runway and circle while it or the gates are busy. Only helicopters use a heliport.
 - An industry with the id `oil_rig` gets a dock of its own in the water beside it.
@@ -110,7 +110,7 @@ It works the way OpenTTD does, in our own code:
 - Tramway, tram and ship depots, canals, locks, docks and airports can also go on land you have bought.
 - An oil rig has passengers, its crew going ashore, once something calls at its dock.
 - A town takes two airports at most. Set `airportNoise` to `true` in `settings.json` to limit noise instead, as OpenTTD can: bigger towns put up with more, airports further from the centre are quieter, and a harsher council allows less.
-- Ships and aircraft have the price, running cost, speed and passenger space of the OpenTTD vehicle each stands for. Trams have no OpenTTD original; they cost and carry about half as much again as a bus.
+- There are OpenTTD's 7 temperate ships and 35 aircraft and helicopters, with their names, years, prices, running costs, speeds and passenger space. Models are never withdrawn from sale. Trams have no OpenTTD original; they cost and carry about half as much again as a bus.
 
 ## Destinations
 

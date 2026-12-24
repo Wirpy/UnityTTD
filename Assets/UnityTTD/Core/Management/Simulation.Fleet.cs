@@ -319,7 +319,7 @@ namespace UnityTTD.Core
             ReplaceRule For(int group) => replaceRules.Find(r => r.Owner == craft.Owner && r.From == craft.Type.name && r.GroupId == group);
             var rule = For(craft.GroupId) ?? For(0);
             var type = rule == null ? null : Array.Find(craft is Ship ? Settings.ships : Settings.planes, t => t.name == rule.To);
-            return type != null && CanBuy(type) && (craft.CargoId == null ? type.passengers : type.cargo) > 0 ? type : null;
+            return type != null && CanBuy(type) && type.Carries(craft.CargoId) ? type : null;
         }
 
         private bool WantsReplacing(Craft craft) => Replacement(craft) != null || NearEndOfLife(companies[craft.Owner],

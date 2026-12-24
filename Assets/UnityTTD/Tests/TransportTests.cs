@@ -557,7 +557,7 @@ namespace UnityTTD.Tests
             Ok(simulation.BuildAirport(pad, AirportType.Get("heliport")));
             Ok(simulation.BuyAircraft(a.Tile, simulation.Settings.planes[0]));
             Assert.IsFalse(simulation.AddAircraftOrder(simulation.Aircraft[0], pad).Ok);
-            var helicopter = Fly(simulation, 2, a.Tile);
+            var helicopter = Fly(simulation, System.Array.FindIndex(simulation.Settings.planes, p => p.helicopter), a.Tile);
             Ok(simulation.AddAircraftOrder(helicopter, pad));
             bool landed = false;
             for (int i = 0; i < 4000; i++)
