@@ -88,6 +88,7 @@ namespace UnityTTD.Game
             else DrawGround(tile, ground, tiles[index]);
             if (span != null) DrawSpanEnd(tile, span);
             DrawSpansOver(tile);
+            DrawLand(tile);
         }
 
         /// <summary>Draws a tile and those around it, since road joins up with its neighbours.</summary>

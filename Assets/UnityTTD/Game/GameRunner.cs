@@ -16,9 +16,9 @@ namespace UnityTTD.Game
         private float pending;
         private float speed = 1f;
 
-        private enum Tool { Look, Road, Remove, Stop, Bus, Rail, Station, Signal, Depot, Train, TruckStop, Truck, RoadDepot, Curve, Raise, Lower, RoadBridge, RailBridge, RoadTunnel, RailTunnel }
-        private static readonly string[] ToolNames = { "Look", "Road", "Remove", "Bus stop", "Bus", "Rail", "Station", "Signal", "Rail depot", "Train", "Truck stop", "Truck", "Road depot", "Curve", "Raise land", "Lower land", "Road bridge", "Rail bridge", "Road tunnel", "Rail tunnel" };
-        private static readonly Rect Panel = new Rect(10, 10, 300, 700);
+        private enum Tool { Look, Road, Remove, Stop, Bus, Rail, Station, Signal, Depot, Train, TruckStop, Truck, RoadDepot, Curve, Raise, Lower, RoadBridge, RailBridge, RoadTunnel, RailTunnel, Level, Trees, BuyLand, Sign, Headquarters }
+        private static readonly string[] ToolNames = { "Look", "Road", "Remove", "Bus stop", "Bus", "Rail", "Station", "Signal", "Rail depot", "Train", "Truck stop", "Truck", "Road depot", "Curve", "Raise land", "Lower land", "Road bridge", "Rail bridge", "Road tunnel", "Rail tunnel", "Level land", "Plant trees", "Buy land", "Sign", "HQ, colour" };
+        private static readonly Rect Panel = new Rect(10, 10, 300, 760);
         private Tool tool;
         private bool showFinances;
         private BusStop busFrom;
@@ -66,6 +66,8 @@ namespace UnityTTD.Game
             world = new GameObject("World").AddComponent<WorldView>();
             world.transform.SetParent(transform);
             world.Build(simulation);
+            world.ShowCompanyColour();
+            ResetLandTools();
             pending = 0f;
             busFrom = null;
             truckFrom = null;
@@ -145,12 +147,13 @@ namespace UnityTTD.Game
                 truckFrom = null;
                 ResetTrainPanel();
                 drag.Clear();
+                ResetLandTools();
                 message = tool == Tool.Bus ? "Click the first stop." : tool == Tool.Rail ? "Drag to lay track." : tool == Tool.Curve ? "Drag ahead and to one side."
                     : tool == Tool.Station ? "Drag along the platforms." : tool == Tool.Depot ? "Click next to a track end."
                     : tool == Tool.Signal ? "Click track. Click again to turn the signal."
                     : tool == Tool.RoadBridge || tool == Tool.RailBridge ? "Drag from one end to the other."
                     : tool == Tool.RoadTunnel || tool == Tool.RailTunnel ? "Click a slope going into a hill."
-                    : tool == Tool.Truck ? "Click the truck stop to load at." : "";
+                    : tool == Tool.Truck ? "Click the truck stop to load at." : LandHint;
             }
 
             GUILayout.BeginHorizontal();
@@ -170,7 +173,9 @@ namespace UnityTTD.Game
             GUILayout.EndArea();
             DrawTrainPanel();
 
+            DrawToolPanel();
             DrawCargoLabels();
+            DrawSignLabels();
             if (showFinances) message = FinancePanel.Draw(simulation) ?? message;
             // A button, switch or choice was used.
             if (GUI.changed) sounds.Play(SoundId.Click);
@@ -181,6 +186,11 @@ namespace UnityTTD.Game
         private void HandleMapClick(Event e)
         {
             if (e.button != 0) return;
+            if (AreaTool)
+            {
+                HandleAreaDrag(e);
+                return;
+            }
             if (tool == Tool.Rail || tool == Tool.Station || tool == Tool.Curve || tool == Tool.RoadBridge || tool == Tool.RailBridge)
             {
                 HandleDrag(e);
@@ -219,6 +229,16 @@ namespace UnityTTD.Game
                 ChangeLand();
                 return;
             }
+            if (tool == Tool.Sign)
+            {
+                ClickWithSignTool(tile);
+                return;
+            }
+            if (tool == Tool.Headquarters)
+            {
+                ClickWithHeadquartersTool(tile);
+                return;
+            }
 
             CommandResult result;
             if (tool == Tool.RoadTunnel || tool == Tool.RailTunnel)
@@ -248,6 +268,8 @@ namespace UnityTTD.Game
                 }
                 var type = simulation.Map[tile];
                 result = type == TileType.House ? simulation.DemolishHouse(tile)
+                    : type == TileType.OwnedLand ? simulation.SellLand(tile)
+                    : type == TileType.Headquarters ? CommandResult.Fail("A headquarters can only be moved.")
                     : type == TileType.Road || type == TileType.RoadDepot ? simulation.RemoveRoad(tile) : simulation.RemoveRail(tile);
             }
             else if (tool == Tool.Stop) result = simulation.BuildStop(tile);
@@ -308,7 +330,7 @@ namespace UnityTTD.Game
                 var result = tool == Tool.Rail ? simulation.BuildRailLine(drag)
                     : tool == Tool.Curve ? simulation.BuildCurveByDrag(drag)
                     : tool == Tool.Station ? simulation.BuildRailStation(drag[0], drag[drag.Count - 1])
-                    : simulation.BuildBridge(drag[0], drag[drag.Count - 1], tool == Tool.RoadBridge);
+                    : simulation.BuildBridge(drag[0], drag[drag.Count - 1], tool == Tool.RoadBridge, bridgeKind);
                 message = result.Error ?? "";
                 PlayResult(result, BuildSound());
                 if (result.Ok && (tool == Tool.RoadBridge || tool == Tool.RailBridge)) DrawSpan(drag[0]);
