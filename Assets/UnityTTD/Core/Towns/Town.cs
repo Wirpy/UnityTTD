@@ -9,6 +9,12 @@ namespace UnityTTD.Core
         public string Name { get; }
         public TileCoord Centre { get; }
         public int Houses { get; internal set; }
+        /// <summary>The people living in its finished buildings.</summary>
+        public int Population { get; internal set; }
+        /// <summary>A city starts larger and grows twice as fast.</summary>
+        public bool City { get; internal set; }
+        /// <summary>How the town lays out its streets.</summary>
+        public RoadLayout Layout { get; internal set; } = RoadLayout.BetterRoads;
 
         private readonly int[] ratings = NewRatings();
 
@@ -89,6 +95,14 @@ namespace UnityTTD.Core
             int rating = ratings[company];
             if (step < 0 && rating > limit) ratings[company] = System.Math.Max(limit, rating + step);
             else if (step > 0 && rating < limit) ratings[company] = System.Math.Min(limit, rating + step);
+        }
+
+        /// <summary>Drops what the council remembers of a company.</summary>
+        internal void Forget(int company)
+        {
+            ratings[company] = InitialRating;
+            statues[company] = false;
+            unwanted[company] = 0;
         }
 
         internal void ResetRatings() => System.Array.Copy(NewRatings(), ratings, ratings.Length);

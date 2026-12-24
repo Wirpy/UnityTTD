@@ -17,8 +17,10 @@ namespace UnityTTD.Core
 
         public TruckStop TruckStopAt(TileCoord tile) => truckStops.Find(s => s.Tile.Equals(tile));
 
-        public CommandResult BuildTruckStop(TileCoord tile)
+        /// <summary>Builds a truck stop on a road, or as a bay beside one, like a bus stop.</summary>
+        public CommandResult BuildTruckStop(TileCoord tile, Side? door = null)
         {
+            if (Map.Contains(tile) && OpenForCompany(tile) && HasRoadBeside(tile)) return BuildBayStop(tile, door, true);
             if (!Map.Contains(tile) || Map[tile] != TileType.Road) return CommandResult.Fail("A truck stop has to be on a road.");
             if (StopAt(tile) != null || TruckStopAt(tile) != null) return CommandResult.Fail("There is already a stop there.");
             if (IsRoadWaypoint(tile)) return CommandResult.Fail("A waypoint is in the way.");
@@ -73,7 +75,8 @@ namespace UnityTTD.Core
         /// Buys a truck to carry one cargo from the first stop to the second. Left out, it is the
         /// first cargo the two stops have in common.
         /// </summary>
-        public CommandResult BuyTruck(TruckStop from, TruckStop to, bool fullLoad = false, string cargoId = null)
+        public CommandResult BuyTruck(TruckStop from, TruckStop to, bool fullLoad = false, string cargoId = null,
+            RoadVehicleType type = null)
         {
             if (from == null || to == null || from == to) return CommandResult.Fail("Pick two different truck stops.");
             var allowed = MayChange(from.Owner);
@@ -95,10 +98,13 @@ namespace UnityTTD.Core
             if (route == null) return CommandResult.Fail("No road connects those stops.");
             var lead = PathFromDepot(from.Tile);
             if (lead == null) return CommandResult.Fail("No road depot is connected to the first stop.");
-            var result = Pay(Settings.truckCost, FinanceCategory.Vehicles);
+            if (type == null) type = NewestRoadType(cargoId);
+            if (type == null) return NoneOnSale(cargoId);
+            if (!RoadTypesOnSale(cargoId).Contains(type)) return CommandResult.Fail($"The {type.name} is not on sale for that cargo.");
+            var result = Pay(type.price, FinanceCategory.Vehicles);
             if (result.Ok)
             {
-                var truck = new Truck(lead, cargoId, Cargo, Price(Settings.truckCost)) { Id = nextVehicleId++, Owner = acting.Id, Number = NextNumber(VehicleKind.Truck) };
+                var truck = new Truck(lead, cargoId, Cargo, Price(type.price)) { Type = type, Id = nextVehicleId++, Owner = acting.Id, Number = NextNumber(VehicleKind.Truck) };
                 truck.Orders.Add(new Order(from.Tile) { FullLoad = fullLoad });
                 truck.Orders.Add(new Order(to.Tile));
                 truck.StartFrom(lead);
@@ -157,7 +163,7 @@ namespace UnityTTD.Core
         private void ConsiderNewIndustry()
         {
             const float StandardArea = 256f * 256f;
-            wantedIndustries += Settings.newIndustriesPerDecade / 120f * Map.Size * Map.Size / StandardArea;
+            wantedIndustries += Settings.newIndustriesPerDecade / 120f * MapGenerator.IndustryArea(Map.Area) / StandardArea;
             if (Cargo.Industries.Count + 1 > wantedIndustries || builder.Next(4) != 0) return;
 
             // The kind furthest below its share, or the next one if that has nowhere to go.
@@ -201,8 +207,8 @@ namespace UnityTTD.Core
                 var truck = trucks[i];
                 if (truck.TileClosed == null) Watch(truck);
                 acting = companies[truck.Owner];
-                double cost = Settings.truckRunningCostPerYear * Economy.PriceFactor * (StepSeconds / (Settings.daySeconds * 365.0));
-                Company.Spend(cost, FinanceCategory.RunningCosts);
+                double cost = truck.Type.runningCostPerYear * Economy.PriceFactor * (StepSeconds / (Settings.daySeconds * 365.0));
+                Company.SpendRunning(VehicleKind.Truck, cost);
                 Drive(truck, cost);
                 if (truck.WantsService(Settings)) SendForService(truck);
                 if (!truck.InDepot) continue;

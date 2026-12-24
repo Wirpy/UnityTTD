@@ -9,9 +9,9 @@ namespace UnityTTD.Tests
         private static int Water(GameMap map)
         {
             int count = 0;
-            for (int y = 0; y < map.Size; y++)
+            for (int y = 0; y < map.Height; y++)
             {
-                for (int x = 0; x < map.Size; x++) count += map[new TileCoord(x, y)] == TileType.Water ? 1 : 0;
+                for (int x = 0; x < map.Width; x++) count += map[new TileCoord(x, y)] == TileType.Water ? 1 : 0;
             }
             return count;
         }
@@ -21,9 +21,9 @@ namespace UnityTTD.Tests
         {
             var simulation = new Simulation(new GameSettings { seaCoasts = 3, hillHeight = 4 });
             var map = simulation.Map;
-            for (int i = 0; i < map.Size; i++)
+            for (int i = 0; i < map.Width; i++)
             {
-                foreach (var tile in new[] { new TileCoord(i, 0), new TileCoord(0, i), new TileCoord(i, map.Size - 1), new TileCoord(map.Size - 1, i) })
+                foreach (var tile in new[] { new TileCoord(i, 0), new TileCoord(0, i), new TileCoord(i, map.Width - 1), new TileCoord(map.Width - 1, i) })
                 {
                     Assert.IsTrue(map.IsNavigableWater(tile), $"{tile.X},{tile.Y}");
                     Assert.AreEqual(0, map.TileHeight(tile));
@@ -43,9 +43,9 @@ namespace UnityTTD.Tests
                 settings.rivers = 0;
                 added += Water(map) - Water(new Simulation(settings).Map);
 
-                for (int y = 0; y < map.Size; y++)
+                for (int y = 0; y < map.Height; y++)
                 {
-                    for (int x = 0; x < map.Size; x++)
+                    for (int x = 0; x < map.Width; x++)
                     {
                         var tile = new TileCoord(x, y);
                         if (map[tile] != TileType.Water || map.IsFlat(tile)) continue;

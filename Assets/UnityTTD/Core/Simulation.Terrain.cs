@@ -26,9 +26,106 @@ namespace UnityTTD.Core
 
             var result = Pay(Settings.terraformCost * moved.Count);
             if (!result.Ok) return result;
-            foreach (var corner in moved) Map.SetCornerHeight(corner.Key.Item1, corner.Key.Item2, corner.Value);
+            MoveCorners(moved);
             return result;
         }
+
+        /// <summary>
+        /// Moves the corners. What stands on them stays at its height, with a foundation wherever
+        /// the ground no longer comes up to it, and lowered open land is left for the sea to find.
+        /// </summary>
+        private void MoveCorners(Dictionary<(int, int), int> moved)
+        {
+            var built = new List<TileCoord>();
+            foreach (var tile in Touched(moved))
+            {
+                if (!GameMap.IsBare(Map[tile])) built.Add(tile);
+            }
+            var down = new List<(int, int)>();
+            foreach (var corner in moved)
+            {
+                if (corner.Value == 0 && Map.CornerHeight(corner.Key.Item1, corner.Key.Item2) > 0) down.Add(corner.Key);
+                Map.SetCornerHeight(corner.Key.Item1, corner.Key.Item2, corner.Value);
+            }
+            foreach (var tile in built)
+            {
+                Map.SetFoundation(tile, false);
+                if (!Map.IsFlat(tile)) Map.SetFoundation(tile, true);
+            }
+            foreach (var (x, y) in down) MarkLowLand(x, y);
+        }
+
+        /// <summary>The tiles that have any of these corners.</summary>
+        private IEnumerable<TileCoord> Touched(Dictionary<(int, int), int> moved)
+        {
+            var seen = new HashSet<TileCoord>();
+            foreach (var (cx, cy) in moved.Keys)
+            {
+                for (int ty = cy - 1; ty <= cy; ty++)
+                {
+                    for (int tx = cx - 1; tx <= cx; tx++)
+                    {
+                        var tile = new TileCoord(tx, ty);
+                        if (Map.Contains(tile) && seen.Add(tile)) yield return tile;
+                    }
+                }
+            }
+        }
+
+        /// <summary>
+        /// Whether the ground can move under what is built on a tile. As in OpenTTD, it may if the
+        /// thing stays level and at the same height: the tile's highest corner does not move, and
+        /// no corner ends up more than a level below it.
+        /// </summary>
+        private bool CanMoveUnder(TileCoord tile, Dictionary<(int, int), int> moved)
+        {
+            var type = Map[tile];
+            int owner;
+            switch (type)
+            {
+                case TileType.House:
+                case TileType.Industry:
+                case TileType.Statue:
+                case TileType.Headquarters:
+                    owner = Nobody;
+                    break;
+                case TileType.Road:
+                case TileType.RoadDepot:
+                    owner = type == TileType.Road ? Map.RoadOwnerAt(tile) : Map.OwnerAt(tile);
+                    break;
+                case TileType.Rail:
+                case TileType.RailDepot:
+                case TileType.TramDepot:
+                    owner = Map.OwnerAt(tile);
+                    break;
+                case TileType.Tramway:
+                    owner = Map.TramOwnerAt(tile);
+                    break;
+                case TileType.Airport:
+                    owner = AirportAt(tile).Owner;
+                    break;
+                default:
+                    return false;
+            }
+            if (!Map.IsFlat(tile) || Map.SpanAt(tile) != null || OnCurve(tile)) return false;
+            if (type == TileType.Headquarters && companies.Exists(c => c != Company && c.Headquarters.HasValue && Covers(c.Headquarters.Value, tile))) return false;
+            if (owner != Nobody && !MayChange(owner).Ok) return false;
+
+            int before = Map.HighestCorner(tile), highest = int.MinValue, lowest = int.MaxValue;
+            for (int y = tile.Y; y <= tile.Y + 1; y++)
+            {
+                for (int x = tile.X; x <= tile.X + 1; x++)
+                {
+                    int height = moved.TryGetValue((x, y), out var to) ? to : Map.CornerHeight(x, y);
+                    highest = Math.Max(highest, height);
+                    lowest = Math.Min(lowest, height);
+                }
+            }
+            return highest == before && highest - lowest <= 1;
+        }
+
+        private static bool Covers(TileCoord headquarters, TileCoord tile) =>
+            tile.X >= headquarters.X && tile.Y >= headquarters.Y && tile.X < headquarters.X + 2 && tile.Y < headquarters.Y + 2;
 
         /// <summary>
         /// Every corner that would move, and its new height, if this one corner went to the target.
@@ -57,21 +154,12 @@ namespace UnityTTD.Core
                 }
             }
 
-            foreach (var (cx, cy) in moved.Keys)
+            foreach (var tile in Touched(moved))
             {
-                for (int ty = cy - 1; ty <= cy; ty++)
-                {
-                    for (int tx = cx - 1; tx <= cx; tx++)
-                    {
-                        var tile = new TileCoord(tx, ty);
-                        if (!Map.Contains(tile)) continue;
-                        // A town cannot move land a company has bought.
-                        if (!OpenForCompany(tile) || forTown && Map[tile] == TileType.OwnedLand || Map.LayersAt(tile).Count > 0)
-                        {
-                            return null;
-                        }
-                    }
-                }
+                if (Map.LayersAt(tile).Count > 0) return null;
+                // A town cannot move land a company has bought, nor what is built.
+                if (OpenForCompany(tile)) { if (forTown && Map[tile] == TileType.OwnedLand) return null; }
+                else if (forTown || !CanMoveUnder(tile, moved)) return null;
             }
             return moved;
         }

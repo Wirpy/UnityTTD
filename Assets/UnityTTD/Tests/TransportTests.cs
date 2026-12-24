@@ -22,9 +22,9 @@ namespace UnityTTD.Tests
         internal static TileCoord Open(Simulation simulation, int width, int depth, int fromX = 1)
         {
             var map = simulation.Map;
-            for (int y = 1; y + depth < map.Size - 1; y++)
+            for (int y = 1; y + depth < map.Height - 1; y++)
             {
-                for (int x = fromX; x + width < map.Size - 1; x++)
+                for (int x = fromX; x + width < map.Width - 1; x++)
                 {
                     bool free = true;
                     for (int dy = -1; dy <= depth && free; dy++)
@@ -473,11 +473,29 @@ namespace UnityTTD.Tests
         }
 
         [Test]
+        public void APassengerAircraftTakesMailAsWell()
+        {
+            var content = CargoTests.TestContent();
+            content.cargo = content.cargo.Append(new CargoType { id = "mail", name = "Mail", basePayment = 4550, fastPeriods = 20, slowPeriods = 90, townHousesNeeded = 4 }).ToArray();
+            var simulation = new Simulation(new GameSettings { startMoney = 2000000, startYear = 1955, vehicleBreakdowns = 0, mapSize = 96 },
+                content);
+            simulation.Settings.neverExpireVehicles = true;
+            var (a, b) = TwoAirports(simulation);
+            var plane = Fly(simulation, 0, a.Tile, b.Tile);
+            var waiting = new System.Collections.Generic.List<CargoPacket>();
+            CargoPacket.Add(waiting, 40, a.Tile, 0f);
+            a.Cargo.Receive("mail", waiting[0]);
+            for (int i = 0; i < 60000 && plane.MailLoad == 0; i++) simulation.Step();
+            Assert.Greater(plane.MailLoad, 0);
+            SaveTests.AssertSame(simulation, SaveGame.Read(SaveGame.Write(simulation)));
+        }
+
+        [Test]
         public void JetsCrashOnShortRunways()
         {
             var simulation = new Simulation(new GameSettings
             {
-                startMoney = 20000000, startYear = 1990, vehicleBreakdowns = 0, planeCrashes = 0, mapSize = 96,
+                startMoney = 20000000, startYear = 1990, vehicleBreakdowns = 0, planeCrashes = 0, mapSize = 96, neverExpireVehicles = true,
             }, CargoTests.TestContent());
             var (a, b) = TwoAirports(simulation, "commuter");
             var jet = simulation.Settings.planes.ToList().FindIndex(p => p.jet);
@@ -552,12 +570,13 @@ namespace UnityTTD.Tests
         public void OnlyHelicoptersUseAHeliport()
         {
             var simulation = Rich(1965);
+            simulation.Settings.neverExpireVehicles = true;
             var (a, _) = TwoAirports(simulation, "city");
             var pad = Open(simulation, 1, 1, 20);
             Ok(simulation.BuildAirport(pad, AirportType.Get("heliport")));
             Ok(simulation.BuyAircraft(a.Tile, simulation.Settings.planes[0]));
             Assert.IsFalse(simulation.AddAircraftOrder(simulation.Aircraft[0], pad).Ok);
-            var helicopter = Fly(simulation, 2, a.Tile);
+            var helicopter = Fly(simulation, System.Array.FindIndex(simulation.Settings.planes, p => p.helicopter), a.Tile);
             Ok(simulation.AddAircraftOrder(helicopter, pad));
             bool landed = false;
             for (int i = 0; i < 4000; i++)

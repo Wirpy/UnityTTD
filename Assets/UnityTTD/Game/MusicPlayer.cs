@@ -24,7 +24,8 @@ namespace UnityTTD.Game
             source = owner.AddComponent<AudioSource>();
             source.playOnAwake = false;
             source.spatialBlend = 0f;
-            files = Resources.LoadAll<AudioClip>("Music");
+            files = ModAssets.Music();
+            if (files.Length == 0) files = Resources.LoadAll<AudioClip>("Music");
         }
 
         private int Count => files.Length > 0 ? files.Length : MusicSynth.Tunes.Count;

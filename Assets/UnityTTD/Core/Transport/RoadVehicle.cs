@@ -47,6 +47,12 @@ namespace UnityTTD.Core
         private int daysOwned;
 
         public OrderList Orders { get; } = new OrderList();
+        /// <summary>A stop it is calling at on the way to the current order.</summary>
+        private TileCoord? passing;
+        /// <summary>Whether a stop on this tile is one it may call at. Set by the game.</summary>
+        internal Func<TileCoord, bool> CallsAt { get; set; }
+        /// <summary>The nearest of its depots by road from a tile. Set by the game.</summary>
+        internal Func<TileCoord, TileCoord?> FindNearestDepot { get; set; }
         public bool BrokenDown => upkeep.BrokenDown;
         /// <summary>0 to 100. Falls with use; a visit to a depot restores it.</summary>
         public int ReliabilityPercent => upkeep.ReliabilityPercent;
@@ -74,36 +80,55 @@ namespace UnityTTD.Core
 
         /// <summary>Says whether the way from one tile of its path to the next goes uphill.</summary>
         internal Func<TileCoord, TileCoord, bool> Uphill { get; set; }
-        /// <summary>The share of its speed it is making: less than 1 on and just after a climb.</summary>
-        private float pace = 1f;
+        /// <summary>The share of its speed it is making: it starts from 0, and climbs take it down.</summary>
+        private float pace;
+        /// <summary>Set from a standstill until it is up to speed. Those behind wait for it.</summary>
+        private bool pullingAway = true;
         /// <summary>Speed lost going uphill empty, and the more a full load costs.</summary>
         private const float ClimbLoss = 0.25f, LoadedClimbLoss = 0.25f;
-        /// <summary>How fast speed goes on a climb and comes back after it, in shares of top speed a second.</summary>
+        /// <summary>How fast speed goes on a climb and comes back, in shares of top speed a second.</summary>
         private const float Losing = 1f, Gaining = 0.5f;
+        /// <summary>How much longer a full load takes to get up to speed, as a share of the gain.</summary>
+        private const float LoadedDrag = 0.4f;
 
         /// <summary>How full it is, from 0 to 1.</summary>
         protected abstract float LoadShare(GameSettings settings);
 
         /// <summary>
-        /// As in OpenTTD, a road vehicle slows on a climb, the more so the heavier it is, and picks
-        /// speed up again afterwards.
+        /// As in OpenTTD, a road vehicle gathers speed from a standstill and slows on a climb, the
+        /// heavier it is the more so.
         /// </summary>
         private float Climb(TileCoord from, TileCoord to, float seconds, GameSettings settings)
         {
             float wanted = Uphill != null && Uphill(from, to) ? 1f - ClimbLoss - LoadedClimbLoss * LoadShare(settings) : 1f;
-            pace = pace > wanted ? Math.Max(wanted, pace - Losing * seconds) : Math.Min(wanted, pace + Gaining * seconds);
+            float gain = Gaining * (1f - LoadedDrag * LoadShare(settings));
+            pace = pace > wanted ? Math.Max(wanted, pace - Losing * seconds) : Math.Min(wanted, pace + gain * seconds);
+            if (pace >= wanted) pullingAway = false;
             return pace;
+        }
+
+        private void Halt()
+        {
+            pace = 0f;
+            pullingAway = true;
         }
 
         /// <summary>Distance travelled along the current path, in tiles.</summary>
         public float Position { get; private set; }
         /// <summary>Standing still, loading or queueing.</summary>
         public bool Stopped { get; private set; }
+        /// <summary>Set while the player has it stopped out on the road.</summary>
+        public bool Halted { get; private set; }
+        /// <summary>Set while the player has sent it to a depot to stop there.</summary>
+        public bool StoppingAtDepot { get; private set; }
+
         public bool AtStop => phase == Phase.AtStop && calling;
         public bool GoingToDepot => phase == Phase.GoingHome || phase == Phase.InDepot;
         /// <summary>Stopped in a depot by an order, until started again.</summary>
         public bool Parked => phase == Phase.Parked;
         internal bool InDepot => phase == Phase.InDepot;
+        /// <summary>Out of sight in a depot, whether it is stopped there or only calling.</summary>
+        public bool IsInDepot => phase == Phase.InDepot || phase == Phase.Parked;
         private bool Waiting => leaving && Position <= 0f;
         private bool Indoors => phase == Phase.InDepot || phase == Phase.Parked || Waiting;
         private TileCoord End => path[path.Count - 1];
@@ -141,8 +166,47 @@ namespace UnityTTD.Core
             upkeep.Repair();
             calling = false;
             servicing = false;
+            Halted = StoppingAtDepot = false;
             leaving = false;
+            passing = null;
             Position = fraction;
+        }
+
+        /// <summary>Stops where it is, or sets off again.</summary>
+        internal void ToggleHalt() => Halted = !Halted;
+
+        /// <summary>
+        /// Turns back the way it came as far as the last tile, and finds its way again from there.
+        /// False if it is not somewhere it can turn.
+        /// </summary>
+        internal bool TurnRound()
+        {
+            if (phase != Phase.Driving || leaving || servicing || BrokenDown) return false;
+            GetSegment(out var from, out var to, out var fraction);
+            path = new List<TileCoord> { to, from };
+            Position = 1f - fraction;
+            replan = false;
+            return true;
+        }
+
+        /// <summary>Drives to a depot and stops there until started again.</summary>
+        internal void StopInDepot(List<TileCoord> toDepot, float fraction)
+        {
+            GoForService(toDepot, fraction);
+            phase = Phase.Driving;
+            calling = false;
+            leaving = false;
+            Halted = false;
+            StoppingAtDepot = true;
+        }
+
+        /// <summary>Calls off the trip to the depot.</summary>
+        internal void CarryOn()
+        {
+            StoppingAtDepot = false;
+            servicing = false;
+            // The path leads to the depot: find the way on to the next order.
+            replan = true;
         }
 
         /// <summary>A vehicle that is stopped in a depot is sold on the spot.</summary>
@@ -175,12 +239,14 @@ namespace UnityTTD.Core
         {
             replan = true;
             retry = 0f;
-            // Loading ends if the order for this stop has gone.
-            if (calling && (Orders.Current == null || !Orders.Current.Tile.Equals(End))) calling = false;
+            // Loading ends if the order for this stop has gone. A call on the way has no order.
+            if (calling && !passing.HasValue && (Orders.Current == null || !Orders.Current.Tile.Equals(End))) calling = false;
         }
 
-        internal bool WantsService(GameSettings settings) =>
-            phase == Phase.Driving && !servicing && !leaving && !BrokenDown && upkeep.Due(settings);
+        /// <summary>Out on its round, so that it can be sent to a depot and carry on afterwards.</summary>
+        internal bool CanBeCalledIn => phase == Phase.Driving && !servicing && !leaving && !BrokenDown;
+
+        internal bool WantsService(GameSettings settings) => CanBeCalledIn && upkeep.Due(settings);
 
         /// <summary>Drives to a depot, to carry on with its orders from there.</summary>
         internal void GoForService(List<TileCoord> toDepot, float fraction)
@@ -196,7 +262,7 @@ namespace UnityTTD.Core
             if (GoingToDepot) return false;
             foreach (var order in Orders.All)
             {
-                if (order.Kind != OrderKind.Conditional && order.Tile.Equals(tile)) return true;
+                if (order.Kind != OrderKind.Conditional && !order.Nearest && order.Tile.Equals(tile)) return true;
             }
             return false;
         }
@@ -240,21 +306,34 @@ namespace UnityTTD.Core
                 return 0;
             }
             Orders.Clock(seconds);
+            if (Halted)
+            {
+                Stopped = true;
+                return 0;
+            }
             if (!Waiting) upkeep.Wear(seconds, settings, random, calling, Stopped);
 
             double earned = 0;
             if (BrokenDown)
             {
                 upkeep.Mend(seconds);
+                Halt();
                 Stopped = true;
                 return earned;
             }
 
             if (phase == Phase.AtStop)
             {
-                // Setting off again starts fresh.
-                pace = 1f;
+                Halt();
                 Stopped = true;
+                if (passing.HasValue)
+                {
+                    if (Busy(seconds, new Order(passing.Value), settings, ref earned)) return earned;
+                    calling = false;
+                    passing = null;
+                    phase = Phase.Driving;
+                    return earned;
+                }
                 if (calling)
                 {
                     if (Busy(seconds, Orders.Current, settings, ref earned)) return earned;
@@ -272,6 +351,7 @@ namespace UnityTTD.Core
             // One leaves the depot at a time.
             if (Waiting && DoorBlocked(others))
             {
+                Halt();
                 Stopped = true;
                 return earned;
             }
@@ -280,6 +360,9 @@ namespace UnityTTD.Core
             GetSegment(out var here, out var next, out var fraction);
             float speed = TilesPerSecond(settings);
             if (SpeedLimit != null) speed = Math.Min(speed, SpeedLimit(here, next));
+            var order = Orders.Current;
+            if (phase == Phase.Driving && !servicing && order != null && order.SpeedLimit > 0)
+                speed = Math.Min(speed, order.SpeedLimit / Simulation.KmhPerTilePerSecond);
             float step = speed * Climb(here, next, seconds, settings) * seconds;
             float room = blocked < GiveUpSeconds ? RoomAhead(others) : step;
             // Never give up on a closed tile: wait at its edge. A vehicle already on it drives off.
@@ -289,14 +372,40 @@ namespace UnityTTD.Core
             if (Stopped)
             {
                 blocked += seconds;
+                // Brought to a stand it starts again from 0; closing up, it goes no faster than it did.
+                if (room <= 0f) Halt();
+                else
+                {
+                    pace *= room / step;
+                    pullingAway = true;
+                }
                 step = Math.Max(0f, room);
             }
             else blocked = 0f;
 
             float end = path.Count - 1;
-            Drive(step, end);
-            if (Position >= end) earned += Reached(settings);
+            var stopping = StopOnTheWay(order, step);
+            Drive(step, stopping ?? end);
+            if (stopping.HasValue && Position >= stopping.Value)
+            {
+                passing = path[stopping.Value];
+                phase = Phase.AtStop;
+                calling = true;
+                earned += Arrive(new Order(passing.Value), settings);
+            }
+            else if (Position >= end) earned += Reached(settings);
             return earned;
+        }
+
+        /// <summary>The place on the path, within this step, of a stop to call at on the way.</summary>
+        private int? StopOnTheWay(Order order, float step)
+        {
+            if (phase != Phase.Driving || servicing || order == null || !order.CallsOnTheWay || CallsAt == null) return null;
+            for (int i = (int)Position + 1; i < path.Count - 1 && i <= Position + step + 1f; i++)
+            {
+                if (!path[i].Equals(order.Tile) && CallsAt(path[i])) return i;
+            }
+            return null;
         }
 
         /// <summary>At the end of the path.</summary>
@@ -311,12 +420,17 @@ namespace UnityTTD.Core
             if (servicing)
             {
                 servicing = false;
+                Halt();
                 upkeep.Service(settings);
                 JustServiced = true;
-                return Depart(settings);
+                if (!StoppingAtDepot) return Depart(settings);
+                StoppingAtDepot = false;
+                phase = Phase.Parked;
+                return 0;
             }
 
             Orders.Resolve(Condition);
+            SettleNearest();
             var order = Orders.Current;
             if (order == null)
             {
@@ -335,9 +449,11 @@ namespace UnityTTD.Core
 
             if (order.Kind == OrderKind.Depot)
             {
+                Halt();
                 upkeep.Service(settings);
                 JustServiced = true;
             }
+            if (order.Kind == OrderKind.Depot) RefitInDepot(order);
             Orders.Leaving(settings.daySeconds);
             Orders.Advance();
             if (order.Kind == OrderKind.Depot && order.Depot == DepotChoice.Stop)
@@ -363,11 +479,18 @@ namespace UnityTTD.Core
             }
 
             Orders.Resolve(Condition);
+            SettleNearest();
             var order = Orders.Current;
             if (order == null || order.Kind == OrderKind.Conditional) return 0;
             var here = End;
             if (order.Tile.Equals(here))
             {
+                // Already in the nearest depot, so that order is done.
+                if (order.Nearest)
+                {
+                    Orders.Advance();
+                    return 0;
+                }
                 // Nowhere else to go: carry on loading where it is.
                 if (order.Kind != OrderKind.Station) return 0;
                 calling = true;
@@ -384,6 +507,20 @@ namespace UnityTTD.Core
             return 0;
         }
 
+        /// <summary>Picks the depot for a nearest depot order, passing over one that leads nowhere.</summary>
+        private void SettleNearest()
+        {
+            if (path == null) return;
+            // One picked earlier may since have been removed.
+            if (Orders.Current?.Nearest == true && IsRoadDepot != null && !IsRoadDepot(Orders.Current.Tile)) Orders.Unsettle();
+            if (Orders.Settle(() => FindNearestDepot?.Invoke(phase == Phase.Driving ? path[Math.Min(path.Count - 1, (int)Position + 1)] : End))) return;
+            Orders.Advance();
+            Orders.Resolve(Condition);
+        }
+
+        /// <summary>Has driven into the depot of an order that may ask for a refit.</summary>
+        protected virtual void RefitInDepot(Order order) { }
+
         /// <summary>Set by the game to say whether a tile is a road depot.</summary>
         internal Func<TileCoord, bool> IsRoadDepot { get; set; }
 
@@ -394,8 +531,9 @@ namespace UnityTTD.Core
         {
             replan = false;
             Orders.Resolve(Condition);
+            SettleNearest();
             var order = Orders.Current;
-            if (order == null || order.Kind == OrderKind.Conditional) return;
+            if (order == null || order.Kind == OrderKind.Conditional || order.Nearest && !IsRoadDepot(order.Tile)) return;
             GetSegment(out var from, out var to, out var fraction);
             List<TileCoord> way;
             if (to.Equals(order.Tile)) way = new List<TileCoord> { to };
@@ -405,6 +543,7 @@ namespace UnityTTD.Core
             if (way.Count > 1 && way[1].Equals(from))
             {
                 // Turn round on the spot.
+                Halt();
                 way.Insert(0, to);
                 way.RemoveAt(1);
                 way.Insert(1, from);
@@ -461,7 +600,7 @@ namespace UnityTTD.Core
             float room = float.MaxValue;
             foreach (var other in others)
             {
-                if (other == this || !other.Stopped || other.Indoors) continue;
+                if (other == this || !(other.Stopped || other.pullingAway) || other.Indoors) continue;
                 other.Locate(out float otherX, out float otherY, out int otherDx, out int otherDy);
                 if (dx != otherDx || dy != otherDy) continue;
 

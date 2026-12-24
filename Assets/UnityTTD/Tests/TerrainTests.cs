@@ -11,9 +11,9 @@ namespace UnityTTD.Tests
         /// <summary>A grass tile with room around it to reshape, found on a flat map.</summary>
         private static TileCoord OpenTile(Simulation simulation)
         {
-            for (int y = 3; y < simulation.Map.Size - 3; y++)
+            for (int y = 3; y < simulation.Map.Height - 3; y++)
             {
-                for (int x = 3; x < simulation.Map.Size - 3; x++)
+                for (int x = 3; x < simulation.Map.Width - 3; x++)
                 {
                     bool open = true;
                     for (int dy = -3; dy <= 3; dy++)
@@ -38,21 +38,21 @@ namespace UnityTTD.Tests
             {
                 var map = Hilly(seed).Map;
                 int highest = 0;
-                for (int y = 0; y <= map.Size; y++)
+                for (int y = 0; y <= map.Height; y++)
                 {
-                    for (int x = 0; x <= map.Size; x++)
+                    for (int x = 0; x <= map.Width; x++)
                     {
                         int height = map.CornerHeight(x, y);
                         highest = System.Math.Max(highest, height);
-                        if (x < map.Size) Assert.LessOrEqual(System.Math.Abs(height - map.CornerHeight(x + 1, y)), 1);
-                        if (y < map.Size) Assert.LessOrEqual(System.Math.Abs(height - map.CornerHeight(x, y + 1)), 1);
+                        if (x < map.Width) Assert.LessOrEqual(System.Math.Abs(height - map.CornerHeight(x + 1, y)), 1);
+                        if (y < map.Height) Assert.LessOrEqual(System.Math.Abs(height - map.CornerHeight(x, y + 1)), 1);
                     }
                 }
                 Assert.That(highest, Is.InRange(1, 4), $"seed {seed}");
 
-                for (int y = 0; y < map.Size; y++)
+                for (int y = 0; y < map.Height; y++)
                 {
-                    for (int x = 0; x < map.Size; x++)
+                    for (int x = 0; x < map.Width; x++)
                     {
                         var tile = new TileCoord(x, y);
                         if (map[tile] != TileType.Grass && map[tile] != TileType.Trees) Assert.IsTrue(map.IsFlat(tile), $"seed {seed} {tile}");

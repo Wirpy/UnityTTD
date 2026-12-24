@@ -22,12 +22,13 @@ namespace UnityTTD.Core
         /// <summary>Met before this year begins, or missed. 0 is no deadline.</summary>
         public int beforeYear;
 
-        public string Describe()
+        public string Describe(System.Func<double, string> money = null)
         {
-            string what = kind == Income ? $"Earn {target:N0} from deliveries in one year"
+            string sum = money?.Invoke(target) ?? target.ToString("N0");
+            string what = kind == Income ? $"Earn {sum} from deliveries in one year"
                 : kind == Houses ? $"Grow the towns to {target:N0} houses"
                 : kind == Stations ? $"Build {target:N0} stops and stations"
-                : $"Have {target:N0} in money after the loan";
+                : $"Have {sum} in money after the loan";
             return beforeYear > 0 ? $"{what} before {beforeYear}" : what;
         }
     }

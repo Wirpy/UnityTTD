@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace UnityTTD.Core
@@ -31,7 +32,7 @@ namespace UnityTTD.Core
         {
             if (command == null || command.Company < 0 || command.Company >= companies.Count) return CommandResult.Fail("There is no such company.");
             if (Editing && !command.AllowedInEditor) return CommandResult.Fail("That cannot be done in the scenario editor.");
-            if (companies[command.Company].Closed) return CommandResult.Fail("That company has closed.");
+            if (companies[command.Company].Closed && !command.AllowedWhenClosed) return CommandResult.Fail("That company has closed.");
             var before = acting;
             acting = companies[command.Company];
             try
@@ -41,7 +42,9 @@ namespace UnityTTD.Core
                 {
                     if (field.GetValue(command) is TileCoord tile && Map.Contains(tile)) Map.changedTiles.Add(tile);
                 }
-                return command.Run(this);
+                var result = command.Run(this);
+                TopUpSandbox();
+                return result;
             }
             finally
             {
@@ -59,7 +62,7 @@ namespace UnityTTD.Core
 
         private Company AddCompany(string name)
         {
-            var company = new Company(Settings.startMoney, Settings.startLoan, Calendar.Date.Year) { Id = companies.Count, Name = name, Autorenew = Settings.autorenew };
+            var company = new Company(Settings.startMoney, Settings.startLoan, Calendar.Date.Year) { Id = companies.Count, Name = name, FoundedAs = name, Autorenew = Settings.autorenew };
             // Each new company gets a colour nobody has yet.
             foreach (CompanyColour colour in new[]
             {
@@ -87,6 +90,6 @@ namespace UnityTTD.Core
 
         /// <summary>Whether tiles from a command are on the map and no longer than a drag can be.</summary>
         internal bool TilesOk(List<TileCoord> tiles) =>
-            tiles != null && tiles.Count > 0 && tiles.Count <= Map.Size * 4 && tiles.TrueForAll(Map.Contains);
+            tiles != null && tiles.Count > 0 && tiles.Count <= Math.Max(Map.Width, Map.Height) * 4 && tiles.TrueForAll(Map.Contains);
     }
 }

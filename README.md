@@ -8,58 +8,88 @@ A transport game in Unity, modelled on how OpenTTD plays. It has its own C# code
 2. If asked about the editor version, pick your installed 6.3.
 3. Press **Play**. The game builds itself, so the empty scene is fine. A start menu appears: pick **New game**.
 
-You should see two towns, a road and a red bus that earns money. Right-drag turns, scroll zooms, WASD moves.
+You should see several towns, a road joining two of them and a red bus that earns money. Right-drag turns, scroll zooms, WASD moves.
+
+With the **Look** tool, click something to open its window, as in OpenTTD: a vehicle, the name of a town, station or sign, or a station, depot, hangar, industry or headquarters itself. A depot's window lists the vehicles in it and leads to buying more. **Town and station names** in the panel hides or shows the names. The **Query** tool tells what a tile is, who owns it, which council has a say and what a station there would accept and supply.
 
 Pick a tool in the panel, then click the map:
 
 - **Road** and **Remove**: click or drag.
-- **Stop**: click a road.
-- **Bus**: click two stops that a road connects.
+- **Stop**: click a straight road, or the ground beside a road for a bay that vehicles turn into (**Truck stop** too). **Remove** takes a stop down.
+- **Bus**: pick a bus in the panel (the newest is picked for you), then click two stops that a road connects.
 - **Rail**: drag across open ground, straight or diagonally. Track can cross a straight road at a right angle.
 - **Curve**: drag from where the curve starts, ahead and to one side. It builds a quarter circle 2, 3 or 5 tiles wide. **Remove** takes the whole curve. The wider it is, the faster trains take it.
-- **Station**: drag a line for one platform (up to 12 tiles), or a rectangle for several side by side. A stop, platform, dock or airport built right beside another is the same station, and they share their passengers and waiting cargo. A train loads much more slowly at a platform shorter than it is. **Remove** takes a whole station with its track.
+- **Station**: drag a line for one platform (up to 12 tiles), or a rectangle for several side by side. A stop, platform, dock or airport built right beside another is the same station, and they share their passengers and waiting cargo. A train loads much more slowly at a platform shorter than it is. **Remove** takes a station apart one tile at a time, with its track.
+- **Join stations**: click a station, then the one it is to be part of; they need not touch. The **Stations** list can rename a station.
 - **Rail depot**: click next to the end of a track.
-- **Signal**: pick a kind (path, block, entry, exit or combo), then click plain track, or the end of a rail bridge or tunnel to signal its whole length. Click again to turn it. Path signals are yellow if one-way and white if two-way; the others are square and coloured by kind.
+- **Signal**: pick a kind (path, block, entry, exit or combo), then click plain track, or the end of a rail bridge or tunnel to signal its whole length. Click again to turn it. Drag along track to put one every 4 tiles (`dragSignalSpacing` in `settings.json`). Path signals are yellow if one-way and white if two-way; the others are square and coloured by kind.
 - **Waypoint**: click straight road or track, then add it to a vehicle's orders to route it that way.
 - **One-way**: click straight road. Click again to turn the direction, and once more for two-way.
 - **Convert rail**: pick a kind of rail, then drag over your track. Electric rail, monorail and maglev appear when their first engines do.
 - **Orders**: click a bus or truck to see its orders. Press **Add orders** and click stops, road depots or road waypoints.
-- **Train**: click a depot, pick an engine, add passenger carriages and cargo wagons, and buy. Press **Add orders** and click stations, depots or waypoints, then **Start**. Trains cannot turn 90 degrees. Without signals a whole line between stations takes one train at a time.
+- **Train**: click a depot, pick an engine, add passenger carriages and cargo wagons, and buy. A train stopped in a depot can be changed at any time (below). Press **Add orders** and click stations, depots or waypoints, then **Start**. Trains cannot turn 90 degrees. Without signals a whole line between stations takes one train at a time.
 - **Truck stop**: click a road within 3 tiles of an industry or houses.
-- **Truck**: click the stop to load at, then the stop to deliver to. If both can trade several cargoes, pick one in the panel.
+- **Truck**: click the stop to load at, then the stop to deliver to. If there is more than one cargo or truck to choose from, pick one in the panel.
+- **Newer buses and trucks**: as in OpenTTD's temperate climate, there are four buses over the years and three trucks for each cargo, each faster and roomier. Trucks start in 1935. To upgrade the ones you have, use **Replace** at the bottom of the bus or truck list; they change at a depot.
 - **Road depot**: click open ground next to a road. Buying a bus or truck needs a depot connected by road; one is there from the start.
 - **Level land**: drag over an area; it takes the height of the corner where you start.
 - **Plant trees** and **Buy land**: drag over an area. Towns cannot build on your land. **Remove** sells it.
 - **Sign**: click to put up a sign, or click a sign to change or remove it.
 - **HQ, colour**: click to build your 2 by 2 headquarters, or elsewhere to move it (1% of your company's value). It grows as you do better. The same window sets your company colour.
 
+Trains, buses, trucks and trams gather speed from a standstill. A train with a weak engine or a long load takes longer.
+
 ## Menu and sound
 
-The start menu has **New game** (map size, terrain, how many industries, starting year, vehicle breakdowns and map number), **Load game**, **Options** (sound volume and which sounds play) and **Quit**. During a game, press **Esc** or the **Menu** button; the game waits while the menu is open. What you pick on the new game screen replaces those values in `settings.json`.
+The start menu has **New game** (map width and height, how many towns, terrain, how many industries, starting year (any from 1920 to 2090), town road layout, vehicle breakdowns and map number), **Load game**, **Options** (sound volume and which sounds play) and **Quit**. During a game, press **Esc** or the **Menu** button; the game waits while the menu is open. What you pick on the new game screen replaces those values in `settings.json`.
 
 All sounds are made by the game's own code (`Core/Audio/SoundSynth.cs`), so there are no sound files or extra licences. To use your own, put an audio file in `Assets/Resources/Sounds/` named after the sound, for example `Cash.wav`; the names are in `Core/Audio/SoundId.cs`. The game has four tunes of its own, also made by code (`Core/Audio/MusicSynth.cs`). **Options** turns music on or off, sets its volume and skips to the next tune. Put audio files in `Assets/Resources/Music/` to play those instead.
 
 The game's name is set in one place, `Core/GameInfo.cs`.
 
+## Map size
+
+As in OpenTTD, each side of a map can be 64, 128, 256, 512, 1024, 2048 or 4096 tiles, and the two can differ. The first two towns stand by the middle of the map.
+
+Above 128 by 128, only the land around the camera is drawn in detail, with a rough picture of the rest under it, and you cannot zoom out as far. Click the small **Map** to jump across, or hold Shift with WASD to move faster. Very large maps are heavy: 4096 by 4096 takes about a minute to make, several gigabytes of memory, and a few seconds for each save.
+
 ## Save and load
 
-**Save game** in the menu stores the game under a name you pick (the in-game date is suggested), and **Load game** lists your saves, newest first. A loaded game carries on exactly as the saved one would have, with the settings and industry list it was saved with. Saves are `.uttd` files in the `saves` folder of Unity's persistent data path. They are our own format: OpenTTD's savegames cannot be loaded, nor ours in OpenTTD.
+**Save game** in the menu stores the game under a name you pick (the in-game date is suggested), and **Load game** lists your saves, newest first. A loaded game carries on exactly as the saved one would have, with the settings and industry list it was saved with. Saves are `.uttd` files in the `saves` folder of Unity's persistent data path. They are our own format. OpenTTD cannot load them, and from an OpenTTD save only the map can be brought over (see **OpenTTD maps**).
 
 When adding something to the game, save it in `Assets/UnityTTD/Core/Save/SaveState.cs`. A test fails if a field is missed. Older saves must keep loading, so read each new name with a fallback.
 
+## Vehicle models come and go
+
+As in OpenTTD, each game shifts when new models appear and how reliable they are. A new one is offered to one company for a year first, and old ones are withdrawn from sale; those you own keep running. `modelVariation` and `neverExpireVehicles` in `settings.json` switch these off.
+
+Each vehicle can be given a name and its own service interval in the **Vehicles** window, where buses, trucks and trams also have **Stop**, **Turn round** and **Go to depot**. Passenger aircraft carry mail besides their people. Monorail and maglev wagons hold more.
+
 ## Running a big company
 
-The buttons **Vehicles**, **Stations**, **Towns**, **Industries**, **Subsidies**, **Graphs**, **News** and **Map** in the panel open these:
+The buttons **Vehicles**, **Stations**, **Towns**, **Industries**, **Subsidies**, **Graphs**, **News**, **Map**, **Chain** and **Keys** in the panel open these. Several windows can be open at once: drag one by its title, and close it with **x**, or all of them with Delete. The vehicle, station, town and industry lists can be filtered by text and sorted.
 
-- **Vehicles**: lists with each vehicle's profit, clone and sell, your own groups, and start, stop or send home every train, ship or aircraft in a group. Buses, trucks, trains, trams, ships and aircraft are all listed. Trains can have an engine replaced, and ships and aircraft their type, for all of them or one group; they call at a depot or hangar and carry on. Old vehicles can be renewed automatically. A truck can be refitted to any cargo; those its stops can handle are listed first.
-- **Orders** (on any vehicle in that list): what to load and unload at each place; conditional orders that jump to another order by load, reliability, age or service; a timetable, typed in or timed from one round; and orders shared between vehicles or copied from one.
+- **Vehicles**: lists with each vehicle's profit, clone and sell, your own groups, and start, stop or send home every train, ship or aircraft in a group. Buses, trucks, trains, trams, ships and aircraft are all listed. Trains can have an engine replaced, and ships and aircraft their type, for all of them or one group; they call at a depot or hangar and carry on. Old vehicles can be renewed automatically. A truck can be refitted to any cargo; those its stops can handle are listed first. It pays for the change at the depot.
+- **Orders** (on any vehicle in that list): orders can be moved up and down or inserted; a train can wait until all its cargoes are full or any one of them; a place order can refit, go to the nearest depot, call at every stop or station passed on the way, and say where along a platform a train stops; a timetable can cap the speed on a leg and start on a later date; what to load and unload at each place; conditional orders that jump to another order by load, reliability, best reliability, top speed, age, life left or service; a timetable, typed in or timed from one round; and orders shared between vehicles or copied from one.
 - **Towns**: advertise, put up a statue, fund new buildings or bribe the council, and found new towns. **Road reconstruction** digs up streets near the centre for six months; vehicles go round, or wait if there is no other way. **Exclusive transport rights** last a year, during which only your stations are sent the town's passengers and cargo, unless a rival bribes the council. `fundRoads` and `exclusiveRights` in `settings.json` turn these two off.
 - **Industries**: pay for a new one. One that only produces is prospected for and turns up somewhere.
 - **Subsidies**: the first to carry what is offered is paid extra for a while.
 - **Graphs**: income, profit, deliveries, company value and what each cargo pays.
-- **Map**: a small map; click it to move there.
+- **Map**: a small map; click it to move there. Its views are terrain, vehicles, industries, routes, owners, vegetation and cargo flow. Cargo flow shows the capacity of the vehicles ordered between each pair of stations, not what has been carried.
+- **Chain**: which industry makes what and who takes it.
+- **Keys**: the shortcut keys (also F1).
 
-**Game settings** in the Esc menu changes the rules of the running game, and **Options** sets autosave (every 10 minutes unless changed) and which news to show.
+A vehicle's window (click the vehicle, or **Details** in a list) has a view that stays on it, its figures, and **Follow**, which makes the main view go with it until you move.
+
+## While building
+
+Holding the mouse still with a building tool shows what it would cost, or why it cannot be done. Station tools also outline their reach and say what would be accepted and supplied; a station's window can show its reach too. **See-through buildings** (or X) thins houses, trees and industries. **Screenshot** saves a picture without the panels, Ctrl+S one with them, both in the `screenshots` folder of Unity's persistent data path.
+
+**Game settings** in the Esc menu changes the rules of the running game. Its sandbox switches give unlimited money, or every vehicle, bridge and airport whatever the year; a game that has used them keeps no high score. **Options** sets the language, currency, speed units, names on the map, building estimates, the camera, autosave (every 10 minutes unless changed) and which news to show.
+
+German, French and Swedish cover the menus, tools, buttons and window names; longer messages, news and some window text are still in English. A language is one file in `Assets/Resources/Lang`.
+
+**High scores** lists the best company values from this computer. A game is entered when you leave it, and at the end of 2050.
 
 Prices and effects follow OpenTTD, so funding an industry costs hundreds of thousands and founding a town millions; `foundTownCost` in `settings.json` changes the latter.
 
@@ -91,16 +121,23 @@ It works the way OpenTTD does, in our own code:
 - New industries open over time, mostly to replace closed ones on a map this small.
 - Vehicles lose reliability and can break down. About every 90 days each one visits a depot to be serviced. In `settings.json`, `vehicleBreakdowns` is 0 (off), 1 (reduced) or 2 (normal).
 
-**Finances** shows what each year earned and cost, and lets you borrow or repay money. Loan interest is charged every month. Money amounts and prices follow OpenTTD's default low-cost settings.
+**Companies** has the league table, each company's performance rating (nine measures adding up to 1000, as in OpenTTD) and, under **Your company**, its name, its manager's name and a colour for each kind of vehicle. **Graphs** compares companies' income, profit, deliveries, value and rating, and shows what each cargo pays.
+
+When a vehicle hands cargo or passengers on with a transfer order, it is credited with 75% of what the trip so far is worth, and the one that delivers them gets the rest. The company is paid on delivery.
+
+Upkeep of track, road, signals, stations, canals and airports is off, as in OpenTTD. Switch it on under **Game settings**, or with `infrastructureMaintenance` in `settings.json`.
+
+**Finances** shows what each year earned and cost, with fares and running costs split by trains, road vehicles, aircraft and ships, and lets you borrow or repay money. Loan interest is charged every month. Money amounts and prices follow OpenTTD's default low-cost settings.
 
 ## Trams, ships and aircraft
 
 - **Tramway**: click or drag, on roads or open ground. Click the end of a road bridge or tunnel to carry it over or through, or lay it straight across a railway for a level crossing. **Tram depot** beside it, a **Bus stop** on a straight piece, then **Tram** and click two stops. Trams carry 45 and are faster than buses.
 - **Canal**: dig water on flat ground, at any height. **Lock**: click a slope that rises one way, to take ships up or down a level.
 - **Dock**: click land beside water. **Ship depot** and **Buoy**: click water.
-- **Ship**: click a ship depot and buy a ferry or freighter, fitted for passengers or one cargo. **Add orders**, click docks, buoys or depots, then **Start**.
-- **Airport**: pick a kind and click the corner of level ground. A town takes two at most.
-- **Aircraft**: click an airport to buy one, give it orders and start it. Planes share one runway and circle while it or the gates are busy. Only helicopters use a heliport.
+- **Ship**: click a ship depot and buy a ferry, hovercraft, cargo ship or tanker, fitted for passengers or one cargo (a tanker takes only oil). **Add orders**, click docks, buoys or depots, then **Start**.
+- **Aqueduct**: drag from a slope on one side of a valley to the slope facing it. Ships sail across; **Remove** an end to take it down.
+- **Airport**: pick a kind and click the corner of level ground. A town takes two at most. Metropolitan and international airports have two runways, the intercontinental four. Heliports, helidepots and helistations take helicopters only; the last two have a hangar.
+- **Aircraft**: click an airport to buy one, give it orders and start it. Planes circle while the runways for landing or the gates are busy.
 - An industry with the id `oil_rig` gets a dock of its own in the water beside it.
 
 - Ships and aircraft lose reliability like other vehicles. A broken down ship lies still until it is repaired. An aircraft with a fault flies at half speed to the next airport and into its hangar. Ships go to a depot for servicing when they can reach one.
@@ -110,7 +147,7 @@ It works the way OpenTTD does, in our own code:
 - Tramway, tram and ship depots, canals, locks, docks and airports can also go on land you have bought.
 - An oil rig has passengers, its crew going ashore, once something calls at its dock.
 - A town takes two airports at most. Set `airportNoise` to `true` in `settings.json` to limit noise instead, as OpenTTD can: bigger towns put up with more, airports further from the centre are quieter, and a harsher council allows less.
-- Ships and aircraft have the price, running cost, speed and passenger space of the OpenTTD vehicle each stands for. Trams have no OpenTTD original; they cost and carry about half as much again as a bus.
+- There are OpenTTD's 7 temperate ships and 35 aircraft and helicopters, with their names, years, prices, running costs, speeds and passenger space. Trams have no OpenTTD original; they cost and carry about half as much again as a bus.
 
 ## Destinations
 
@@ -140,25 +177,33 @@ Built to behave like OpenTTD, with our own code:
 - Rail, electric rail, monorail and maglev. Trains slow on climbs, break down, and crash if you send them past a signal into another train.
 - Unlike OpenTTD, bridges and tunnels can have signals along them.
 - Trains are bought in depots and follow orders, with full load. Engines appear in their year.
-- Adjacent stops and platforms make one station.
+- A train is any mix of engines, carriages and wagons, up to 14. Select one stopped in a depot to buy more onto it, move vehicles up or down, take them off, sell them or join another train on. Carriages and wagons taken off wait in the depot; an engine taken off becomes a new train. Engines add their power and running costs, and the slowest one sets the speed. An electric engine gives no power without wires. Unlike OpenTTD, a train is always led by an engine.
+- Adjacent stops and platforms make one station. Unlike OpenTTD, two stations already built can be joined, but a bus stop and a truck stop by themselves cannot.
+- Unlike OpenTTD, a bay takes any number of vehicles one behind another, and flooding only takes open ground.
 - Track, station, train and running costs use OpenTTD's low setting.
 - Loans, monthly interest (also on an overdraft), the monthly company fee and prices use OpenTTD's default amounts.
 
 Still different:
 
-- A random map has hills, a lake, two towns, and a starter road and bus.
+- A random map has hills, a lake, towns, and a starter road and bus between two of them.
 - Road joins its neighbours by itself.
-- Towns lay plain square streets and build on flat ground only, with no bridges or tunnels of their own. All building sites look alike, and houses do not change with the years as in OpenTTD.
-- Acceleration is only modelled on climbs. Remove takes a whole station, or all track on a tile.
-- Finances do not split fares and running costs by vehicle type.
+- Towns lay plain square streets and build on flat ground only, and dig no tunnels of their own. All building sites look alike, and houses do not change with the years as in OpenTTD.
+- Remove takes all track on a tile.
 - Only the default low-cost price level exists.
 - The starter bus is free, so it sells for nothing.
 
+## Towns and countryside
+
+- One town in four is a **city**: it starts with twice the houses and grows twice as fast (`largerTowns`, `initialCitySize`).
+- Each kind of house has its own number of people, mail and share in accepting goods and mail, as in OpenTTD. Tall buildings in the middle send far more passengers than cottages, and a station accepts goods or mail once the houses in reach add up to enough.
+- **Town roads** on the new game screen: original, better roads, 2x2 or 3x3 grid, or a random one for each town. Growing towns bridge rivers and railways.
+- New maps have rough and rocky ground, which costs more to clear, fields round farms, lighthouses by the sea and transmitters on the heights. Trees grow, spread and die. In `settings.json`: `roughAndRocks`, `farmFields`, `landmarks` and `treeGrowth`.
+
 ## Hills
 
-- The **Raise land** and **Lower land** tools move the nearest tile corner one level. Land with something on it stays put.
+- The **Raise land** and **Lower land** tools move the nearest tile corner one level. As in OpenTTD, the ground beside or under a building, road or station can move while the thing itself stays level at the same height, on a foundation. Land dug down to sea level beside the sea floods, a ring at a time; anything built on it stays dry.
 - Road and track climb only straight up or down a slope. Bus and truck stops need flat ground.
-- `hillHeight` in `settings.json` sets how high the hills get; 0 gives a flat map.
+- `hillHeight` in `settings.json` sets how high the hills get; 0 gives a flat map. Land can be up to 255 levels high, and **Alpine** terrain on the new game screen goes to 24.
 - **Road bridge** and **Rail bridge**: pick a type, then drag from one end to the other. Types appear over the years, and differ in price, speed limit and how far they can go. Each end needs flat ground, or a slope going down under the bridge, at the same height.
 - **Road tunnel** and **Rail tunnel**: click a slope going into a hill. The tunnel comes out on the first slope facing the other way at the same height.
 - **Remove** on either end takes the whole bridge or tunnel away.
@@ -170,7 +215,7 @@ Still different:
 
 The new game screen picks the **Sea** (none, one coast, two coasts or an island) and the **Rivers** (none, few or many). In `settings.json` these are `seaCoasts` (0 to 3) and `rivers` (0 to 2). Rivers run downhill from inland springs to the sea or a lake, with rapids where they drop a level. Some end inland in a lake or wetland of their own, and a long river that reaches sea level grows two and then three tiles wide. Cross water with a bridge.
 
-To make land from a picture, put a PNG or JPG in the folder that **Open folder** shows, then pick it at **Land from** on the new game screen. As in OpenTTD, black is sea and brighter is higher; **Terrain** sets how high white is. A game from a heightmap starts with two towns and no road or bus.
+To make land from a picture, put a PNG or JPG in the folder that **Open folder** shows, then pick it at **Land from** on the new game screen. As in OpenTTD, black is sea and brighter is higher; **Terrain** sets how high white is. A game from a heightmap starts with its towns but no road or bus.
 
 Still to come: OpenTTD can also turn a heightmap to fit the map.
 
@@ -190,7 +235,7 @@ In `settings.json` they are `inflation`, `recessions` and `disasters`. To let an
 
 ## Computer rivals
 
-Pick 1 to 7 **Computer rivals** on the new game screen (`rivals` in `settings.json`). Each starts with the same money as you and every few weeks lays a route, or adds a truck where cargo is piling up. They pay the same prices and answer to the same councils. **Companies** in the panel lists everyone by what they are worth. As in OpenTTD, a rival that stays in trouble is offered for sale, and closes if nobody buys it within a year.
+Pick 1 to 7 **Computer rivals** on the new game screen (`rivals` in `settings.json`). Each starts with the same money as you and every few weeks lays a route, or adds a truck where cargo is piling up. They pay the same prices and answer to the same councils. **Companies** in the panel lists everyone by what they are worth. As in OpenTTD, a company is in trouble while it owes more than the biggest loan, even after counting its cash. It is warned after 4 months, a rival is offered for sale after 7 and closes after 10. Playing alone, your own company is only warned.
 
 Where an industry's cargo has 14 tiles or more to go, and nobody else collects it yet, a rival lays a railway. On a short enough haul with room for it, that is a loop, one track out and one back, with one-way path signals, and the rival buys a second train for it when cargo piles up. Otherwise it is a single line with one train. Cargo that rail cannot reach, such as an oil rig's, goes by ship if the water allows, and the rest by truck. Road and rail climb slopes and take bridges and tunnels where those are cheaper than going round, or the only way.
 
@@ -214,13 +259,46 @@ Towns grow by a house or a tile of road at a time, faster with more stops and st
 
 Each council rates you. Busy stations please it; neglected stations, felling trees, pulling down houses (use **Remove**) and taking up town streets upset it. A council that thinks badly of you refuses new stops and stations, and stops you removing its houses and streets.
 
+**Towns** on the new game screen (`townNumber` in `settings.json`: 0 very few, 1 few, 2 normal, 3 many) sets how many a new map gets. As in OpenTTD the number grows with the map and varies a little from one map number to another; a 64 x 64 map on **Normal** has about five. Towns stand at least 16 tiles apart, so a small map may fit fewer.
+
 In `settings.json`, `townGrowthRate` is 0 (none), 1 (slow), 2 (normal), 3 (fast) or 4 (very fast), and `townCouncilTolerance` is 0 (lenient), 1 (neutral), 2 (hostile) or 3 (they allow everything).
 
 ## Multiplayer
 
-One player hosts: start or load a game, press **Esc**, pick **Multiplayer** and **Open this game to others**. The others pick **Multiplayer** on the start menu and give the host's address (port 3990 unless changed). **Play together** helps run the host's company; **Compete** starts a company of your own, and coming back under the same name takes it up again. Over the internet the host has to forward the port. The connection is not encrypted, so use a password you use nowhere else.
+One player hosts: start or load a game, press **Esc**, pick **Multiplayer** and **Open this game to others**. The others pick **Multiplayer** on the start menu, then join in one of these ways:
 
-The host's computer runs the game and sends the others what happens in it (`Core/Network`). The host alone sets the speed, and the game goes on while anyone's menu is open. Windows PCs running the same copy of the game work out the same result (PC against Mac may not); if two ever differ, the game notices within a few seconds and sends a fresh copy. Both players should use the same build, or both the Unity editor. In game logic use `DeterministicMath` instead of `Math.Sin`, `Math.Pow` and the like, which differ between processors; a test checks this.
+- **Find games on this network** lists open games nearby.
+- An **invite code** from the host's Multiplayer screen, or the host's address (port 3990 unless changed).
+- **Remember this server** keeps an address for next time.
+
+An invite code is only the host's address written short, and there is no public list of servers, because both would need an online service. Over the internet the host has to forward TCP port 3990 (UDP 3991 is used to find games on a local network).
+
+**Play together** helps run the host's company, **Compete** starts a company of your own (coming back under the same name takes it up again), and **Watch** only looks on. You can change between these during the game, on the Multiplayer screen.
+
+- **Chat**: the line at the bottom of the screen, or press **Enter**. Send to everyone, your team or one player.
+- **Company passwords** stop others joining your company. They last until the host closes the game or loads another. OpenTTD 14 replaced these with lists of allowed players.
+- The host can **kick** and **ban** (by network address), and move players to watching.
+
+The connection is not encrypted, so use passwords you use nowhere else. The host's computer runs the game and sends the others what happens in it (`Core/Network`). The host alone sets the speed, and the game goes on while anyone's menu is open. Windows PCs running the same copy of the game work out the same result (PC against Mac may not); if two ever differ, the game notices within a few seconds and sends a fresh copy. Both players should use the same build, or both the Unity editor. In game logic use `DeterministicMath` instead of `Math.Sin`, `Math.Pow` and the like, which differ between processors; a test checks this.
+
+### Dedicated server
+
+A built game can run as a server with no player and no picture:
+
+```
+UnityTTD.exe -batchmode -nographics -logFile - -dedicated -servername "My server" -adminpassword secret
+```
+
+| Option | Meaning |
+|---|---|
+| `-port 3990`, `-password word` | Where it listens, and what joining takes. |
+| `-load name`, `-scenario name` | Carry on a saved game, or start a scenario. Otherwise a new game from `settings.json`. |
+| `-players 16`, `-companies 15` | Limits. |
+| `-autosave 10` | Real minutes between saves; 0 is never. |
+| `-private` | Searches on the local network do not find it. |
+| `-runempty` | Time passes even with nobody connected. |
+
+Type `help` in its window, or give the admin password on a player's Multiplayer screen, to kick, ban, move, pause and set company passwords. `save name`, `load name` and `quit` work too.
 
 ## Commands and companies
 
@@ -241,13 +319,24 @@ If the file has a mistake, the game says what is wrong in the panel.
 
 ## Mods
 
-A mod is a folder inside `mods` in the game's data folder (**Open mods folder** on the Options screen). It can hold:
+A mod is a folder inside `mods` in the game's data folder. **Options**, then **Mods**, turns them on and off and installs one from a `.zip` file or a web address. There is no catalogue to download from, as that would need an online service. A mod can hold:
 
-- `content.json`: cargo and industries, written as the game's own. An entry with an id the game already has replaces it.
-- `settings.json`: only the settings it changes, such as prices, engines or goals.
-- `heightmaps/`: pictures to make maps from.
+| In the mod | What it does |
+|---|---|
+| `content.json` | Cargo and industries, written as the game's own. An entry with an id the game already has replaces it. |
+| `settings.json` | Only the settings it changes, such as prices, engines or goals. |
+| `heightmaps/` | Pictures to make maps from. |
+| `game.script`, `ai.script` | Scripts for scenarios and computer players: see [docs/SCRIPTS.md](docs/SCRIPTS.md). |
+| `graphics/` | PNG pictures in place of the game's: `textures`, `averages` (3D models), `atlas0`, `atlas1`, `houses`, `palette`, `grass`, `water`. Each must be laid out as the one in `Assets/Resources`. |
+| `sounds/`, `music/` | WAV files. A sound is named after what it replaces (`Core/Audio/SoundId.cs`). |
 
-Every mod there is used by new games, in order of name; put `_` in front of a folder's name to leave it out. A saved game keeps the numbers and content it started with. Mods cannot yet change graphics or sounds, run code, or load OpenTTD's NewGRF add-ons and scripts.
+Every mod that is on is used by new games, in order of name. A saved game keeps the numbers, content and scripts it started with; pictures and sounds are whatever the computer has. A zip holds those files at its top or in one folder, and only data files are taken out of it.
+
+Mods cannot load OpenTTD's NewGRF add-ons or Squirrel scripts, or run program code.
+
+## OpenTTD maps
+
+**Play scenario**, then **Bring it in as a scenario**, takes the map of an OpenTTD `.sav` or `.scn` file: land, water, trees, towns with their houses and streets, temperate industries and the year. Companies, vehicles, track, stations, bridges and tunnels are not brought over, so roads stop at rivers. The file has to be from OpenTTD 13 or later, and the map 256 by 256 at most. Towns whose names OpenTTD made up get names of ours.
 
 ## Goals
 

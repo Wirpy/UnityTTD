@@ -25,8 +25,19 @@ namespace UnityTTD.Core
         /// <summary>Why the connection is over, or null while it is open.</summary>
         public string Closed { get; private set; }
 
+        /// <summary>The other side's address, without the port.</summary>
+        public string Address { get; }
+
         public NetConnection(Socket socket, int largest)
         {
+            try
+            {
+                Address = (socket.RemoteEndPoint as System.Net.IPEndPoint)?.Address.ToString() ?? "";
+            }
+            catch (SocketException)
+            {
+                Address = "";
+            }
             this.socket = socket;
             this.largest = largest;
             socket.Blocking = false;

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -16,25 +17,50 @@ namespace UnityTTD.Game
         private float pitch = 50f;
 
         private float farthest = 100f;
+        /// <summary>Where the thing being followed is now, or null while it cannot be seen.</summary>
+        private Func<Vector3?> following;
 
-        public void Frame(Vector3 centre, float size)
+        /// <summary>True while the player is typing, so that letters do not move the view.</summary>
+        public bool Typing { get; set; }
+
+        /// <summary>How fast the keys move the view, where 1 is the usual.</summary>
+        public float Speed = 1f;
+        public bool InvertZoom;
+
+        /// <summary>The point being looked at.</summary>
+        public Vector3 Target => target;
+        public float Distance => distance;
+
+        public void Frame(Vector3 centre, float size, float limit = 0f)
         {
+            following = null;
             target = centre;
             distance = size * 0.9f;
-            farthest = Mathf.Max(100f, size * 1.8f);
+            farthest = limit > 0f ? limit : Mathf.Max(100f, size * 1.8f);
             // At once, as this is also called while a menu has the camera switched off.
             Place();
         }
 
         /// <summary>Moves to look at a point, keeping the angle and distance.</summary>
-        public void Focus(Vector3 point) => target = point;
+        public void Focus(Vector3 point)
+        {
+            following = null;
+            target = point;
+        }
+
+        /// <summary>Stays on something that moves, until the player moves the view.</summary>
+        public void Follow(Func<Vector3?> where) => following = where;
 
         private void OnGUI()
         {
             var e = Event.current;
-            if (e.type == EventType.KeyDown) held.Add(e.keyCode);
+            // Letters typed into a box, and keys held with Ctrl, are not for moving.
+            if (e.type == EventType.KeyDown)
+            {
+                if (!GameRunner.Typing && !e.control && !e.command) held.Add(e.keyCode);
+            }
             else if (e.type == EventType.KeyUp) held.Remove(e.keyCode);
-            else if (e.type == EventType.ScrollWheel) distance = Mathf.Clamp(distance * (e.delta.y > 0 ? 1.1f : 0.9f), 5f, farthest);
+            else if (e.type == EventType.ScrollWheel) distance = Mathf.Clamp(distance * ((e.delta.y > 0) != InvertZoom ? 1.1f : 0.9f), 5f, farthest);
             else if (e.type == EventType.MouseDrag && e.button == 1)
             {
                 yaw += e.delta.x * 0.3f;
@@ -53,11 +79,17 @@ namespace UnityTTD.Game
         private void LateUpdate()
         {
             var move = Vector3.zero;
+            if (Typing) held.Clear();
             if (held.Contains(KeyCode.W)) move.z += 1f;
             if (held.Contains(KeyCode.S)) move.z -= 1f;
             if (held.Contains(KeyCode.D)) move.x += 1f;
             if (held.Contains(KeyCode.A)) move.x -= 1f;
-            target += Quaternion.Euler(0f, yaw, 0f) * move * (distance * 0.5f * Time.unscaledDeltaTime);
+            if (move != Vector3.zero) following = null;
+            var place = following?.Invoke();
+            if (place.HasValue) target = place.Value;
+            // Shift goes faster, for crossing a large map.
+            float pace = held.Contains(KeyCode.LeftShift) || held.Contains(KeyCode.RightShift) ? 2f : 0.5f;
+            target += Quaternion.Euler(0f, yaw, 0f) * move * (distance * pace * Speed * Time.unscaledDeltaTime);
 
             Place();
         }

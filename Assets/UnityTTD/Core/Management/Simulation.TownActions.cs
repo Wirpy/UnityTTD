@@ -24,8 +24,6 @@ namespace UnityTTD.Core
         private const int ExclusiveBoost = 130;
         private const int ExclusiveBoostRadius = 17;
 
-        private static readonly string[] TownNames =
-            { "Norby", "Suthwick", "Aldham", "Birchford", "Coldbrook", "Dunmere", "Elmstead", "Fairholm", "Grimsby Edge", "Hartwell", "Ivybridge", "Kettleby" };
 
         public static int CostOf(TownAction action) => (int)((long)TownActionPrice * TownActionShares[(int)action] >> 8);
 
@@ -182,7 +180,7 @@ namespace UnityTTD.Core
         {
             if (!Editing && !Settings.foundingTowns) return CommandResult.Fail("Founding towns is turned off in the settings.");
             const int edge = 4;
-            if (tile.X < edge || tile.Y < edge || tile.X >= Map.Size - edge || tile.Y >= Map.Size - edge)
+            if (tile.X < edge || tile.Y < edge || tile.X >= Map.Width - edge || tile.Y >= Map.Height - edge)
             {
                 return CommandResult.Fail("That is too close to the edge of the map.");
             }
@@ -195,7 +193,7 @@ namespace UnityTTD.Core
             var result = Pay(FoundTownCost(large), FinanceCategory.Other);
             if (!result.Ok) return result;
 
-            var town = new Town(NewTownName(), tile);
+            var town = new Town(NewTownName(), tile) { Layout = LayoutFor(tile) };
             ((List<Town>)Towns).Add(town);
             AddTownRoad(town, tile);
             foreach (var (dx, dy) in Directions)
@@ -216,23 +214,6 @@ namespace UnityTTD.Core
             return result;
         }
 
-        private string NewTownName()
-        {
-            bool Taken(string name)
-            {
-                foreach (var town in Towns)
-                {
-                    if (town.Name == name) return true;
-                }
-                return false;
-            }
-            int first = management.Next(TownNames.Length);
-            for (int i = 0; i < TownNames.Length; i++)
-            {
-                var name = TownNames[(first + i) % TownNames.Length];
-                if (!Taken(name)) return name;
-            }
-            return $"Town {Towns.Count + 1}";
-        }
+        private string NewTownName() => TownNames.Pick(Towns, management.Next);
     }
 }

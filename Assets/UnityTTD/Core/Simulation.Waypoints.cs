@@ -81,7 +81,7 @@ namespace UnityTTD.Core
         public CommandResult ToggleOneWay(TileCoord tile)
         {
             if (!Map.Contains(tile) || Map[tile] != TileType.Road || Map.TrackAt(tile) != TrackPieces.None
-                || Map.SpanAt(tile) != null || !Axis(tile, out var first))
+                || Map.SpanAt(tile) != null || Map.IsBay(tile) || !Axis(tile, out var first))
             {
                 return CommandResult.Fail("Only plain straight road can be one-way.");
             }
@@ -140,7 +140,7 @@ namespace UnityTTD.Core
             if (type == RailType.Rail) return true;
             foreach (var engine in Settings.engines)
             {
-                if (engine.railType == type && CanBuy(engine)) return true;
+                if (engine.railType == type && Introduced(engine)) return true;
             }
             return false;
         }
@@ -182,7 +182,7 @@ namespace UnityTTD.Core
             foreach (var train in trains)
             {
                 // A train's own rail must still carry it afterwards.
-                if (RailTypes.Runs(train.Engine.railType, type)) continue;
+                if (RailTypes.Runs(train.RailType, type)) continue;
                 bool there = train.State == TrainState.InDepot ? tiles.Contains(train.Depot)
                     : tiles.Exists(t => train.Uses(t)) || train.Path.Exists(leg => leg.Span != null && tiles.Contains(leg.Span.A));
                 if (there) return CommandResult.Fail("A train is there that could not run on that rail.");

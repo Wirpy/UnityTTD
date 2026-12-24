@@ -40,9 +40,8 @@ namespace UnityTTD.Core
         {
             if (!Enum.IsDefined(typeof(SignalType), type)) return CommandResult.Fail("There is no such signal.");
             var span = Map.Contains(tile) ? Map.SpanAt(tile) : null;
-            if (span != null && !span.Road) return SignalSpan(span, tile);
-            if (!Map.Contains(tile) || Map[tile] != TileType.Rail || Map.HasTram(tile) || RailStationAt(tile) != null || IsRailWaypoint(tile)
-                || Track.Count(Map.TrackAt(tile)) != 1 || OnCurve(tile))
+            if (span != null && !span.Road && !span.Water) return SignalSpan(span, tile);
+            if (!Map.Contains(tile) || !CanTakeSignal(tile))
             {
                 return CommandResult.Fail("A signal goes on a plain piece of track.");
             }
@@ -137,7 +136,7 @@ namespace UnityTTD.Core
                 if (!crossed.Add((tile, side))) continue;
 
                 var span = Map.SpanAt(tile);
-                if (span != null && !span.Road && span.Inward(tile) == side)
+                if (span != null && !span.Road && !span.Water && span.Inward(tile) == side)
                 {
                     // Signals along a span are where this block ends.
                     if (IsSignalled(span, out _)) continue;

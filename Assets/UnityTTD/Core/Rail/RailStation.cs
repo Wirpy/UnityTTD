@@ -35,6 +35,29 @@ namespace UnityTTD.Core
             return right - left < spread && top - bottom < spread;
         }
 
+        /// <summary>Takes a tile out, and measures the platforms left again from the track on them.</summary>
+        internal void RemoveTile(TileCoord gone, GameMap map)
+        {
+            platformLength.Remove(gone);
+            minX = minY = int.MaxValue;
+            maxX = maxY = int.MinValue;
+            foreach (var t in new List<TileCoord>(platformLength.Keys))
+            {
+                minX = Math.Min(minX, t.X);
+                minY = Math.Min(minY, t.Y);
+                maxX = Math.Max(maxX, t.X);
+                maxY = Math.Max(maxY, t.Y);
+                var axis = map.TrackAt(t);
+                int dx = axis == TrackPieces.WestEast ? 1 : 0, dy = 1 - dx;
+                int length = 1;
+                foreach (int way in new[] { -1, 1 })
+                {
+                    for (var next = t.Offset(dx * way, dy * way); platformLength.ContainsKey(next) && map.TrackAt(next) == axis; next = next.Offset(dx * way, dy * way)) length++;
+                }
+                platformLength[t] = length;
+            }
+        }
+
         internal void AddPlatform(IReadOnlyList<TileCoord> tiles)
         {
             foreach (var t in tiles)

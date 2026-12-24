@@ -31,12 +31,14 @@ namespace UnityTTD.Core
                 if (Map[tile] != TileType.Road) townRoads.Remove(tile);
             }
             StartTowns();
+            StartLandscape();
             StartEconomy();
             StartDisasters();
             StartGoals();
             StartRivals();
             wantedIndustries = Cargo.Industries.Count;
             UpdateHousesInReach();
+            StartScripts();
         }
 
         /// <summary>Puts water on open, level ground, or takes it away.</summary>

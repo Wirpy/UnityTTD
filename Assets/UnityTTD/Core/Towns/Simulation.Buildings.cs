@@ -70,7 +70,7 @@ namespace UnityTTD.Core
             foreach (var part in GameMap.TilesOf(building)) changedTiles.Add(part);
             ForgetIfPlain(building);
             town.Houses++;
-            UpdateHousesInReach();
+            HousesChanged();
         }
 
         /// <summary>A finished house that replaced nothing has nothing more to remember.</summary>
@@ -112,7 +112,7 @@ namespace UnityTTD.Core
             foreach (var part in GameMap.TilesOf(building))
             {
                 if (!IsOpenGround(part) || !Map.IsFlat(part) || Map.TileHeight(part) != Map.TileHeight(picked)) return false;
-                if (NearestTown(part) != town) return false;
+                if (NearestTown(part) != town || OnGridStreet(town, part)) return false;
             }
             return true;
         }
@@ -148,7 +148,7 @@ namespace UnityTTD.Core
                 finished = true;
                 ForgetIfPlain(building);
             }
-            if (finished) UpdateHousesInReach();
+            if (finished) HousesChanged();
         }
 
         /// <summary>
@@ -167,15 +167,11 @@ namespace UnityTTD.Core
         internal void Rebuild(Town town)
         {
             var houses = new List<TileCoord>();
-            for (int y = 0; y < Map.Size; y++)
+            foreach (var tile in Map.HouseTiles)
             {
-                for (int x = 0; x < Map.Size; x++)
-                {
-                    var tile = new TileCoord(x, y);
-                    if (!Map.IsFinishedHouse(tile)) continue;
-                    var building = Map.BuildingAt(tile);
-                    if ((building == null || building.Kind == BuildingKind.House) && NearestTown(tile) == town) houses.Add(tile);
-                }
+                if (!Map.IsFinishedHouse(tile)) continue;
+                var building = Map.BuildingAt(tile);
+                if ((building == null || building.Kind == BuildingKind.House) && NearestTown(tile) == town) houses.Add(tile);
             }
             if (houses.Count == 0) return;
 
@@ -185,7 +181,7 @@ namespace UnityTTD.Core
             town.Houses--;
             changedTiles.Add(site);
             if (growth.Next(20) > 0 && IsOpenGround(site) && Map.IsFlat(site)) RaiseBuilding(town, site, rebuilt);
-            else UpdateHousesInReach();
+            else HousesChanged();
         }
     }
 }

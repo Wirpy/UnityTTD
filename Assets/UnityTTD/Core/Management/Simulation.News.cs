@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace UnityTTD.Core
 {
-    public enum GameRule { TownGrowth, CouncilTolerance, Breakdowns, ServiceInterval, SubsidyMultiplier, SubsidyYears, FoundingTowns, Autorenew }
+    public enum GameRule { TownGrowth, CouncilTolerance, Breakdowns, ServiceInterval, SubsidyMultiplier, SubsidyYears, FoundingTowns, Autorenew, Recessions, Disasters, PlaneCrashes, AirportNoise, ExclusiveRights, RoadWorks, Inflation, UnlimitedMoney, AllVehicles, Upkeep }
 
     /// <summary>The news, the figures for the graphs, and the rules that can change during a game.</summary>
     public partial class Simulation
@@ -44,6 +44,7 @@ namespace UnityTTD.Core
             double earned = delivery.Earned;
             if (delivery.Amount <= 0) return earned;
             Company.QuarterDelivered += delivery.Amount;
+            Company.QuarterCargo.Add(delivery.Cargo);
             FirstArrival(delivery);
             return Subsidised(delivery, earned);
         }
@@ -67,12 +68,8 @@ namespace UnityTTD.Core
             {
                 foreach (var company in companies) RecordQuarter(company);
             }
-            if (Calendar.Date.Month != 1) return;
-            StartFleetYear();
-            foreach (var engine in Settings.engines)
-            {
-                if (engine.year == Calendar.Date.Year) Post(NewsKind.Vehicle, $"New engine available: {engine.name}.");
-            }
+            MonthlyModels();
+            if (Calendar.Date.Month == 1) StartFleetYear();
         }
 
         private void RecordQuarter(Company company)
@@ -86,9 +83,12 @@ namespace UnityTTD.Core
                 OperatingProfit = company.QuarterIncome - company.QuarterRunning,
                 Delivered = company.QuarterDelivered,
                 CompanyValue = CompanyValue(company),
+                CargoTypes = company.QuarterCargo.Count,
             });
+            company.History[company.History.Count - 1].Score = PerformanceScore(company);
             company.QuarterIncome = company.QuarterRunning = 0;
             company.QuarterDelivered = 0;
+            company.QuarterCargo.Clear();
         }
 
         public int RuleValue(GameRule rule)
@@ -102,6 +102,16 @@ namespace UnityTTD.Core
                 case GameRule.SubsidyMultiplier: return Settings.subsidyMultiplier;
                 case GameRule.SubsidyYears: return Settings.subsidyYears;
                 case GameRule.FoundingTowns: return Settings.foundingTowns ? 1 : 0;
+                case GameRule.Recessions: return Settings.recessions ? 1 : 0;
+                case GameRule.Disasters: return Settings.disasters ? 1 : 0;
+                case GameRule.PlaneCrashes: return Settings.planeCrashes;
+                case GameRule.AirportNoise: return Settings.airportNoise ? 1 : 0;
+                case GameRule.ExclusiveRights: return Settings.exclusiveRights ? 1 : 0;
+                case GameRule.RoadWorks: return Settings.fundRoads ? 1 : 0;
+                case GameRule.Inflation: return Settings.inflation ? 1 : 0;
+                case GameRule.UnlimitedMoney: return Settings.unlimitedMoney ? 1 : 0;
+                case GameRule.AllVehicles: return Settings.allVehicles ? 1 : 0;
+                case GameRule.Upkeep: return Settings.infrastructureMaintenance ? 1 : 0;
                 default: return Company.Autorenew ? 1 : 0;
             }
         }
@@ -126,6 +136,22 @@ namespace UnityTTD.Core
                 case GameRule.SubsidyMultiplier: Settings.subsidyMultiplier = Within(3); break;
                 case GameRule.SubsidyYears: Settings.subsidyYears = Within(100); break;
                 case GameRule.FoundingTowns: Settings.foundingTowns = value != 0; break;
+                case GameRule.Recessions: Settings.recessions = value != 0; break;
+                case GameRule.Disasters: Settings.disasters = value != 0; break;
+                case GameRule.PlaneCrashes: Settings.planeCrashes = Within(2); break;
+                case GameRule.AirportNoise: Settings.airportNoise = value != 0; break;
+                case GameRule.ExclusiveRights: Settings.exclusiveRights = value != 0; break;
+                case GameRule.RoadWorks: Settings.fundRoads = value != 0; break;
+                case GameRule.Inflation: Settings.inflation = value != 0; break;
+                case GameRule.UnlimitedMoney:
+                    Settings.unlimitedMoney = value != 0;
+                    Settings.sandbox |= value != 0;
+                    break;
+                case GameRule.AllVehicles:
+                    Settings.allVehicles = value != 0;
+                    Settings.sandbox |= value != 0;
+                    break;
+                case GameRule.Upkeep: Settings.infrastructureMaintenance = value != 0; break;
                 default: Company.Autorenew = value != 0; break;
             }
             return CommandResult.Success;

@@ -24,7 +24,7 @@ namespace UnityTTD.Core
         }
 
         /// <summary>Whether a bridge may be built there now, and if so what it would be.</summary>
-        private CommandResult CheckBridge(TileCoord from, TileCoord to, bool road, BridgeKind kind, out Span span)
+        private CommandResult CheckBridge(TileCoord from, TileCoord to, bool road, BridgeKind kind, out Span span, TileCoord? fromRoad = null)
         {
             span = null;
             if (!Map.Contains(from) || !Map.Contains(to)) return CommandResult.Fail("That is outside the map.");
@@ -42,7 +42,7 @@ namespace UnityTTD.Core
             var forward = Track.Toward(from, to);
             foreach (var (end, inward) in new[] { (from, forward), (to, Track.Opposite(forward)) })
             {
-                if (!ClearForEnd(end)) return CommandResult.Fail("Both ends of a bridge need open ground.");
+                if (!ClearForEnd(end) && !end.Equals(fromRoad)) return CommandResult.Fail("Both ends of a bridge need open ground.");
                 int rise = Rise(end, inward);
                 if (rise != 0 && rise != -1) return CommandResult.Fail("A bridge starts on flat ground or on a slope going down under it.");
             }
@@ -59,7 +59,7 @@ namespace UnityTTD.Core
             return CommandResult.Success;
         }
 
-        public bool CanBuild(BridgeType type) => Calendar.Date.Year >= type.Year;
+        public bool CanBuild(BridgeType type) => Settings.allVehicles || Calendar.Date.Year >= type.Year;
 
         /// <summary>
         /// The price of a bridge covering so many tiles, ends included: the road or track on it,

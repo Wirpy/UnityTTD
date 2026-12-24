@@ -77,6 +77,8 @@ namespace UnityTTD.Core
             Cargo.TownSupplied = (tile, cargo) => NearestTown(tile).Supplied[cargo] = MonthNumber;
             Cargo.MayReceive = station => NearestTown(station.Tile).MaySendTo(OwnerOf(station));
             Cargo.MovedIn = Map.IsFinishedHouse;
+            Cargo.HouseAccepts = HouseAccepts;
+            Cargo.HouseSends = tile => HouseOn(tile).Mail;
         }
 
         private int OwnerOf(CargoStation station) =>

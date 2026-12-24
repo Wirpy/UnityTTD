@@ -11,6 +11,27 @@ namespace UnityTTD.Game
         /// <summary>Set while the player chooses which of several cargoes a new truck carries.</summary>
         private TruckStop truckTo;
         private bool fullLoad;
+        /// <summary>The bus picked to buy; null for the newest there is.</summary>
+        private string busModel;
+
+        /// <summary>A button for each bus on sale, while the bus tool is picked.</summary>
+        private void DrawBusChoice()
+        {
+            if (tool != Tool.Bus) return;
+            var buses = simulation.RoadTypesOnSale(null, localCompany);
+            if (buses.Count == 0) GUILayout.Label("No bus is on sale yet.");
+            // One that has gone off sale is forgotten.
+            if (busModel != null && !buses.Exists(t => t.name == busModel)) busModel = null;
+            var picked = busModel ?? simulation.NewestRoadType(null, localCompany)?.name;
+            foreach (var type in buses)
+            {
+                string mark = type.name == picked ? "> " : "";
+                if (GUILayout.Button($"{mark}{type.name}: {Offer(type)}")) busModel = type.name;
+            }
+        }
+
+        private string Offer(RoadVehicleType type) =>
+            $"{Money(simulation.Price(type.price))}, {type.capacity} aboard, speed {Mathf.RoundToInt(type.tilesPerSecond * simulation.Settings.speedPerTilePerSecond)}";
 
         private void PickTruckStop(TileCoord tile)
         {
@@ -23,23 +44,24 @@ namespace UnityTTD.Game
             }
             else
             {
-                if (simulation.CargoBetween(truckFrom, stop).Count > 1)
+                var cargoes = simulation.CargoBetween(truckFrom, stop);
+                if (cargoes.Count > 1 || (cargoes.Count == 1 && simulation.RoadTypesOnSale(cargoes[0], localCompany).Count > 1))
                 {
                     truckTo = stop;
-                    message = "Pick what it carries.";
+                    message = "Pick a truck.";
                 }
                 else BuyTruckFor(stop, null);
             }
         }
 
-        private void BuyTruckFor(TruckStop to, string cargoId)
+        private void BuyTruckFor(TruckStop to, string cargoId, string model = null)
         {
-            Do(new BuyTruckCommand(truckFrom.Tile, to.Tile, fullLoad, cargoId), r => message = r.Error ?? "Truck bought.");
+            Do(new BuyTruckCommand(truckFrom.Tile, to.Tile, fullLoad, cargoId, model), r => message = r.Error ?? "Truck bought.");
             truckFrom = null;
             truckTo = null;
         }
 
-        /// <summary>A button for each cargo the two chosen stops can trade, in the main panel.</summary>
+        /// <summary>A button for each truck that can carry something between the two chosen stops.</summary>
         private void DrawCargoChoice()
         {
             if (truckTo == null) return;
@@ -50,9 +72,13 @@ namespace UnityTTD.Game
             }
             foreach (var cargoId in simulation.CargoBetween(truckFrom, truckTo))
             {
-                if (!GUILayout.Button(simulation.Cargo.Content.Cargo(cargoId).name)) continue;
-                BuyTruckFor(truckTo, cargoId);
-                break;
+                var name = simulation.Cargo.Content.Cargo(cargoId).name;
+                foreach (var type in simulation.RoadTypesOnSale(cargoId, localCompany))
+                {
+                    if (!GUILayout.Button($"{name}: {type.name}, {Offer(type)}")) continue;
+                    BuyTruckFor(truckTo, cargoId, type.name);
+                    return;
+                }
             }
         }
 
@@ -61,6 +87,7 @@ namespace UnityTTD.Game
         {
             foreach (var industry in simulation.Cargo.Industries)
             {
+                if (!world.IsDrawn(industry.Tile)) continue;
                 var at = new Vector3(industry.Tile.X + industry.Width / 2f, industry.Type.height + 0.6f, industry.Tile.Y + industry.Depth / 2f);
                 var text = industry.Rate > 0 ? $"{industry.Type.name} ({industry.Rate})" : industry.Type.name;
                 Label(at, text);

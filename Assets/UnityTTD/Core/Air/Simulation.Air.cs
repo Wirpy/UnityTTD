@@ -27,7 +27,7 @@ namespace UnityTTD.Core
         public bool CanBuild(AirportType type)
         {
             int year = Calendar.Date.Year;
-            return year >= type.FromYear && year <= type.ToYear;
+            return Settings.allVehicles || year >= type.FromYear && year <= type.ToYear;
         }
 
         public int AirportPrice(AirportType type) => type.Width * type.Depth * Settings.airportTileCost;
@@ -140,7 +140,8 @@ namespace UnityTTD.Core
         public CommandResult BuyAircraft(TileCoord tile, CraftType type, string cargoId = null)
         {
             var airport = AirportAt(tile);
-            if (airport == null || airport.Type.HelicoptersOnly) return CommandResult.Fail("Aircraft are bought at an airport with a hangar.");
+            if (airport == null || !airport.Type.HasHangar) return CommandResult.Fail("Aircraft are bought at an airport with a hangar.");
+            if (!Takes(airport, type)) return CommandResult.Fail("Only helicopters can use that.");
             var allowed = MayChange(airport.Owner);
             if (!allowed.Ok) return allowed;
             var check = CanFit(type, cargoId);
@@ -194,6 +195,7 @@ namespace UnityTTD.Core
         {
             int dead = 2 + (plane.CargoId == null ? plane.Load : 0);
             plane.Hold.Clear();
+            plane.MailHold.Clear();
             plane.Phase = FlightPhase.Crashed;
             plane.State = CraftState.Moving;
             plane.Wreck = WreckageSeconds;
@@ -218,7 +220,7 @@ namespace UnityTTD.Core
             if (!allowed.Ok) return allowed;
             if (!Takes(airport, plane.Type)) return CommandResult.Fail("Only helicopters can use a heliport.");
             airport.Hangar(out var x, out var y);
-            bool hangar = !airport.Type.HelicoptersOnly && tile.Equals(new TileCoord((int)x, (int)y));
+            bool hangar = airport.Type.HasHangar && tile.Equals(new TileCoord((int)x, (int)y));
             plane.Orders.Add(new Order(airport.Tile, hangar ? OrderKind.Depot : OrderKind.Station));
             return CommandResult.Success;
         }
@@ -246,7 +248,7 @@ namespace UnityTTD.Core
             Airport best = null;
             foreach (var airport in airports)
             {
-                if (airport.Type.HelicoptersOnly || airport.Owner != plane.Owner) continue;
+                if (!airport.Type.HasHangar || !Takes(airport, plane.Type) || airport.Owner != plane.Owner) continue;
                 if (best == null || Far(plane, airport) < Far(plane, best)) best = airport;
             }
             if (best == null) return CommandResult.Fail("There is no hangar to go to.");
@@ -279,6 +281,12 @@ namespace UnityTTD.Core
             for (int i = 0; i < plane.Orders.All.Count; i++)
             {
                 plane.Orders.Resolve(o => Holds(o, plane));
+                if (plane.Orders.Current.Nearest && AirportAt(plane.Orders.Current.Tile) == null) plane.Orders.Unsettle();
+                if (!plane.Orders.Settle(() => NearestHangar(plane)))
+                {
+                    plane.Orders.Advance();
+                    continue;
+                }
                 var order = plane.Orders.Current;
                 if (order.Kind == OrderKind.Conditional) break;
                 // A hangar only wanted for a service that is not due is passed by.
@@ -299,8 +307,16 @@ namespace UnityTTD.Core
             return null;
         }
 
-        private bool RunwayFree(Airport airport, Aircraft asking) =>
-            airport.ClosedDays == 0 && !aircraft.Exists(a => a != asking && a.OnRunway && a.At.Equals(airport.Tile));
+        /// <summary>The first of these runways nobody is on, or -1.</summary>
+        private int FreeRunway(Airport airport, int[] rows, Aircraft asking)
+        {
+            if (airport.ClosedDays > 0) return -1;
+            foreach (int row in rows)
+            {
+                if (!aircraft.Exists(a => a != asking && a.OnRunway && a.Runway == row && a.At.Equals(airport.Tile))) return row;
+            }
+            return -1;
+        }
 
         /// <summary>The first gate nobody has taken, or -1.</summary>
         private int FreeGate(Airport airport, Aircraft asking)
@@ -345,7 +361,7 @@ namespace UnityTTD.Core
                 acting = companies[plane.Owner];
                 plane.Grow(StepSeconds);
                 double cost = plane.Type.runningCostPerYear * Economy.PriceFactor * (StepSeconds / (Settings.daySeconds * 365.0));
-                Company.Spend(cost, FinanceCategory.RunningCosts);
+                Company.SpendRunning(VehicleKind.Aircraft, cost);
                 plane.ProfitThisYear -= cost;
                 if (plane.Started && plane.State != CraftState.InDepot) plane.Orders.Clock(StepSeconds);
                 if (plane.State != CraftState.InDepot)
@@ -365,7 +381,7 @@ namespace UnityTTD.Core
             var target = AircraftTarget(plane, out bool hangar);
             if (airport == null) return;
             float ground = Map.TileHeight(airport.Corner);
-            float speed = plane.Type.tilesPerSecond * (plane.BrokenDown ? FaultySpeed : 1f);
+            float speed = Math.Min(plane.Type.tilesPerSecond, OrderedSpeed(plane.Orders)) * (plane.BrokenDown ? FaultySpeed : 1f);
             float x, y;
 
             switch (plane.Phase)
@@ -410,8 +426,10 @@ namespace UnityTTD.Core
                             return;
                         }
                         double earned = 0;
+                        RefitCraft(plane, plane.Orders.Current, airport.Cargo);
                         var plan = plane.CargoId == null ? PassengerCall(plane, plane.Orders, airport) : CargoCall(plane, plane.Orders, airport.Cargo, plane.CargoId);
-                        bool done = plane.Serve(StepSeconds, airport, Cargo, Settings, plan, ref earned);
+                        var mail = plane.MailCapacity > 0 ? CargoCall(plane, plane.Orders, airport.Cargo, "mail") : null;
+                        bool done = plane.Serve(StepSeconds, airport, Cargo, Settings, plan, ref earned, mail);
                         CraftEarns(plane, earned);
                         if (done && !plane.HeadingToDepot.HasValue && plane.Orders.MayLeave(Settings.daySeconds))
                         {
@@ -435,7 +453,9 @@ namespace UnityTTD.Core
                         plane.Phase = FlightPhase.TakingOff;
                         return;
                     }
-                    if (!RunwayFree(airport, plane)) return;
+                    int leaving = FreeRunway(airport, airport.TakeoffRows, plane);
+                    if (leaving < 0) return;
+                    plane.Runway = leaving;
                     plane.OnRunway = true;
                     plane.Gate = -1;
                     plane.State = CraftState.Moving;
@@ -443,7 +463,7 @@ namespace UnityTTD.Core
                     return;
 
                 case FlightPhase.ToRunway:
-                    airport.RunwayStart(out x, out y);
+                    airport.RunwayStart(out x, out y, plane.Runway);
                     if (Move(plane, x, y, ground, TaxiSpeed)) plane.Phase = FlightPhase.TakingOff;
                     return;
 
@@ -454,7 +474,7 @@ namespace UnityTTD.Core
                         if (Move(plane, plane.X, plane.Y, HelicopterAltitude, speed)) plane.Phase = FlightPhase.Flying;
                         return;
                     }
-                    airport.RunwayEnd(out x, out y);
+                    airport.RunwayEnd(out x, out y, plane.Runway);
                     if (!Move(plane, x, y, ground, Math.Max(TaxiSpeed, speed * 0.6f))) return;
                     plane.OnRunway = false;
                     if (target != null) plane.At = target.Tile;
@@ -484,8 +504,10 @@ namespace UnityTTD.Core
                         plane.Circle = 0f;
                     }
                     int free = FreeGate(airport, plane);
-                    if (free >= 0 && (plane.Type.helicopter || RunwayFree(airport, plane)))
+                    int landing = plane.Type.helicopter ? 0 : FreeRunway(airport, airport.LandingRows, plane);
+                    if (free >= 0 && landing >= 0)
                     {
+                        plane.Runway = landing;
                         plane.Gate = free;
                         plane.OnRunway = !plane.Type.helicopter;
                         plane.Phase = FlightPhase.Landing;
@@ -498,7 +520,7 @@ namespace UnityTTD.Core
 
                 case FlightPhase.Landing:
                     if (plane.Type.helicopter) airport.Gate(plane.Gate, out x, out y);
-                    else airport.RunwayStart(out x, out y);
+                    else airport.RunwayStart(out x, out y, plane.Runway);
                     if (!Move(plane, x, y, ground, plane.Type.helicopter ? speed : Math.Max(TaxiSpeed, speed * 0.6f))) return;
                     if (plane.Type.helicopter)
                     {
@@ -510,7 +532,7 @@ namespace UnityTTD.Core
                     return;
 
                 case FlightPhase.Rolling:
-                    airport.RunwayEnd(out x, out y);
+                    airport.RunwayEnd(out x, out y, plane.Runway);
                     if (!Move(plane, x, y, ground, Math.Max(TaxiSpeed, speed * 0.4f))) return;
                     plane.OnRunway = false;
                     plane.Phase = FlightPhase.ToGate;
@@ -532,6 +554,7 @@ namespace UnityTTD.Core
                     else
                     {
                         if (plane.Orders.Current?.Depot == DepotChoice.Stop) plane.Started = false;
+                        RefitCraft(plane, plane.Orders.Current, null);
                         plane.Orders.Arrived(Settings.daySeconds);
                         plane.Orders.Leaving(Settings.daySeconds);
                         plane.Orders.Advance();

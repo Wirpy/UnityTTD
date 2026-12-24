@@ -32,14 +32,14 @@ namespace UnityTTD.Core
         internal void Shape(GameMap map, int highest)
         {
             highest = Math.Max(1, Math.Min(GameMap.MaxHeight, highest));
-            int corners = map.Size + 1;
-            double scale = Math.Min(corners / (double)Width, corners / (double)Height);
-            double left = (corners - Width * scale) / 2, bottom = (corners - Height * scale) / 2;
+            int columns = map.Width + 1, rows = map.Height + 1;
+            double scale = Math.Min(columns / (double)Width, rows / (double)Height);
+            double left = (columns - Width * scale) / 2, bottom = (rows - Height * scale) / 2;
 
-            var height = new int[corners, corners];
-            for (int y = 0; y < corners; y++)
+            var height = new int[columns, rows];
+            for (int y = 0; y < rows; y++)
             {
-                for (int x = 0; x < corners; x++)
+                for (int x = 0; x < columns; x++)
                 {
                     int column = (int)Math.Floor((x + 0.5 - left) / scale);
                     int row = (int)Math.Floor((y + 0.5 - bottom) / scale);
@@ -51,9 +51,9 @@ namespace UnityTTD.Core
             }
 
             MapGenerator.LowerSteepCorners(height);
-            for (int y = 0; y < corners; y++)
+            for (int y = 0; y < rows; y++)
             {
-                for (int x = 0; x < corners; x++) map.SetCornerHeight(x, y, height[x, y]);
+                for (int x = 0; x < columns; x++) map.SetCornerHeight(x, y, height[x, y]);
             }
             MapGenerator.FloodSeaLevel(map);
         }

@@ -58,6 +58,7 @@ namespace UnityTTD.Core
                 saved.Set("at", plane.At);
                 saved.Set("gate", plane.Gate);
                 saved.Set("onRunway", plane.OnRunway);
+                saved.Set("runway", plane.Runway);
                 saved.Set("circle", plane.Circle);
                 return saved;
             });
@@ -117,6 +118,7 @@ namespace UnityTTD.Core
                 plane.At = saved.GetTile("at");
                 plane.Gate = saved.GetInt("gate", -1);
                 plane.OnRunway = saved.GetBool("onRunway");
+                plane.Runway = saved.GetInt("runway");
                 plane.Circle = saved.GetFloat("circle");
                 aircraft.Add(plane);
             }
@@ -126,7 +128,8 @@ namespace UnityTTD.Core
         private static CraftType Listed(CraftType[] list, SaveNode node)
         {
             var saved = SaveFields.Read<CraftType>(node.GetNode("type"));
-            return Array.Find(list, t => t.name == saved.name) ?? saved;
+            var name = CraftType.CurrentName(saved.name);
+            return Array.Find(list, t => t.name == name) ?? saved;
         }
     }
 
@@ -146,6 +149,8 @@ namespace UnityTTD.Core
             node.Set("started", Started);
             node.Set("age", Age);
             node.SetPackets("hold", Hold);
+            node.SetPackets("mailHold", MailHold);
+            node.Set("mailTransferred", mailTransferred);
             node.Set("transferred", transferred);
             node.Set("untilSlice", UntilSlice);
             node.Set("daysOwned", DaysOwned);
@@ -177,6 +182,8 @@ namespace UnityTTD.Core
             if (node.Has("hold")) node.GetPackets("hold", Hold);
             // Saves from before destinations kept only one origin.
             else CargoPacket.Add(Hold, node.GetInt("load"), node.GetTile("loadedAt"), node.GetFloat("aboard"));
+            if (node.Has("mailHold")) node.GetPackets("mailHold", MailHold);
+            mailTransferred = node.GetBool("mailTransferred");
             transferred = node.GetBool("transferred");
             UntilSlice = node.GetFloat("untilSlice");
             DaysOwned = node.GetInt("daysOwned");

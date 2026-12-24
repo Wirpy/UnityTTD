@@ -11,6 +11,7 @@ namespace UnityTTD.Core
         private void ManagementToSave(SaveNode node)
         {
             SharedOrdersToSave(node);
+            ModelsToSave(node);
             node.SetNodes("groups", groups, group =>
             {
                 var saved = new SaveNode();
@@ -107,7 +108,8 @@ namespace UnityTTD.Core
             }
             foreach (var saved in node.GetNodes("replaceRules"))
             {
-                replaceRules.Add(new ReplaceRule(saved.GetInt("owner"), saved.GetString("from"), saved.GetString("to"), saved.GetInt("group")));
+                replaceRules.Add(new ReplaceRule(saved.GetInt("owner"), CraftType.CurrentName(saved.GetString("from")),
+                    CraftType.CurrentName(saved.GetString("to")), saved.GetInt("group")));
             }
             foreach (var saved in node.GetNodes("subsidies"))
             {
@@ -129,6 +131,7 @@ namespace UnityTTD.Core
             cargoNewsSeen = node.GetInt("cargoNewsSeen", Cargo.News.Count);
             visited.AddRange(node.GetTiles("visited"));
             management = ManagementRandom(Settings.seed);
+            ModelsFromSave(node);
             if (node.Has("managementRandom")) management.State = unchecked((ulong)node.GetLong("managementRandom"));
 
             // Vehicles from an older save have no numbers yet.
@@ -161,6 +164,7 @@ namespace UnityTTD.Core
             node.Set("quarterIncome", QuarterIncome);
             node.Set("quarterRunning", QuarterRunning);
             node.Set("quarterDelivered", QuarterDelivered);
+            node.SetList("quarterCargo", QuarterCargo, id => (object)id);
             node.SetNodes("history", history, quarter =>
             {
                 var saved = new SaveNode();
@@ -170,6 +174,8 @@ namespace UnityTTD.Core
                 saved.Set("profit", quarter.OperatingProfit);
                 saved.Set("delivered", quarter.Delivered);
                 saved.Set("value", quarter.CompanyValue);
+                saved.Set("cargoTypes", quarter.CargoTypes);
+                saved.Set("score", quarter.Score);
                 return saved;
             });
         }
@@ -180,6 +186,11 @@ namespace UnityTTD.Core
             QuarterIncome = node.GetDouble("quarterIncome");
             QuarterRunning = node.GetDouble("quarterRunning");
             QuarterDelivered = node.GetInt("quarterDelivered");
+            QuarterCargo.Clear();
+            if (node.Has("quarterCargo"))
+            {
+                foreach (var id in node.GetList("quarterCargo")) QuarterCargo.Add((string)id);
+            }
             foreach (var saved in node.GetNodes("history"))
             {
                 Record(new QuarterStats
@@ -190,6 +201,8 @@ namespace UnityTTD.Core
                     OperatingProfit = saved.GetDouble("profit"),
                     Delivered = saved.GetInt("delivered"),
                     CompanyValue = saved.GetDouble("value"),
+                    CargoTypes = saved.GetInt("cargoTypes"),
+                    Score = saved.GetInt("score"),
                 });
             }
         }

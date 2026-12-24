@@ -40,9 +40,9 @@ namespace UnityTTD.Tests
             var host = Busy();
             var depot = host.Depots.Keys.First();
             var spare = new List<TileCoord>();
-            for (int y = 1; y < host.Map.Size - 1 && spare.Count < 3; y++)
+            for (int y = 1; y < host.Map.Height - 1 && spare.Count < 3; y++)
             {
-                for (int x = 1; x < host.Map.Size - 1 && spare.Count < 3; x++)
+                for (int x = 1; x < host.Map.Width - 1 && spare.Count < 3; x++)
                 {
                     var tile = new TileCoord(x, y);
                     if (host.Map[tile] == TileType.Grass && host.Map.IsFlat(tile) && tile.ManhattanDistance(depot) > 3) spare.Add(tile);
@@ -190,9 +190,9 @@ namespace UnityTTD.Tests
         {
             var map = simulation.Map;
             var offsets = Enumerable.Range(0, size * size).Select(i => new TileCoord(i % size, i / size)).ToList();
-            for (int y = 0; y + size < map.Size; y++)
+            for (int y = 0; y + size < map.Height; y++)
             {
-                for (int x = 0; x + size < map.Size; x++)
+                for (int x = 0; x + size < map.Width; x++)
                 {
                     var corner = new TileCoord(x, y);
                     if (offsets.All(o => map[corner.Offset(o.X, o.Y)] == TileType.Grass && map.IsFlat(corner.Offset(o.X, o.Y)))) return corner;
@@ -206,9 +206,9 @@ namespace UnityTTD.Tests
         private static List<TileCoord> FlatLine(Simulation simulation, int length)
         {
             var map = simulation.Map;
-            for (int y = 0; y < map.Size; y++)
+            for (int y = 0; y < map.Height; y++)
             {
-                for (int x = 0; x + length < map.Size; x++)
+                for (int x = 0; x + length < map.Width; x++)
                 {
                     var row = Enumerable.Range(x, length + 1).Select(at => new TileCoord(at, y)).ToList();
                     if (row.All(t => map[t] == TileType.Grass && map.IsFlat(t) && map.TileHeight(t) == map.TileHeight(row[0])))
@@ -226,10 +226,10 @@ namespace UnityTTD.Tests
         {
             var content = CargoTests.TestContent();
             content.cargo[0].name = "Black coal \"A\\B\" åäö\n";
-            var simulation = new Simulation(new GameSettings { seed = 5, busCost = 1234, busTilesPerSecond = 1.3f }, content);
+            var simulation = new Simulation(new GameSettings { seed = 5, stopCost = 1234, tramTilesPerSecond = 1.3f }, content);
             var loaded = SaveGame.Read(SaveGame.Write(simulation));
-            Assert.AreEqual(1234, loaded.Settings.busCost);
-            Assert.AreEqual(1.3f, loaded.Settings.busTilesPerSecond);
+            Assert.AreEqual(1234, loaded.Settings.stopCost);
+            Assert.AreEqual(1.3f, loaded.Settings.tramTilesPerSecond);
             Assert.AreEqual(content.cargo[0].name, loaded.Cargo.Content.cargo[0].name);
         }
 
@@ -293,43 +293,44 @@ namespace UnityTTD.Tests
         // there, then name it here. Classes of plain public fields are saved without help.
         private static readonly Dictionary<string, string> Accounted = new Dictionary<string, string>
         {
-            { "Simulation", "Settings Map companies acting nextVehicleId Calendar Towns Cargo stops buses houseStops roadDepots breakdownRandom railStations trains depots signals truckStops trucks wantedIndustries builder curves townRoads changedTiles growth signalledSpans railWaypoints roadWaypoints groups replaceRules subsidies news cargoNewsSeen NewsPosted visited management trams tramDepots docks shipDepots buoys ships airports aircraft Economy disasterRandom daysToDisaster goalStates rivalRandom signs routingRandom routes submarines" },
-            { "GameMap", "Size tiles track owner roadOwner changedTiles heights layers spans ends railTypes oneWay tram canal tramOwner foundations roadWorks buildings" },
+            { "Simulation", "Settings Map companies acting nextVehicleId Calendar Towns Cargo stops buses houseStops roadDepots breakdownRandom railStations trains loose depots signals truckStops trucks wantedIndustries builder curves townRoads changedTiles growth signalledSpans railWaypoints roadWaypoints groups replaceRules subsidies news cargoNewsSeen NewsPosted visited management trams tramDepots docks shipDepots buoys ships airports aircraft Economy disasterRandom daysToDisaster goalStates rivalRandom signs routingRandom routes submarines townSquares townsIndexed steppingTowns housesChanged offers passedOver lowLand untilFlood Networked houseWeights landscape scripts" },
+            { "ModelOffer", "Model Company DaysLeft Accepted Asked" },
+            { "GameMap", "Width Height houseTiles trackTiles buildingCorners tiles track owner roadOwner changedTiles heights layers spans ends railTypes oneWay tram canal tramOwner foundations roadWorks buildings bays cover saplings" },
             { "Building", "Tile Kind Width Depth Rebuilt Age" },
             { "Submarine", "From To Progress HeadingX HeadingY DaysLeft Big" },
-            { "Span", "A B Tunnel Road Level Bridge" },
+            { "Span", "A B Tunnel Road Water Level Bridge" },
             { "TrackCurve", "Legs Size Heading Left Added" },
             { "Calendar", "stepsPerDay stepsToday Date" },
-            { "Company", "Id Name years Money Loan TotalEarned TotalSpent MonthsInTrouble QuarterIncome QuarterRunning QuarterDelivered history Autorenew Computer Closed Colour Headquarters HeadquartersLevel" },
-            { "Bus", "pace Uphill stopAt aboard untilLoad age transferred path phase calling leaving servicing replan blocked retry upkeep daysOwned Id Owner Value TileClosed Route IsRoadDepot Condition Position Stopped Orders Number GroupId ProfitThisYear ProfitLastYear Delivered JustServiced SpeedLimit PlanCall" },
-            { "Tram", "pace Uphill stopAt aboard untilLoad age transferred path phase calling leaving servicing replan blocked retry upkeep daysOwned Id Owner Value TileClosed Route IsRoadDepot Condition Position Stopped Orders Number GroupId ProfitThisYear ProfitLastYear Delivered JustServiced SpeedLimit PlanCall" },
-            { "Truck", "pace Uphill cargo aboard untilSlice ageSeconds unloading transferred daySeconds CargoId path phase calling leaving servicing replan blocked retry upkeep daysOwned Id Owner Value TileClosed Route IsRoadDepot Condition Position Stopped Orders Number GroupId ProfitThisYear ProfitLastYear Delivered JustServiced RefitTo SpeedLimit PlanCall" },
-            { "Upkeep", "reliability daysSinceService breakdownRisk dayTimer untilBreakdown repairTime brokenFor" },
-            { "CargoPacket", "Units Origin Seconds Bound Destination" },
-            { "Train", "Id Owner Path Head Age UntilLoad Riding Transferred Upkeep Pace Forced Reckless Servicing Wreck HeadingToDepot Engine wagons Orders State Started Depot Price Number GroupId ProfitThisYear ProfitLastYear yearSeconds" },
-            { "Wagon", "CargoId Aboard Unloading Transferred" },
+            { "Company", "Id Name years Money Loan TotalEarned TotalSpent MonthsInTrouble QuarterIncome QuarterRunning QuarterDelivered history Autorenew Computer Closed Colour Headquarters HeadquartersLevel FoundedAs Manager liveries QuarterCargo" },
+            { "Bus", "pace pullingAway Uphill stopAt aboard untilLoad age transferred Type path phase calling leaving servicing replan blocked retry upkeep daysOwned Id Owner Value TileClosed Route IsRoadDepot Condition Position Stopped Orders Number GroupId ProfitThisYear ProfitLastYear Delivered JustServiced SpeedLimit PlanCall Halted StoppingAtDepot FeederCredit passing CallsAt FindNearestDepot" },
+            { "Tram", "pace pullingAway Uphill stopAt aboard untilLoad age transferred Type path phase calling leaving servicing replan blocked retry upkeep daysOwned Id Owner Value TileClosed Route IsRoadDepot Condition Position Stopped Orders Number GroupId ProfitThisYear ProfitLastYear Delivered JustServiced SpeedLimit PlanCall Halted StoppingAtDepot FeederCredit passing CallsAt FindNearestDepot" },
+            { "Truck", "pace pullingAway Uphill cargo aboard untilSlice ageSeconds unloading transferred daySeconds CargoId Type path phase calling leaving servicing replan blocked retry upkeep daysOwned Id Owner Value TileClosed Route IsRoadDepot Condition Position Stopped Orders Number GroupId ProfitThisYear ProfitLastYear Delivered JustServiced RefitTo SpeedLimit PlanCall Halted StoppingAtDepot FeederCredit passing CallsAt FindNearestDepot" },
+            { "Upkeep", "reliability daysSinceService breakdownRisk dayTimer untilBreakdown repairTime brokenFor Name Interval best fresh" },
+            { "CargoPacket", "Units Origin Seconds Bound Destination FeederShare" },
+            { "Train", "Id Owner Path Head Age UntilLoad Riding Transferred Upkeep Pace Forced Reckless Servicing Wreck HeadingToDepot Engine LeadPrice wagons Orders State Started Depot Number GroupId ProfitThisYear ProfitLastYear yearSeconds EngineMail CalledAt OnTheWayCall" },
+            { "Wagon", "CargoId Engine Price Age Aboard Unloading Transferred" },
             { "VehicleGroup", "Id Owner Kind Name" },
             { "ReplaceRule", "Owner From To GroupId" },
             { "Subsidy", "Cargo From To MonthsLeft Winner" },
             { "NewsItem", "Date Kind Text Tile Company" },
-            { "QuarterStats", "Year Quarter Income OperatingProfit Delivered CompanyValue" },
-            { "OrderList", "orders Index LateSeconds elapsed autofill" },
-            { "Order", "Tile Kind Load Unload Depot Variable Compare Value JumpTo WaitDays TravelDays" },
-            { "Ship", "Upkeep Id Owner Path Position Retry Type CargoId Orders State Started HeadingToDepot Depot Price Value Hold Age UntilSlice DaysOwned Number GroupId ProfitThisYear ProfitLastYear Servicing Delivered transferred" },
-            { "Aircraft", "Wreck Upkeep Phase X Y Altitude HeadingX HeadingY At Gate OnRunway Circle Id Owner Type CargoId Orders State Started HeadingToDepot Depot Price Value Hold Age UntilSlice DaysOwned Number GroupId ProfitThisYear ProfitLastYear Servicing Delivered transferred" },
+            { "QuarterStats", "Year Quarter Income OperatingProfit Delivered CompanyValue CargoTypes Score" },
+            { "OrderList", "orders Index LateSeconds elapsed autofill nearest startPending startIn" },
+            { "Order", "Tile Kind Load Unload Depot Variable Compare Value JumpTo WaitDays TravelDays Nearest Refit CallsOnTheWay StopAt SpeedLimit" },
+            { "Ship", "Upkeep Id Owner Path Position Retry Type CargoId Orders State Started HeadingToDepot Depot Price Value Hold Age UntilSlice DaysOwned Number GroupId ProfitThisYear ProfitLastYear Servicing Delivered transferred MailHold mailTransferred FeederCredit" },
+            { "Aircraft", "Wreck Upkeep Phase X Y Altitude HeadingX HeadingY At Gate OnRunway Circle Id Owner Type CargoId Orders State Started HeadingToDepot Depot Price Value Hold Age UntilSlice DaysOwned Number GroupId ProfitThisYear ProfitLastYear Servicing Delivered transferred MailHold mailTransferred FeederCredit Runway" },
             { "Dock", "queue Town Tile Owner Cargo Corner Width Depth catchment Berth" },
             { "Airport", "queue Town Tile Owner Cargo Corner Width Depth catchment Type ClosedDays" },
             { "AirportType", "Id Name Width Depth FromYear ToYear Catchment Gates" },
             { "Sign", "Id Owner Tile Text" },
-            { "YearlyFinances", "amounts Year" },
-            { "Town", "Name Centre Houses ratings Growing Progress RebuildIn statues unwanted FundedMonths Supplied RoadWorkMonths ExclusiveMonths ExclusiveCompany" },
+            { "YearlyFinances", "amounts Year fares running" },
+            { "Town", "Name Centre Houses ratings Growing Progress RebuildIn statues unwanted FundedMonths Supplied RoadWorkMonths ExclusiveMonths ExclusiveCompany Population City Layout" },
             { "BusStop", "queue Town Tile Owner" },
             { "RailStation", "queue Town Tile Owner platformLength minX minY maxX maxY Cargo" },
-            { "Queue", "Waiting SincePickup SinceRating VehicleAgeYears VehicleSpeed Rating Served Transfers" },
-            { "CargoNetwork", "RatingBonus industries stations housesNear random untilProduction ratingSeconds untilRating monthSeconds untilMonth months news closed Content InRecession TownSupplied MayReceive MovedIn" },
+            { "Queue", "Waiting SincePickup SinceRating VehicleAgeYears VehicleSpeed Rating Served Transfers Name" },
+            { "CargoNetwork", "RatingBonus industries industryTiles IndustryChanges stations housesNear random untilProduction ratingSeconds untilRating monthSeconds untilMonth months news closed Content InRecession TownSupplied MayReceive MovedIn HouseAccepts HouseSends" },
             { "Industry", "delivered madeThisMonth sentThisMonth monthsIdle Transported Type Tile Cells Width Depth Rate Received wreckedMonths" },
             { "CargoStation", "shared Tile Reach Low High" },
-            { "Shared", "Goods Parts PeriodsSinceUnload" },
+            { "Shared", "Goods Parts PeriodsSinceUnload Name" },
             { "Goods", "Waiting Fraction AgeSeconds Rating Served PeriodsSincePickup VehicleAgeYears VehicleSpeed Transfers" },
             { "Economy", "random fluct PriceFactor PaymentFactor" },
             { "TruckStop", "Tile Cargo Owner" },
@@ -357,6 +358,10 @@ namespace UnityTTD.Tests
             if (path.EndsWith(".changedTiles")) return;
             // Route maps are drawn afresh each step.
             if (path == "game.routes") return;
+            // Worked out from the towns when first asked for.
+            if (path == "game.townSquares" || path == "game.townsIndexed") return;
+            // Only tells the view that industries need drawing again.
+            if (path.EndsWith(".IndustryChanges")) return;
             if (a == null || b == null)
             {
                 Assert.IsTrue(a == null && b == null, $"{path}: {a ?? "null"} became {b ?? "null"}");
@@ -398,7 +403,7 @@ namespace UnityTTD.Tests
                 var left = items.Cast<object>().ToList();
                 var right = ((IEnumerable)b).Cast<object>().ToList();
                 // Looked up by tile only; their order depends on what has been removed.
-                if (path.EndsWith(".ends") || path.EndsWith(".layers") || path.EndsWith(".townRoads") || path.EndsWith(".oneWay"))
+                if (path.EndsWith(".ends") || path.EndsWith(".layers") || path.EndsWith(".townRoads") || path.EndsWith(".oneWay") || path.EndsWith(".bays"))
                 {
                     left = left.OrderBy(Key).ToList();
                     right = right.OrderBy(Key).ToList();
@@ -428,7 +433,7 @@ namespace UnityTTD.Tests
             }
 
             bool plainData = type == typeof(GameSettings) || type == typeof(Content) || type == typeof(CargoType)
-                || type == typeof(IndustryType) || type == typeof(EngineType) || type == typeof(CraftType) || type == typeof(Goal);
+                || type == typeof(IndustryType) || type == typeof(EngineType) || type == typeof(RoadVehicleType) || type == typeof(CraftType) || type == typeof(Goal);
             bool smallValue = type == typeof(TileCoord) || type == typeof(Signal) || type == typeof(RailLeg)
                 || type == typeof(TileLayer) || type == typeof(SubsidyPlace);
             if (plainData)

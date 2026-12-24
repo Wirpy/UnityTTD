@@ -14,6 +14,8 @@ namespace UnityTTD.Core
         public readonly bool Tunnel;
         /// <summary>A road span, or else a rail one.</summary>
         public readonly bool Road;
+        /// <summary>An aqueduct, which carries water and neither road nor rail.</summary>
+        public readonly bool Water;
         /// <summary>The height of the bridge deck or the tunnel floor.</summary>
         public readonly int Level;
         /// <summary>What kind of bridge it is. It means nothing for a tunnel.</summary>
@@ -22,8 +24,9 @@ namespace UnityTTD.Core
         /// <summary>The fastest anything may cross, in tiles a second.</summary>
         public float SpeedLimit => Tunnel ? float.MaxValue : BridgeType.Of(Bridge).TilesPerSecond;
 
-        internal Span(TileCoord a, TileCoord b, bool tunnel, bool road, int level, BridgeKind bridge = BridgeKind.Wooden)
+        internal Span(TileCoord a, TileCoord b, bool tunnel, bool road, int level, BridgeKind bridge = BridgeKind.Wooden, bool water = false)
         {
+            Water = water;
             Bridge = bridge;
             A = a;
             B = b;
@@ -52,7 +55,7 @@ namespace UnityTTD.Core
 
         internal TrackPieces Piece => A.Y == B.Y ? TrackPieces.WestEast : TrackPieces.SouthNorth;
 
-        internal TileLayer Layer => new TileLayer(Level, Level + 1, Road, Road ? TrackPieces.None : Piece);
+        internal TileLayer Layer => new TileLayer(Level, Level + 1, Road, Road || Water ? TrackPieces.None : Piece);
     }
 
     public partial class GameMap

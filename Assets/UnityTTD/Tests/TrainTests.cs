@@ -17,9 +17,9 @@ namespace UnityTTD.Tests
         /// <summary>The lower left corner of an empty, flat block of this size.</summary>
         private static TileCoord OpenBlock(Simulation simulation, int width, int height)
         {
-            for (int y = 0; y + height <= simulation.Map.Size; y++)
+            for (int y = 0; y + height <= simulation.Map.Height; y++)
             {
-                for (int x = 0; x + width <= simulation.Map.Size; x++)
+                for (int x = 0; x + width <= simulation.Map.Width; x++)
                 {
                     bool open = true;
                     for (int dy = 0; dy < height; dy++)
@@ -155,6 +155,8 @@ namespace UnityTTD.Tests
         public void EnginesAppearWithTheirYear()
         {
             var simulation = Rich();
+            // Without the shifted dates and the year on offer to one company.
+            simulation.Settings.modelVariation = false;
             var engines = simulation.Settings.engines;
             Assert.AreEqual(1950, simulation.Calendar.Date.Year);
             Assert.IsTrue(simulation.CanBuy(engines[2]));

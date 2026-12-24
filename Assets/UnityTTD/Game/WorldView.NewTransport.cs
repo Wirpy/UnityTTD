@@ -130,23 +130,31 @@ namespace UnityTTD.Game
             var airport = simulation.AirportAt(tile);
             if (airport == null) return;
             if (airport.ClosedDays > 0 && tile.Equals(airport.Corner)) DrawZeppelinWreck(at);
+            var cell = new TileCoord(tile.X - airport.Corner.X, tile.Y - airport.Corner.Y);
+            var hangar = airport.HangarCell;
             if (airport.Type.HelicoptersOnly)
             {
-                if (!Scenery(HelipadModel, at, Vector3.back))
-                    Shape(PrimitiveType.Cube, at + Vector3.up * 0.02f, new Vector3(0.9f, 0.04f, 0.9f), QuayStone);
+                bool pad = System.Array.IndexOf(airport.Pads, cell) >= 0;
+                bool mends = airport.Type.HasHangar && cell.Equals(hangar);
+                if (pad && Scenery(HelipadModel, at, Vector3.back)) return;
+                if (mends && Scenery(HangarModel, at, Vector3.back)) return;
+                Shape(PrimitiveType.Cube, at + Vector3.up * 0.02f, new Vector3(0.9f, 0.04f, 0.9f), QuayStone);
+                if (mends) Shape(PrimitiveType.Cube, at + Vector3.up * 0.2f, new Vector3(0.8f, 0.4f, 0.8f), RailSteel);
+                else if (pad) Shape(PrimitiveType.Cylinder, at + Vector3.up * 0.045f, new Vector3(0.5f, 0.004f, 0.5f), Color.white);
                 return;
             }
 
-            int x = tile.X - airport.Corner.X, y = tile.Y - airport.Corner.Y;
-            Shape(PrimitiveType.Cube, at + Vector3.up * 0.002f, new Vector3(1f, 0.008f, 1f), y == 0 ? Asphalt : QuayStone);
-            if (y == 0) Shape(PrimitiveType.Cube, at + Vector3.up * 0.008f, new Vector3(0.5f, 0.004f, 0.06f), Color.white);
-            if (y != airport.Depth - 1) return;
-            if (x == 0)
+            bool runway = airport.IsRunway(cell.Y);
+            Shape(PrimitiveType.Cube, at + Vector3.up * 0.002f, new Vector3(1f, 0.008f, 1f), runway ? Asphalt : QuayStone);
+            if (runway) Shape(PrimitiveType.Cube, at + Vector3.up * 0.008f, new Vector3(0.5f, 0.004f, 0.06f), Color.white);
+            // The buildings stand in a row with the hangar.
+            if (cell.Y != hangar.Y) return;
+            if (cell.X == hangar.X)
             {
                 if (!Scenery(HangarModel, at, Vector3.back))
                     Shape(PrimitiveType.Cube, at + Vector3.up * 0.2f, new Vector3(0.8f, 0.4f, 0.8f), RailSteel);
             }
-            else if (x == airport.Width - 1)
+            else if (cell.X == airport.Width - 1)
             {
                 if (!Scenery(TowerModel, at, Vector3.back))
                     Shape(PrimitiveType.Cylinder, at + Vector3.up * 0.4f, new Vector3(0.2f, 0.4f, 0.2f), Color.white);
@@ -215,7 +223,8 @@ namespace UnityTTD.Game
         }
 
         /// <summary>The height of the water on a tile; in a lock, the lower end.</summary>
-        private float WaterHeight(TileCoord tile) => simulation.Map.TileHeight(tile) * LevelHeight;
+        private float WaterHeight(TileCoord tile) =>
+            (simulation.Map[tile] == TileType.Aqueduct ? simulation.Map.SpanAt(tile).Level : simulation.Map.TileHeight(tile)) * LevelHeight;
 
         private void PlaceShip(Ship ship, Transform shape)
         {

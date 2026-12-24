@@ -63,7 +63,7 @@ namespace UnityTTD.Core
         /// </summary>
         private bool BuildRailway(Predicate<TileCoord> atStart, Predicate<TileCoord> atEnd, string cargo, int wagonCost)
         {
-            var engine = RivalEngine();
+            var engine = RivalEngine(cargo);
             if (engine == null) return false;
             var type = engine.railType;
             // Do not plan what could not be paid for.
@@ -278,8 +278,6 @@ namespace UnityTTD.Core
         /// <summary>Buys another train for a two-track line where cargo or people are piling up.</summary>
         private bool AddTrainWhereNeeded()
         {
-            var engine = RivalEngine();
-            if (engine == null) return false;
             foreach (var first in trains)
             {
                 if (first.Owner != acting.Id || first.Orders.All.Count < 2 || first.Wagons.Count == 0) continue;
@@ -288,7 +286,8 @@ namespace UnityTTD.Core
                 var junction = Track.Next(first.Depot, door);
                 if (!Map.Contains(junction) || Track.Count(Map.TrackAt(junction)) < 3) continue;
                 var station = RailStationAt(first.Orders.All[0].Tile);
-                if (station == null || !RailTypes.Runs(engine.railType, Map.RailTypeAt(first.Depot))) continue;
+                var engine = RivalEngine(first.Wagons[0].IsCarriage ? null : first.Wagons[0].CargoId);
+                if (engine == null || station == null || !RailTypes.Runs(engine.railType, Map.RailTypeAt(first.Depot))) continue;
                 int running = 0;
                 foreach (var train in trains)
                 {
@@ -311,14 +310,15 @@ namespace UnityTTD.Core
 
         /// <summary>
         /// The engine that costs least to run among those on sale for plain or electric rail that
-        /// keep up a fair speed, or else the fastest there is.
+        /// keep up a fair speed, or else the fastest there is. Multiple units, which have seats of
+        /// their own, are left out for cargo.
         /// </summary>
-        private EngineType RivalEngine()
+        private EngineType RivalEngine(string cargo)
         {
             EngineType choice = null;
             foreach (var engine in Settings.engines)
             {
-                if (!CanBuy(engine) || engine.railType != RailType.Rail && engine.railType != RailType.Electric) continue;
+                if (!CanBuy(engine) || cargo != null && engine.passengers > 0 || engine.railType != RailType.Rail && engine.railType != RailType.Electric) continue;
                 bool fair = engine.tilesPerSecond >= FairTrainSpeed;
                 if (choice == null || (choice.tilesPerSecond >= FairTrainSpeed
                     ? fair && engine.runningCostPerYear < choice.runningCostPerYear
@@ -335,28 +335,25 @@ namespace UnityTTD.Core
         {
             var sites = new List<PlatformSite>();
             // Each tile is looked at many times over, so remember the answers.
-            var room = new bool?[Map.Size * Map.Size];
-            var nearby = new bool?[Map.Size * Map.Size];
-            bool Room(TileCoord t) => room[t.Y * Map.Size + t.X] ?? (room[t.Y * Map.Size + t.X] = RoomForStation(t)).Value;
-            bool Near(TileCoord t) => nearby[t.Y * Map.Size + t.X] ?? (nearby[t.Y * Map.Size + t.X] = near(t)).Value;
-            for (int y = 0; y < Map.Size; y++)
+            var room = new bool?[Map.Area];
+            var nearby = new bool?[Map.Area];
+            bool Room(TileCoord t) => room[t.Y * Map.Width + t.X] ?? (room[t.Y * Map.Width + t.X] = RoomForStation(t)).Value;
+            bool Near(TileCoord t) => nearby[t.Y * Map.Width + t.X] ?? (nearby[t.Y * Map.Width + t.X] = near(t)).Value;
+            foreach (var corner in SiteSearchTiles(near))
             {
-                for (int x = 0; x < Map.Size; x++)
+                foreach (var along in Track.Sides)
                 {
-                    foreach (var along in Track.Sides)
+                    var site = new PlatformSite(corner, along);
+                    bool fits = true;
+                    for (int i = withDepot ? -1 : 0; fits && i < RivalPlatformLength; i++)
                     {
-                        var site = new PlatformSite(new TileCoord(x, y), along);
-                        bool fits = true;
-                        for (int i = withDepot ? -1 : 0; fits && i < RivalPlatformLength; i++)
-                        {
-                            var tile = site.At(i);
-                            fits = Map.Contains(tile) && Room(tile) && Map.TileHeight(tile) == Map.TileHeight(site.Tile);
-                        }
-                        if (!fits) continue;
-                        bool reaches = false;
-                        for (int i = 0; !reaches && i < RivalPlatformLength; i++) reaches = Near(site.At(i));
-                        if (reaches && AllowsNewStation(site.Tile).Ok) sites.Add(site);
+                        var tile = site.At(i);
+                        fits = Map.Contains(tile) && Room(tile) && Map.TileHeight(tile) == Map.TileHeight(site.Tile);
                     }
+                    if (!fits) continue;
+                    bool reaches = false;
+                    for (int i = 0; !reaches && i < RivalPlatformLength; i++) reaches = Near(site.At(i));
+                    if (reaches && AllowsNewStation(site.Tile).Ok) sites.Add(site);
                 }
             }
             return sites;

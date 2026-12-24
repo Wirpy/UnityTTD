@@ -13,6 +13,9 @@ namespace UnityTTD.Core
         /// <summary>Set when passengers were put off on this call, so they are not taken straight back.</summary>
         private bool transferred;
 
+        /// <summary>What it was bought as. Trams have their own figures and ignore this.</summary>
+        public RoadVehicleType Type { get; internal set; } = RoadVehicleType.FirstBus;
+
         public int Passengers => (int)CargoPacket.Total(aboard);
 
         public Bus(List<TileCoord> way, Func<TileCoord, BusStop> stopAt, double value = 0) : base(way, value)
@@ -20,11 +23,11 @@ namespace UnityTTD.Core
             this.stopAt = stopAt;
         }
 
-        protected override float TilesPerSecond(GameSettings settings) => settings.busTilesPerSecond;
+        protected override float TilesPerSecond(GameSettings settings) => Type.tilesPerSecond;
 
         protected override float LoadShare(GameSettings settings) => Math.Min(1f, Passengers / (float)Capacity(settings));
 
-        internal virtual int Capacity(GameSettings settings) => settings.busCapacity;
+        internal virtual int Capacity(GameSettings settings) => Type.capacity;
 
         protected override void Age(float seconds)
         {
@@ -42,7 +45,7 @@ namespace UnityTTD.Core
         {
             var stop = stopAt(order.Tile);
             if (stop == null || order.Load == LoadChoice.None) return false;
-            bool full = order.Load == LoadChoice.Full;
+            bool full = order.FullLoad;
             if (untilLoad < 0f) return false;
 
             untilLoad -= seconds;
@@ -76,6 +79,8 @@ namespace UnityTTD.Core
                 stop.Visit(Years(settings), Speed(settings));
                 if (move == PacketMove.Transfer)
                 {
+                    FeederCredit += packet.Transfer(Fares.ForPassengers((int)packet.Units,
+                        packet.Origin.ManhattanDistance(stop.Tile), packet.Seconds, settings), settings);
                     stop.Receive(packet);
                     transferred = true;
                 }
@@ -84,6 +89,7 @@ namespace UnityTTD.Core
                     double paid = Fares.ForPassengers((int)packet.Units, packet.Origin.ManhattanDistance(stop.Tile), packet.Seconds, settings);
                     Delivered.Add(new Delivery(Delivery.Passengers, packet.Origin, stop.Tile, (int)packet.Units, paid));
                     fare += paid;
+                    FeederCredit -= packet.FeederShare;
                 }
                 aboard.RemoveAt(i--);
             }

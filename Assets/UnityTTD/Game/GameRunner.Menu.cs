@@ -6,7 +6,7 @@ namespace UnityTTD.Game
     /// <summary>The start menu, the new game and options screens, and the menu during a game.</summary>
     public partial class GameRunner
     {
-        private enum Screens { None, Title, NewGame, Load, Save, Options, Pause, Multiplayer, Rules }
+        private enum Screens { None, Title, NewGame, Load, Save, Options, Pause, Multiplayer, Rules, Scores, Mods }
 
         private Screens screen = Screens.Title;
         /// <summary>False while the game behind the menus is only there to look at.</summary>
@@ -18,8 +18,11 @@ namespace UnityTTD.Game
         /// <summary>The demo behind the title screen runs; a game of yours waits while a menu is open.</summary>
         private bool Running => !inGame || screen == Screens.None || session != null;
 
+        private Vector2 menuScroll;
+
         private void Show(Screens next)
         {
+            if (next != screen) menuScroll = Vector2.zero;
             screen = next;
             drag.Clear();
             var view = Camera.main;
@@ -34,6 +37,7 @@ namespace UnityTTD.Game
             e.Use();
             if (screen == Screens.None) Show(Screens.Pause);
             else if (screen == Screens.Pause) Show(Screens.None);
+            else if (screen == Screens.Mods) Show(Screens.Options);
             else if (screen != Screens.Title) Back();
         }
 
@@ -53,17 +57,20 @@ namespace UnityTTD.Game
         {
             // Larger on tall screens, so that it stays readable.
             // The new game screen is the tallest.
-            float scale = screen == Screens.NewGame ? Screen.height / 1070f : Mathf.Max(1f, Screen.height / 720f);
+            float scale = screen == Screens.NewGame ? Screen.height / 1200f : Mathf.Max(1f, Screen.height / 720f);
             var matrix = GUI.matrix;
             GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1f));
             // Pausing has the most buttons.
-            float height = screen == Screens.NewGame ? 1050f : screen == Screens.Load || screen == Screens.Save ? 520f : screen == Screens.Pause ? 570f
-                : screen == Screens.Options ? 700f : screen == Screens.Multiplayer || screen == Screens.Rules ? 560f : 540f;
+            float height = screen == Screens.NewGame ? 1180f : screen == Screens.Load || screen == Screens.Save ? 520f : screen == Screens.Pause ? 620f
+                : screen == Screens.Options ? 700f : screen == Screens.Rules ? 700f : screen == Screens.Scores ? 520f : screen == Screens.Multiplayer ? 700f : screen == Screens.Mods ? 560f : 580f;
+            height = Mathf.Min(height, Screen.height / scale);
             GUILayout.BeginArea(new Rect((Screen.width / scale - MenuWidth) / 2f, Mathf.Max(0f, (Screen.height / scale - height) / 2f), MenuWidth, height), GUI.skin.box);
             var title = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 32, fontStyle = FontStyle.Bold };
             GUILayout.Label(GameInfo.Title, title);
             GUILayout.Space(12f);
 
+            // What does not fit on the screen scrolls.
+            menuScroll = GUILayout.BeginScrollView(menuScroll);
             if (screen == Screens.Title) DrawTitle();
             else if (screen == Screens.NewGame) DrawNewGame();
             else if (screen == Screens.Load) DrawLoad();
@@ -71,7 +78,10 @@ namespace UnityTTD.Game
             else if (screen == Screens.Options) DrawOptions();
             else if (screen == Screens.Multiplayer) DrawMultiplayer();
             else if (screen == Screens.Rules) DrawRules();
+            else if (screen == Screens.Scores) DrawScores();
+            else if (screen == Screens.Mods) DrawMods();
             else DrawPause();
+            GUILayout.EndScrollView();
 
             GUILayout.EndArea();
             GUI.matrix = matrix;
@@ -88,6 +98,7 @@ namespace UnityTTD.Game
                 networkNote = "";
                 Show(Screens.Multiplayer);
             }
+            if (MenuButton("High scores")) Show(Screens.Scores);
             if (MenuButton("Options")) Show(Screens.Options);
             if (MenuButton("Quit")) Quit();
         }
@@ -109,12 +120,18 @@ namespace UnityTTD.Game
                 }
                 else if (MenuButton("Load game")) OpenSaves(Screens.Load);
                 if (MenuButton("New game")) OpenNewGame();
-                if (!simulation.Editing && MenuButton("Multiplayer")) Show(Screens.Multiplayer);
+            }
+            if (!simulation.Editing && MenuButton("Multiplayer"))
+            {
+                networkNote = "";
+                Show(Screens.Multiplayer);
             }
             if (MenuButton("Game settings")) Show(Screens.Rules);
+            if (MenuButton("High scores")) Show(Screens.Scores);
             if (MenuButton("Options")) Show(Screens.Options);
             if (MenuButton(Joined ? "Leave game" : "Quit to title"))
             {
+                RecordScore();
                 LeaveNetworkGame();
                 inGame = false;
                 NewGame();
@@ -135,41 +152,72 @@ namespace UnityTTD.Game
         private void DrawNewGame()
         {
             choices.Climate = Choice("Climate", choices.Climate, NewGameChoices.ClimateNames);
-            choices.MapSize = Choice("Map size", choices.MapSize, NewGameChoices.MapSizeNames);
+            choices.MapSize = Choice("Map width (tiles, west to east)", choices.MapSize, NewGameChoices.MapSizeNames);
+            choices.MapHeight = Choice("Map height (south to north)", choices.MapHeight, NewGameChoices.MapSizeNames);
+            choices.Towns = Choice("Towns", choices.Towns, NewGameChoices.TownNumberNames);
             choices.Terrain = Choice("Terrain", choices.Terrain, NewGameChoices.TerrainNames);
             choices.Sea = Choice("Sea", choices.Sea, NewGameChoices.SeaNames);
             choices.Rivers = Choice("Rivers", choices.Rivers, NewGameChoices.RiverNames);
             DrawHeightmapChoice();
             choices.Industries = Choice("Industries", choices.Industries, NewGameChoices.IndustryNames);
-            var years = System.Array.ConvertAll(NewGameChoices.StartYears, y => y.ToString());
-            choices.StartYear = Choice("Starting year", choices.StartYear, years);
+            DrawStartYear();
+            choices.TownRoads = Choice("Town roads", choices.TownRoads, NewGameChoices.TownRoadNames);
             choices.Rivals = Choice("Computer rivals", choices.Rivals, NewGameChoices.RivalNames);
             choices.Breakdowns = Choice("Vehicle breakdowns", choices.Breakdowns, NewGameChoices.BreakdownNames);
 
             GUILayout.BeginHorizontal();
-            choices.Inflation = GUILayout.Toggle(choices.Inflation, "Inflation");
-            GUILayout.Label("Destinations (cargo picks where to go)");
-            choices.PassengerDestinations = GUILayout.Toggle(choices.PassengerDestinations, "Passengers");
-            choices.MailDestinations = GUILayout.Toggle(choices.MailDestinations, "Mail");
-            choices.CargoDestinations = GUILayout.Toggle(choices.CargoDestinations, "Other cargo");
-            choices.Recessions = GUILayout.Toggle(choices.Recessions, "Recessions");
-            choices.Disasters = GUILayout.Toggle(choices.Disasters, "Disasters");
+            choices.Inflation = GUILayout.Toggle(choices.Inflation, T("Inflation"));
+            GUILayout.Label(T("Destinations (cargo picks where to go)"));
+            choices.PassengerDestinations = GUILayout.Toggle(choices.PassengerDestinations, T("Passengers"));
+            choices.MailDestinations = GUILayout.Toggle(choices.MailDestinations, T("Mail"));
+            choices.CargoDestinations = GUILayout.Toggle(choices.CargoDestinations, T("Other cargo"));
+            choices.Recessions = GUILayout.Toggle(choices.Recessions, T("Recessions"));
+            choices.Disasters = GUILayout.Toggle(choices.Disasters, T("Disasters"));
             GUILayout.EndHorizontal();
 
-            GUILayout.Label("Map number (the same number makes the same map)");
+            GUILayout.Label(T("Map number (the same number makes the same map)"));
             GUILayout.BeginHorizontal();
             seedText = GUILayout.TextField(seedText, 9, GUILayout.Height(28f));
             if (GUILayout.Button("Random", GUILayout.Width(100f), GUILayout.Height(28f))) seedText = Random.Range(1, 1000000).ToString();
             GUILayout.EndHorizontal();
 
             GUILayout.Space(12f);
-            if (MenuButton("Start"))
+            if (mapAwaited > 0) GUILayout.Label("Making the map. A very large one can take a minute or more.");
+            else if (MenuButton("Start"))
             {
                 if (int.TryParse(seedText, out var seed)) choices.Seed = seed;
                 LeaveNetworkGame();
-                if (TryNewGame(choices)) Play();
+                // Making a large map holds everything up, so say so on screen first.
+                if ((long)NewGameChoices.MapSizes[choices.MapSize] * NewGameChoices.MapSizes[choices.MapHeight] > 256 * 256) mapAwaited = 1;
+                else if (TryNewGame(choices)) Play();
             }
             if (MenuButton("Back")) Back();
+        }
+
+        /// <summary>Frames left until the large map that was asked for is made, or 0.</summary>
+        private int mapAwaited;
+
+        private void MakeAwaitedMap()
+        {
+            if (mapAwaited == 0 || ++mapAwaited < 4) return;
+            mapAwaited = 0;
+            // Leaving the screen in the meantime calls it off.
+            if (screen == Screens.NewGame && TryNewGame(choices)) Play();
+        }
+
+        private void DrawStartYear()
+        {
+            GUILayout.Label("Starting year");
+            GUILayout.BeginHorizontal();
+            int year = choices.StartYear;
+            if (GUILayout.Button("-10", GUILayout.Height(28f))) year -= 10;
+            if (GUILayout.Button("-1", GUILayout.Height(28f))) year -= 1;
+            var middle = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter };
+            GUILayout.Label(NewGameChoices.StartYears[choices.StartYear].ToString(), middle, GUILayout.Width(90f), GUILayout.Height(28f));
+            if (GUILayout.Button("+1", GUILayout.Height(28f))) year += 1;
+            if (GUILayout.Button("+10", GUILayout.Height(28f))) year += 10;
+            GUILayout.EndHorizontal();
+            choices.StartYear = Mathf.Clamp(year, 0, NewGameChoices.StartYears.Length - 1);
         }
 
         /// <summary>Closes the menus on a game that has just been started or loaded.</summary>
@@ -186,7 +234,7 @@ namespace UnityTTD.Game
         private void DrawOptions()
         {
             var options = sounds.Options;
-            GUILayout.Label($"Sound volume: {Mathf.RoundToInt(options.volume * 100f)}%");
+            GUILayout.Label($"{T("Sound volume")}: {Mathf.RoundToInt(options.volume * 100f)}%");
             float volume = GUILayout.HorizontalSlider(options.volume, 0f, 1f);
             // Let the player hear how loud it now is.
             if (volume != options.volume)
@@ -195,36 +243,35 @@ namespace UnityTTD.Game
                 sounds.Play(SoundId.Click);
             }
             GUILayout.Space(12f);
-            options.buttonsAndBuilding = GUILayout.Toggle(options.buttonsAndBuilding, "Buttons and building");
-            options.vehicles = GUILayout.Toggle(options.vehicles, "Vehicles and income");
-            options.levelCrossings = GUILayout.Toggle(options.levelCrossings, "Level crossing bells");
-            options.news = GUILayout.Toggle(options.news, "News and end of year");
+            options.buttonsAndBuilding = GUILayout.Toggle(options.buttonsAndBuilding, T("Buttons and building"));
+            options.vehicles = GUILayout.Toggle(options.vehicles, T("Vehicles and income"));
+            options.levelCrossings = GUILayout.Toggle(options.levelCrossings, T("Level crossing bells"));
+            options.news = GUILayout.Toggle(options.news, T("News and end of year"));
             GUILayout.Space(12f);
             DrawPlayerOptions();
             GUILayout.Space(8f);
-            options.music = GUILayout.Toggle(options.music, $"Music: {music.Name}");
+            options.music = GUILayout.Toggle(options.music, $"{T("Music")}: {music.Name}");
             options.musicVolume = GUILayout.HorizontalSlider(options.musicVolume, 0f, 1f);
             GUILayout.Space(8f);
             if (MenuButton("Next tune")) music.Next();
             var mods = ModFolders();
-            GUILayout.Label(mods.Count == 0 ? "No mods." : "Mods: " + string.Join(", ", mods.ConvertAll(System.IO.Path.GetFileName)));
-            if (GUILayout.Button("Open mods folder", GUILayout.Height(28f)))
+            if (MenuButton(mods.Count == 0 ? "Mods" : $"Mods ({mods.Count} on)"))
             {
-                System.IO.Directory.CreateDirectory(ModsFolder);
-                Application.OpenURL(new System.Uri(ModsFolder).AbsoluteUri);
+                modNote = "";
+                Show(Screens.Mods);
             }
             if (MenuButton("Back")) Back();
         }
 
         private static int Choice(string label, int current, string[] names)
         {
-            GUILayout.Label(label);
-            return GUILayout.SelectionGrid(current, names, names.Length, GUILayout.Height(28f));
+            GUILayout.Label(T(label));
+            return GUILayout.SelectionGrid(current, Translated(names), names.Length, GUILayout.Height(28f));
         }
 
         private bool MenuButton(string text)
         {
-            if (!GUILayout.Button(text, GUILayout.Height(40f))) return false;
+            if (!GUILayout.Button(T(text), GUILayout.Height(40f))) return false;
             sounds.Play(SoundId.Click);
             return true;
         }

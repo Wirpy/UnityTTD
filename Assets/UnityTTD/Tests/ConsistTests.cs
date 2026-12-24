@@ -1,0 +1,142 @@
+using System.Linq;
+using NUnit.Framework;
+using UnityTTD.Core;
+
+namespace UnityTTD.Tests
+{
+    /// <summary>Putting trains together from engines and wagons in a depot.</summary>
+    public class ConsistTests
+    {
+        private static Simulation New() =>
+            new Simulation(new GameSettings { startMoney = 2000000, vehicleBreakdowns = 0 }, CargoTests.TestContent());
+
+        private static Train Buy(Simulation simulation, TileCoord depot, int engine, params string[] wagons)
+        {
+            Ok(simulation.BuyTrain(depot, simulation.Settings.engines[engine], wagons));
+            return simulation.Trains[simulation.Trains.Count - 1];
+        }
+
+        private static void Ok(CommandResult result) => Assert.IsTrue(result.Ok, result.Error);
+
+        private static string Shape(Train train) =>
+            train.Engine.tilesPerSecond + ":" + string.Join(",", train.Wagons.Select(w => w.IsEngine ? "E" : w.IsCarriage ? "p" : w.CargoId));
+
+        [Test]
+        public void EnginesAndWagonsAreAddedInAnyMix()
+        {
+            var simulation = New();
+            var line = TrainTests.Line(simulation);
+            var depot = line[0].Offset(-1, 0);
+            var train = Buy(simulation, depot, 1);
+            Assert.AreEqual(1, train.Cars, "An engine alone.");
+            Ok(simulation.Execute(new BuyWagonCommand(depot, "coal", train.Id)));
+            var slow = simulation.Settings.engines[0];
+            Ok(simulation.Execute(new BuyExtraEngineCommand(train.Id, slow.name)));
+            Ok(simulation.Execute(new BuyWagonCommand(depot, "", train.Id)));
+
+            Assert.AreEqual(4, train.Cars);
+            Assert.AreEqual(slow.tilesPerSecond, train.TopSpeed, "The slowest engine sets the speed.");
+            Assert.AreEqual(slow.power + train.Engine.power, train.PowerOn(RailType.Rail));
+            Assert.AreEqual(0, simulation.WagonCapacity(train.Wagons[1]));
+            Assert.AreEqual(1, train.PassengerCarriages);
+            Assert.AreEqual(simulation.Settings.engines[1].price + slow.price + simulation.Settings.carriagePrice + simulation.Cargo.Content.Cargo("coal").wagonCost, train.Price);
+            SaveTests.AssertSame(simulation, SaveGame.Read(SaveGame.Write(simulation)));
+
+            while (train.Cars < simulation.MaxVehicles) Ok(simulation.BuyWagon(train, "coal"));
+            Assert.IsFalse(simulation.BuyWagon(train, "coal").Ok, "Too long.");
+        }
+
+        [Test]
+        public void VehiclesMoveBetweenTheTrainTheDepotAndOtherTrains()
+        {
+            var simulation = New();
+            var line = TrainTests.Line(simulation);
+            var depot = line[0].Offset(-1, 0);
+            var train = Buy(simulation, depot, 0, "coal", "goods");
+
+            Ok(simulation.Execute(new MoveVehicleCommand(train.Id, 2, 1)));
+            CollectionAssert.AreEqual(new[] { "goods", "coal" }, train.Wagons.Select(w => w.CargoId));
+            Assert.IsFalse(simulation.MoveVehicle(train, 0, 2).Ok, "A wagon cannot lead.");
+
+            Ok(simulation.Execute(new DetachVehiclesCommand(train.Id, 1, true)));
+            Assert.AreEqual(1, train.Cars);
+            Assert.AreEqual(2, simulation.LooseWagons(depot).Count);
+            Assert.IsFalse(simulation.RemoveRail(depot).Ok, "Wagons are still in the depot.");
+            SaveTests.AssertSame(simulation, SaveGame.Read(SaveGame.Write(simulation)));
+            Ok(simulation.Execute(new AttachLooseCommand(train.Id, 1)));
+            Assert.AreEqual("coal", train.Wagons[0].CargoId);
+            Ok(simulation.Execute(new AttachLooseCommand(train.Id, 0, true)));
+            Assert.AreEqual(0, simulation.LooseWagons(depot).Count);
+
+            var other = Buy(simulation, depot, 1, "");
+            Ok(simulation.Execute(new JoinTrainsCommand(train.Id, other.Id)));
+            Assert.AreEqual(1, simulation.Trains.Count);
+            Assert.AreEqual(5, train.Cars);
+            Assert.IsTrue(train.Wagons[2].IsEngine);
+
+            // The second engine leaves as a train of its own, with what is behind it.
+            int price = train.Price;
+            Ok(simulation.Execute(new DetachVehiclesCommand(train.Id, 3, true)));
+            Assert.AreEqual(2, simulation.Trains.Count);
+            Assert.AreEqual(2, simulation.Trains[1].Cars);
+            Assert.AreEqual(price, train.Price + simulation.Trains[1].Price);
+        }
+
+        [Test]
+        public void LosingTheLeadingEngineHandsOverToTheNext()
+        {
+            var simulation = New();
+            var line = TrainTests.Line(simulation);
+            var depot = line[0].Offset(-1, 0);
+            var train = Buy(simulation, depot, 0, "coal");
+            Ok(simulation.BuyExtraEngine(train, simulation.Settings.engines[1]));
+
+            double money = simulation.Company.Money;
+            Ok(simulation.Execute(new SellVehiclesOfTrainCommand(train.Id, 0)));
+            Assert.AreEqual(simulation.Settings.engines[1], train.Engine);
+            Assert.AreEqual("coal", train.Wagons[0].CargoId);
+            Assert.AreEqual(money + simulation.Settings.engines[0].price, simulation.Company.Money, 1);
+
+            // With no engine left the train is gone and its wagon stays.
+            Ok(simulation.Execute(new SellVehiclesOfTrainCommand(train.Id, 0)));
+            Assert.AreEqual(0, simulation.Trains.Count);
+            Assert.AreEqual(1, simulation.LooseWagons(depot).Count);
+            Ok(simulation.Execute(new SellLooseCommand(depot, 0, true)));
+            Assert.AreEqual(0, simulation.LooseWagons(depot).Count);
+        }
+
+        [Test]
+        public void ATrainIsOnlyChangedWhileStoppedInItsDepot()
+        {
+            var simulation = New();
+            var line = TrainTests.Line(simulation);
+            var depot = line[0].Offset(-1, 0);
+            var train = TrainTests.Start(simulation, depot, line[0], line[line.Count - 1]);
+            for (int i = 0; i < 100; i++) simulation.Step();
+            Assert.AreNotEqual(TrainState.InDepot, train.State);
+            Assert.IsFalse(simulation.BuyWagon(train, "coal").Ok);
+            Assert.IsFalse(simulation.DetachVehicles(train, 1).Ok);
+            Assert.IsFalse(simulation.SellVehiclesOfTrain(train, 1).Ok);
+        }
+
+        [Test]
+        public void ATrainWithTwoEnginesRunsAndACopyHasBoth()
+        {
+            var simulation = New();
+            var line = TrainTests.Line(simulation);
+            var depot = line[0].Offset(-1, 0);
+            var train = Buy(simulation, depot, 0, "");
+            Ok(simulation.BuyExtraEngine(train, simulation.Settings.engines[0]));
+            Ok(simulation.CloneVehicle(train));
+            Assert.AreEqual(Shape(train), Shape(simulation.Trains[1]));
+            Assert.AreEqual(train.Price, simulation.Trains[1].Price);
+
+            Ok(simulation.AddOrder(train, line[0]));
+            Ok(simulation.AddOrder(train, line[line.Count - 1]));
+            Ok(simulation.StartStopTrain(train));
+            for (int i = 0; i < 4000; i++) simulation.Step();
+            Assert.AreNotEqual(TrainState.InDepot, train.State);
+            SaveTests.AssertSame(simulation, SaveGame.Read(SaveGame.Write(simulation)));
+        }
+    }
+}

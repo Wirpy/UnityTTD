@@ -3,23 +3,36 @@ using System.Collections.Generic;
 namespace UnityTTD.Core
 {
     /// <summary>
-    /// What companies are worth, and buying them. As in OpenTTD, a computer company that is in
-    /// trouble is offered for sale, and closes if nobody takes it.
+    /// What companies are worth, buying them and going bankrupt. As in OpenTTD, a company that
+    /// stays in trouble is warned, offered for sale, and closed if nobody takes it. A player's
+    /// company is only sold or closed in a network game: playing alone, the warning is all.
     /// </summary>
     public partial class Simulation
     {
-        /// <summary>Months in trouble before a company is offered for sale, and before it closes.</summary>
-        public const int MonthsUntilForSale = 3;
-        public const int MonthsUntilClosed = 15;
+        /// <summary>Months in trouble before a company is warned, offered for sale and closed.</summary>
+        public const int MonthsUntilWarning = 4;
+        public const int MonthsUntilForSale = 7;
+        public const int MonthsUntilClosed = 10;
         private const int StationWorth = 100;
 
-        public bool IsForSale(Company company) => company.Computer && !company.Closed && company.MonthsInTrouble >= MonthsUntilForSale;
+        /// <summary>Whether others can join this game, set by the host and by those who join.</summary>
+        public bool Networked { get; internal set; }
+
+        /// <summary>Whether this company is sold or closed if it stays in trouble.</summary>
+        public bool CanGoBankrupt(Company company) => !company.Closed && (company.Computer || Networked);
+
+        public bool IsForSale(Company company) => CanGoBankrupt(company) && company.MonthsInTrouble >= MonthsUntilForSale;
 
         /// <summary>Cash after the loan, plus its vehicles and stations.</summary>
         public double CompanyValue(Company company)
         {
             double value = company.Money - company.Loan;
             foreach (var vehicle in Vehicles) value += vehicle.Owner == company.Id ? vehicle.Value : 0;
+            foreach (var pair in loose)
+            {
+                if (Map.OwnerAt(pair.Key) != company.Id) continue;
+                foreach (var wagon in pair.Value) value += LooseValue(wagon);
+            }
             foreach (var station in Stations) value += station.Owner == company.Id ? Price(StationWorth) : 0;
             foreach (var stop in truckStops) value += stop.Owner == company.Id ? Price(StationWorth) : 0;
             return value;
@@ -58,12 +71,38 @@ namespace UnityTTD.Core
             return CommandResult.Success;
         }
 
+        /// <summary>Starts a player over, in the same place in the list, after their company was bought or closed.</summary>
+        internal CommandResult RestartCompany()
+        {
+            var old = acting;
+            if (!old.Closed || old.Computer) return CommandResult.Fail("Your company is still trading.");
+            var company = new Company(Settings.startMoney, Settings.startLoan, Calendar.Date.Year)
+            {
+                Id = old.Id, Name = old.Name, FoundedAs = old.FoundedAs, Manager = old.Manager, Colour = old.Colour,
+                Autorenew = Settings.autorenew,
+            };
+            company.CopyLiveries(old);
+            companies[old.Id] = company;
+            // The councils do not hold the old company against the new one.
+            foreach (var town in Towns) town.Forget(company.Id);
+            Cargo.Announce($"{company.Name} is starting again.");
+            return CommandResult.Success;
+        }
+
         /// <summary>Gives everything one company owns to another, or to nobody.</summary>
         private void PassOn(int from, int to)
         {
-            for (int y = 0; y < Map.Size; y++)
+            // Loose vehicles go with their depots, or with the company that owned them.
+            if (to == Nobody)
             {
-                for (int x = 0; x < Map.Size; x++)
+                foreach (var tile in new List<TileCoord>(loose.Keys))
+                {
+                    if (Map.OwnerAt(tile) == from) loose.Remove(tile);
+                }
+            }
+            for (int y = 0; y < Map.Height; y++)
+            {
+                for (int x = 0; x < Map.Width; x++)
                 {
                     var tile = new TileCoord(x, y);
                     if (Map.OwnerAt(tile) == from) Map.SetOwner(tile, to);
@@ -96,9 +135,9 @@ namespace UnityTTD.Core
             foreach (var sign in signs) sign.Owner = sign.Owner == from ? to : sign.Owner;
             if (to == Nobody)
             {
-                for (int y = 0; y < Map.Size; y++)
+                for (int y = 0; y < Map.Height; y++)
                 {
-                    for (int x = 0; x < Map.Size; x++)
+                    for (int x = 0; x < Map.Width; x++)
                     {
                         var tile = new TileCoord(x, y);
                         if (Map[tile] == TileType.OwnedLand && Map.OwnerAt(tile) == Nobody) Map[tile] = TileType.Grass;
@@ -153,7 +192,9 @@ namespace UnityTTD.Core
         {
             foreach (var company in companies)
             {
-                if (!company.Computer || company.Closed) continue;
+                if (company.Closed) continue;
+                if (company.MonthsInTrouble == MonthsUntilWarning) Cargo.Announce($"{company.Name} is in trouble: it owes more than the bank would lend.");
+                if (!CanGoBankrupt(company)) continue;
                 if (company.MonthsInTrouble == MonthsUntilForSale) Cargo.Announce($"{company.Name} is in trouble and can be bought.");
                 if (company.MonthsInTrouble < MonthsUntilClosed) continue;
                 PassOn(company.Id, Nobody);

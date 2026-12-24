@@ -14,6 +14,7 @@ namespace UnityTTD.Core
 
         public CommandResult BuildTram(TileCoord tile)
         {
+            if (Map.Contains(tile) && Map.IsBay(tile)) return CommandResult.Fail("Trams cannot use a bay stop.");
             if (!Map.Contains(tile)) return CommandResult.Fail("That is outside the map.");
             var type = Map[tile];
             if (Map.HasTram(tile)) return CommandResult.Fail("There is already tramway there.");
@@ -45,7 +46,7 @@ namespace UnityTTD.Core
             }
             int cost = Settings.tramCost;
             if (type == TileType.Trees) cost += Settings.clearTreesCost;
-            else if (type == TileType.Grass) cost += Settings.clearGrassCost;
+            else if (type == TileType.Grass) cost += GrassCost(tile);
             var result = Pay(cost);
             if (!result.Ok) return result;
             if (type == TileType.Trees) TreesCleared(tile);
@@ -161,7 +162,7 @@ namespace UnityTTD.Core
             if (!Map.IsFlat(tile)) return CommandResult.Fail(NeedsFlat);
             if (Map.UnderBridge(tile)) return CommandResult.Fail("A bridge is in the way.");
             if (!TramDepotEntrance(tile, out _)) return CommandResult.Fail("A tram depot has to be next to tramway without a stop.");
-            var result = Pay(Settings.tramDepotCost + ClearCost(type));
+            var result = Pay(Settings.tramDepotCost + ClearCost(tile));
             if (!result.Ok) return result;
             if (type == TileType.Trees) TreesCleared(tile);
             Map[tile] = TileType.TramDepot;
@@ -266,7 +267,7 @@ namespace UnityTTD.Core
                 acting = companies[tram.Owner];
                 double yearsPerStep = StepSeconds / (Settings.daySeconds * 365.0);
                 double cost = Settings.tramRunningCostPerYear * Economy.PriceFactor * yearsPerStep;
-                Company.Spend(cost, FinanceCategory.RunningCosts);
+                Company.SpendRunning(VehicleKind.Tram, cost);
                 Drive(tram, cost);
                 if (tram.WantsService(Settings)) SendForService(tram);
                 if (!tram.InDepot) continue;

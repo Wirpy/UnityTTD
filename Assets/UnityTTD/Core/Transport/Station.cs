@@ -10,6 +10,8 @@ namespace UnityTTD.Core
         private sealed class Queue
         {
             public float Waiting;
+            /// <summary>What the player called it, or null.</summary>
+            public string Name;
             public float SincePickup;
             public float SinceRating;
             public int VehicleAgeYears;
@@ -24,7 +26,9 @@ namespace UnityTTD.Core
 
         /// <summary>The nearest town, which the station is named after.</summary>
         public Town Town { get; }
-        public TileCoord Tile { get; }
+        public TileCoord Tile { get; internal set; }
+        /// <summary>The name the player gave it, or null.</summary>
+        public string CustomName { get => queue.Name; internal set => queue.Name = value; }
         /// <summary>The id of the company that built it.</summary>
         public int Owner { get; internal set; }
         public int Waiting => (int)queue.Waiting + (int)CargoPacket.Total(queue.Transfers);
@@ -38,6 +42,18 @@ namespace UnityTTD.Core
 
         /// <summary>Makes this newly built part belong to an existing station.</summary>
         internal void Join(Station existing) => queue = existing.queue;
+
+        /// <summary>
+        /// Puts what waits at this station with what waits at another, ahead of all the parts of
+        /// this one joining that. Call it once for each pair of stations.
+        /// </summary>
+        internal void HandOver(Station to)
+        {
+            to.queue.Waiting += queue.Waiting;
+            to.queue.Served |= queue.Served;
+            to.queue.Transfers.AddRange(queue.Transfers);
+            to.queue.Name ??= queue.Name;
+        }
 
         protected Station(Town town, TileCoord tile)
         {
@@ -132,6 +148,6 @@ namespace UnityTTD.Core
 
         /// <summary>People put off by a vehicle, to wait here for another.</summary>
         internal void Receive(CargoPacket packet) =>
-            CargoPacket.Add(queue.Transfers, packet.Units, packet.Origin, packet.Seconds, packet.Bound ? packet.Destination : (TileCoord?)null);
+            CargoPacket.Add(queue.Transfers, packet.Units, packet.Origin, packet.Seconds, packet.Bound ? packet.Destination : (TileCoord?)null, packet.FeederShare);
     }
 }

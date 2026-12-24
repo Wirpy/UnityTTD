@@ -8,8 +8,8 @@ namespace UnityTTD.Game
     /// <summary>One vehicle's orders: what to do at each, conditions, the timetable and sharing.</summary>
     public partial class GameRunner
     {
-        /// <summary>The id of the vehicle whose orders are shown.</summary>
-        private int orderVehicle;
+        /// <summary>The id of the vehicle whose orders are in the window being drawn.</summary>
+        private int orderVehicle => current.Id;
         /// <summary>Which other vehicle the share and copy buttons take orders from.</summary>
         private int sourcePick;
         private bool showTimetable;
@@ -20,9 +20,7 @@ namespace UnityTTD.Game
 
         private void OpenOrders(IVehicle vehicle)
         {
-            orderVehicle = IdOf(vehicle);
-            window = Window.Orders;
-            windowScroll = Vector2.zero;
+            Open(Window.Orders, id: IdOf(vehicle));
         }
 
         private IVehicle OrderVehicle()
@@ -59,27 +57,29 @@ namespace UnityTTD.Game
 
         private string PlaceName(IVehicle vehicle, Order order)
         {
-            if (vehicle is Craft) return CraftPlace(vehicle, order);
+            if (vehicle is Craft && !order.Nearest) return CraftPlace(vehicle, order);
+            if (order.Nearest) return vehicle is Aircraft ? "Nearest hangar" : "Nearest depot";
             if (order.Kind == OrderKind.Waypoint) return $"Waypoint {order.Tile}";
             if (order.IsDepot) return $"Depot {order.Tile}";
             if (vehicle is Train)
             {
                 var station = simulation.RailStationAt(order.Tile);
-                return station != null ? $"{station.Town.Name} {order.Tile}" : "(removed)";
+                return station != null ? simulation.StationName(station) : "(removed)";
             }
             if (vehicle is Bus)
             {
                 var stop = simulation.StopAt(order.Tile);
-                return stop != null ? $"{stop.Town.Name} {order.Tile}" : "(removed)";
+                return stop != null ? simulation.StationName(stop) : "(removed)";
             }
-            return simulation.TruckStopAt(order.Tile) != null ? $"Truck stop {order.Tile}" : "(removed)";
+            var loading = simulation.TruckStopAt(order.Tile);
+            return loading != null ? simulation.TruckStopName(loading) : "(removed)";
         }
 
         private string CraftPlace(IVehicle vehicle, Order order)
         {
             if (order.IsDepot) return $"{(vehicle is Ship ? "Depot" : "Hangar")} {order.Tile}";
             var station = vehicle is Ship ? (HubStation)simulation.DockAt(order.Tile) : simulation.AirportAt(order.Tile);
-            if (station != null) return $"{station.Town.Name} {order.Tile}";
+            if (station != null) return simulation.StationName(station);
             foreach (var buoy in simulation.Buoys)
             {
                 if (buoy.Equals(order.Tile)) return $"Buoy {order.Tile}";
@@ -95,6 +95,9 @@ namespace UnityTTD.Game
                 case ConditionVariable.Reliability: return "reliability";
                 case ConditionVariable.AgeYears: return "age in years";
                 case ConditionVariable.RequiresService: return "service";
+                case ConditionVariable.MaxSpeed: return "top speed km/h";
+                case ConditionVariable.RemainingLifetime: return "years of life left";
+                case ConditionVariable.MaxReliability: return "best reliability";
                 default: return "always";
             }
         }
@@ -126,7 +129,7 @@ namespace UnityTTD.Game
             int sharing = 0;
             foreach (var _ in simulation.Sharing(follower)) sharing++;
 
-            GUILayout.Label($"{vehicle.Kind} {vehicle.Number}{(sharing > 1 ? $": {sharing} vehicles share these orders" : "")}");
+            GUILayout.Label($"{Titled(vehicle)}{(sharing > 1 ? $": {sharing} vehicles share these orders" : "")}");
             if (orders.LateSeconds != 0f)
             {
                 float days = orders.LateSeconds / simulation.Settings.daySeconds;
@@ -150,10 +153,12 @@ namespace UnityTTD.Game
                 GUILayout.BeginHorizontal();
                 if (order.Kind == OrderKind.Station)
                 {
-                    string load = order.Load == LoadChoice.IfPossible ? "Load" : order.Load == LoadChoice.Full ? "Full load" : "No loading";
+                    bool train = vehicle is Train;
+                    string load = order.Load == LoadChoice.IfPossible ? "Load" : order.Load == LoadChoice.None ? "No loading"
+                        : !train ? "Full load" : order.Load == LoadChoice.Full ? "Full load all" : "Full load any";
                     string unload = order.Unload == UnloadChoice.IfAccepted ? "Deliver" : order.Unload == UnloadChoice.Unload ? "Unload all"
                         : order.Unload == UnloadChoice.Transfer ? "Transfer" : "No unloading";
-                    if (Small(load)) act = new SetOrderLoadCommand(id, i, Next(order.Load));
+                    if (Small(load)) act = new SetOrderLoadCommand(id, i, NextLoad(order.Load, train));
                     if (Small(unload)) act = new SetOrderUnloadCommand(id, i, Next(order.Unload));
                 }
                 else if (order.IsDepot)
@@ -166,6 +171,7 @@ namespace UnityTTD.Game
                 else if (order.Kind == OrderKind.Conditional) act = DrawCondition(follower, i, order) ?? act;
                 GUILayout.EndHorizontal();
 
+                act = DrawChoices(vehicle, i, order, inWindow) ?? act;
                 if (showTimetable && order.Kind != OrderKind.Conditional) act = DrawTimes(follower, i, order) ?? act;
                 GUILayout.EndVertical();
             }
@@ -181,8 +187,9 @@ namespace UnityTTD.Game
                     message = adding ? "" : "Click stops, stations, depots or waypoints in order.";
                 }
             }
+            if (Small(vehicle is Aircraft ? "Nearest hangar" : "Nearest depot")) act = new AddNearestDepotOrderCommand(id);
             if (Small("Add condition")) act = new AddConditionalOrderCommand(follower);
-            if (inWindow && vehicle is RoadVehicle road && road.Parked && Small("Start")) act = new StartVehicleCommand(road.Id);
+            if (inWindow && vehicle is RoadVehicle road) DrawRoadButtons(road);
             GUILayout.EndHorizontal();
 
             GUILayout.BeginHorizontal();
@@ -194,8 +201,70 @@ namespace UnityTTD.Game
             }
             GUILayout.EndHorizontal();
 
+            if (showTimetable && orders.All.Count > 0)
+            {
+                int starts = orders.StartsInDays ?? 0;
+                GUILayout.BeginHorizontal();
+                GUILayout.Label(starts > 0 ? $"Starts in {starts} d" : "No start date", GUILayout.ExpandWidth(false));
+                if (starts > 0 && Small("-")) act = new SetTimetableStartCommand(id, starts - 10);
+                if (Small("+")) act = new SetTimetableStartCommand(id, starts + 10);
+                GUILayout.EndHorizontal();
+            }
+
             act = DrawSharing(vehicle, sharing) ?? act;
             if (act != null) Do(act, r => message = r.Error ?? "");
+        }
+
+        /// <summary>The loading choice after this one. Only a train can hold more than one cargo.</summary>
+        private static LoadChoice NextLoad(LoadChoice load, bool train)
+        {
+            switch (load)
+            {
+                case LoadChoice.IfPossible: return LoadChoice.Full;
+                case LoadChoice.Full: return train ? LoadChoice.FullAny : LoadChoice.None;
+                case LoadChoice.FullAny: return LoadChoice.None;
+                default: return LoadChoice.IfPossible;
+            }
+        }
+
+        /// <summary>Moving the order, refitting, calling on the way and where to stop along a platform.</summary>
+        private Command DrawChoices(IVehicle vehicle, int i, Order order, bool inWindow)
+        {
+            int id = IdOf(vehicle);
+            Command act = null;
+            GUILayout.BeginHorizontal();
+            if (i > 0 && Small("Up")) act = new MoveOrderCommand(id, i, i - 1);
+            if (i < OrdersOf(vehicle).All.Count - 1 && Small("Down")) act = new MoveOrderCommand(id, i, i + 1);
+            // Like adding places, this needs the window: the panels take map clicks themselves.
+            if (inWindow && Small("Insert"))
+            {
+                placing = tile => new InsertOrderCommand(id, i, tile);
+                message = $"Click the place to call at before order {i + 1}.";
+            }
+            GUILayout.EndHorizontal();
+            if (order.Kind == OrderKind.Conditional) return act;
+
+            GUILayout.BeginHorizontal();
+            bool carriesCargo = vehicle is Truck || vehicle is Craft craft && craft.CargoId != null
+                || vehicle is Train train && train.Carriages > train.PassengerCarriages;
+            if (carriesCargo && (order.Kind == OrderKind.Station || order.IsDepot))
+            {
+                var choices = new List<string> { "" };
+                if (order.Kind == OrderKind.Station) choices.Add(Order.AnyCargo);
+                foreach (var type in simulation.Cargo.Content.cargo) choices.Add(type.id);
+                string name = order.Refit.Length == 0 ? "No refit" : order.Refit == Order.AnyCargo ? "Refit to what waits"
+                    : $"Refit to {simulation.Cargo.Content.Cargo(order.Refit)?.name ?? order.Refit}";
+                if (Small(name)) act = new SetOrderRefitCommand(id, i, choices[(choices.IndexOf(order.Refit) + 1) % choices.Count]);
+            }
+            if (!(vehicle is Craft) && Small(order.CallsOnTheWay ? "Calls on the way" : "Non-stop"))
+                act = new SetOrderCallsOnTheWayCommand(id, i, !order.CallsOnTheWay);
+            if (vehicle is Train && order.Kind == OrderKind.Station)
+            {
+                string at = order.StopAt == PlatformStop.FarEnd ? "Stop at far end" : order.StopAt == PlatformStop.Middle ? "Stop in middle" : "Stop at near end";
+                if (Small(at)) act = new SetOrderStopAtCommand(id, i, Next(order.StopAt));
+            }
+            GUILayout.EndHorizontal();
+            return act;
         }
 
         private Command DrawCondition(IHasOrders follower, int i, Order order)
@@ -224,7 +293,7 @@ namespace UnityTTD.Game
                     compare = Next(compare);
                     changed = true;
                 }
-                int step = variable == ConditionVariable.AgeYears ? 1 : 10;
+                int step = variable == ConditionVariable.AgeYears || variable == ConditionVariable.RemainingLifetime ? 1 : 10;
                 if (Small("-"))
                 {
                     value -= step;
@@ -260,6 +329,14 @@ namespace UnityTTD.Game
                 if (Small("+")) wait++;
             }
             GUILayout.EndHorizontal();
+
+            int limit = order.SpeedLimit;
+            GUILayout.BeginHorizontal();
+            GUILayout.Label(limit > 0 ? $"At most {limit} km/h" : "No speed limit", GUILayout.ExpandWidth(false));
+            if (limit > 0 && Small("-")) limit -= 8;
+            if (Small("+")) limit += 8;
+            GUILayout.EndHorizontal();
+            if (limit != order.SpeedLimit) return new SetOrderSpeedLimitCommand(IdOf((IVehicle)follower), i, limit);
             return wait != order.WaitDays || travel != order.TravelDays ? new SetTimetableCommand(follower, i, wait, travel) : null;
         }
 

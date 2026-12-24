@@ -11,15 +11,15 @@ namespace UnityTTD.Core
         private const int ShortestVoyage = 14;
         private const int MostShipsPerRoute = 4;
 
-        /// <summary>The ship or aircraft that carries the most for its price and running cost.</summary>
-        private CraftType RivalCraft(CraftType[] types, Predicate<CraftType> suits, bool people)
+        /// <summary>The ship or aircraft that carries the most of this (null for people) for its price and running cost.</summary>
+        private CraftType RivalCraft(CraftType[] types, Predicate<CraftType> suits, string cargo)
         {
             CraftType choice = null;
             float best = 0f;
             foreach (var type in types)
             {
-                int capacity = people ? type.passengers : type.cargo;
-                if (!CanBuy(type) || capacity <= 0 || !suits(type)) continue;
+                if (!CanBuy(type) || !type.Carries(cargo) || !suits(type)) continue;
+                int capacity = cargo == null ? type.passengers : type.cargo;
                 // Ten years of running it.
                 float worth = capacity * type.tilesPerSecond / (type.price + 10f * type.runningCostPerYear);
                 if (worth <= best) continue;
@@ -43,7 +43,7 @@ namespace UnityTTD.Core
                 if (CanBuild(type) && !type.HelicoptersOnly && (field == null || type.Width * type.Depth < field.Width * field.Depth)) field = type;
             }
             if (field == null) return false;
-            var craft = RivalCraft(Settings.planes, t => !(t.jet && field.ShortRunway), true);
+            var craft = RivalCraft(Settings.planes, t => !(t.jet && field.ShortRunway), null);
             if (craft == null) return false;
             int cost = craft.price + 2 * AirportPrice(field);
             if (Company.Money + MaxLoan - Company.Loan < Price(cost) * 1.1) return false;
@@ -143,21 +143,17 @@ namespace UnityTTD.Core
                 if (dock.Owner == Nobody && near(dock.Tile)) sites.Add(new DockSite(dock.Tile, dock.Berth));
             }
             if (sites.Count > 0) return sites;
-            for (int y = 0; y < Map.Size; y++)
+            foreach (var tile in SiteSearchTiles(near))
             {
-                for (int x = 0; x < Map.Size; x++)
+                if (Map[tile] != TileType.Grass && Map[tile] != TileType.Trees) continue;
+                if (Map.SlopeAt(tile) == Slope.Other || Map.UnderBridge(tile)) continue;
+                // The first water beside it is where the berth would be.
+                foreach (var next in Map.Neighbours(tile))
                 {
-                    var tile = new TileCoord(x, y);
-                    if (Map[tile] != TileType.Grass && Map[tile] != TileType.Trees) continue;
-                    if (Map.SlopeAt(tile) == Slope.Other || Map.UnderBridge(tile)) continue;
-                    // The first water beside it is where the berth would be.
-                    foreach (var next in Map.Neighbours(tile))
-                    {
-                        if (Map[next] != TileType.Water || !Map.IsFlat(next) || Map.TileHeight(next) != Map.TileHeight(tile)) continue;
-                        if (DockAt(next) != null || buoys.Contains(next)) continue;
-                        if (near(tile) && AllowsNewStation(tile).Ok) sites.Add(new DockSite(tile, next));
-                        break;
-                    }
+                    if (Map[next] != TileType.Water || !Map.IsFlat(next) || Map.TileHeight(next) != Map.TileHeight(tile)) continue;
+                    if (DockAt(next) != null || buoys.Contains(next)) continue;
+                    if (near(tile) && AllowsNewStation(tile).Ok) sites.Add(new DockSite(tile, next));
+                    break;
                 }
             }
             return sites;
@@ -184,7 +180,7 @@ namespace UnityTTD.Core
         /// <summary>Two docks on the same water, a depot near the first and a ship; for people if the cargo is null.</summary>
         private bool BuildShipRoute(Predicate<TileCoord> atStart, Predicate<TileCoord> atEnd, string cargo)
         {
-            var craft = RivalCraft(Settings.ships, t => true, cargo == null);
+            var craft = RivalCraft(Settings.ships, t => true, cargo);
             if (craft == null) return false;
             int cost = craft.price + 2 * Settings.dockCost + Settings.shipDepotCost;
             if (Company.Money + MaxLoan - Company.Loan < Price(cost) * 1.1) return false;

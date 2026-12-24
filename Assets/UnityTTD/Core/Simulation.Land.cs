@@ -21,8 +21,8 @@ namespace UnityTTD.Core
             || Map[tile] == TileType.OwnedLand && Map.OwnerAt(tile) == acting.Id;
 
         /// <summary>What clearing open ground costs. Bought land has been cleared already.</summary>
-        private int ClearCost(TileType type) =>
-            type == TileType.Trees ? Settings.clearTreesCost : type == TileType.Grass ? Settings.clearGrassCost : 0;
+        private int ClearCost(TileCoord tile) =>
+            Map[tile] == TileType.Trees ? Settings.clearTreesCost : Map[tile] == TileType.Grass ? GrassCost(tile) : 0;
 
         private static IEnumerable<TileCoord> Area(TileCoord from, TileCoord to)
         {
@@ -69,10 +69,10 @@ namespace UnityTTD.Core
             bool planted = false;
             foreach (var tile in Area(from, to))
             {
-                if (Map[tile] != TileType.Grass || Map.SpanAt(tile) != null || Map.UnderBridge(tile)) continue;
+                if (Map[tile] != TileType.Grass || Map.CoverAt(tile) == GroundCover.Rocks || Map.SpanAt(tile) != null || Map.UnderBridge(tile)) continue;
                 var result = Pay(Settings.plantTreesCost);
                 if (!result.Ok) return planted ? CommandResult.Success : result;
-                Map[tile] = TileType.Trees;
+                PutTrees(tile);
                 AuthorityAt(tile)?.ChangeRating(acting.Id, 7, 0);
                 planted = true;
             }
@@ -89,7 +89,7 @@ namespace UnityTTD.Core
             {
                 var type = Map[tile];
                 if (type != TileType.Grass && type != TileType.Trees || Map.LayersAt(tile).Count > 0) continue;
-                var result = Pay(Settings.buyLandCost + (type == TileType.Trees ? Settings.clearTreesCost : Settings.clearGrassCost));
+                var result = Pay(Settings.buyLandCost + (type == TileType.Trees ? Settings.clearTreesCost : GrassCost(tile)));
                 if (!result.Ok) return bought ? CommandResult.Success : result;
                 if (type == TileType.Trees) TreesCleared(tile);
                 Map[tile] = TileType.OwnedLand;
@@ -150,9 +150,9 @@ namespace UnityTTD.Core
             var other = companies.Find(c => c != Company && c.Colour == colour);
             if (other != null) return CommandResult.Fail($"{other.Name} has that colour.");
             Company.Colour = colour;
-            for (int y = 0; y < Map.Size; y++)
+            for (int y = 0; y < Map.Height; y++)
             {
-                for (int x = 0; x < Map.Size; x++)
+                for (int x = 0; x < Map.Width; x++)
                 {
                     var tile = new TileCoord(x, y);
                     if (Map[tile] == TileType.Headquarters || Map[tile] == TileType.OwnedLand) changedTiles.Add(tile);
@@ -186,7 +186,7 @@ namespace UnityTTD.Core
                 if ((Map.IsFlat(tile) ? Map.TileHeight(tile) : Map.HighestCorner(tile)) != level) return CommandResult.Fail(NeedsFlat);
                 if (!Map.IsFlat(tile)) sloping.Add(tile);
                 if (type == TileType.Trees) cost += Settings.clearTreesCost;
-                else if (type != TileType.Headquarters) cost += Settings.clearGrassCost;
+                else if (type != TileType.Headquarters) cost += GrassCost(tile);
             }
             cost += sloping.Count * Settings.foundationCost;
             var result = Pay(cost);
@@ -214,40 +214,10 @@ namespace UnityTTD.Core
             return result;
         }
 
-        /// <summary>
-        /// How well the company is doing, out of 1000, from a few of the things OpenTTD's
-        /// performance rating counts.
-        /// </summary>
-        public int CompanyScore(Company company)
-        {
-            int stations = 0, vehicles = 0;
-            foreach (var station in Stations)
-            {
-                if (station.Owner == company.Id) stations++;
-            }
-            foreach (var stop in truckStops)
-            {
-                if (stop.Owner == company.Id) stations++;
-            }
-            foreach (var vehicle in RoadVehicles)
-            {
-                if (vehicle.Owner == company.Id) vehicles++;
-            }
-            foreach (var train in trains)
-            {
-                if (train.Owner == company.Id) vehicles++;
-            }
-            int years = company.Years.Count;
-            double income = years > 1 ? company.Years[years - 2][FinanceCategory.TransportIncome] : 0;
-            double Part(double have, double full, int points) => Math.Max(0, Math.Min(1, have / full)) * points;
-            return (int)(Part(vehicles, 120, 100) + Part(stations, 80, 100)
-                + Part(income, 100000, 700) + Part(company.Money, 10000000, 50) + Part(250000 - company.Loan, 250000, 50));
-        }
-
         private void GrowHeadquarters()
         {
             if (!Company.Headquarters.HasValue) return;
-            int score = CompanyScore(Company), level = 0;
+            int score = PerformanceScore(Company), level = 0;
             foreach (int needed in new[] { 170, 350, 520, 720 })
             {
                 if (score >= needed) level++;

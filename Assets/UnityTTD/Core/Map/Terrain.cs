@@ -44,20 +44,20 @@ namespace UnityTTD.Core
     /// </summary>
     public partial class GameMap
     {
-        public const int MaxHeight = 15;
+        public const int MaxHeight = 255;
 
         private static readonly IReadOnlyList<TileLayer> NoLayers = new TileLayer[0];
-        private int[] heights;
+        private byte[] heights;
         private readonly Dictionary<TileCoord, List<TileLayer>> layers = new Dictionary<TileCoord, List<TileLayer>>();
 
         /// <summary>Height of a corner. Tile (x, y) has corners (x, y) to (x + 1, y + 1).</summary>
-        public int CornerHeight(int x, int y) => heights[y * (Size + 1) + x];
+        public int CornerHeight(int x, int y) => heights[y * (Width + 1) + x];
 
-        public bool ContainsCorner(int x, int y) => x >= 0 && y >= 0 && x <= Size && y <= Size;
+        public bool ContainsCorner(int x, int y) => x >= 0 && y >= 0 && x <= Width && y <= Height;
 
         internal void SetCornerHeight(int x, int y, int height)
         {
-            heights[y * (Size + 1) + x] = height;
+            heights[y * (Width + 1) + x] = (byte)height;
             for (int ty = y - 1; ty <= y; ty++)
             {
                 for (int tx = x - 1; tx <= x; tx++)
@@ -88,8 +88,8 @@ namespace UnityTTD.Core
         /// <summary>Height of the ground at any point, in levels. One tile is one unit across.</summary>
         public float SurfaceHeight(float x, float y)
         {
-            int tx = Math.Max(0, Math.Min(Size - 1, (int)Math.Floor(x)));
-            int ty = Math.Max(0, Math.Min(Size - 1, (int)Math.Floor(y)));
+            int tx = Math.Max(0, Math.Min(Width - 1, (int)Math.Floor(x)));
+            int ty = Math.Max(0, Math.Min(Height - 1, (int)Math.Floor(y)));
             var tile = new TileCoord(tx, ty);
             if (HasFoundation(tile)) return HighestCorner(tile);
             float fx = Math.Max(0f, Math.Min(1f, x - tx)), fy = Math.Max(0f, Math.Min(1f, y - ty));

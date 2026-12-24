@@ -11,25 +11,29 @@ namespace UnityTTD.Game
         private Simulation simulation;
         private readonly List<Transform> buses = new List<Transform>();
         private readonly Dictionary<Train, Transform[]> trains = new Dictionary<Train, Transform[]>();
+        /// <summary>What each train's models were made for, to remake them when it is rearranged.</summary>
+        private readonly Dictionary<Train, string> arranged = new Dictionary<Train, string>();
         private readonly Dictionary<TrackCurve, Transform> curves = new Dictionary<TrackCurve, Transform>();
         private readonly Dictionary<TrackCurve, RailType> curveKinds = new Dictionary<TrackCurve, RailType>();
-        private Transform[] tiles;
         private Transform parent;
 
         public void Build(Simulation source)
         {
             simulation = source;
             var map = simulation.Map;
-            tiles = new Transform[map.Size * map.Size];
+            Streamed = map.Area > DrawWholeMapUpTo;
             models = Models.Load();
             // Everything is about to be drawn.
             simulation.TakeChangedTiles();
 
-            for (int y = 0; y < map.Size; y++)
+            if (Streamed) BuildBackdrop();
+            else
             {
-                for (int x = 0; x < map.Size; x++) DrawTile(new TileCoord(x, y));
+                for (int y = 0; y < map.Height; y++)
+                {
+                    for (int x = 0; x < map.Width; x++) DrawTile(new TileCoord(x, y));
+                }
             }
-            BuildIndustries();
             Refresh();
         }
 
@@ -37,11 +41,13 @@ namespace UnityTTD.Game
         public void DrawTile(TileCoord tile)
         {
             var map = simulation.Map;
-            int x = tile.X, y = tile.Y, index = y * map.Size + x;
-            if (tiles[index] != null) Destroy(tiles[index].gameObject);
-            tiles[index] = new GameObject("Tile").transform;
-            tiles[index].SetParent(transform, false);
-            parent = tiles[index];
+            if (!IsDrawn(tile)) return;
+            int x = tile.X, y = tile.Y, index = y * map.Width + x;
+            if (tiles.TryGetValue(index, out var old)) Destroy(old.gameObject);
+            var holder = new GameObject("Tile").transform;
+            holder.SetParent(transform, false);
+            tiles[index] = holder;
+            parent = holder;
             lamps.Remove(tile);
 
             var at = Centre(tile);
@@ -52,8 +58,10 @@ namespace UnityTTD.Game
                 : ClimateGround(tile);
 
             var span = map.SpanAt(tile);
+            int beforeScenery = -1;
             if (type == TileType.Road && span == null && !DrawRoadModels(tile, at)) DrawRoad(tile, at);
 
+            if (type == TileType.House || type == TileType.Trees) beforeScenery = tiles[index].childCount;
             if (type == TileType.House && !DrawHouseModel(tile, at))
             {
                 var building = map.BuildingAt(tile);
@@ -67,8 +75,11 @@ namespace UnityTTD.Game
                 Shape(PrimitiveType.Sphere, at + Vector3.up * 0.3f, new Vector3(0.5f, 0.6f, 0.5f), new Color(0.15f, 0.36f, 0.16f));
             }
 
+            if (beforeScenery >= 0) MarkScenery(tiles[index], beforeScenery);
+
             if (type == TileType.RoadDepot && !DrawRoadDepotModel(tile, at)) DrawRoadDepot(tile, at);
             if (type == TileType.Statue) DrawStatue(at);
+            DrawCountryside(tile, at);
             if (map.HasRoadWorks(tile)) DrawRoadWorks(at);
             DrawTransport(tile, at);
             if (span == null) DrawTrack(tile, at);
@@ -95,13 +106,13 @@ namespace UnityTTD.Game
 
             // Ends of bridges and tunnels and whatever passes overhead are placed at their true
             // height, so they are drawn after the rest has been settled on the ground.
-            if (span == null) Settle(tile, tiles[index]);
+            if (span == null) Settle(tile, holder);
             if (span != null && span.Tunnel)
             {
                 Shape(PrimitiveType.Cube, at + Vector3.up * (span.Level * LevelHeight - 0.1f), new Vector3(1f, 0.1f, 1f), ground);
             }
             else if (type == TileType.Lock) DrawLock(tile);
-            else DrawGround(tile, ground, sea || type == TileType.Water, tiles[index]);
+            else DrawGround(tile, ground, sea || type == TileType.Water, holder);
             if (span != null) DrawSpanEnd(tile, span);
             DrawSpansOver(tile);
             DrawSpanSignal(tile);
@@ -357,23 +368,30 @@ namespace UnityTTD.Game
             }
             foreach (var train in sold)
             {
-                foreach (var car in trains[train]) Destroy(car.gameObject);
-                trains.Remove(train);
+                RemoveModels(train);
             }
 
             foreach (var train in simulation.Trains)
             {
+                // A train is only rearranged in a depot, where it is not seen.
+                if (train.State == TrainState.InDepot && arranged.TryGetValue(train, out var was) && was != Arrangement(train)) RemoveModels(train);
                 if (!trains.TryGetValue(train, out var cars))
                 {
                     parent = transform;
-                    cars = new Transform[train.Cars];
+                    var rears = new List<EngineType>(train.RearHeads);
+                    cars = new Transform[train.Units];
                     for (int i = 0; i < cars.Length; i++)
                     {
-                        var colour = i == 0 ? new Color(0.12f, 0.2f, 0.55f) : new Color(0.85f, 0.85f, 0.8f);
-                        cars[i] = (i == 0 ? VehicleModel(EngineModel(train.Engine.name), 0.17f) : WagonModel(train.Wagons[i - 1].CargoId, 0.17f))
+                        // The far ends of two-headed engines come after the last vehicle.
+                        bool rear = i >= train.Cars;
+                        var wagon = i == 0 || rear ? null : train.Wagons[i - 1];
+                        var engine = rear ? rears[i - train.Cars] : i == 0 ? train.Engine : wagon.Engine;
+                        var colour = engine != null ? new Color(0.12f, 0.2f, 0.55f) : new Color(0.85f, 0.85f, 0.8f);
+                        cars[i] = (engine != null ? VehicleModel(EngineModel(engine.name), 0.17f) : WagonModel(wagon.CargoId, 0.17f))
                             ?? Shape(PrimitiveType.Cube, Vector3.zero, new Vector3(0.28f, 0.3f, 0.4f), colour);
                     }
                     trains.Add(train, cars);
+                    arranged[train] = Arrangement(train);
                 }
 
                 for (int car = 0; car < cars.Length; car++)
@@ -381,7 +399,7 @@ namespace UnityTTD.Game
                     bool visible = simulation.CarPosition(train, car, out float x, out float y, out float dx, out float dy);
                     cars[car].gameObject.SetActive(visible);
                     if (!visible) continue;
-                    if (car > 0 && !train.Wagons[car - 1].IsCarriage) ShowLoad(cars[car], train.Wagons[car - 1].Load > 0);
+                    if (car > 0 && car < train.Cars && !train.Wagons[car - 1].IsCarriage && !train.Wagons[car - 1].IsEngine) ShowLoad(cars[car], train.Wagons[car - 1].Load > 0);
                     train.GetCar(car, out var leg, out var fraction);
                     if (leg.Span != null || simulation.Map.SpanAt(leg.Tile) != null)
                     {
@@ -398,10 +416,26 @@ namespace UnityTTD.Game
                         cars[car].position = OnGround(here) + Vector3.up * 0.22f;
                         cars[car].rotation = Quaternion.LookRotation(OnGround(here + step) - OnGround(here - step));
                     }
+                    // A far end faces backwards.
+                    if (car >= train.Cars) cars[car].rotation *= Quaternion.Euler(0f, 180f, 0f);
                     // The cars of a wreck lie tipped to one side and the other.
                     if (train.State == TrainState.Crashed) cars[car].rotation *= Quaternion.Euler(0f, car % 2 == 0 ? 20f : -20f, car % 2 == 0 ? 45f : -45f);
                 }
             }
+        }
+
+        private void RemoveModels(Train train)
+        {
+            foreach (var car in trains[train]) Destroy(car.gameObject);
+            trains.Remove(train);
+            arranged.Remove(train);
+        }
+
+        private static string Arrangement(Train train)
+        {
+            var made = new System.Text.StringBuilder(train.Engine.name);
+            foreach (var wagon in train.Wagons) made.Append('|').Append(wagon.IsEngine ? wagon.Engine.name : wagon.CargoId);
+            return made.ToString();
         }
 
         private void Place(Transform vehicle, TileCoord from, TileCoord to, float fraction, float height)
@@ -432,7 +466,7 @@ namespace UnityTTD.Game
             while (buses.Count < simulation.Buses.Count)
             {
                 parent = transform;
-                buses.Add(VehicleModel(BusModel, 0.16f)
+                buses.Add(BusModelFor(simulation.Buses[buses.Count], 0.16f)
                     ?? Shape(PrimitiveType.Cube, Vector3.zero, new Vector3(0.3f, 0.3f, 0.6f), new Color(0.9f, 0.15f, 0.1f)));
             }
             while (buses.Count > simulation.Buses.Count)
@@ -443,6 +477,13 @@ namespace UnityTTD.Game
 
             for (int i = 0; i < buses.Count; i++)
             {
+                // A sold or replaced bus can leave another on the wrong shape.
+                if (buses[i].childCount > 0 && buses[i].name != "Bus" + simulation.Buses[i].Type.shape)
+                {
+                    Destroy(buses[i].gameObject);
+                    parent = transform;
+                    buses[i] = BusModelFor(simulation.Buses[i], 0.16f);
+                }
                 Place(buses[i], simulation.Buses[i]);
             }
 
@@ -485,6 +526,7 @@ namespace UnityTTD.Game
         {
             foreach (var material in materials.Values) Destroy(material);
             foreach (var mesh in groundMeshes.Values) Destroy(mesh);
+            DestroyBackdrop();
             models?.Destroy();
         }
     }

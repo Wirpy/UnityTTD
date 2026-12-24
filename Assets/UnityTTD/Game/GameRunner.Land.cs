@@ -20,7 +20,7 @@ namespace UnityTTD.Game
         private bool AreaTool => tool == Tool.Level || tool == Tool.Trees || tool == Tool.BuyLand;
 
         private bool ToolPanelShown => !showFinances && (tool == Tool.RoadBridge || tool == Tool.RailBridge
-            || tool == Tool.Headquarters || (tool == Tool.Sign && signTile.HasValue));
+            || tool == Tool.Headquarters || signTile.HasValue);
 
         private string LandHint => tool == Tool.Level ? "Drag over an area. It takes the height where you start."
             : tool == Tool.Trees ? "Drag over grass to plant trees."
@@ -58,7 +58,7 @@ namespace UnityTTD.Game
                 Command command = tool == Tool.Level ? new LevelLandCommand(from, to, levelHeight)
                     : tool == Tool.Trees ? new PlantTreesCommand(from, to)
                     : (Command)new BuyLandCommand(from, to);
-                int margin = tool == Tool.Level ? GameMap.MaxHeight + 1 : 1;
+                int margin = tool == Tool.Level ? Mathf.Max(levelHeight, simulation.Map.HighestPoint) + 1 : 1;
                 Do(command, result =>
                 {
                     message = result.Error ?? "";
@@ -116,7 +116,7 @@ namespace UnityTTD.Game
         {
             if (!ToolPanelShown) return;
             GUILayout.BeginArea(ToolPanel, GUI.skin.box);
-            if (tool == Tool.Sign) DrawSignEditor();
+            if (signTile.HasValue) DrawSignEditor();
             else if (tool == Tool.Headquarters) DrawCompany();
             else DrawBridgeKinds();
             GUILayout.EndArea();
@@ -131,17 +131,17 @@ namespace UnityTTD.Game
                 string mark = type.Kind == bridgeKind ? "> " : "";
                 string span = type.Longest == int.MaxValue ? (type.Shortest > 0 ? $"{type.Shortest} or more" : "any")
                     : $"{type.Shortest} to {type.Longest}";
-                if (GUILayout.Button($"{mark}{type.Name}: {type.Speed} km/h, {span}")) bridgeKind = type.Kind;
+                if (GUILayout.Button($"{mark}{type.Name}: {Units.Speed(type.Speed, playerOptions.speedUnit)}, {span}")) bridgeKind = type.Kind;
             }
             int tiles = 5;
             bool road = tool == Tool.RoadBridge;
-            GUILayout.Label($"This one costs {simulation.BridgePrice(BridgeType.Of(bridgeKind), tiles, road):N0} for {tiles} tiles, ends included.");
+            GUILayout.Label($"This one costs {Money(simulation.BridgePrice(BridgeType.Of(bridgeKind), tiles, road))} for {tiles} tiles, ends included.");
         }
 
         private void DrawCompany()
         {
             var company = MyCompany;
-            GUILayout.Label($"Company value: {simulation.CompanyValue(company):N0}");
+            GUILayout.Label($"Company value: {Money(simulation.CompanyValue(company))}");
             if (company.Headquarters.HasValue) GUILayout.Label($"Headquarters size {company.HeadquartersLevel + 1} of 5. Click elsewhere to move it.");
             GUILayout.Label($"Company colour: {company.Colour}");
             var names = System.Enum.GetNames(typeof(CompanyColour));
@@ -174,15 +174,6 @@ namespace UnityTTD.Game
             }
             if (GUILayout.Button("Cancel")) CloseSign();
             GUILayout.EndHorizontal();
-        }
-
-        private void DrawSignLabels()
-        {
-            foreach (var sign in simulation.Signs)
-            {
-                var middle = new Vector3(sign.Tile.X + 0.5f, 0f, sign.Tile.Y + 0.5f);
-                Label(middle + Vector3.up * (world.GroundHeight(middle) + 0.3f), sign.Text);
-            }
         }
     }
 }

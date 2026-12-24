@@ -31,26 +31,28 @@ namespace UnityTTD.Game
         /// </summary>
         public void ShowCompanyColour(CompanyColour own) => Shader.SetGlobalColor("_CompanyColour", CompanyColours[(int)own]);
 
-        /// <summary>Paints each vehicle in its own company's colour.</summary>
+        /// <summary>Paints each vehicle in its own company's colour for its kind.</summary>
         private void TintVehicles()
         {
-            for (int i = 0; i < buses.Count; i++) Tint(buses[i], simulation.Buses[i].Owner);
-            for (int i = 0; i < trucks.Count; i++) Tint(trucks[i], simulation.Trucks[i].Owner);
-            foreach (var pair in trams) Tint(pair.Value, pair.Key.Owner);
+            for (int i = 0; i < buses.Count; i++) Tint(buses[i], simulation.Buses[i]);
+            for (int i = 0; i < trucks.Count; i++) Tint(trucks[i], simulation.Trucks[i]);
+            foreach (var pair in trams) Tint(pair.Value, pair.Key);
+            foreach (var pair in ships) Tint(pair.Value, pair.Key);
+            foreach (var pair in planes) Tint(pair.Value, pair.Key);
             foreach (var pair in trains)
             {
-                foreach (var car in pair.Value) Tint(car, pair.Key.Owner);
+                foreach (var car in pair.Value) Tint(car, pair.Key);
             }
         }
 
-        private void Tint(Transform vehicle, int company)
+        private void Tint(Transform shape, IVehicle vehicle)
         {
-            var colour = simulation.Companies[company].Colour;
-            if (tinted.TryGetValue(vehicle, out var had) && had == colour) return;
-            tinted[vehicle] = colour;
+            var colour = simulation.Companies[vehicle.Owner].ColourOf(vehicle.Kind);
+            if (tinted.TryGetValue(shape, out var had) && had == colour) return;
+            tinted[shape] = colour;
             if (livery == null) livery = new MaterialPropertyBlock();
-            livery.SetColor("_CompanyColour", Shade(company));
-            foreach (var renderer in vehicle.GetComponentsInChildren<Renderer>(true)) renderer.SetPropertyBlock(livery);
+            livery.SetColor("_CompanyColour", CompanyColours[(int)colour]);
+            foreach (var renderer in shape.GetComponentsInChildren<Renderer>(true)) renderer.SetPropertyBlock(livery);
         }
 
         /// <summary>Drawn at its true height, after the rest of a tile.</summary>

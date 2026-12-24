@@ -90,29 +90,26 @@ namespace UnityTTD.Core
 
         private bool CanCarryRoad(TileCoord t) =>
             Map.Contains(t) && Map.IsFlat(t) && Map.LayersAt(t).Count == 0 && Map.TrackAt(t) == TrackPieces.None
-            && (Map[t] == TileType.Grass || Map[t] == TileType.Trees || Map[t] == TileType.Road);
+            && (Map[t] == TileType.Grass || Map[t] == TileType.Trees || Map[t] == TileType.Road && !Map.IsBay(t));
 
         private List<StopSite> Sites(Predicate<TileCoord> near)
         {
             var sites = new List<StopSite>();
-            for (int y = 1; y < Map.Size - 1; y++)
+            foreach (var tile in SiteSearchTiles(near))
             {
-                for (int x = 1; x < Map.Size - 1; x++)
+                if (tile.X < 1 || tile.Y < 1 || tile.X >= Map.Width - 1 || tile.Y >= Map.Height - 1) continue;
+                if (!CanCarryRoad(tile) || !near(tile) || StopAt(tile) != null || TruckStopAt(tile) != null) continue;
+                foreach (var along in new[] { Side.East, Side.North })
                 {
-                    var tile = new TileCoord(x, y);
-                    if (!CanCarryRoad(tile) || !near(tile) || StopAt(tile) != null || TruckStopAt(tile) != null) continue;
-                    foreach (var along in new[] { Side.East, Side.North })
+                    var before = Track.Next(tile, Track.Opposite(along));
+                    var after = Track.Next(tile, along);
+                    // No road may join it from the side.
+                    bool side = false;
+                    foreach (var beside in Map.Neighbours(tile))
                     {
-                        var before = Track.Next(tile, Track.Opposite(along));
-                        var after = Track.Next(tile, along);
-                        // No road may join it from the side.
-                        bool side = false;
-                        foreach (var beside in Map.Neighbours(tile))
-                        {
-                            side |= !beside.Equals(before) && !beside.Equals(after) && Map[beside] == TileType.Road;
-                        }
-                        if (!side && CanCarryRoad(before) && CanCarryRoad(after)) sites.Add(new StopSite(tile, along));
+                        side |= !beside.Equals(before) && !beside.Equals(after) && Map[beside] == TileType.Road;
                     }
+                    if (!side && CanCarryRoad(before) && CanCarryRoad(after)) sites.Add(new StopSite(tile, along));
                 }
             }
             return sites;
@@ -141,7 +138,7 @@ namespace UnityTTD.Core
                 targets.Add(site.Tile);
             }
 
-            var way = PlanWay(true, RailType.Rail, Settings.truckTilesPerSecond, starts, (t, heading) => ends.Contains((t, heading)), targets);
+            var way = PlanWay(true, RailType.Rail, RoadVehicleType.FirstTruck.tilesPerSecond, starts, (t, heading) => ends.Contains((t, heading)), targets);
             if (way == null || way.Count == 0) return null;
 
             // Add the two stops and the tiles beyond them, which the search left out.

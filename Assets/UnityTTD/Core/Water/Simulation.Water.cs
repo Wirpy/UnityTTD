@@ -29,7 +29,7 @@ namespace UnityTTD.Core
         {
             if (!Map.Contains(tile)) return false;
             var type = Map[tile];
-            if (type == TileType.Lock) return true;
+            if (type == TileType.Lock || type == TileType.Aqueduct) return true;
             return (type == TileType.Water || type == TileType.ShipDepot) && Map.IsFlat(tile);
         }
 
@@ -37,6 +37,7 @@ namespace UnityTTD.Core
         private bool ShipLink(TileCoord a, TileCoord b)
         {
             if (!ShipCanEnter(a) || !ShipCanEnter(b)) return false;
+            if (Map[a] == TileType.Aqueduct || Map[b] == TileType.Aqueduct) return AqueductLink(a, b);
             int dx = b.X - a.X, dy = b.Y - a.Y;
             if (Math.Abs(dx) > 1 || Math.Abs(dy) > 1) return false;
             bool aLock = Map[a] == TileType.Lock, bLock = Map[b] == TileType.Lock;
@@ -56,7 +57,8 @@ namespace UnityTTD.Core
             }
             if (Map.TileHeight(a) != Map.TileHeight(b)) return false;
             // No cutting across a corner of land.
-            return dx == 0 || dy == 0 || (ShipCanEnter(a.Offset(dx, 0)) && ShipCanEnter(a.Offset(0, dy)));
+            return dx == 0 || dy == 0 || (ShipCanEnter(a.Offset(dx, 0)) && ShipCanEnter(a.Offset(0, dy))
+                && Map[a.Offset(dx, 0)] != TileType.Aqueduct && Map[a.Offset(0, dy)] != TileType.Aqueduct);
         }
 
         /// <summary>The shortest way over water, both ends included, or null if there is none.</summary>
@@ -82,23 +84,27 @@ namespace UnityTTD.Core
                     path.Reverse();
                     return path;
                 }
+                void Try(TileCoord next)
+                {
+                    float total = distance[current] + PathFinder.StepLength(current, next);
+                    if (distance.TryGetValue(next, out var known))
+                    {
+                        if (known <= total) return;
+                        open.Remove((known, next.X, next.Y));
+                    }
+                    distance[next] = total;
+                    cameFrom[next] = current;
+                    open.Add((total, next.X, next.Y));
+                }
                 for (int dy = -1; dy <= 1; dy++)
                 {
                     for (int dx = -1; dx <= 1; dx++)
                     {
                         var next = current.Offset(dx, dy);
-                        if ((dx == 0 && dy == 0) || !ShipLink(current, next)) continue;
-                        float total = distance[current] + PathFinder.StepLength(current, next);
-                        if (distance.TryGetValue(next, out var known))
-                        {
-                            if (known <= total) continue;
-                            open.Remove((known, next.X, next.Y));
-                        }
-                        distance[next] = total;
-                        cameFrom[next] = current;
-                        open.Add((total, next.X, next.Y));
+                        if ((dx != 0 || dy != 0) && ShipLink(current, next)) Try(next);
                     }
                 }
+                if (Map[current] == TileType.Aqueduct) Try(Map.SpanAt(current).Other(current));
             }
             return null;
         }
@@ -196,6 +202,7 @@ namespace UnityTTD.Core
         {
             if (!Map.Contains(tile)) return CommandResult.Fail("That is outside the map.");
             if (ships.Exists(s => s.Uses(tile))) return CommandResult.Fail("A ship is in the way.");
+            if (Map[tile] == TileType.Aqueduct) return RemoveAqueduct(Map.SpanAt(tile));
 
             var dock = DockAt(tile);
             var allowed = MayChange(dock != null ? dock.Owner : Map.OwnerAt(tile));
@@ -253,7 +260,6 @@ namespace UnityTTD.Core
             return CommandResult.Fail("There is nothing of yours on the water there.");
         }
 
-        public bool CanBuy(CraftType type) => Calendar.Date.Year >= type.year;
 
         /// <summary>Buys a ship in a ship depot, fitted for passengers (no cargo id) or for one cargo.</summary>
         public CommandResult BuyShip(TileCoord depot, CraftType type, string cargoId = null)
@@ -273,9 +279,9 @@ namespace UnityTTD.Core
             if (!CanBuy(type)) return CommandResult.Fail($"The {type.name.ToLowerInvariant()} is not available yet.");
             if (cargoId == null)
             {
-                return type.passengers > 0 ? CommandResult.Success : CommandResult.Fail("It does not carry passengers.");
+                return type.Carries(null) ? CommandResult.Success : CommandResult.Fail("It does not carry passengers.");
             }
-            if (type.cargo <= 0 || Cargo.Content.Cargo(cargoId) == null) return CommandResult.Fail("It does not carry that.");
+            if (!type.Carries(cargoId) || Cargo.Content.Cargo(cargoId) == null) return CommandResult.Fail("It does not carry that.");
             return CommandResult.Success;
         }
 
@@ -356,6 +362,12 @@ namespace UnityTTD.Core
             for (int i = 0; i < ship.Orders.All.Count; i++)
             {
                 ship.Orders.Resolve(o => Holds(o, ship));
+                if (ship.Orders.Current.Nearest && !shipDepots.Contains(ship.Orders.Current.Tile)) ship.Orders.Unsettle();
+                if (!ship.Orders.Settle(() => NearestShipDepot(ship)))
+                {
+                    ship.Orders.Advance();
+                    continue;
+                }
                 var order = ship.Orders.Current;
                 target = order.Tile;
                 if (order.Kind == OrderKind.Conditional) break;
@@ -387,7 +399,7 @@ namespace UnityTTD.Core
                 acting = companies[ship.Owner];
                 ship.Grow(StepSeconds);
                 double cost = ship.Type.runningCostPerYear * Economy.PriceFactor * (StepSeconds / (Settings.daySeconds * 365.0));
-                Company.Spend(cost, FinanceCategory.RunningCosts);
+                Company.SpendRunning(VehicleKind.Ship, cost);
                 ship.ProfitThisYear -= cost;
                 if (ship.Started && ship.State != CraftState.InDepot) ship.Orders.Clock(StepSeconds);
                 if (ship.State != CraftState.InDepot)
@@ -411,6 +423,7 @@ namespace UnityTTD.Core
                 if (dock == null || !dock.Berth.Equals(ship.Tile)) ship.State = CraftState.Moving;
                 else
                 {
+                    RefitCraft(ship, order, dock.Cargo);
                     var plan = ship.CargoId == null ? PassengerCall(ship, ship.Orders, dock) : CargoCall(ship, ship.Orders, dock.Cargo, ship.CargoId);
                     bool done = ship.Serve(StepSeconds, dock, Cargo, Settings, plan, ref earned);
                     CraftEarns(ship, earned);
@@ -466,7 +479,7 @@ namespace UnityTTD.Core
                 return;
             }
             bool locking = Map[from] == TileType.Lock || Map[to] == TileType.Lock;
-            float step = ship.Type.tilesPerSecond * (locking ? LockSpeed : 1f) * StepSeconds / PathFinder.StepLength(from, to);
+            float step = Math.Min(ship.Type.tilesPerSecond, OrderedSpeed(ship.Orders)) * (locking ? LockSpeed : 1f) * StepSeconds / PathFinder.StepLength(from, to);
             ship.Position = Math.Min((float)Math.Floor(ship.Position) + 1f, ship.Position + step);
         }
 
@@ -503,6 +516,7 @@ namespace UnityTTD.Core
             ship.State = CraftState.Moving;
             if (!order.IsDepot) return;
             ship.Depot = here;
+            RefitCraft(ship, order, null);
             if (order.Depot == DepotChoice.Stop)
             {
                 ship.Started = false;

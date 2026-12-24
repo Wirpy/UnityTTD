@@ -168,7 +168,7 @@ namespace UnityTTD.Core
             {
                 foreach (var truck in trucks)
                 {
-                    if (truck.CargoId == cargoId) FollowRoad(truck, Settings.truckCapacity);
+                    if (truck.CargoId == cargoId) FollowRoad(truck, truck.Capacity);
                 }
             }
             void FollowRoad(RoadVehicle vehicle, int capacity)
@@ -179,12 +179,12 @@ namespace UnityTTD.Core
             foreach (var train in trains)
             {
                 if (!train.Started) continue;
-                int capacity = 0;
+                int capacity = people ? train.EngineSeats : cargoId == "mail" ? train.EngineMailRoom : 0;
                 foreach (var wagon in train.Wagons)
                 {
-                    if (people ? wagon.IsCarriage : !wagon.IsCarriage && wagon.CargoId == cargoId) capacity += WagonCapacity(wagon);
+                    if (people ? wagon.IsCarriage : !wagon.IsCarriage && wagon.CargoId == cargoId) capacity += WagonCapacity(wagon, train.RailType);
                 }
-                if (capacity > 0) Follow(train, train.Orders, capacity, train.Engine.tilesPerSecond);
+                if (capacity > 0) Follow(train, train.Orders, capacity, train.TopSpeed);
             }
             string held = people ? null : cargoId;
             foreach (var ship in ships)
@@ -194,6 +194,7 @@ namespace UnityTTD.Core
             foreach (var plane in aircraft)
             {
                 if (plane.Started && plane.CargoId == held) Follow(plane, plane.Orders, plane.Capacity, plane.Type.tilesPerSecond);
+                else if (plane.Started && cargoId == "mail" && plane.MailCapacity > 0) Follow(plane, plane.Orders, plane.MailCapacity, plane.Type.tilesPerSecond);
             }
             return map;
         }
@@ -251,13 +252,13 @@ namespace UnityTTD.Core
             {
                 var packet = waiting[i];
                 if (packet.Bound && !packet.Destination.Equals(here) && distances.ContainsKey(packet.Destination)) continue;
-                choosing.Add(new CargoPacket(packet.Units, packet.Origin, packet.Seconds));
+                choosing.Add(new CargoPacket(packet.Units, packet.Origin, packet.Seconds) { FeederShare = packet.FeederShare });
                 waiting.RemoveAt(i--);
             }
             var destinations = Destinations(cargoId, here);
             if (destinations.Count == 0)
             {
-                foreach (var packet in choosing) CargoPacket.Add(waiting, packet.Units, packet.Origin, packet.Seconds);
+                foreach (var packet in choosing) CargoPacket.Add(waiting, packet.Units, packet.Origin, packet.Seconds, null, packet.FeederShare);
                 return;
             }
             int units = (int)fresh;
@@ -275,7 +276,9 @@ namespace UnityTTD.Core
                     double pick = routingRandom.NextDouble() * total;
                     int chosen = 0;
                     while (chosen < destinations.Count - 1 && (pick -= destinations[chosen].Value) > 0) chosen++;
-                    CargoPacket.Add(waiting, Math.Min(left, Party), packet.Origin, packet.Seconds, destinations[chosen].Key);
+                    float party = Math.Min(left, Party);
+                    CargoPacket.Add(waiting, party, packet.Origin, packet.Seconds, destinations[chosen].Key,
+                        packet.FeederShare * party / packet.Units);
                 }
             }
         }

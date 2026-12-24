@@ -43,7 +43,7 @@ namespace UnityTTD.Game
             var loaded = new Models();
             for (int i = 0; i < Textures.Length; i++)
             {
-                var texture = Resources.Load<Texture2D>("OpenGFX/" + Textures[i]);
+                var texture = ModAssets.Texture("OpenGFX/" + Textures[i]);
                 if (texture == null) return null;
                 texture.filterMode = FilterMode.Point;
                 texture.wrapMode = TextureWrapMode.Clamp;
@@ -59,8 +59,8 @@ namespace UnityTTD.Game
         {
             var file = Resources.Load<TextAsset>("Models/models");
             var shader = Resources.Load<Shader>("Models/Painted");
-            var sheet = Resources.Load<Texture2D>("Models/textures");
-            var averages = Resources.Load<Texture2D>("Models/averages");
+            var sheet = ModAssets.Texture("Models/textures");
+            var averages = ModAssets.Texture("Models/averages");
             if (file == null || shader == null || !shader.isSupported || sheet == null || averages == null) return;
 
             foreach (var texture in new[] { sheet, averages })
@@ -160,7 +160,7 @@ namespace UnityTTD.Game
         public Material Ground(string name, Material plain)
         {
             if (grounds.TryGetValue(name, out var material)) return material;
-            var texture = Resources.Load<Texture2D>("OpenGFX/" + name);
+            var texture = ModAssets.Texture("OpenGFX/" + name);
             if (texture != null)
             {
                 texture.filterMode = FilterMode.Point;

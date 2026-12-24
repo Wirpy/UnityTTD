@@ -38,6 +38,8 @@ namespace UnityTTD.Core
         {
             growth = GrowthRandom(Settings.seed);
             MarkTownStreets();
+            LayOutTowns();
+            UpdateHousesInReach();
             foreach (var town in Towns) DecideGrowth(town);
         }
 
@@ -70,6 +72,7 @@ namespace UnityTTD.Core
             int[] waits = { 320, 420, 300, 220, 160, 100 };
             if (town.FundedMonths > 0) waits = new[] { 120, 120, 120, 100, 80, 60 };
             int wait = waits[Math.Min(active, waits.Length - 1)] >> Math.Max(0, Math.Min(4, Settings.townGrowthRate) - 1);
+            if (town.City) wait /= 2;
             int townTicks = wait / (town.Houses / 50 + 1) + 1;
             return townTicks * TicksPerTownTick * (Settings.daySeconds / TicksPerDay);
         }
@@ -97,8 +100,21 @@ namespace UnityTTD.Core
             return true;
         }
 
+        /// <summary>
+        /// While all the towns take their step, houses in reach are counted once at the end. Counting
+        /// after every house stalls the game when many towns on a large map build at the same moment.
+        /// </summary>
+        private bool steppingTowns, housesChanged;
+
+        private void HousesChanged()
+        {
+            if (steppingTowns) housesChanged = true;
+            else UpdateHousesInReach();
+        }
+
         private void StepTowns()
         {
+            steppingTowns = true;
             StepBuildings();
             foreach (var town in Towns)
             {
@@ -109,6 +125,10 @@ namespace UnityTTD.Core
                 // After a failed try the town has another go soon rather than waiting a whole turn.
                 town.Progress = Grow(town) ? 0f : 1f - Math.Min(1f, TicksPerTownTick * (Settings.daySeconds / TicksPerDay) / SecondsPerGrowth(town));
             }
+            steppingTowns = false;
+            if (!housesChanged) return;
+            housesChanged = false;
+            UpdateHousesInReach();
         }
 
         /// <summary>Adds one building or one road tile to the town. False if the walk found no room.</summary>
@@ -125,8 +145,25 @@ namespace UnityTTD.Core
                 // No doubling back, so a walk gets to the ends of long streets.
                 if (!Map.Contains(next) || next.Equals(previous)) continue;
 
+                // Half the time a walk that comes to a bridge or tunnel carries on at the other end.
+                var span = Map.SpanAt(at);
+                if (span != null && townRoads.ContainsKey(at) && !span.Other(at).Equals(previous) && growth.Next(2) == 0)
+                {
+                    previous = at;
+                    at = span.Other(at);
+                    continue;
+                }
+
+                // Over a river or a railway, if the far side is worth reaching.
+                if (span == null && (IsAcross(next) || IsOpenGround(next) && IsAcross(next.Offset(dx, dy))) && growth.Next(3) == 0)
+                {
+                    if (TryTownBridge(town, at, dx, dy)) return true;
+                    continue;
+                }
+
                 if (Map[next] == TileType.Road)
                 {
+                    if (Map.IsBay(next)) continue;
                     // Walk on, but not into another town's streets.
                     if (!townRoads.TryGetValue(next, out var owner) || owner == town)
                     {
@@ -204,7 +241,7 @@ namespace UnityTTD.Core
         }
 
         private bool IsOpenGround(TileCoord tile) =>
-            Map.Contains(tile) && tile.X > 0 && tile.Y > 0 && tile.X < Map.Size - 1 && tile.Y < Map.Size - 1 &&
+            Map.Contains(tile) && tile.X > 0 && tile.Y > 0 && tile.X < Map.Width - 1 && tile.Y < Map.Height - 1 &&
             (Map[tile] == TileType.Grass || Map[tile] == TileType.Trees) && Map.SpanAt(tile) == null && !Map.UnderBridge(tile);
 
         private int HouseNeighbours(TileCoord tile)
@@ -220,7 +257,7 @@ namespace UnityTTD.Core
 
         private bool TryBuildHouse(Town town, TileCoord tile, bool atOnce)
         {
-            if (!IsOpenGround(tile) || NearestTown(tile) != town) return false;
+            if (!IsOpenGround(tile) || NearestTown(tile) != town || OnGridStreet(town, tile)) return false;
             if (!Map.IsFlat(tile) && !LevelTownLand(tile)) return false;
             RaiseBuilding(town, tile, 0, atOnce);
             return true;
@@ -293,7 +330,9 @@ namespace UnityTTD.Core
         {
             var tile = from.Offset(dx, dy);
             if (!IsOpenGround(tile) || NearestTown(tile) != town || !Map.Joins(from, tile)) return false;
-            if (!CanLayTownRoad(tile, dx, dy) && !(!Map.IsFlat(tile) && LevelTownLand(tile) && CanLayTownRoad(tile, dx, dy))) return false;
+            if (!FollowsGrid(town, tile, dx, dy)) return false;
+            int apart = StreetGap(town.Layout);
+            if (!CanLayTownRoad(tile, dx, dy, apart) && !(!Map.IsFlat(tile) && LevelTownLand(tile) && CanLayTownRoad(tile, dx, dy, apart))) return false;
             AddTownRoad(town, tile);
             return true;
         }
@@ -306,7 +345,7 @@ namespace UnityTTD.Core
         }
 
         /// <summary>Whether the town may lay road here, going the given way.</summary>
-        private bool CanLayTownRoad(TileCoord tile, int dx, int dy)
+        private bool CanLayTownRoad(TileCoord tile, int dx, int dy, int apart = 2)
         {
             if (!IsOpenGround(tile)) return false;
             if (!RoadFitsSlopes(tile, added: tile)) return false;
@@ -329,8 +368,9 @@ namespace UnityTTD.Core
 
             // No street running right alongside another, one or two tiles away.
             if (dx == 0 && dy == 0) return true;
-            foreach (int side in new[] { -2, -1, 1, 2 })
+            for (int side = -apart; side <= apart; side++)
             {
+                if (side == 0) continue;
                 int x = -dy * side, y = dx * side;
                 if (Road(x, y) && (Road(x + dx, y + dy) || Road(x - dx, y - dy))) return false;
             }

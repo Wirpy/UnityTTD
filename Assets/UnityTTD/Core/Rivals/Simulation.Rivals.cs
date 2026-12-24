@@ -41,7 +41,7 @@ namespace UnityTTD.Core
             foreach (var company in companies)
             {
                 // Spread out, so that they do not all build at once.
-                if (!company.Computer || company.Closed || (day + company.Id * 13) % DaysBetweenMoves != 0) continue;
+                if (!company.Computer || company.Closed || Scripted(company.Id) || (day + company.Id * 13) % DaysBetweenMoves != 0) continue;
                 acting = company;
                 RivalMove();
             }
@@ -51,10 +51,12 @@ namespace UnityTTD.Core
         private void RivalMove()
         {
             // Money lying idle pays off the loan.
-            if (Company.Money > Company.Loan + Price(Settings.truckCost) * 4) Repay();
+            // Until there are trucks to buy, the price of the first of them stands in.
+            int truckPrice = NewestRoadType("goods")?.price ?? RoadVehicleType.FirstTruck.price;
+            if (Company.Money > Company.Loan + Price(truckPrice) * 4) Repay();
             if (AddTruckWhereNeeded() || AddTrainWhereNeeded() || AddShipWhereNeeded() || AddPlaneWhereNeeded()) return;
             // Planning takes a while, so not for a company that could not start even a short route.
-            int cheapest = Settings.truckStopCost * 2 + Settings.roadDepotCost + Settings.truckCost * 2;
+            int cheapest = Settings.truckStopCost * 2 + Settings.roadDepotCost + truckPrice * 2;
             if (Company.Money + Math.Max(0, MaxLoan - Company.Loan) < Price(cheapest)) return;
             // Now and then people come first, so that a map full of industries still sees some carried.
             if (rivalRandom.Next(4) == 0 && Vehicles.Count(v => v.Owner == acting.Id) + trains.Count(t => t.Owner == acting.Id) >= 3)
@@ -88,9 +90,10 @@ namespace UnityTTD.Core
                     first = first ?? truck;
                 }
                 if (first == null || running >= MostTrucksPerRoute) continue;
-                if (stop.Cargo.Waiting(first.CargoId) < Settings.truckCapacity * 2) continue;
+                var type = NewestRoadType(first.CargoId);
+                if (type == null || stop.Cargo.Waiting(first.CargoId) < type.capacity * 2) continue;
                 var to = TruckStopAt(first.Orders.All[1].Tile);
-                return to != null && Afford(Price(Settings.truckCost)) && BuyTruck(stop, to, false, first.CargoId).Ok;
+                return to != null && Afford(Price(type.price)) && BuyTruck(stop, to, false, first.CargoId).Ok;
             }
             return false;
         }
@@ -115,6 +118,8 @@ namespace UnityTTD.Core
                 int reach = Settings.stopCatchmentTiles;
 
                 if (BuildRailRoute(source, cargo) || BuildCargoShips(source, cargo)) return true;
+                var type = NewestRoadType(cargo);
+                if (type == null) continue;
 
                 bool Delivers(TileCoord t) => !source.Within(t, reach * 2) && Cargo.Accepts(t, reach, cargo);
                 if (BuildRoute(t => source.Within(t, reach) && Cargo.At(t) == null, Delivers, (from, to) =>
@@ -125,7 +130,7 @@ namespace UnityTTD.Core
                     bool bought = BuyTruck(start, end).Ok;
                     if (bought) BuyTruck(start, end);
                     return bought;
-                }, Settings.truckStopCost, Settings.truckCost)) return true;
+                }, Settings.truckStopCost, type.price)) return true;
             }
             return false;
         }
@@ -135,9 +140,10 @@ namespace UnityTTD.Core
         {
             // The farthest apart first, as they pay best.
             var pairs = new List<(Town a, Town b)>();
-            for (int i = 0; i < Towns.Count; i++)
+            var far = FarFlungTowns();
+            for (int i = 0; i < far.Count; i++)
             {
-                for (int j = i + 1; j < Towns.Count; j++) pairs.Add((Towns[i], Towns[j]));
+                for (int j = i + 1; j < far.Count; j++) pairs.Add((far[i], far[j]));
             }
             pairs = pairs.OrderByDescending(p => p.a.Centre.ManhattanDistance(p.b.Centre)).Take(3).ToList();
 
@@ -150,6 +156,21 @@ namespace UnityTTD.Core
                 if (apart >= ShortestRailHaul && (BuildPassengerRail(a, b) || BuildFerry(a, b))) return true;
             }
             return BuildBusRoute();
+        }
+
+        /// <summary>
+        /// The towns that the three pairs farthest apart are sure to be among: the three farthest out
+        /// towards each corner of the map. Pairing every town with every other is too slow on a large map.
+        /// </summary>
+        private List<Town> FarFlungTowns()
+        {
+            var chosen = new HashSet<Town>();
+            foreach (var (x, y) in new[] { (1, 1), (-1, -1), (1, -1), (-1, 1) })
+            {
+                chosen.UnionWith(Towns.OrderByDescending(t => t.Centre.X * x + t.Centre.Y * y).Take(3));
+            }
+            // In the map's order, so that equal pairs fall out the same way on every computer.
+            return Towns.Where(chosen.Contains).ToList();
         }
 
         private static bool NearCentre(Town town, TileCoord t, int reach) =>
@@ -166,10 +187,18 @@ namespace UnityTTD.Core
         private bool BuildBusRoute()
         {
             // One bus line for each company.
-            if (Towns.Count < 2 || buses.Exists(b => b.Owner == acting.Id)) return false;
-            return BuildRoute(t => NearCentre(Towns[0], t, 3), t => NearCentre(Towns[1], t, 3), (from, to) =>
+            var type = NewestRoadType();
+            if (type == null || Towns.Count < 2 || buses.Exists(b => b.Owner == acting.Id)) return false;
+            // Any town and the one nearest to it.
+            Town first = Towns[0], second = Towns[1];
+            if (Towns.Count > 2)
+            {
+                first = Towns[rivalRandom.Next(Towns.Count)];
+                second = Towns.Where(t => t != first).OrderBy(t => t.Centre.ManhattanDistance(first.Centre)).First();
+            }
+            return BuildRoute(t => NearCentre(first, t, 3), t => NearCentre(second, t, 3), (from, to) =>
                 BuildStop(from).Ok && BuildStop(to).Ok && BuyBus(StopAt(from), StopAt(to)).Ok,
-                Settings.stopCost, Settings.busCost);
+                Settings.stopCost, type.price);
         }
 
         /// <summary>Whether this company already collects from an industry.</summary>

@@ -14,6 +14,10 @@ namespace UnityTTD.Core
         int Number { get; }
         /// <summary>The group it is in, or 0 for none.</summary>
         int GroupId { get; }
+        /// <summary>The name the player gave it, or null.</summary>
+        string Name { get; }
+        /// <summary>Days between services for this vehicle alone; 0 follows the game's setting.</summary>
+        int ServiceIntervalDays { get; }
         double ProfitThisYear { get; }
         double ProfitLastYear { get; }
         /// <summary>What it could be sold for now.</summary>
@@ -87,9 +91,14 @@ namespace UnityTTD.Core
         public double ProfitThisYear { get; internal set; }
         public double ProfitLastYear { get; internal set; }
         public int AgeDays => daysOwned;
+        /// <summary>Feeder shares to add to its profit, less those paid out of it, taken straight after a step.</summary>
+        internal double FeederCredit;
 
         /// <summary>Deliveries made during a step, taken by the simulation straight after.</summary>
         internal readonly List<Delivery> Delivered = new List<Delivery>();
+        public string Name => upkeep.Name;
+        public int ServiceIntervalDays => upkeep.Interval;
+        internal Upkeep Wear => upkeep;
         /// <summary>Set by a visit to a depot for service, and taken by the simulation straight after.</summary>
         internal bool JustServiced;
 
@@ -98,6 +107,7 @@ namespace UnityTTD.Core
         {
             Value = price;
             daysOwned = 0;
+            upkeep.Exchanged();
             Renewed();
         }
 
@@ -130,11 +140,23 @@ namespace UnityTTD.Core
     public partial class Train : IVehicle
     {
         public VehicleKind Kind => VehicleKind.Train;
+        public string Name => Upkeep.Name;
+        public int ServiceIntervalDays => Upkeep.Interval;
         public int Number { get; internal set; }
         public int GroupId { get; internal set; }
         public double ProfitThisYear { get; internal set; }
         public double ProfitLastYear { get; internal set; }
-        public double Value => Price * DeterministicMath.Pow(0.85, (int)(Age / yearSeconds));
+        public double Value
+        {
+            get
+            {
+                double value = ValueOf(LeadPrice, Age);
+                foreach (var wagon in wagons) value += ValueOf(wagon.Price, wagon.Age);
+                return value;
+            }
+        }
+        /// <summary>A vehicle is worth 15% less for each year of age.</summary>
+        internal double ValueOf(int price, float age) => price * DeterministicMath.Pow(0.85, (int)(age / yearSeconds));
         /// <summary>One game year in seconds, so that the value can be worked out without the settings.</summary>
         internal float yearSeconds = 730f;
     }

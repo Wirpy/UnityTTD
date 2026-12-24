@@ -9,9 +9,9 @@ namespace UnityTTD.Tests
     {
         private static IEnumerable<TileCoord> Tiles(Simulation s)
         {
-            for (int y = 0; y < s.Map.Size; y++)
+            for (int y = 0; y < s.Map.Height; y++)
             {
-                for (int x = 0; x < s.Map.Size; x++) yield return new TileCoord(x, y);
+                for (int x = 0; x < s.Map.Width; x++) yield return new TileCoord(x, y);
             }
         }
 

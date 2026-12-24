@@ -6,7 +6,10 @@ namespace UnityTTD.Core
     [Serializable]
     public class GameSettings
     {
+        /// <summary>Tiles from west to east.</summary>
         public int mapSize = 48;
+        /// <summary>Tiles from south to north, or 0 for a square map.</summary>
+        public int mapHeight = 0;
         /// <summary>How high hills can get, in levels. 0 is a flat map, which the tests use.</summary>
         public int hillHeight = 0;
         /// <summary>Sea along the edges of a new map: 0 none, 1 one coast, 2 two coasts, 3 all round.</summary>
@@ -24,6 +27,12 @@ namespace UnityTTD.Core
         public bool disasters;
         /// <summary>True in the scenario editor and in saved scenarios.</summary>
         public bool editing;
+        /// <summary>Sandbox: players' companies never run out of money.</summary>
+        public bool unlimitedMoney;
+        /// <summary>Sandbox: every vehicle, bridge and airport can be had whatever the year.</summary>
+        public bool allVehicles;
+        /// <summary>Set once a sandbox option has been used. Such a game keeps no high score.</summary>
+        public bool sandbox;
         /// <summary>Computer companies, up to 7.</summary>
         public int rivals;
         /// <summary>"temperate", "arctic", "tropic" or "toyland".</summary>
@@ -31,6 +40,10 @@ namespace UnityTTD.Core
         /// <summary>Arctic land this high is under snow. 0 picks half the height of the hills.</summary>
         public int snowLine;
         public Goal[] goals = new Goal[0];
+        /// <summary>The texts of the scenario's scripts, which watch the game and set goals.</summary>
+        public string[] gameScripts = new string[0];
+        /// <summary>The texts of scripts that play the computer companies, in turn.</summary>
+        public string[] aiScripts = new string[0];
         /// <summary>What it costs to move one corner of the ground by one level.</summary>
         public int terraformCost = 187;
         /// <summary>What a bridge's price factor applies to, for each tile.</summary>
@@ -45,10 +58,25 @@ namespace UnityTTD.Core
         public int loanStep = 10000;
         public float loanInterestPercentPerYear = 2f;
         public int companyFeePerMonth = 25;
+        /// <summary>Whether owning track, road, stations and canals costs money each month. OpenTTD's default is off.</summary>
+        public bool infrastructureMaintenance;
+        /// <summary>How much of what a journey is worth so far a vehicle that hands it on is credited with.</summary>
+        public int feederSharePercent = 75;
         public int startYear = 1950;
         /// <summary>Game days are this long.</summary>
         public float daySeconds = 2f;
         public int housesPerTown = 24;
+        /// <summary>
+        /// How many towns a new map gets: 0 very few, 1 few, 2 normal, 3 many. A bigger map gets more.
+        /// -1 is only the two the game starts with. settings.json sets the game's own choice.
+        /// </summary>
+        public int townNumber = -1;
+        /// <summary>One town in this many is a city, which starts larger and grows twice as fast. 0 none.</summary>
+        public int largerTowns;
+        /// <summary>How many times a town's houses a city starts with.</summary>
+        public int initialCitySize = 2;
+        /// <summary>Town streets: 0 original, 1 better roads, 2 2x2 grid, 3 3x3 grid, 4 one of these at random.</summary>
+        public int townRoadLayout = 1;
         /// <summary>0 towns never grow, 1 slow, 2 normal, 3 fast, 4 very fast.</summary>
         public int townGrowthRate = 2;
         /// <summary>How strict councils are: 0 lenient, 1 neutral, 2 hostile, 3 they allow everything.</summary>
@@ -56,8 +84,6 @@ namespace UnityTTD.Core
         public int clearHouseCost = 375;
         /// <summary>The rating a council needs before a house may go, and what pulling it down costs in rating.</summary>
         public int houseRemovalRating = 80;
-        public int busCapacity = 31;
-        public float busTilesPerSecond = 1f;
         /// <summary>OpenTTD's speed number for a bus that moves one tile a second.</summary>
         public float speedPerTilePerSecond = 112f;
         public int busLoadAmount = 5;
@@ -65,7 +91,6 @@ namespace UnityTTD.Core
         public float passengerPayment = 3185f;
         /// <summary>One cargo ageing period. Station ratings also update this often.</summary>
         public float periodSeconds = 5f;
-        public int busRunningCostPerYear = 426;
         public float passengersPerHousePerSecond = 0.036f;
         public int maxWaitingPassengers = 4096;
         /// <summary>How much a subsidy pays: 0 is 1.5 times, 1 twice, 2 three times, 3 four times.</summary>
@@ -91,6 +116,16 @@ namespace UnityTTD.Core
         public int stopCatchmentTiles = 3;
         public int roadCost = 142;
         public int clearGrassCost = 15;
+        public int clearRoughCost = 30;
+        public int clearRocksCost = 150;
+        /// <summary>A new map has patches of rough and rocky ground.</summary>
+        public bool roughAndRocks;
+        /// <summary>Farms plant fields round them.</summary>
+        public bool farmFields;
+        /// <summary>A new map has lighthouses by the sea and transmitters on the heights.</summary>
+        public bool landmarks;
+        /// <summary>Trees start young, grow, spread and die.</summary>
+        public bool treeGrowth;
         public int clearTreesCost = 15;
         public int plantTreesCost = 15;
         public int buyLandCost = 300;
@@ -98,10 +133,13 @@ namespace UnityTTD.Core
         public int foundationCost = 187;
         public int removeRoadCost = 60;
         public int stopCost = 150;
-        public int busCost = 4921;
-        public int truckCapacity = 20;
-        public float truckTilesPerSecond = 0.87f;
-        public float truckRunningCostPerYear = 421f;
+        public int removeStopCost = 100;
+        /// <summary>Tiles from one signal to the next when a line of them is dragged.</summary>
+        public int dragSignalSpacing = 4;
+        public int aqueductTileCost = 900;
+        public int removeAqueductTileCost = 180;
+        /// <summary>Seconds for the sea to take each further ring of lowered land.</summary>
+        public float floodSeconds = 3f;
         public int truckStopCost = 150;
         public int roadDepotCost = 375;
         /// <summary>0 off, 1 reduced, 2 normal.</summary>
@@ -113,10 +151,15 @@ namespace UnityTTD.Core
         public bool airportNoise;
         /// <summary>How often aircraft crash landing: 0 never, 1 reduced, 2 normal. Jets on short runways always risk it.</summary>
         public int planeCrashes = 1;
+        /// <summary>Whether each game shifts the dates of new models, draws how reliable they are and offers them to one company first.</summary>
+        public bool modelVariation = true;
+        /// <summary>Old models stay on sale for ever.</summary>
+        public bool neverExpireVehicles;
         /// <summary>Days between visits to a depot for servicing. 0 turns servicing off.</summary>
         public int serviceIntervalDays = 90;
         public float newIndustriesPerDecade = 3.5f;
-        public int truckCost = 4429;
+        /// <summary>What it costs to change the cargo a truck carries.</summary>
+        public int truckRefitCost = 82;
         public int railCost = 75;
         public int railRefund = 52;
         public int stationCost = 150;
@@ -175,5 +218,6 @@ namespace UnityTTD.Core
         public CraftType[] ships = CraftType.Ships();
         public CraftType[] planes = CraftType.Planes();
         public EngineType[] engines = EngineType.Defaults();
+        public RoadVehicleType[] roadVehicles = RoadVehicleType.Defaults();
     }
 }

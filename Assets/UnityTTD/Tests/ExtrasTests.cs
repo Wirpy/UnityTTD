@@ -73,9 +73,9 @@ namespace UnityTTD.Tests
 
         private static System.Collections.Generic.IEnumerable<TileCoord> Tiles(Simulation simulation)
         {
-            for (int y = 0; y < simulation.Map.Size; y++)
+            for (int y = 0; y < simulation.Map.Height; y++)
             {
-                for (int x = 0; x < simulation.Map.Size; x++) yield return new TileCoord(x, y);
+                for (int x = 0; x < simulation.Map.Width; x++) yield return new TileCoord(x, y);
             }
         }
 
@@ -97,6 +97,7 @@ namespace UnityTTD.Tests
         public void TheBigUfoTakesTrackAndHousesAroundATrain()
         {
             var simulation = Rich(2005);
+            simulation.Settings.neverExpireVehicles = true;
             var line = TrainTests.Line(simulation, 14);
             var train = TrainTests.Start(simulation, line[0].Offset(-1, 0), line[13], line[0]);
             for (int i = 0; i < 2000 && !(train.GetCar(0, out var leg, out _) && leg.Tile.Equals(line[7])); i++) simulation.Step();
@@ -110,12 +111,12 @@ namespace UnityTTD.Tests
         public void SubmarinesCruiseTheSeaAndLeave()
         {
             var simulation = Rich(1945);
-            for (int x = 0; x < simulation.Map.Size; x++)
+            for (int x = 0; x < simulation.Map.Width; x++)
             {
                 for (int y = 0; y < 4; y++)
                 {
                     simulation.Map[new TileCoord(x, y)] = TileType.Water;
-                    simulation.Map[new TileCoord(x, simulation.Map.Size - 1 - y)] = TileType.Water;
+                    simulation.Map[new TileCoord(x, simulation.Map.Height - 1 - y)] = TileType.Water;
                 }
             }
             simulation.SubmarineSurfaces(false);

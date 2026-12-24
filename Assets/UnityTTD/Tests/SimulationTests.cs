@@ -46,7 +46,7 @@ namespace UnityTTD.Tests
                 Assert.That(simulation.Map[to], Is.EqualTo(TileType.Road).Or.EqualTo(TileType.RoadDepot));
                 Assert.AreEqual(1, from.ManhattanDistance(to));
                 Assert.That(fraction, Is.InRange(0f, 1f));
-                Assert.That(simulation.Buses[0].Passengers, Is.InRange(0, simulation.Settings.busCapacity));
+                Assert.That(simulation.Buses[0].Passengers, Is.InRange(0, simulation.Buses[0].Type.capacity));
             }
         }
 
@@ -71,9 +71,9 @@ namespace UnityTTD.Tests
         /// <summary>Finds a straight run of open ground and returns its tiles.</summary>
         private static TileCoord[] OpenRow(Simulation simulation, int length)
         {
-            for (int y = 0; y < simulation.Map.Size; y++)
+            for (int y = 0; y < simulation.Map.Height; y++)
             {
-                for (int x = 0; x + length <= simulation.Map.Size; x++)
+                for (int x = 0; x + length <= simulation.Map.Width; x++)
                 {
                     var row = new TileCoord[length];
                     bool open = true;
@@ -199,9 +199,9 @@ namespace UnityTTD.Tests
         /// <summary>Lays a diagonal stretch across open ground and returns its tiles.</summary>
         private static TileCoord[] BuildDiagonal(Simulation simulation, int length)
         {
-            for (int y = 1; y + length < simulation.Map.Size - 1; y++)
+            for (int y = 1; y + length < simulation.Map.Height - 1; y++)
             {
-                for (int x = 1; x + length < simulation.Map.Size - 1; x++)
+                for (int x = 1; x + length < simulation.Map.Width - 1; x++)
                 {
                     bool open = true;
                     for (int j = -1; j <= length; j++)

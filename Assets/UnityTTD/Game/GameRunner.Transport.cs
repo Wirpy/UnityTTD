@@ -59,6 +59,7 @@ namespace UnityTTD.Game
             {
                 case TileType.Airport: return new RemoveAirportCommand(tile);
                 case TileType.ShipDepot:
+                case TileType.Aqueduct:
                 case TileType.Lock:
                 case TileType.Water: return new RemoveWaterWorkCommand(tile);
                 case TileType.TramDepot:
@@ -185,7 +186,7 @@ namespace UnityTTD.Game
             else
             {
                 var airport = simulation.AirportAt(tile);
-                if (airport != null && !airport.Type.HelicoptersOnly) depotTile = new Vector2Int(tile.X, tile.Y);
+                if (airport != null && airport.Type.HasHangar) depotTile = new Vector2Int(tile.X, tile.Y);
             }
         }
 
@@ -211,7 +212,7 @@ namespace UnityTTD.Game
                 // The kind picked may not be built this year.
                 if (!simulation.CanBuild(AirportType.All[airportType])) airportType = i;
                 string mark = i == airportType ? "> " : "";
-                if (GUILayout.Button($"{mark}{type.Name} {type.Width}x{type.Depth}: {simulation.AirportPrice(type):N0}")) airportType = i;
+                if (GUILayout.Button($"{mark}{type.Name} {type.Width}x{type.Depth}: {Money(simulation.AirportPrice(type))}")) airportType = i;
             }
         }
 
@@ -225,13 +226,25 @@ namespace UnityTTD.Game
             }
 
             var types = ship ? simulation.Settings.ships : simulation.Settings.planes;
+            // The kind picked may not be on sale, or may be left over from the other list.
+            if (craftType >= types.Length || !simulation.CanBuy(types[craftType], localCompany))
+            {
+                craftType = Mathf.Max(0, System.Array.FindIndex(types, t => simulation.CanBuy(t, localCompany)));
+            }
+            shopScroll = GUILayout.BeginScrollView(shopScroll, GUILayout.Height(200));
             for (int i = 0; i < types.Length; i++)
             {
-                if (!simulation.CanBuy(types[i])) continue;
+                if (!simulation.CanBuy(types[i], localCompany)) continue;
                 string mark = i == craftType ? "> " : "";
-                if (GUILayout.Button($"{mark}{types[i].name}: {types[i].price:N0}")) craftType = i;
+                if (GUILayout.Button($"{mark}{types[i].name}: {Money(types[i].price)}")) craftType = i;
             }
-            var type = types[Mathf.Min(craftType, types.Length - 1)];
+            GUILayout.EndScrollView();
+            var type = types[craftType];
+            if (!simulation.CanBuy(type, localCompany))
+            {
+                GUILayout.Label("Nothing is on sale yet.");
+                return;
+            }
 
             // What it can be fitted for.
             var ids = new List<string>();
@@ -245,6 +258,7 @@ namespace UnityTTD.Game
             {
                 foreach (var cargo in simulation.Cargo.Content.cargo)
                 {
+                    if (!type.Carries(cargo.id)) continue;
                     ids.Add(cargo.id);
                     names.Add(cargo.name);
                 }
@@ -265,7 +279,7 @@ namespace UnityTTD.Game
             }
         }
 
-        private Vector2 craftScroll;
+        private Vector2 craftScroll, shopScroll;
 
         private void DrawFleet()
         {

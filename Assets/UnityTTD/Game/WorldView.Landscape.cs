@@ -1,0 +1,83 @@
+using UnityEngine;
+using UnityTTD.Core;
+
+namespace UnityTTD.Game
+{
+    /// <summary>Rocks, rough ground, farm fields, lighthouses and transmitters.</summary>
+    public partial class WorldView
+    {
+        private const int TransmitterModel = 2601;
+        private const int LighthouseModel = 2602;
+
+        private static Color CoverColour(GroundCover cover, bool light)
+        {
+            Color colour;
+            switch (cover)
+            {
+                case GroundCover.Rough: colour = new Color(0.4f, 0.5f, 0.22f); break;
+                case GroundCover.Rocks: colour = new Color(0.45f, 0.45f, 0.36f); break;
+                case GroundCover.Field: colour = new Color(0.78f, 0.66f, 0.28f); break;
+                case GroundCover.FieldTwo: colour = new Color(0.52f, 0.36f, 0.2f); break;
+                case GroundCover.FieldThree: colour = new Color(0.5f, 0.64f, 0.2f); break;
+                default: colour = new Color(0.68f, 0.56f, 0.32f); break;
+            }
+            return light ? colour : colour * 0.96f;
+        }
+
+        /// <summary>What stands on open ground. It is settled on the slope with the rest of the tile.</summary>
+        private void DrawCountryside(TileCoord tile, Vector3 at)
+        {
+            var type = simulation.Map[tile];
+            if (type == TileType.Lighthouse) DrawLighthouse(at);
+            else if (type == TileType.Transmitter) DrawTransmitter(at);
+            if (type != TileType.Grass || simulation.Map.SpanAt(tile) != null) return;
+
+            var cover = simulation.Map.CoverAt(tile);
+            if (cover == GroundCover.Rocks || cover == GroundCover.Rough)
+            {
+                bool rocks = cover == GroundCover.Rocks;
+                var colour = rocks ? new Color(0.55f, 0.55f, 0.53f) : new Color(0.3f, 0.43f, 0.18f);
+                for (int i = 0; i < (rocks ? 4 : 5); i++)
+                {
+                    float size = (rocks ? 0.12f : 0.06f) + Mix(tile.X, tile.Y, 40 + i) % 100 / (rocks ? 800f : 2000f);
+                    var spot = new Vector3(Mix(tile.X, tile.Y, 50 + i) % 100 / 130f - 0.38f, size * 0.15f, Mix(tile.X, tile.Y, 60 + i) % 100 / 130f - 0.38f);
+                    Shape(PrimitiveType.Sphere, at + spot, new Vector3(size * 1.3f, size * (rocks ? 0.8f : 0.7f), size), colour);
+                }
+            }
+            else if (simulation.Map.IsField(tile))
+            {
+                // Rows of crop, or furrows where it is bare earth, running one way or the other.
+                var row = CoverColour(cover, true) * 0.78f;
+                bool alongX = cover == GroundCover.Field || cover == GroundCover.FieldThree;
+                for (int i = 0; i < 4; i++)
+                {
+                    float off = -0.375f + i * 0.25f;
+                    Shape(PrimitiveType.Cube, at + (alongX ? new Vector3(0f, 0.008f, off) : new Vector3(off, 0.008f, 0f)),
+                        alongX ? new Vector3(1f, 0.016f, 0.08f) : new Vector3(0.08f, 0.016f, 1f), row);
+                }
+            }
+        }
+
+        private void DrawLighthouse(Vector3 at)
+        {
+            if (models != null && models.Has(LighthouseModel))
+            {
+                models.Add(LighthouseModel, parent, at);
+                return;
+            }
+            Shape(PrimitiveType.Cylinder, at + Vector3.up * 0.4f, new Vector3(0.24f, 0.4f, 0.24f), Color.white);
+            Shape(PrimitiveType.Cylinder, at + Vector3.up * 0.86f, new Vector3(0.18f, 0.07f, 0.18f), new Color(0.75f, 0.15f, 0.12f));
+        }
+
+        private void DrawTransmitter(Vector3 at)
+        {
+            if (models != null && models.Has(TransmitterModel))
+            {
+                models.Add(TransmitterModel, parent, at);
+                return;
+            }
+            Shape(PrimitiveType.Cube, at + Vector3.up * 0.7f, new Vector3(0.08f, 1.4f, 0.08f), Color.gray);
+            Shape(PrimitiveType.Sphere, at + Vector3.up * 1.42f, new Vector3(0.1f, 0.1f, 0.1f), new Color(0.8f, 0.1f, 0.1f));
+        }
+    }
+}

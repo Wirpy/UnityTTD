@@ -14,6 +14,25 @@ namespace UnityTTD.Core
         public const float ProductionSeconds = 256 * TickSeconds;
 
         private readonly List<Industry> industries = new List<Industry>();
+        /// <summary>Which industry stands on each tile, so that finding it does not mean searching them all.</summary>
+        private readonly Dictionary<TileCoord, Industry> industryTiles = new Dictionary<TileCoord, Industry>();
+
+        /// <summary>Goes up whenever an industry opens or closes, so that whoever draws them can tell.</summary>
+        public int IndustryChanges { get; private set; }
+
+        private void Stand(Industry industry)
+        {
+            IndustryChanges++;
+            industries.Add(industry);
+            foreach (var cell in industry.Cells) industryTiles[cell] = industry;
+        }
+
+        private void TakeAway(Industry industry)
+        {
+            IndustryChanges++;
+            industries.Remove(industry);
+            foreach (var cell in industry.Cells) industryTiles.Remove(cell);
+        }
         private readonly List<CargoStation> stations = new List<CargoStation>();
         private readonly Func<TileCoord, int, int> housesNear;
         private readonly GameRandom random;
@@ -35,6 +54,10 @@ namespace UnityTTD.Core
         internal Func<CargoStation, bool> MayReceive = station => true;
         /// <summary>Set by the game, to hear of cargo handed to a town.</summary>
         internal Action<TileCoord, string> TownSupplied = (tile, cargo) => { };
+        /// <summary>Set by the game: how much of a house's mail or goods acceptance a tile has, in eighths, or -1 to count houses.</summary>
+        internal Func<TileCoord, string, int> HouseAccepts = (tile, cargo) => -1;
+        /// <summary>Set by the game: how much a house sends, against an ordinary one.</summary>
+        internal Func<TileCoord, float> HouseSends = tile => 1f;
         /// <summary>Whether the people of a house tile have moved in, and so send cargo.</summary>
         internal Func<TileCoord, bool> MovedIn = tile => true;
         public IReadOnlyList<Industry> Industries => industries;
@@ -55,7 +78,7 @@ namespace UnityTTD.Core
         {
             var industry = new Industry(type, tile, shape);
             industry.RandomiseRate(random);
-            industries.Add(industry);
+            Stand(industry);
         }
 
         /// <summary>Industries that have closed since this was last called.</summary>
@@ -74,6 +97,21 @@ namespace UnityTTD.Core
         }
 
         public CargoStation StationAt(TileCoord tile) => stations.Find(s => s.Tile.Equals(tile));
+
+        /// <summary>The cargo there is most of at a station, or null if nothing waits.</summary>
+        internal string MostWaiting(CargoStation station)
+        {
+            string best = null;
+            int most = 0;
+            foreach (var type in Content.cargo)
+            {
+                int waiting = station.Waiting(type.id);
+                if (waiting <= most) continue;
+                most = waiting;
+                best = type.id;
+            }
+            return best;
+        }
 
         /// <summary>Whether anything in reach of the station, an industry or a house, makes this cargo.</summary>
         public bool Supplies(CargoStation station, string cargoId)
@@ -133,9 +171,9 @@ namespace UnityTTD.Core
             if (amount > 0) TownSupplied(station.Tile, cargoId);
             return amount;
         }
-        internal void Remove(Industry industry) => industries.Remove(industry);
+        internal void Remove(Industry industry) => TakeAway(industry);
 
-        public Industry At(TileCoord tile) => industries.Find(i => i.Covers(tile));
+        public Industry At(TileCoord tile) => industryTiles.TryGetValue(tile, out var industry) ? industry : null;
 
         /// <summary>The industries within this many tiles, counting diagonals.</summary>
         public IEnumerable<Industry> Near(TileCoord tile, int reach)
@@ -149,9 +187,23 @@ namespace UnityTTD.Core
         /// <summary>Whether cargo can be delivered at this tile, to an industry or to a town.</summary>
         public bool Accepts(TileCoord tile, int reach, string cargoId)
         {
-            foreach (var industry in Near(tile, reach))
+            // Where there are more industries than tiles in reach, look at the tiles instead.
+            if (industries.Count > (reach * 2 + 1) * (reach * 2 + 1))
             {
-                if (industry.Accepts(cargoId)) return true;
+                for (int y = -reach; y <= reach; y++)
+                {
+                    for (int x = -reach; x <= reach; x++)
+                    {
+                        if (At(tile.Offset(x, y))?.Accepts(cargoId) == true) return true;
+                    }
+                }
+            }
+            else
+            {
+                foreach (var industry in Near(tile, reach))
+                {
+                    if (industry.Accepts(cargoId)) return true;
+                }
             }
             return TownAccepts(tile, reach, cargoId);
         }
@@ -277,7 +329,7 @@ namespace UnityTTD.Core
                         best = Math.Max(best, station.Rating(type.id));
                         sum += station.Rating(type.id);
                     }
-                    int total = type.perHouse * (best + 1) / 256;
+                    int total = (int)(type.perHouse * HouseSends(house) * (best + 1) / 256);
                     foreach (var station in reaching[house])
                     {
                         shares.TryGetValue(station, out int share);
@@ -309,7 +361,7 @@ namespace UnityTTD.Core
                 int before = industry.Rate;
                 if (!industry.EndMonth(random))
                 {
-                    industries.Remove(industry);
+                    TakeAway(industry);
                     closed.Add(industry);
                     news.Add($"The {industry.Type.name.ToLowerInvariant()} has closed.");
                 }
@@ -323,19 +375,35 @@ namespace UnityTTD.Core
         private bool Takes(CargoStation station, Industry industry, string cargoId) =>
             station.IsFirst && MayReceive(station) && station.Serves(cargoId) && station.Rating(cargoId) > 0 && station.Reaches(industry);
 
-        private bool TownAccepts(CargoStation station, string cargoId)
+        private bool TownAccepts(CargoStation station, string cargoId) => TownAccepts(station.Catchment, cargoId);
+
+        private bool TownAccepts(TileCoord tile, int reach, string cargoId) => TownAccepts(Square(tile, reach), cargoId);
+
+        private static IEnumerable<TileCoord> Square(TileCoord centre, int reach)
+        {
+            for (int y = -reach; y <= reach; y++)
+            {
+                for (int x = -reach; x <= reach; x++) yield return centre.Offset(x, y);
+            }
+        }
+
+        /// <summary>
+        /// Enough houses, or for mail and goods, as in OpenTTD, enough eighths of acceptance
+        /// among the houses in reach to make a whole.
+        /// </summary>
+        private bool TownAccepts(IEnumerable<TileCoord> tiles, string cargoId)
         {
             int needed = Content.Cargo(cargoId)?.townHousesNeeded ?? 0;
             if (needed <= 0) return false;
-            int houses = 0;
-            foreach (var tile in station.Catchment) houses += housesNear(tile, 0);
-            return houses >= needed;
-        }
-
-        private bool TownAccepts(TileCoord tile, int reach, string cargoId)
-        {
-            int needed = Content.Cargo(cargoId)?.townHousesNeeded ?? 0;
-            return needed > 0 && housesNear(tile, reach) >= needed;
+            int houses = 0, eighths = 0;
+            foreach (var tile in tiles)
+            {
+                if (housesNear(tile, 0) == 0) continue;
+                int accepts = HouseAccepts(tile, cargoId);
+                if (accepts < 0) houses++;
+                else eighths += accepts;
+            }
+            return houses >= needed || eighths >= 8;
         }
     }
 }
