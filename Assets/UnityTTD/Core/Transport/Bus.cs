@@ -48,10 +48,12 @@ namespace UnityTTD.Core
             untilLoad += settings.busLoadStepSeconds;
 
             int space = Math.Min(settings.busLoadAmount, Capacity(settings) - Passengers);
-            stop.Board(aboard, space, Years(settings), Speed(settings), !transferred);
+            var plan = PlanCall?.Invoke(order) ?? CallPlan.Plain;
+            bool transfersToo = plan.Routed ? order.Unload != UnloadChoice.Transfer : !transferred;
+            int boarded = stop.Board(aboard, space, Years(settings), Speed(settings), transfersToo, plan.Boards);
 
             // A negative time marks that loading is over, to leave on the next step.
-            if (Passengers >= Capacity(settings) || (!full && stop.Waiting == 0)) untilLoad = -1f;
+            if (Passengers >= Capacity(settings) || (!full && (stop.Waiting == 0 || (plan.Routed && boarded < space)))) untilLoad = -1f;
             return true;
         }
 
@@ -62,13 +64,15 @@ namespace UnityTTD.Core
             var stop = stopAt(order.Tile);
             if (stop == null || order.Unload == UnloadChoice.None) return 0;
 
+            var plan = PlanCall?.Invoke(order) ?? CallPlan.Plain;
             double fare = 0;
             for (int i = 0; i < aboard.Count; i++)
             {
                 var packet = aboard[i];
-                if (packet.Origin.Equals(stop.Tile)) continue;
+                var move = plan.Unloading(packet, stop.Tile, order.Unload, true);
+                if (move == PacketMove.Keep) continue;
                 stop.Visit(Years(settings), Speed(settings));
-                if (order.Unload == UnloadChoice.Transfer)
+                if (move == PacketMove.Transfer)
                 {
                     stop.Receive(packet);
                     transferred = true;
