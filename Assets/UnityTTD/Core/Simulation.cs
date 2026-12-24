@@ -48,11 +48,13 @@ namespace UnityTTD.Core
             }
             var west = MapGenerator.AddTown(Map, random, "Westby", westCentre, settings.housesPerTown);
             var east = MapGenerator.AddTown(Map, random, "Eastholm", eastCentre, settings.housesPerTown);
-            Towns = new List<Town> { west, east };
+            var towns = new List<Town> { west, east };
+            Towns = towns;
             management = ManagementRandom(settings.seed);
 
             if (heightmap != null)
             {
+                MapGenerator.AddMoreTowns(Map, settings, towns, level: true);
                 CreateIndustries(content);
                 MapGenerator.AddTrees(Map, random);
                 MapGenerator.AddRivers(Map, settings.seed, settings.rivers);
@@ -64,6 +66,7 @@ namespace UnityTTD.Core
                     t => Map[t] != TileType.Water && Map[t] != TileType.House);
                 if (road == null) throw new InvalidOperationException("No road can be built between the towns.");
                 foreach (var tile in road) Map[tile] = TileType.Road;
+                MapGenerator.AddMoreTowns(Map, settings, towns, level: false);
                 CreateIndustries(content);
                 if (!settings.editing) AddStartingRoadDepot(road);
                 MapGenerator.AddTrees(Map, random);

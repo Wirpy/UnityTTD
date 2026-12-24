@@ -24,8 +24,6 @@ namespace UnityTTD.Core
         private const int ExclusiveBoost = 130;
         private const int ExclusiveBoostRadius = 17;
 
-        private static readonly string[] TownNames =
-            { "Norby", "Suthwick", "Aldham", "Birchford", "Coldbrook", "Dunmere", "Elmstead", "Fairholm", "Grimsby Edge", "Hartwell", "Ivybridge", "Kettleby" };
 
         public static int CostOf(TownAction action) => (int)((long)TownActionPrice * TownActionShares[(int)action] >> 8);
 
@@ -216,23 +214,6 @@ namespace UnityTTD.Core
             return result;
         }
 
-        private string NewTownName()
-        {
-            bool Taken(string name)
-            {
-                foreach (var town in Towns)
-                {
-                    if (town.Name == name) return true;
-                }
-                return false;
-            }
-            int first = management.Next(TownNames.Length);
-            for (int i = 0; i < TownNames.Length; i++)
-            {
-                var name = TownNames[(first + i) % TownNames.Length];
-                if (!Taken(name)) return name;
-            }
-            return $"Town {Towns.Count + 1}";
-        }
+        private string NewTownName() => TownNames.Pick(Towns, management.Next);
     }
 }

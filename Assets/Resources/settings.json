@@ -18,6 +18,7 @@
     "startYear": 1950,
     "daySeconds": 2.0,
     "housesPerTown": 24,
+  "townNumber": 2,
     "exclusiveRights": true,
     "fundRoads": true,
     "townGrowthRate": 2,

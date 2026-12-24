@@ -136,6 +136,7 @@ namespace UnityTTD.Game
         {
             choices.Climate = Choice("Climate", choices.Climate, NewGameChoices.ClimateNames);
             choices.MapSize = Choice("Map size", choices.MapSize, NewGameChoices.MapSizeNames);
+            choices.Towns = Choice("Towns", choices.Towns, NewGameChoices.TownNumberNames);
             choices.Terrain = Choice("Terrain", choices.Terrain, NewGameChoices.TerrainNames);
             choices.Sea = Choice("Sea", choices.Sea, NewGameChoices.SeaNames);
             choices.Rivers = Choice("Rivers", choices.Rivers, NewGameChoices.RiverNames);

@@ -373,6 +373,8 @@ namespace UnityTTD.Game
             TownAction.Statue, TownAction.NewBuildings, TownAction.ExclusiveRights, TownAction.Bribe,
         };
 
+        private int openTown = -1;
+
         private void DrawTowns()
         {
             for (int t = 0; t < simulation.Towns.Count; t++)
@@ -382,7 +384,15 @@ namespace UnityTTD.Game
                 GUILayout.BeginHorizontal();
                 GUILayout.Label($"{town.Name}: {town.Houses} houses. Council: {Town.NameOfRating(town.RatingOf(localCompany))}{(town.HasStatue(localCompany) ? ". Has your statue" : "")}");
                 if (Small("Show")) Look(town.Centre);
+                // With many towns, each one's actions stay folded away until asked for.
+                bool few = simulation.Towns.Count <= MostTownsInPanel;
+                if (!few && Small(openTown == t ? "Close" : "Open")) openTown = openTown == t ? -1 : t;
                 GUILayout.EndHorizontal();
+                if (!few && openTown != t)
+                {
+                    GUILayout.EndVertical();
+                    continue;
+                }
                 if (town.ExclusiveMonths > 0) GUILayout.Label($"{simulation.Companies[town.ExclusiveCompany].Name} has exclusive transport rights for {town.ExclusiveMonths} more months.");
                 if (town.RoadWorkMonths > 0) GUILayout.Label($"Road works for {town.RoadWorkMonths} more months.");
                 foreach (var action in ActionOrder)

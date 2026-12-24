@@ -8,7 +8,7 @@ A transport game in Unity, modelled on how OpenTTD plays. It has its own C# code
 2. If asked about the editor version, pick your installed 6.3.
 3. Press **Play**. The game builds itself, so the empty scene is fine. A start menu appears: pick **New game**.
 
-You should see two towns, a road and a red bus that earns money. Right-drag turns, scroll zooms, WASD moves.
+You should see several towns, a road joining two of them and a red bus that earns money. Right-drag turns, scroll zooms, WASD moves.
 
 Pick a tool in the panel, then click the map:
 
@@ -35,7 +35,7 @@ Pick a tool in the panel, then click the map:
 
 ## Menu and sound
 
-The start menu has **New game** (map size, terrain, how many industries, starting year, vehicle breakdowns and map number), **Load game**, **Options** (sound volume and which sounds play) and **Quit**. During a game, press **Esc** or the **Menu** button; the game waits while the menu is open. What you pick on the new game screen replaces those values in `settings.json`.
+The start menu has **New game** (map size, how many towns, terrain, how many industries, starting year, vehicle breakdowns and map number), **Load game**, **Options** (sound volume and which sounds play) and **Quit**. During a game, press **Esc** or the **Menu** button; the game waits while the menu is open. What you pick on the new game screen replaces those values in `settings.json`.
 
 All sounds are made by the game's own code (`Core/Audio/SoundSynth.cs`), so there are no sound files or extra licences. To use your own, put an audio file in `Assets/Resources/Sounds/` named after the sound, for example `Cash.wav`; the names are in `Core/Audio/SoundId.cs`. The game has four tunes of its own, also made by code (`Core/Audio/MusicSynth.cs`). **Options** turns music on or off, sets its volume and skips to the next tune. Put audio files in `Assets/Resources/Music/` to play those instead.
 
@@ -146,7 +146,7 @@ Built to behave like OpenTTD, with our own code:
 
 Still different:
 
-- A random map has hills, a lake, two towns, and a starter road and bus.
+- A random map has hills, a lake, towns, and a starter road and bus between two of them.
 - Road joins its neighbours by itself.
 - Towns lay plain square streets and build on flat ground only, with no bridges or tunnels of their own. All building sites look alike, and houses do not change with the years as in OpenTTD.
 - Acceleration is only modelled on climbs. Remove takes a whole station, or all track on a tile.
@@ -170,7 +170,7 @@ Still different:
 
 The new game screen picks the **Sea** (none, one coast, two coasts or an island) and the **Rivers** (none, few or many). In `settings.json` these are `seaCoasts` (0 to 3) and `rivers` (0 to 2). Rivers run downhill from inland springs to the sea or a lake, with rapids where they drop a level. Some end inland in a lake or wetland of their own, and a long river that reaches sea level grows two and then three tiles wide. Cross water with a bridge.
 
-To make land from a picture, put a PNG or JPG in the folder that **Open folder** shows, then pick it at **Land from** on the new game screen. As in OpenTTD, black is sea and brighter is higher; **Terrain** sets how high white is. A game from a heightmap starts with two towns and no road or bus.
+To make land from a picture, put a PNG or JPG in the folder that **Open folder** shows, then pick it at **Land from** on the new game screen. As in OpenTTD, black is sea and brighter is higher; **Terrain** sets how high white is. A game from a heightmap starts with its towns but no road or bus.
 
 Still to come: OpenTTD can also turn a heightmap to fit the map.
 
@@ -211,6 +211,8 @@ Towns grow by a house or a tile of road at a time, faster with more stops and st
 - A town big enough gets a church, a theatre and a stadium, from 1959 hotels and from 1983 shopping malls. The hotel covers two tiles, and the stadium and mall four. A town has one church and one stadium at most. Pulling down any part of a large building takes the whole of it.
 
 Each council rates you. Busy stations please it; neglected stations, felling trees, pulling down houses (use **Remove**) and taking up town streets upset it. A council that thinks badly of you refuses new stops and stations, and stops you removing its houses and streets.
+
+**Towns** on the new game screen (`townNumber` in `settings.json`: 0 very few, 1 few, 2 normal, 3 many) sets how many a new map gets. As in OpenTTD the number grows with the map and varies a little from one map number to another; a 64 x 64 map on **Normal** has about five. Towns stand at least 16 tiles apart, so a small map may fit fewer.
 
 In `settings.json`, `townGrowthRate` is 0 (none), 1 (slow), 2 (normal), 3 (fast) or 4 (very fast), and `townCouncilTolerance` is 0 (lenient), 1 (neutral), 2 (hostile) or 3 (they allow everything).
 

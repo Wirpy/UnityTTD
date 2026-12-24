@@ -10,6 +10,7 @@ namespace UnityTTD.Core
     {
         public static readonly int[] MapSizes = { 48, 64, 96, 128 };
         public static readonly string[] MapSizeNames = { "48 x 48", "64 x 64", "96 x 96", "128 x 128" };
+        public static readonly string[] TownNumberNames = { "Very few", "Few", "Normal", "Many" };
         public static readonly int[] HillHeights = { 0, 2, 4, 8 };
         public static readonly string[] TerrainNames = { "Flat", "Low", "Hilly", "Mountainous" };
         public static readonly string[] SeaNames = { "None", "One coast", "Two coasts", "Island" };
@@ -33,6 +34,8 @@ namespace UnityTTD.Core
         public int Sea;
         public int Rivers;
         public int Industries = 2;
+        /// <summary>Index into TownNumberNames.</summary>
+        public int Towns;
         public int StartYear;
         public int Breakdowns;
         public int Seed;
@@ -46,6 +49,8 @@ namespace UnityTTD.Core
         public static NewGameChoices From(GameSettings settings) => new NewGameChoices
         {
             MapSize = Closest(MapSizes, settings.mapSize),
+            // The screen does not offer -1, so it shows Normal.
+            Towns = settings.townNumber < 0 ? 2 : Math.Min(TownNumberNames.Length - 1, settings.townNumber),
             Terrain = Closest(HillHeights, settings.hillHeight),
             Sea = Math.Max(0, Math.Min(SeaNames.Length - 1, settings.seaCoasts)),
             Rivers = Math.Max(0, Math.Min(RiverNames.Length - 1, settings.rivers)),
@@ -66,6 +71,7 @@ namespace UnityTTD.Core
         public void Apply(GameSettings settings, Content content)
         {
             settings.mapSize = MapSizes[MapSize];
+            settings.townNumber = Towns;
             settings.hillHeight = HillHeights[Terrain];
             settings.seaCoasts = Sea;
             settings.rivers = Rivers;
