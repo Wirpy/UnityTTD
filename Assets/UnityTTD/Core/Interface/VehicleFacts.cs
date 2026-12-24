@@ -28,12 +28,16 @@ namespace UnityTTD.Core
                 facts.Model = train.Engine.name;
                 facts.AgeYears = train.AgeYears(Settings);
                 facts.Reliability = train.ReliabilityPercent;
-                facts.TopSpeedKmh = train.Engine.tilesPerSecond * Units.KmhPerTilePerSecond;
-                facts.Horsepower = train.Engine.power;
-                facts.Weight = train.Engine.weight;
+                facts.TopSpeedKmh = train.TopSpeed * Units.KmhPerTilePerSecond;
                 facts.Load = train.Passengers;
                 foreach (var wagon in train.Wagons) facts.Load += wagon.Load;
-                running = train.Engine.runningCostPerYear;
+                running = 0;
+                foreach (var engine in train.Engines)
+                {
+                    facts.Horsepower += engine.power;
+                    facts.Weight += engine.weight;
+                    running += engine.runningCostPerYear;
+                }
                 facts.Value = train.Value;
             }
             else if (vehicle is Craft craft)

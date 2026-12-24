@@ -134,7 +134,17 @@ namespace UnityTTD.Core
         public int GroupId { get; internal set; }
         public double ProfitThisYear { get; internal set; }
         public double ProfitLastYear { get; internal set; }
-        public double Value => Price * DeterministicMath.Pow(0.85, (int)(Age / yearSeconds));
+        public double Value
+        {
+            get
+            {
+                double value = ValueOf(LeadPrice, Age);
+                foreach (var wagon in wagons) value += ValueOf(wagon.Price, wagon.Age);
+                return value;
+            }
+        }
+        /// <summary>A vehicle is worth 15% less for each year of age.</summary>
+        internal double ValueOf(int price, float age) => price * DeterministicMath.Pow(0.85, (int)(age / yearSeconds));
         /// <summary>One game year in seconds, so that the value can be worked out without the settings.</summary>
         internal float yearSeconds = 730f;
     }

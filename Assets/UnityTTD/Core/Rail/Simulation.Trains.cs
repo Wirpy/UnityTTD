@@ -80,6 +80,7 @@ namespace UnityTTD.Core
             {
                 return CommandResult.Fail("A train is in the depot.");
             }
+            if (loose.ContainsKey(tile)) return CommandResult.Fail("Sell the vehicles left in the depot first.");
             var result = Pay(Settings.removeDepotCost);
             if (!result.Ok) return result;
             depots.Remove(tile);
@@ -106,7 +107,7 @@ namespace UnityTTD.Core
         }
 
         public int WagonCapacity(Wagon wagon) =>
-            wagon.IsCarriage ? Settings.carriageCapacity : Cargo.Content.Cargo(wagon.CargoId).wagonCapacity;
+            wagon.IsEngine ? 0 : wagon.IsCarriage ? Settings.carriageCapacity : Cargo.Content.Cargo(wagon.CargoId).wagonCapacity;
 
         /// <summary>Buys a passenger train. It stays in the depot until it has orders and is started.</summary>
         public CommandResult BuyTrain(TileCoord depot, EngineType engine, int carriages)
@@ -116,27 +117,43 @@ namespace UnityTTD.Core
             return BuyTrain(depot, engine, wagons);
         }
 
-        /// <summary>Buys a train with these carriages and wagons, named by their cargo.</summary>
+        /// <summary>Buys a train with these carriages and wagons, named by their cargo. It may have none.</summary>
         public CommandResult BuyTrain(TileCoord depot, EngineType engine, IReadOnlyList<string> wagons)
         {
-            if (!IsDepot(depot)) return CommandResult.Fail("Trains are bought in a depot.");
-            if (engine == null || !CanBuy(engine)) return CommandResult.Fail("That engine is not available yet.");
-            if (!RailTypes.Runs(engine.railType, Map.RailTypeAt(depot))) return CommandResult.Fail("That engine cannot run on this depot's rail.");
-            if (wagons == null || wagons.Count < 1 || wagons.Count > Settings.maxCarriages) return CommandResult.Fail($"A train has 1 to {Settings.maxCarriages} carriages.");
-            foreach (var id in wagons)
+            if (engine == null) return CommandResult.Fail("That engine is not available yet.");
+            var vehicles = new List<Wagon> { new Wagon(engine, "", 0) };
+            if (wagons != null)
             {
-                if (!string.IsNullOrEmpty(id) && Cargo.Content.Cargo(id) == null) return CommandResult.Fail("There is no wagon for that cargo.");
+                foreach (var id in wagons) vehicles.Add(new Wagon(id));
+            }
+            return BuyConsist(depot, vehicles);
+        }
+
+        /// <summary>Buys new vehicles like these as one train. The first must be an engine.</summary>
+        private CommandResult BuyConsist(TileCoord depot, List<Wagon> wanted)
+        {
+            if (!IsDepot(depot)) return CommandResult.Fail("Trains are bought in a depot.");
+            if (wanted.Count > MaxVehicles) return TooLong();
+            var vehicles = new List<Wagon>();
+            int basePrice = 0;
+            foreach (var like in wanted)
+            {
+                var may = MayBuy(depot, like.Engine, like.CargoId);
+                if (!may.Ok) return may;
+                var vehicle = new Wagon(like.Engine, like.CargoId, 0);
+                vehicle.Price = Price(BasePrice(vehicle));
+                basePrice += BasePrice(vehicle);
+                vehicles.Add(vehicle);
             }
             var allowed = MayChange(Map.OwnerAt(depot));
             if (!allowed.Ok) return allowed;
-            int price = TrainPrice(engine, wagons);
-            var result = Pay(BaseTrainPrice(engine, wagons), FinanceCategory.Vehicles);
+            var result = Pay(basePrice, FinanceCategory.Vehicles);
             if (result.Ok)
             {
-                trains.Add(new Train(engine, wagons, price, depot)
-                {
-                    Id = nextVehicleId++, Owner = acting.Id, Number = NextNumber(VehicleKind.Train), yearSeconds = YearSeconds,
-                });
+                // The price of the whole is rounded once, and any odd coin counts towards the engine.
+                vehicles[0].Price = Price(basePrice);
+                for (int i = 1; i < vehicles.Count; i++) vehicles[0].Price -= vehicles[i].Price;
+                NewTrain(depot, vehicles);
             }
             return result;
         }
@@ -222,7 +239,7 @@ namespace UnityTTD.Core
             return RailPathFinder.Find(back, following, depot);
         }
 
-        private Func<RailLeg, IEnumerable<RailLeg>> FollowingFor(Train train) => leg => Following(leg, train.Engine.railType);
+        private Func<RailLeg, IEnumerable<RailLeg>> FollowingFor(Train train) => leg => Following(leg, train.RailType);
 
         /// <summary>The legs a train can take after this one, obeying bends, depot doors and one-way signals.</summary>
         private IEnumerable<RailLeg> Following(RailLeg leg, RailType engine)
@@ -372,7 +389,11 @@ namespace UnityTTD.Core
                 acting = companies[train.Owner];
                 train.Age += StepSeconds;
                 CargoPacket.Age(train.Riding, StepSeconds);
-                foreach (var wagon in train.Wagons) CargoPacket.Age(wagon.Aboard, StepSeconds);
+                foreach (var wagon in train.Wagons)
+                {
+                    wagon.Age += StepSeconds;
+                    CargoPacket.Age(wagon.Aboard, StepSeconds);
+                }
 
                 if (train.State == TrainState.Crashed)
                 {
@@ -386,7 +407,9 @@ namespace UnityTTD.Core
                     continue;
                 }
 
-                double cost = train.Engine.runningCostPerYear * Economy.PriceFactor / (Settings.daySeconds * 365.0) * StepSeconds;
+                int runningCost = 0;
+                foreach (var engine in train.Engines) runningCost += engine.runningCostPerYear;
+                double cost = runningCost * Economy.PriceFactor / (Settings.daySeconds * 365.0) * StepSeconds;
                 Company.Spend(cost, FinanceCategory.RunningCosts);
                 train.ProfitThisYear -= cost;
                 if (!train.Started) continue;
@@ -403,6 +426,10 @@ namespace UnityTTD.Core
                     ConsiderService(train);
                     Drive(train);
                 }
+            }
+            foreach (var vehicles in loose.Values)
+            {
+                foreach (var vehicle in vehicles) vehicle.Age += StepSeconds;
             }
             CheckCollisions();
         }
@@ -432,7 +459,7 @@ namespace UnityTTD.Core
 
             ReplaceInDepot(train);
             var door = depots[train.Depot];
-            if (!RailTypes.Runs(train.Engine.railType, Map.RailTypeAt(train.Depot))) return;
+            if (!RailTypes.Runs(train.RailType, Map.RailTypeAt(train.Depot))) return;
             var start = new RailLeg(train.Depot, Track.Opposite(door), door);
             if (!IsFree(start, train)) return;
             train.Path.Add(start);
@@ -442,7 +469,7 @@ namespace UnityTTD.Core
                 return;
             }
             train.Head = 0.5f;
-            train.Pace = train.Engine.tilesPerSecond;
+            train.Pace = train.TopSpeed;
             train.State = TrainState.Running;
         }
 
@@ -481,7 +508,7 @@ namespace UnityTTD.Core
                         // Only turn round at the end of a line, never at a signal.
                         if (noWay && CanTurn(train)) TurnIfThatHelps(train, arrived);
                         train.State = TrainState.Waiting;
-                        train.Pace = train.Engine.tilesPerSecond;
+                        train.Pace = train.TopSpeed;
                         return;
                     }
                 }
@@ -502,7 +529,7 @@ namespace UnityTTD.Core
         private bool CanTurn(Train train)
         {
             var last = train.Path[train.Path.Count - 1];
-            using (var next = Following(last, train.Engine.railType).GetEnumerator()) return !next.MoveNext() || (last.Span == null && RailStationAt(last.Tile) != null);
+            using (var next = Following(last, train.RailType).GetEnumerator()) return !next.MoveNext() || (last.Span == null && RailStationAt(last.Tile) != null);
         }
 
         private void TurnIfThatHelps(Train train, Func<RailLeg, bool> arrived)
@@ -513,7 +540,7 @@ namespace UnityTTD.Core
 
         private void Arrive(Train train, TileCoord destination)
         {
-            train.Pace = train.Engine.tilesPerSecond;
+            train.Pace = train.TopSpeed;
             if (IsDepot(destination))
             {
                 train.Depot = destination;
@@ -655,7 +682,7 @@ namespace UnityTTD.Core
             bool done = true;
             foreach (var wagon in train.Wagons)
             {
-                if (wagon.IsCarriage) continue;
+                if (wagon.IsCarriage || wagon.IsEngine) continue;
                 int capacity = WagonCapacity(wagon);
                 if (wagon.Unloading)
                 {
@@ -710,13 +737,13 @@ namespace UnityTTD.Core
         }
 
         /// <summary>OpenTTD's speed numbers for trains are 56 to one tile a second.</summary>
-        private static int SpeedRating(Train train) => (int)Math.Min(255f, train.Engine.tilesPerSecond * 56f);
+        private static int SpeedRating(Train train) => (int)Math.Min(255f, train.TopSpeed * 56f);
 
         /// <summary>Leaves a station, turning round first if the way on is behind or shorter that way.</summary>
         private void Depart(Train train)
         {
             train.State = TrainState.Running;
-            train.Pace = train.Engine.tilesPerSecond;
+            train.Pace = train.TopSpeed;
             var destination = Destination(train);
             if (!destination.HasValue || RailStationAt(train.Path[train.Path.Count - 1].Tile)?.Covers(destination.Value) == true)
             {
