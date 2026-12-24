@@ -162,7 +162,7 @@ namespace UnityTTD.Game
             if (simulation.Companies.Count < 2) return;
             foreach (var company in simulation.Companies)
             {
-                GUILayout.Label($"{(company.Id == localCompany ? "> " : "")}{company.Name}: {company.Money - company.Loan:N0}");
+                GUILayout.Label($"{(company.Id == localCompany ? "> " : "")}{company.Name}: {(company.Closed ? "closed" : (company.Money - company.Loan).ToString("N0"))}");
             }
         }
 

@@ -87,6 +87,39 @@ namespace UnityTTD.Tests
         }
 
         [Test]
+        public void APlayersCompanyGoesBankruptAndTheyCanStartAgain()
+        {
+            host.Dispose();
+            host = new HostSession(new Simulation(
+                new GameSettings { daySeconds = 0.05f, startMoney = 0, startLoan = 100000, maxLoan = 10000 }, new Content()), 0);
+            using (var player = Join(true))
+            {
+                // Offered for sale in the seventh month, closed in the tenth.
+                host.Step(220);
+                Assert.IsTrue(host.Game.IsForSale(host.Game.Companies[1]));
+                Assert.IsFalse(host.Game.Companies[1].Closed);
+                host.Step(100);
+                Assert.IsTrue(host.Game.Companies[0].Closed, "the host's company too");
+                Assert.IsTrue(host.Game.Companies[1].Closed);
+                Until(() => Same(player), player);
+
+                CommandResult? done = null;
+                player.Do(new BorrowCommand(false), r => done = r);
+                Until(() => done.HasValue, player);
+                Assert.IsFalse(done.Value.Ok);
+
+                done = null;
+                player.Do(new RestartCompanyCommand(), r => done = r);
+                Until(() => done.HasValue, player);
+                Assert.IsTrue(done.Value.Ok, done.Value.Error);
+                Assert.IsFalse(host.Game.Companies[1].Closed);
+                Assert.AreEqual(0, host.Game.Companies[1].MonthsInTrouble);
+                Assert.AreEqual("Ada's company", host.Game.Companies[1].Name);
+                Until(() => Same(player), player);
+            }
+        }
+
+        [Test]
         public void AGameThatHasDriftedIsSentAgain()
         {
             using (var player = Join(false))

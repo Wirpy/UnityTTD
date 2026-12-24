@@ -58,7 +58,12 @@ namespace UnityTTD.Game
             GUILayout.EndHorizontal();
 
             GUILayout.Label($"Loan: {company.Loan:N0} of {simulation.MaxLoan:N0} at {simulation.Settings.loanInterestPercentPerYear}% a year");
-            if (company.MonthsInTrouble >= 4) GUILayout.Label("Warning: your company is deep in debt.");
+            if (company.MonthsInTrouble >= Simulation.MonthsUntilWarning)
+            {
+                GUILayout.Label(simulation.CanGoBankrupt(company)
+                    ? $"Warning: deep in debt. Your company closes after {Simulation.MonthsUntilClosed - company.MonthsInTrouble} more months like this."
+                    : "Warning: your company is deep in debt.");
+            }
             GUILayout.BeginHorizontal();
             bool all = Event.current.control;
             if (GUILayout.Button($"Borrow {simulation.Settings.loanStep:N0}")) send(new BorrowCommand(all));

@@ -149,6 +149,11 @@ namespace UnityTTD.Game
             panelScroll = GUILayout.BeginScrollView(panelScroll);
             GUILayout.Label($"{simulation.Calendar.Date:d MMM yyyy}");
             GUILayout.Label($"Money: {MyCompany.Money:N0}");
+            if (MyCompany.Closed)
+            {
+                GUILayout.Label("Your company is gone. You can watch, or start again.");
+                if (GUILayout.Button("Start a new company")) Do(new RestartCompanyCommand(), r => message = r.Error ?? "A fresh start.");
+            }
             GUILayout.Label($"Buses: {simulation.Buses.Count}   Trucks: {simulation.Trucks.Count}   Trains: {simulation.Trains.Count}");
             GUILayout.Label($"Trams: {simulation.Trams.Count}   Ships: {simulation.Ships.Count}   Aircraft: {simulation.Aircraft.Count}");
             if (simulation.Economy.InRecession) GUILayout.Label("Recession: industries send out half as much.");

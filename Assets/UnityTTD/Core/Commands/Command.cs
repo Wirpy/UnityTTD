@@ -23,6 +23,9 @@ namespace UnityTTD.Core
         /// <summary>Whether the scenario editor can do this. It has no company of its own to buy with.</summary>
         protected internal virtual bool AllowedInEditor => false;
 
+        /// <summary>Whether a company that has been bought or has closed can still do this.</summary>
+        protected internal virtual bool AllowedWhenClosed => false;
+
         private static Dictionary<string, Type> types;
 
         /// <summary>Every kind of command, by name.</summary>

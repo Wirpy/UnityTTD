@@ -86,7 +86,7 @@ namespace UnityTTD.Tests
             var settings = new GameSettings { rivals = 2, daySeconds = 0.05f, startMoney = 0, startLoan = 100000, maxLoan = 10000 };
             var simulation = new Simulation(settings, new Content());
             Assert.IsFalse(simulation.Execute(new BuyCompanyCommand(1)).Ok);
-            Run(simulation, 120);
+            Run(simulation, 220);
             var rival = simulation.Companies[1];
             Assert.IsTrue(simulation.IsForSale(rival));
             // Lend the player the price.
@@ -96,6 +96,22 @@ namespace UnityTTD.Tests
             Assert.AreEqual(2, simulation.League().Count);
             Run(simulation, 400);
             Assert.IsTrue(simulation.Companies[2].Closed);
+        }
+
+        // Debts no company here can ever cover.
+        private static Simulation DeepInDebt() => new Simulation(
+            new GameSettings { daySeconds = 0.05f, startMoney = 0, startLoan = 100000, maxLoan = 10000 }, new Content());
+
+        [Test]
+        public void PlayingAloneTheCompanyIsWarnedButNeverSoldOrClosed()
+        {
+            var simulation = DeepInDebt();
+            Run(simulation, 500);
+            var player = simulation.Companies[0];
+            Assert.Greater(player.MonthsInTrouble, Simulation.MonthsUntilClosed);
+            Assert.IsFalse(player.Closed);
+            Assert.IsFalse(simulation.IsForSale(player));
+            Assert.IsFalse(simulation.Execute(new RestartCompanyCommand()).Ok);
         }
     }
 }
