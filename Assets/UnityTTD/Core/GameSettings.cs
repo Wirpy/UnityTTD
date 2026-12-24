@@ -56,8 +56,6 @@ namespace UnityTTD.Core
         public int clearHouseCost = 375;
         /// <summary>The rating a council needs before a house may go, and what pulling it down costs in rating.</summary>
         public int houseRemovalRating = 80;
-        public int busCapacity = 31;
-        public float busTilesPerSecond = 1f;
         /// <summary>OpenTTD's speed number for a bus that moves one tile a second.</summary>
         public float speedPerTilePerSecond = 112f;
         public int busLoadAmount = 5;
@@ -65,7 +63,6 @@ namespace UnityTTD.Core
         public float passengerPayment = 3185f;
         /// <summary>One cargo ageing period. Station ratings also update this often.</summary>
         public float periodSeconds = 5f;
-        public int busRunningCostPerYear = 426;
         public float passengersPerHousePerSecond = 0.036f;
         public int maxWaitingPassengers = 4096;
         /// <summary>How much a subsidy pays: 0 is 1.5 times, 1 twice, 2 three times, 3 four times.</summary>
@@ -98,10 +95,6 @@ namespace UnityTTD.Core
         public int foundationCost = 187;
         public int removeRoadCost = 60;
         public int stopCost = 150;
-        public int busCost = 4921;
-        public int truckCapacity = 20;
-        public float truckTilesPerSecond = 0.87f;
-        public float truckRunningCostPerYear = 421f;
         public int truckStopCost = 150;
         public int roadDepotCost = 375;
         /// <summary>0 off, 1 reduced, 2 normal.</summary>
@@ -116,7 +109,6 @@ namespace UnityTTD.Core
         /// <summary>Days between visits to a depot for servicing. 0 turns servicing off.</summary>
         public int serviceIntervalDays = 90;
         public float newIndustriesPerDecade = 3.5f;
-        public int truckCost = 4429;
         public int railCost = 75;
         public int railRefund = 52;
         public int stationCost = 150;
@@ -175,5 +167,6 @@ namespace UnityTTD.Core
         public CraftType[] ships = CraftType.Ships();
         public CraftType[] planes = CraftType.Planes();
         public EngineType[] engines = EngineType.Defaults();
+        public RoadVehicleType[] roadVehicles = RoadVehicleType.Defaults();
     }
 }

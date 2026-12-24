@@ -179,8 +179,10 @@ namespace UnityTTD.Core
             if (calling && (Orders.Current == null || !Orders.Current.Tile.Equals(End))) calling = false;
         }
 
-        internal bool WantsService(GameSettings settings) =>
-            phase == Phase.Driving && !servicing && !leaving && !BrokenDown && upkeep.Due(settings);
+        /// <summary>Out on its round, so that it can be sent to a depot and carry on afterwards.</summary>
+        internal bool CanBeCalledIn => phase == Phase.Driving && !servicing && !leaving && !BrokenDown;
+
+        internal bool WantsService(GameSettings settings) => CanBeCalledIn && upkeep.Due(settings);
 
         /// <summary>Drives to a depot, to carry on with its orders from there.</summary>
         internal void GoForService(List<TileCoord> toDepot, float fraction)

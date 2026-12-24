@@ -46,7 +46,7 @@ namespace UnityTTD.Tests
                 Assert.That(simulation.Map[to], Is.EqualTo(TileType.Road).Or.EqualTo(TileType.RoadDepot));
                 Assert.AreEqual(1, from.ManhattanDistance(to));
                 Assert.That(fraction, Is.InRange(0f, 1f));
-                Assert.That(simulation.Buses[0].Passengers, Is.InRange(0, simulation.Settings.busCapacity));
+                Assert.That(simulation.Buses[0].Passengers, Is.InRange(0, simulation.Buses[0].Type.capacity));
             }
         }
 

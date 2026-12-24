@@ -189,6 +189,7 @@ namespace UnityTTD.Game
             }
             fullLoad = GUILayout.Toggle(fullLoad, "New trucks wait for a full load");
             DrawWindowButtons();
+            DrawBusChoice();
             DrawCargoChoice();
             if (GUILayout.Button("Sell newest tram (via depot)")) Do(new SellTramCommand(), r => message = r.Error ?? "Tram heading to a depot to be sold.");
             if (GUILayout.Button(showFinances ? "Hide finances" : "Finances")) showFinances = !showFinances;
@@ -398,7 +399,7 @@ namespace UnityTTD.Game
                 }
                 else
                 {
-                    Do(new BuyBusCommand(busFrom.Tile, stop.Tile), bought =>
+                    Do(new BuyBusCommand(busFrom.Tile, stop.Tile, busModel), bought =>
                     {
                         PlayResult(bought, SoundId.Click);
                         message = bought.Error ?? "Bus bought.";

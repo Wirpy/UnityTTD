@@ -168,7 +168,7 @@ namespace UnityTTD.Core
             {
                 foreach (var truck in trucks)
                 {
-                    if (truck.CargoId == cargoId) FollowRoad(truck, Settings.truckCapacity);
+                    if (truck.CargoId == cargoId) FollowRoad(truck, truck.Capacity);
                 }
             }
             void FollowRoad(RoadVehicle vehicle, int capacity)

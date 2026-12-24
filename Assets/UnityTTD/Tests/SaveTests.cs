@@ -226,10 +226,10 @@ namespace UnityTTD.Tests
         {
             var content = CargoTests.TestContent();
             content.cargo[0].name = "Black coal \"A\\B\" åäö\n";
-            var simulation = new Simulation(new GameSettings { seed = 5, busCost = 1234, busTilesPerSecond = 1.3f }, content);
+            var simulation = new Simulation(new GameSettings { seed = 5, stopCost = 1234, tramTilesPerSecond = 1.3f }, content);
             var loaded = SaveGame.Read(SaveGame.Write(simulation));
-            Assert.AreEqual(1234, loaded.Settings.busCost);
-            Assert.AreEqual(1.3f, loaded.Settings.busTilesPerSecond);
+            Assert.AreEqual(1234, loaded.Settings.stopCost);
+            Assert.AreEqual(1.3f, loaded.Settings.tramTilesPerSecond);
             Assert.AreEqual(content.cargo[0].name, loaded.Cargo.Content.cargo[0].name);
         }
 
@@ -301,9 +301,9 @@ namespace UnityTTD.Tests
             { "TrackCurve", "Legs Size Heading Left Added" },
             { "Calendar", "stepsPerDay stepsToday Date" },
             { "Company", "Id Name years Money Loan TotalEarned TotalSpent MonthsInTrouble QuarterIncome QuarterRunning QuarterDelivered history Autorenew Computer Closed Colour Headquarters HeadquartersLevel" },
-            { "Bus", "pace Uphill stopAt aboard untilLoad age transferred path phase calling leaving servicing replan blocked retry upkeep daysOwned Id Owner Value TileClosed Route IsRoadDepot Condition Position Stopped Orders Number GroupId ProfitThisYear ProfitLastYear Delivered JustServiced SpeedLimit PlanCall" },
-            { "Tram", "pace Uphill stopAt aboard untilLoad age transferred path phase calling leaving servicing replan blocked retry upkeep daysOwned Id Owner Value TileClosed Route IsRoadDepot Condition Position Stopped Orders Number GroupId ProfitThisYear ProfitLastYear Delivered JustServiced SpeedLimit PlanCall" },
-            { "Truck", "pace Uphill cargo aboard untilSlice ageSeconds unloading transferred daySeconds CargoId path phase calling leaving servicing replan blocked retry upkeep daysOwned Id Owner Value TileClosed Route IsRoadDepot Condition Position Stopped Orders Number GroupId ProfitThisYear ProfitLastYear Delivered JustServiced RefitTo SpeedLimit PlanCall" },
+            { "Bus", "pace Uphill stopAt aboard untilLoad age transferred Type path phase calling leaving servicing replan blocked retry upkeep daysOwned Id Owner Value TileClosed Route IsRoadDepot Condition Position Stopped Orders Number GroupId ProfitThisYear ProfitLastYear Delivered JustServiced SpeedLimit PlanCall" },
+            { "Tram", "pace Uphill stopAt aboard untilLoad age transferred Type path phase calling leaving servicing replan blocked retry upkeep daysOwned Id Owner Value TileClosed Route IsRoadDepot Condition Position Stopped Orders Number GroupId ProfitThisYear ProfitLastYear Delivered JustServiced SpeedLimit PlanCall" },
+            { "Truck", "pace Uphill cargo aboard untilSlice ageSeconds unloading transferred daySeconds CargoId Type path phase calling leaving servicing replan blocked retry upkeep daysOwned Id Owner Value TileClosed Route IsRoadDepot Condition Position Stopped Orders Number GroupId ProfitThisYear ProfitLastYear Delivered JustServiced RefitTo SpeedLimit PlanCall" },
             { "Upkeep", "reliability daysSinceService breakdownRisk dayTimer untilBreakdown repairTime brokenFor" },
             { "CargoPacket", "Units Origin Seconds Bound Destination" },
             { "Train", "Id Owner Path Head Age UntilLoad Riding Transferred Upkeep Pace Forced Reckless Servicing Wreck HeadingToDepot Engine wagons Orders State Started Depot Price Number GroupId ProfitThisYear ProfitLastYear yearSeconds" },
@@ -428,7 +428,7 @@ namespace UnityTTD.Tests
             }
 
             bool plainData = type == typeof(GameSettings) || type == typeof(Content) || type == typeof(CargoType)
-                || type == typeof(IndustryType) || type == typeof(EngineType) || type == typeof(CraftType) || type == typeof(Goal);
+                || type == typeof(IndustryType) || type == typeof(EngineType) || type == typeof(RoadVehicleType) || type == typeof(CraftType) || type == typeof(Goal);
             bool smallValue = type == typeof(TileCoord) || type == typeof(Signal) || type == typeof(RailLeg)
                 || type == typeof(TileLayer) || type == typeof(SubsidyPlace);
             if (plainData)

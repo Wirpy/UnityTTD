@@ -432,7 +432,7 @@ namespace UnityTTD.Game
             while (buses.Count < simulation.Buses.Count)
             {
                 parent = transform;
-                buses.Add(VehicleModel(BusModel, 0.16f)
+                buses.Add(BusModelFor(simulation.Buses[buses.Count], 0.16f)
                     ?? Shape(PrimitiveType.Cube, Vector3.zero, new Vector3(0.3f, 0.3f, 0.6f), new Color(0.9f, 0.15f, 0.1f)));
             }
             while (buses.Count > simulation.Buses.Count)
@@ -443,6 +443,13 @@ namespace UnityTTD.Game
 
             for (int i = 0; i < buses.Count; i++)
             {
+                // A sold or replaced bus can leave another on the wrong shape.
+                if (buses[i].childCount > 0 && buses[i].name != "Bus" + simulation.Buses[i].Type.shape)
+                {
+                    Destroy(buses[i].gameObject);
+                    parent = transform;
+                    buses[i] = BusModelFor(simulation.Buses[i], 0.16f);
+                }
                 Place(buses[i], simulation.Buses[i]);
             }
 
