@@ -75,6 +75,7 @@ namespace UnityTTD.Core
 
                 foreach (var next in map.RoadLinks(current))
                 {
+                    if (!map.MayDrive(current, next)) continue;
                     float total = distance[current] + StepLength(current, next);
                     if (distance.TryGetValue(next, out var known) && known <= total) continue;
                     distance[next] = total;

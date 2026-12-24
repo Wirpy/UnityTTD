@@ -17,7 +17,7 @@ namespace UnityTTD.Core
             node.Set("calendar", Calendar.ToSave());
             node.Set("company", companies[0].ToSave());
             node.SetNodes("otherCompanies", companies.GetRange(1, companies.Count - 1), c => c.ToSave());
-            node.Set("nextTrainId", nextTrainId);
+            node.Set("nextVehicleId", nextVehicleId);
             node.SetNodes("towns", Towns, t => t.ToSave());
             var townList = new List<Town>(Towns);
 
@@ -71,24 +71,23 @@ namespace UnityTTD.Core
                 signal.Set("tile", pair.Key);
                 signal.Set("facing", pair.Value.Facing.ToString());
                 signal.Set("oneWay", pair.Value.OneWay);
+                signal.Set("type", pair.Value.Type.ToString());
                 return signal;
             });
 
+            node.SetTiles("signalledSpans", signalledSpans);
+            node.SetTiles("railWaypoints", railWaypoints);
+            node.SetTiles("roadWaypoints", roadWaypoints);
             node.SetNodes("buses", buses, bus =>
             {
                 var saved = new SaveNode();
-                saved.Set("from", stops.IndexOf(bus.From));
-                saved.Set("to", stops.IndexOf(bus.To));
                 bus.ToSave(saved);
                 return saved;
             });
             node.SetNodes("trucks", trucks, truck =>
             {
                 var saved = new SaveNode();
-                saved.Set("from", truckStops.IndexOf(truck.From));
-                saved.Set("to", truckStops.IndexOf(truck.To));
                 saved.Set("cargo", truck.CargoId);
-                saved.Set("fullLoad", truck.FullLoad);
                 truck.ToSave(saved);
                 return saved;
             });
@@ -104,9 +103,30 @@ namespace UnityTTD.Core
 
         internal static Simulation FromSave(SaveNode node) => new Simulation(node);
 
+        private static EngineType[] WithNewEngines(EngineType[] saved)
+        {
+            var engines = new List<EngineType>(saved);
+            foreach (var current in EngineType.Defaults())
+            {
+                var old = engines.Find(e => e.name == current.name);
+                if (old != null)
+                {
+                    old.power = current.power;
+                    old.weight = current.weight;
+                }
+                else if (current.railType != RailType.Rail) engines.Add(current);
+            }
+            return engines.ToArray();
+        }
+
+        /// <summary>A way to start a vehicle from, which its own restore then replaces.</summary>
+        private static List<TileCoord> Path(SaveNode saved) => saved.GetTiles(saved.Has("path") ? "path" : "route");
+
         private Simulation(SaveNode node)
         {
             Settings = SaveFields.Read<GameSettings>(node.GetNode("settings"));
+            // A save from before there were kinds of rail lists the engines without their weight or power.
+            if (!node.GetNode("map").Has("railTypes")) Settings.engines = WithNewEngines(Settings.engines);
             Map = GameMap.FromSave(node.GetNode("map"));
             Calendar = new Calendar(Settings.startYear, Settings.daySeconds);
             Calendar.Restore(node.GetNode("calendar"));
@@ -160,8 +180,6 @@ namespace UnityTTD.Core
             {
                 truckStops.Add(new TruckStop(Cargo.Stations[Convert.ToInt32(index)]));
             }
-            var stopOwners = node.GetList("truckStopOwners");
-            for (int i = 0; i < stopOwners.Count; i++) truckStops[i].Owner = Convert.ToInt32(stopOwners[i]);
             int rail = 0;
             foreach (var saved in node.GetNodes("railStations"))
             {
@@ -174,27 +192,46 @@ namespace UnityTTD.Core
                     foreach (var tile in station.Tiles) station.Cargo.Cover(tile);
                 }
             }
+            var stopOwners = node.GetList("truckStopOwners");
+            for (int i = 0; i < stopOwners.Count; i++) truckStops[i].Owner = Convert.ToInt32(stopOwners[i]);
 
             roadDepots.AddRange(node.GetTiles("roadDepots"));
             foreach (var saved in node.GetNodes("railDepots")) depots.Add(saved.GetTile("tile"), saved.GetEnum<Side>("door"));
             foreach (var saved in node.GetNodes("signals"))
             {
-                signals.Add(saved.GetTile("tile"), new Signal(saved.GetEnum<Side>("facing"), saved.GetBool("oneWay")));
+                signals.Add(saved.GetTile("tile"), new Signal(saved.GetEnum<Side>("facing"), saved.GetBool("oneWay"),
+                    saved.GetEnum("type", SignalType.Path)));
             }
 
+            if (node.Has("signalledSpans")) signalledSpans.AddRange(node.GetTiles("signalledSpans"));
+            if (node.Has("railWaypoints")) railWaypoints.AddRange(node.GetTiles("railWaypoints"));
+            if (node.Has("roadWaypoints")) roadWaypoints.AddRange(node.GetTiles("roadWaypoints"));
             foreach (var saved in node.GetNodes("curves")) curves.Add(TrackCurve.FromSave(saved));
 
             foreach (var saved in node.GetNodes("buses"))
             {
-                var bus = new Bus(saved.GetTiles("route"), stops[saved.GetInt("from")], stops[saved.GetInt("to")]);
+                var bus = new Bus(Path(saved), StopAt);
+                if (!saved.Has("orders"))
+                {
+                    // A save from before buses had orders went back and forth between two stops.
+                    bus.Orders.Add(new Order(stops[saved.GetInt("from")].Tile));
+                    bus.Orders.Add(new Order(stops[saved.GetInt("to")].Tile));
+                }
                 bus.Restore(saved);
+                Connect(bus);
                 buses.Add(bus);
             }
             foreach (var saved in node.GetNodes("trucks"))
             {
-                var truck = new Truck(saved.GetTiles("route"), truckStops[saved.GetInt("from")], truckStops[saved.GetInt("to")],
-                    saved.GetString("cargo"), saved.GetBool("fullLoad"), Cargo, 0);
+                var truck = new Truck(Path(saved), saved.GetString("cargo"), Cargo, 0);
+                if (!saved.Has("orders"))
+                {
+                    var from = truckStops[saved.GetInt("from")];
+                    truck.Orders.Add(new Order(from.Tile) { FullLoad = saved.GetBool("fullLoad") });
+                    truck.Orders.Add(new Order(truckStops[saved.GetInt("to")].Tile));
+                }
                 truck.Restore(saved);
+                Connect(truck);
                 trucks.Add(truck);
             }
             foreach (var saved in node.GetNodes("trains"))
@@ -204,7 +241,12 @@ namespace UnityTTD.Core
                 if (train.Id == 0) train.Id = trains.Count + 1;
                 trains.Add(train);
             }
-            nextTrainId = node.GetInt("nextTrainId", trains.Count + 1);
+            nextVehicleId = node.GetInt("nextVehicleId", trains.Count + 1);
+            // A save from before road vehicles had ids numbers them after the trains.
+            foreach (var vehicle in RoadVehicles)
+            {
+                if (vehicle.Id == 0) vehicle.Id = nextVehicleId++;
+            }
 
             wantedIndustries = node.GetFloat("wantedIndustries", Cargo.Industries.Count);
             builder = new GameRandom(0) { State = unchecked((ulong)node.GetLong("builderRandom")) };
@@ -253,6 +295,14 @@ namespace UnityTTD.Core
             node.Set("owner", owner);
             node.Set("roadOwner", roadOwner);
             node.Set("track", pieces);
+            node.Set("railTypes", (byte[])railTypes.Clone());
+            node.SetNodes("oneWay", oneWay, pair =>
+            {
+                var saved = new SaveNode();
+                saved.Set("tile", pair.Key);
+                saved.Set("way", pair.Value.ToString());
+                return saved;
+            });
 
             // One byte for each corner.
             var corners = new byte[heights.Length];
@@ -285,6 +335,16 @@ namespace UnityTTD.Core
                 map.track[i] = (TrackPieces)pieces[i];
             }
 
+            var kindsOfRail = node.GetBytes("railTypes");
+            if (kindsOfRail != null)
+            {
+                if (kindsOfRail.Length != map.railTypes.Length) throw new FormatException("The map is incomplete.");
+                Array.Copy(kindsOfRail, map.railTypes, kindsOfRail.Length);
+            }
+            if (node.Has("oneWay"))
+            {
+                foreach (var saved in node.GetNodes("oneWay")) map.SetOneWay(saved.GetTile("tile"), saved.GetEnum<Side>("way"));
+            }
             // A save from before there were companies to tell apart: all that was built is the first one's.
             var owners = node.GetBytes("owner");
             var roadOwners = node.GetBytes("roadOwner");
@@ -450,6 +510,7 @@ namespace UnityTTD.Core
             node.Set("vehicleSpeed", queue.VehicleSpeed);
             node.Set("rating", queue.Rating);
             node.Set("served", queue.Served);
+            node.SetPackets("transfers", queue.Transfers);
             return node;
         }
 
@@ -462,6 +523,7 @@ namespace UnityTTD.Core
             queue.VehicleSpeed = node.GetInt("vehicleSpeed");
             queue.Rating = node.GetInt("rating", StationRating.Initial);
             queue.Served = node.GetBool("served");
+            node.GetPackets("transfers", queue.Transfers);
         }
     }
 
@@ -580,6 +642,7 @@ namespace UnityTTD.Core
                 saved.Set("periodsSincePickup", pair.Value.PeriodsSincePickup);
                 saved.Set("vehicleAgeYears", pair.Value.VehicleAgeYears);
                 saved.Set("vehicleSpeed", pair.Value.VehicleSpeed);
+                saved.SetPackets("transfers", pair.Value.Transfers);
                 return saved;
             });
             return node;
@@ -593,7 +656,7 @@ namespace UnityTTD.Core
             station.periodsSinceUnload = node.GetInt("periodsSinceUnload", ForgetAfterPeriods);
             foreach (var saved in node.GetNodes("goods"))
             {
-                station.goods.Add(saved.GetString("cargo"), new Goods
+                var goods = new Goods
                 {
                     Waiting = saved.GetInt("waiting"),
                     Fraction = saved.GetInt("fraction"),
@@ -603,7 +666,9 @@ namespace UnityTTD.Core
                     PeriodsSincePickup = saved.GetInt("periodsSincePickup"),
                     VehicleAgeYears = saved.GetFloat("vehicleAgeYears"),
                     VehicleSpeed = saved.GetInt("vehicleSpeed"),
-                });
+                };
+                saved.GetPackets("transfers", goods.Transfers);
+                station.goods.Add(saved.GetString("cargo"), goods);
             }
             return station;
         }
@@ -611,19 +676,101 @@ namespace UnityTTD.Core
 
     public abstract partial class RoadVehicle
     {
-        /// <summary>The route goes under "route", which the caller reads to make the vehicle.</summary>
         internal void ToSave(SaveNode node)
         {
-            node.SetTiles("route", route);
-            if (path != route) node.SetTiles("path", path);
+            node.SetTiles("path", path);
+            node.Set("orders", Orders.ToSave());
             node.Set("phase", phase.ToString());
             node.Set("position", Position);
             node.Set("stopped", Stopped);
             node.Set("value", Value);
+            node.Set("calling", calling);
+            node.Set("leaving", leaving);
+            node.Set("servicing", servicing);
+            node.Set("replan", replan);
+            node.Set("id", Id);
             node.Set("owner", Owner);
-            node.Set("forward", forward);
             node.Set("blocked", blocked);
-            node.Set("held", held);
+            node.Set("retry", retry);
+            upkeep.ToSave(node);
+            node.Set("daysOwned", daysOwned);
+            SaveMore(node);
+        }
+
+        internal void Restore(SaveNode node)
+        {
+            Stopped = node.GetBool("stopped");
+            Value = node.GetDouble("value");
+            Id = node.GetInt("id");
+            Owner = node.GetInt("owner");
+            blocked = node.GetFloat("blocked");
+            upkeep.Restore(node);
+            daysOwned = node.GetInt("daysOwned");
+            if (node.Has("orders"))
+            {
+                Orders.Restore(node.GetNode("orders"));
+                path = node.GetTiles("path");
+                phase = node.GetEnum("phase", Phase.Driving);
+                Position = node.GetFloat("position");
+                calling = node.GetBool("calling");
+                leaving = node.GetBool("leaving");
+                servicing = node.GetBool("servicing");
+                replan = node.GetBool("replan");
+                retry = node.GetFloat("retry");
+            }
+            else RestoreWithoutOrders(node);
+            RestoreMore(node);
+        }
+
+        /// <summary>
+        /// A save from before vehicles had orders drove one path forwards and backwards. Turn the
+        /// path the way it was going, and pick up the orders from there.
+        /// </summary>
+        private void RestoreWithoutOrders(SaveNode node)
+        {
+            var way = node.Has("path") ? node.GetTiles("path") : node.GetTiles("route");
+            bool forward = node.GetBool("forward", true);
+            float position = node.GetFloat("position");
+            string was = node.GetString("phase");
+            bool held = node.GetBool("held");
+            // Held at a stop, it was about to leave the way it had not yet driven.
+            if (held) forward = !forward;
+            if (!forward)
+            {
+                way.Reverse();
+                position = way.Count - 1 - position;
+            }
+            path = way;
+            Position = Math.Max(0f, Math.Min(way.Count - 1, position));
+            phase = was == "GoingHome" ? Phase.GoingHome : was == "InDepot" ? Phase.InDepot : Phase.Driving;
+            leaving = was == "LeavingDepot";
+            servicing = was == "ToService";
+            Orders.SkipTo(forward && !leaving ? 1 : 0);
+            if (held)
+            {
+                phase = Phase.AtStop;
+                calling = true;
+                Position = way.Count - 1;
+                Orders.SkipTo(way[way.Count - 1].Equals(Orders.All[0].Tile) ? 0 : 1);
+            }
+            else if (was == "FromService")
+            {
+                // Coming back from a depot: find the way to the next stop afresh.
+                replan = true;
+                phase = Phase.AtStop;
+                Position = way.Count - 1;
+            }
+        }
+
+        protected private abstract void SaveMore(SaveNode node);
+        protected private abstract void RestoreMore(SaveNode node);
+    }
+
+    public sealed partial class Upkeep
+    {
+        /// <summary>Written among the vehicle's own values, as it was before trains had it too.</summary>
+        internal void ToSave(SaveNode node)
+        {
             node.Set("reliability", reliability);
             node.Set("daysSinceService", daysSinceService);
             node.Set("breakdownRisk", breakdownRisk);
@@ -631,24 +778,10 @@ namespace UnityTTD.Core
             node.Set("untilBreakdown", untilBreakdown);
             node.Set("repairTime", repairTime);
             node.Set("brokenFor", brokenFor);
-            node.Set("leftAt", leftAt);
-            node.Set("savedPosition", savedPosition);
-            node.Set("savedForward", savedForward);
-            node.Set("daysOwned", daysOwned);
-            SaveMore(node);
         }
 
         internal void Restore(SaveNode node)
         {
-            if (node.Has("path")) path = node.GetTiles("path");
-            phase = node.GetEnum("phase", Phase.Running);
-            Position = node.GetFloat("position");
-            Stopped = node.GetBool("stopped");
-            Value = node.GetDouble("value");
-            Owner = node.GetInt("owner");
-            forward = node.GetBool("forward", true);
-            blocked = node.GetFloat("blocked");
-            held = node.GetBool("held");
             reliability = node.GetInt("reliability", NewReliability);
             daysSinceService = node.GetInt("daysSinceService");
             breakdownRisk = node.GetInt("breakdownRisk");
@@ -656,37 +789,31 @@ namespace UnityTTD.Core
             untilBreakdown = node.GetFloat("untilBreakdown");
             repairTime = node.GetFloat("repairTime");
             brokenFor = node.GetFloat("brokenFor");
-            leftAt = node.GetFloat("leftAt");
-            savedPosition = node.GetFloat("savedPosition");
-            savedForward = node.GetBool("savedForward");
-            daysOwned = node.GetInt("daysOwned");
-            RestoreMore(node);
         }
-
-        protected private abstract void SaveMore(SaveNode node);
-        protected private abstract void RestoreMore(SaveNode node);
     }
 
     public partial class Bus
     {
         protected private override void SaveMore(SaveNode node)
         {
-            node.Set("atStop", atStop);
-            node.Set("atFar", atFar);
             node.Set("untilLoad", untilLoad);
             node.Set("age", age);
-            node.Set("aboard", aboard);
-            node.Set("passengers", Passengers);
+            node.Set("transferred", transferred);
+            node.SetPackets("aboardPackets", aboard);
         }
 
         protected private override void RestoreMore(SaveNode node)
         {
-            atStop = node.GetBool("atStop");
-            atFar = node.GetBool("atFar");
             untilLoad = node.GetFloat("untilLoad");
             age = node.GetFloat("age");
-            aboard = node.GetFloat("aboard");
-            Passengers = node.GetInt("passengers");
+            transferred = node.GetBool("transferred");
+            if (node.Has("aboardPackets")) node.GetPackets("aboardPackets", aboard);
+            else
+            {
+                // Older saves kept a number of people who all boarded at the stop behind.
+                var origin = Orders.All[(Orders.Index + Orders.All.Count - 1) % Orders.All.Count].Tile;
+                CargoPacket.Add(aboard, node.GetInt("passengers"), origin, node.GetFloat("aboard"));
+            }
         }
     }
 
@@ -695,21 +822,22 @@ namespace UnityTTD.Core
         protected private override void SaveMore(SaveNode node)
         {
             node.Set("untilSlice", untilSlice);
-            node.Set("cargoSeconds", cargoSeconds);
             node.Set("ageSeconds", ageSeconds);
             node.Set("unloading", unloading);
+            node.Set("transferred", transferred);
             node.Set("daySeconds", daySeconds);
-            node.Set("load", Load);
+            node.SetPackets("aboardPackets", aboard);
         }
 
         protected private override void RestoreMore(SaveNode node)
         {
             untilSlice = node.GetFloat("untilSlice");
-            cargoSeconds = node.GetFloat("cargoSeconds");
             ageSeconds = node.GetFloat("ageSeconds");
             unloading = node.GetBool("unloading");
+            transferred = node.GetBool("transferred");
             daySeconds = node.GetFloat("daySeconds", 2f);
-            Load = node.GetInt("load");
+            if (node.Has("aboardPackets")) node.GetPackets("aboardPackets", aboard);
+            else CargoPacket.Add(aboard, node.GetInt("load"), Orders.All[0].Tile, node.GetFloat("cargoSeconds"));
         }
     }
 
@@ -723,8 +851,10 @@ namespace UnityTTD.Core
             {
                 var saved = new SaveNode();
                 saved.Set("tile", order.Tile);
-                saved.Set("depot", order.IsDepot);
-                saved.Set("fullLoad", order.FullLoad);
+                saved.Set("kind", order.Kind.ToString());
+                saved.Set("load", order.Load.ToString());
+                saved.Set("unload", order.Unload.ToString());
+                saved.Set("depotChoice", order.Depot.ToString());
                 return saved;
             });
             return node;
@@ -734,7 +864,13 @@ namespace UnityTTD.Core
         {
             foreach (var saved in node.GetNodes("orders"))
             {
-                orders.Add(new Order(saved.GetTile("tile"), saved.GetBool("depot")) { FullLoad = saved.GetBool("fullLoad") });
+                var kind = saved.GetEnum("kind", saved.GetBool("depot") ? OrderKind.Depot : OrderKind.Station);
+                orders.Add(new Order(saved.GetTile("tile"), kind)
+                {
+                    Load = saved.GetEnum("load", saved.GetBool("fullLoad") ? LoadChoice.Full : LoadChoice.IfPossible),
+                    Unload = saved.GetEnum("unload", UnloadChoice.IfAccepted),
+                    Depot = saved.GetEnum("depotChoice", DepotChoice.Go),
+                });
             }
             Index = node.GetInt("index");
         }
@@ -753,22 +889,26 @@ namespace UnityTTD.Core
             {
                 var saved = new SaveNode();
                 saved.Set("cargo", w.CargoId);
-                saved.Set("load", w.Load);
-                saved.Set("from", w.From);
-                saved.Set("seconds", w.Seconds);
+                saved.SetPackets("aboard", w.Aboard);
                 saved.Set("unloading", w.Unloading);
+                saved.Set("transferred", w.Transferred);
                 return saved;
             });
             node.Set("price", Price);
             node.Set("depot", Depot);
             node.Set("state", State.ToString());
             node.Set("started", Started);
-            node.Set("passengers", Passengers);
+            node.SetPackets("riding", Riding);
             node.Set("head", Head);
             node.Set("age", Age);
-            node.Set("aboard", Aboard);
             node.Set("untilLoad", UntilLoad);
-            node.Set("loadedAt", LoadedAt);
+            node.Set("transferred", Transferred);
+            node.Set("pace", Pace);
+            node.Set("forced", Forced);
+            node.Set("reckless", Reckless);
+            node.Set("servicing", Servicing);
+            node.Set("wreck", Wreck);
+            Upkeep.ToSave(node);
             if (HeadingToDepot.HasValue) node.Set("headingToDepot", HeadingToDepot.Value);
             node.Set("orders", Orders.ToSave());
             node.SetNodes("path", Path, leg =>
@@ -798,22 +938,28 @@ namespace UnityTTD.Core
                 Owner = node.GetInt("owner"),
                 State = node.GetEnum("state", TrainState.InDepot),
                 Started = node.GetBool("started"),
-                Passengers = node.GetInt("passengers"),
                 Head = node.GetFloat("head"),
                 Age = node.GetFloat("age"),
-                Aboard = node.GetFloat("aboard"),
                 UntilLoad = node.GetFloat("untilLoad"),
-                LoadedAt = node.GetTile("loadedAt"),
+                Transferred = node.GetBool("transferred"),
+                Pace = node.GetFloat("pace", engine.tilesPerSecond),
+                Forced = node.GetBool("forced"),
+                Reckless = node.GetBool("reckless"),
+                Servicing = node.GetBool("servicing"),
+                Wreck = node.GetFloat("wreck"),
                 HeadingToDepot = node.Has("headingToDepot") ? node.GetTile("headingToDepot") : (TileCoord?)null,
             };
             train.Orders.Restore(node.GetNode("orders"));
+            train.Upkeep.Restore(node);
+            if (node.Has("riding")) node.GetPackets("riding", train.Riding);
+            else CargoPacket.Add(train.Riding, node.GetInt("passengers"), node.GetTile("loadedAt"), node.GetFloat("aboard"));
             for (int i = 0; i < wagons.Count; i++)
             {
                 var wagon = train.wagons[i];
-                wagon.Load = wagons[i].GetInt("load");
-                wagon.From = wagons[i].GetTile("from");
-                wagon.Seconds = wagons[i].GetFloat("seconds");
                 wagon.Unloading = wagons[i].GetBool("unloading");
+                wagon.Transferred = wagons[i].GetBool("transferred");
+                if (wagons[i].Has("aboard")) wagons[i].GetPackets("aboard", wagon.Aboard);
+                else CargoPacket.Add(wagon.Aboard, wagons[i].GetInt("load"), wagons[i].GetTile("from"), wagons[i].GetFloat("seconds"));
             }
             foreach (var leg in node.GetNodes("path"))
             {
@@ -821,6 +967,27 @@ namespace UnityTTD.Core
                 train.Path.Add(new RailLeg(leg.GetTile("tile"), leg.GetEnum<Side>("in"), leg.GetEnum<Side>("out"), span));
             }
             return train;
+        }
+    }
+
+    internal static class SavePackets
+    {
+        public static void SetPackets(this SaveNode node, string name, List<CargoPacket> packets) => node.SetNodes(name, packets, packet =>
+        {
+            var saved = new SaveNode();
+            saved.Set("units", packet.Units);
+            saved.Set("origin", packet.Origin);
+            saved.Set("seconds", packet.Seconds);
+            return saved;
+        });
+
+        public static void GetPackets(this SaveNode node, string name, List<CargoPacket> packets)
+        {
+            if (!node.Has(name)) return;
+            foreach (var saved in node.GetNodes(name))
+            {
+                packets.Add(new CargoPacket(saved.GetFloat("units"), saved.GetTile("origin"), saved.GetFloat("seconds")));
+            }
         }
     }
 }

@@ -46,7 +46,13 @@ namespace UnityTTD.Core
             var westStop = AddStop(road.Find(t => Map.IsStraightRoad(t)));
             var eastStop = AddStop(road.FindLast(t => Map.IsStraightRoad(t)));
             var route = PathFinder.FindRoad(Map, westStop.Tile, eastStop.Tile);
-            buses.Add(new Bus(route, westStop, eastStop));
+            route.Reverse();
+            var bus = new Bus(route, StopAt) { Id = nextVehicleId++ };
+            bus.Orders.Add(new Order(westStop.Tile));
+            bus.Orders.Add(new Order(eastStop.Tile));
+            bus.StartAtStop(route);
+            Connect(bus);
+            buses.Add(bus);
             StartTowns();
         }
 
@@ -108,6 +114,7 @@ namespace UnityTTD.Core
             if (type == TileType.Trees) TreesCleared(tile);
             Map[tile] = TileType.Road;
             Map.SetRoadOwner(tile, acting.Id);
+            DropBentOneWays(tile);
             return result;
         }
 
@@ -118,9 +125,10 @@ namespace UnityTTD.Core
             var allowed = MayChange(Map.RoadOwnerAt(tile));
             if (!allowed.Ok) return allowed;
             if (Map.SpanAt(tile) != null) return RemoveSpan(Map.SpanAt(tile));
+            if (IsRoadWaypoint(tile)) return RemoveRoadWaypoint(tile);
             if (StopAt(tile) != null || TruckStopAt(tile) != null) return CommandResult.Fail("A stop is in the way.");
-            if (buses.Exists(b => b.Uses(tile))) return CommandResult.Fail("A bus uses that road.");
-            if (trucks.Exists(t => t.Uses(tile))) return CommandResult.Fail("A truck uses that road.");
+            if (buses.Exists(b => Needs(b, tile))) return CommandResult.Fail("A bus uses that road.");
+            if (trucks.Exists(t => Needs(t, tile))) return CommandResult.Fail("A truck uses that road.");
             if (StopBends(removed: tile)) return CommandResult.Fail("That would leave a stop on a bend.");
             if (BendsIntoCrossing(tile, removed: tile)) return CommandResult.Fail("That would bend the road into a level crossing.");
             if (!RoadFitsSlopes(tile, removed: tile)) return CommandResult.Fail(WrongSlope);
@@ -133,6 +141,7 @@ namespace UnityTTD.Core
             if (!result.Ok) return result;
             owner?.ChangeRating(acting.Id, links > 1 ? -50 : -18, -100);
             townRoads.Remove(tile);
+            Map.SetOneWay(tile, null);
             Map.SetRoadOwner(tile, Nobody);
             Map[tile] = Map.TrackAt(tile) == TrackPieces.None ? TileType.Grass : TileType.Rail;
             return result;
@@ -142,6 +151,7 @@ namespace UnityTTD.Core
         {
             if (!Map.Contains(tile) || Map[tile] != TileType.Road) return CommandResult.Fail("A bus stop has to be on a road.");
             if (StopAt(tile) != null || TruckStopAt(tile) != null) return CommandResult.Fail("There is already a stop there.");
+            if (IsRoadWaypoint(tile)) return CommandResult.Fail("A waypoint is in the way.");
             if (Map.TrackAt(tile) != TrackPieces.None) return CommandResult.Fail("A stop cannot go on a level crossing.");
             if (!Map.IsStraightRoad(tile)) return CommandResult.Fail("A stop cannot go on a corner or junction.");
             if (!Map.IsFlat(tile)) return CommandResult.Fail(NeedsFlat);
@@ -168,8 +178,11 @@ namespace UnityTTD.Core
             var result = Pay(Settings.busCost, FinanceCategory.Vehicles);
             if (result.Ok)
             {
-                var bus = new Bus(route, from, to, Settings.busCost) { Owner = acting.Id };
+                var bus = new Bus(lead, StopAt, Settings.busCost) { Id = nextVehicleId++, Owner = acting.Id };
+                bus.Orders.Add(new Order(from.Tile));
+                bus.Orders.Add(new Order(to.Tile));
                 bus.StartFrom(lead);
+                Connect(bus);
                 buses.Add(bus);
             }
             return result;
@@ -235,7 +248,8 @@ namespace UnityTTD.Core
         /// <summary>Whether adding or removing this road tile would put any bus or truck stop on a bend.</summary>
         private bool StopBends(TileCoord? added = null, TileCoord? removed = null) =>
             stops.Exists(s => !Map.IsStraightRoad(s.Tile, added, removed)) ||
-            truckStops.Exists(s => !Map.IsStraightRoad(s.Tile, added, removed));
+            truckStops.Exists(s => !Map.IsStraightRoad(s.Tile, added, removed)) ||
+            roadWaypoints.Exists(t => !t.Equals(removed) && !Map.IsStraightRoad(t, added, removed));
 
         private CommandResult Pay(int cost, FinanceCategory category = FinanceCategory.Construction)
         {

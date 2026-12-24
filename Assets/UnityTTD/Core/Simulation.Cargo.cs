@@ -21,6 +21,7 @@ namespace UnityTTD.Core
         {
             if (!Map.Contains(tile) || Map[tile] != TileType.Road) return CommandResult.Fail("A truck stop has to be on a road.");
             if (StopAt(tile) != null || TruckStopAt(tile) != null) return CommandResult.Fail("There is already a stop there.");
+            if (IsRoadWaypoint(tile)) return CommandResult.Fail("A waypoint is in the way.");
             if (Map.TrackAt(tile) != TrackPieces.None) return CommandResult.Fail("A stop cannot go on a level crossing.");
             if (!Map.IsStraightRoad(tile)) return CommandResult.Fail("A stop cannot go on a corner or junction.");
             if (!Map.IsFlat(tile)) return CommandResult.Fail(NeedsFlat);
@@ -92,8 +93,11 @@ namespace UnityTTD.Core
             var result = Pay(Settings.truckCost, FinanceCategory.Vehicles);
             if (result.Ok)
             {
-                var truck = new Truck(route, from, to, cargoId, fullLoad, Cargo, Settings.truckCost) { Owner = acting.Id };
+                var truck = new Truck(lead, cargoId, Cargo, Settings.truckCost) { Id = nextVehicleId++, Owner = acting.Id };
+                truck.Orders.Add(new Order(from.Tile) { FullLoad = fullLoad });
+                truck.Orders.Add(new Order(to.Tile));
                 truck.StartFrom(lead);
+                Connect(truck);
                 trucks.Add(truck);
             }
             return result;

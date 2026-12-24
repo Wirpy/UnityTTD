@@ -22,6 +22,7 @@ namespace UnityTTD.Core
         private readonly TileType[] tiles;
         private readonly TrackPieces[] track;
 
+        private readonly byte[] railTypes;
         // One more than the owning company's id, so that zero means nobody.
         private readonly byte[] owner, roadOwner;
 
@@ -44,6 +45,7 @@ namespace UnityTTD.Core
             Size = size;
             tiles = new TileType[size * size];
             track = new TrackPieces[size * size];
+            railTypes = new byte[size * size];
             owner = new byte[size * size];
             roadOwner = new byte[size * size];
             heights = new int[(size + 1) * (size + 1)];
@@ -119,6 +121,39 @@ namespace UnityTTD.Core
         {
             track[c.Y * Size + c.X] = pieces;
             changedTiles.Add(c);
+        }
+
+        /// <summary>The kind of rail on a tile with track or a depot.</summary>
+        public RailType RailTypeAt(TileCoord c) => (RailType)railTypes[c.Y * Size + c.X];
+
+        internal void SetRailType(TileCoord c, RailType type)
+        {
+            railTypes[c.Y * Size + c.X] = (byte)type;
+            changedTiles.Add(c);
+        }
+
+        private readonly Dictionary<TileCoord, Side> oneWay = new Dictionary<TileCoord, Side>();
+
+        /// <summary>Road tiles that may only be driven one way, and which way.</summary>
+        public IReadOnlyDictionary<TileCoord, Side> OneWayRoads => oneWay;
+
+        internal void SetOneWay(TileCoord c, Side? way)
+        {
+            if (way.HasValue) oneWay[c] = way.Value;
+            else oneWay.Remove(c);
+            changedTiles.Add(c);
+        }
+
+        /// <summary>Whether a vehicle may drive from one tile of road to the next.</summary>
+        public bool MayDrive(TileCoord from, TileCoord to)
+        {
+            bool With(TileCoord tile)
+            {
+                if (!oneWay.TryGetValue(tile, out var way)) return true;
+                Track.Offset(way, out int x, out int y);
+                return (to.X - from.X) * x + (to.Y - from.Y) * y > 0;
+            }
+            return With(from) && With(to);
         }
 
         public IEnumerable<TileCoord> Neighbours(TileCoord c)

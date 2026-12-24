@@ -89,34 +89,38 @@ namespace UnityTTD.Core
     {
         public TileCoord Tile;
         public TrackPieces Piece;
+        public RailType Rail;
 
         public BuildRailCommand()
         {
         }
 
-        public BuildRailCommand(TileCoord tile, TrackPieces piece)
+        public BuildRailCommand(TileCoord tile, TrackPieces piece, RailType rail = RailType.Rail)
         {
             Tile = tile;
             Piece = piece;
+            Rail = rail;
         }
 
-        protected internal override CommandResult Run(Simulation game) => game.BuildRail(Tile, Piece);
+        protected internal override CommandResult Run(Simulation game) => game.BuildRail(Tile, Piece, Rail);
     }
 
     public sealed class BuildRailLineCommand : Command
     {
         public List<TileCoord> Tiles;
+        public RailType Rail;
 
         public BuildRailLineCommand()
         {
         }
 
-        public BuildRailLineCommand(List<TileCoord> tiles)
+        public BuildRailLineCommand(List<TileCoord> tiles, RailType rail = RailType.Rail)
         {
             Tiles = tiles;
+            Rail = rail;
         }
 
-        protected internal override CommandResult Run(Simulation game) => game.TilesOk(Tiles) ? game.BuildRailLine(Tiles) : CommandResult.Fail("Drag from tile to tile.");
+        protected internal override CommandResult Run(Simulation game) => game.TilesOk(Tiles) ? game.BuildRailLine(Tiles, Rail) : CommandResult.Fail("Drag from tile to tile.");
     }
 
     public sealed class RemoveRailCommand : Command
@@ -141,86 +145,96 @@ namespace UnityTTD.Core
         public Side Heading;
         public bool Left;
         public int Size;
+        public RailType Rail;
 
         public BuildCurveCommand()
         {
         }
 
-        public BuildCurveCommand(TileCoord start, Side heading, bool left, int size)
+        public BuildCurveCommand(TileCoord start, Side heading, bool left, int size, RailType rail = RailType.Rail)
         {
             Start = start;
             Heading = heading;
             Left = left;
             Size = size;
+            Rail = rail;
         }
 
-        protected internal override CommandResult Run(Simulation game) => game.BuildCurve(Start, Heading, Left, Size);
+        protected internal override CommandResult Run(Simulation game) => game.BuildCurve(Start, Heading, Left, Size, Rail);
     }
 
     public sealed class BuildCurveByDragCommand : Command
     {
         public List<TileCoord> Tiles;
+        public RailType Rail;
 
         public BuildCurveByDragCommand()
         {
         }
 
-        public BuildCurveByDragCommand(List<TileCoord> tiles)
+        public BuildCurveByDragCommand(List<TileCoord> tiles, RailType rail = RailType.Rail)
         {
             Tiles = tiles;
+            Rail = rail;
         }
 
-        protected internal override CommandResult Run(Simulation game) => game.TilesOk(Tiles) ? game.BuildCurveByDrag(Tiles) : CommandResult.Fail("Drag from tile to tile.");
+        protected internal override CommandResult Run(Simulation game) => game.TilesOk(Tiles) ? game.BuildCurveByDrag(Tiles, Rail) : CommandResult.Fail("Drag from tile to tile.");
     }
 
     public sealed class BuildRailStationCommand : Command
     {
         public TileCoord From;
         public TileCoord To;
+        public RailType Rail;
 
         public BuildRailStationCommand()
         {
         }
 
-        public BuildRailStationCommand(TileCoord from, TileCoord to)
+        public BuildRailStationCommand(TileCoord from, TileCoord to, RailType rail = RailType.Rail)
         {
             From = from;
             To = to;
+            Rail = rail;
         }
 
-        protected internal override CommandResult Run(Simulation game) => game.BuildRailStation(From, To);
+        protected internal override CommandResult Run(Simulation game) => game.BuildRailStation(From, To, Rail);
     }
 
     public sealed class BuildRailDepotCommand : Command
     {
         public TileCoord Tile;
+        public RailType Rail;
 
         public BuildRailDepotCommand()
         {
         }
 
-        public BuildRailDepotCommand(TileCoord tile)
+        public BuildRailDepotCommand(TileCoord tile, RailType rail = RailType.Rail)
         {
             Tile = tile;
+            Rail = rail;
         }
 
-        protected internal override CommandResult Run(Simulation game) => game.BuildDepot(Tile);
+        protected internal override CommandResult Run(Simulation game) => game.BuildDepot(Tile, Rail);
     }
 
     public sealed class BuildSignalCommand : Command
     {
         public TileCoord Tile;
+        public SignalType Type;
 
         public BuildSignalCommand()
         {
         }
 
-        public BuildSignalCommand(TileCoord tile)
+        public BuildSignalCommand(TileCoord tile, SignalType type = SignalType.Path)
         {
             Tile = tile;
+            Type = type;
         }
 
-        protected internal override CommandResult Run(Simulation game) => game.BuildSignal(Tile);
+        protected internal override CommandResult Run(Simulation game) => game.BuildSignal(Tile, Type);
     }
 
     public sealed class BuildBridgeCommand : Command
@@ -228,37 +242,41 @@ namespace UnityTTD.Core
         public TileCoord From;
         public TileCoord To;
         public bool Road;
+        public RailType Rail;
 
         public BuildBridgeCommand()
         {
         }
 
-        public BuildBridgeCommand(TileCoord from, TileCoord to, bool road)
+        public BuildBridgeCommand(TileCoord from, TileCoord to, bool road, RailType rail = RailType.Rail)
         {
             From = from;
             To = to;
             Road = road;
+            Rail = rail;
         }
 
-        protected internal override CommandResult Run(Simulation game) => game.BuildBridge(From, To, Road);
+        protected internal override CommandResult Run(Simulation game) => game.BuildBridge(From, To, Road, Rail);
     }
 
     public sealed class BuildTunnelCommand : Command
     {
         public TileCoord From;
         public bool Road;
+        public RailType Rail;
 
         public BuildTunnelCommand()
         {
         }
 
-        public BuildTunnelCommand(TileCoord from, bool road)
+        public BuildTunnelCommand(TileCoord from, bool road, RailType rail = RailType.Rail)
         {
             From = from;
             Road = road;
+            Rail = rail;
         }
 
-        protected internal override CommandResult Run(Simulation game) => game.BuildTunnel(From, Road);
+        protected internal override CommandResult Run(Simulation game) => game.BuildTunnel(From, Road, Rail);
     }
 
     public sealed class ChangeHeightCommand : Command
@@ -354,7 +372,7 @@ namespace UnityTTD.Core
         public TileCoord Depot;
         public string Engine;
         public int Carriages;
-        /// <summary>The cargo of each car, empty for passengers. Left out, all carry passengers.</summary>
+        /// <summary>The cargo of each car, an empty name for passengers. Left empty, all are passenger carriages.</summary>
         public List<string> Wagons;
 
         public BuyTrainCommand()
@@ -378,7 +396,7 @@ namespace UnityTTD.Core
         protected internal override CommandResult Run(Simulation game)
         {
             var engine = Array.Find(game.Settings.engines, e => e.name == Engine);
-            return Wagons == null || Wagons.Count == 0 ? game.BuyTrain(Depot, engine, Carriages) : game.BuyTrain(Depot, engine, Wagons);
+            return Wagons != null && Wagons.Count > 0 ? game.BuyTrain(Depot, engine, Wagons) : game.BuyTrain(Depot, engine, Carriages);
         }
     }
 
@@ -398,60 +416,220 @@ namespace UnityTTD.Core
         protected internal override CommandResult Run(Simulation game) => TrainCommand.OnTrain(game, Train, game.SellTrain);
     }
 
+    /// <summary>Orders are the same for trains, buses and trucks, which are named by their ids.</summary>
     public sealed class AddOrderCommand : Command
     {
-        public int Train;
+        public int Vehicle;
         public TileCoord Tile;
 
         public AddOrderCommand()
         {
         }
 
-        public AddOrderCommand(int train, TileCoord tile)
+        public AddOrderCommand(int vehicle, TileCoord tile)
         {
-            Train = train;
+            Vehicle = vehicle;
             Tile = tile;
         }
 
-        protected internal override CommandResult Run(Simulation game) => TrainCommand.OnTrain(game, Train, t => game.AddOrder(t, Tile));
+        protected internal override CommandResult Run(Simulation game) => VehicleCommand.OnVehicle(game, Vehicle, v => v is Train train ? game.AddOrder(train, Tile) : game.AddOrder((RoadVehicle)v, Tile));
     }
 
     public sealed class RemoveOrderCommand : Command
     {
-        public int Train;
+        public int Vehicle;
         public int Index;
 
         public RemoveOrderCommand()
         {
         }
 
-        public RemoveOrderCommand(int train, int index)
+        public RemoveOrderCommand(int vehicle, int index)
         {
-            Train = train;
+            Vehicle = vehicle;
             Index = index;
         }
 
-        protected internal override CommandResult Run(Simulation game) => TrainCommand.OnTrain(game, Train, t => game.RemoveOrder(t, Index));
+        protected internal override CommandResult Run(Simulation game) => VehicleCommand.OnVehicle(game, Vehicle, v => game.RemoveOrder(v, Index));
     }
 
-    public sealed class SetFullLoadCommand : Command
+    public sealed class SetOrderLoadCommand : Command
+    {
+        public int Vehicle;
+        public int Index;
+        public LoadChoice Load;
+
+        public SetOrderLoadCommand()
+        {
+        }
+
+        public SetOrderLoadCommand(int vehicle, int index, LoadChoice load)
+        {
+            Vehicle = vehicle;
+            Index = index;
+            Load = load;
+        }
+
+        protected internal override CommandResult Run(Simulation game) => VehicleCommand.OnVehicle(game, Vehicle, v => game.SetOrderLoad(v, Index, Load));
+    }
+
+    public sealed class SetOrderUnloadCommand : Command
+    {
+        public int Vehicle;
+        public int Index;
+        public UnloadChoice Unload;
+
+        public SetOrderUnloadCommand()
+        {
+        }
+
+        public SetOrderUnloadCommand(int vehicle, int index, UnloadChoice unload)
+        {
+            Vehicle = vehicle;
+            Index = index;
+            Unload = unload;
+        }
+
+        protected internal override CommandResult Run(Simulation game) => VehicleCommand.OnVehicle(game, Vehicle, v => game.SetOrderUnload(v, Index, Unload));
+    }
+
+    public sealed class SetOrderDepotCommand : Command
+    {
+        public int Vehicle;
+        public int Index;
+        public DepotChoice Choice;
+
+        public SetOrderDepotCommand()
+        {
+        }
+
+        public SetOrderDepotCommand(int vehicle, int index, DepotChoice choice)
+        {
+            Vehicle = vehicle;
+            Index = index;
+            Choice = choice;
+        }
+
+        protected internal override CommandResult Run(Simulation game) => VehicleCommand.OnVehicle(game, Vehicle, v => game.SetOrderDepot(v, Index, Choice));
+    }
+
+    public sealed class SkipToOrderCommand : Command
+    {
+        public int Vehicle;
+        public int Index;
+
+        public SkipToOrderCommand()
+        {
+        }
+
+        public SkipToOrderCommand(int vehicle, int index)
+        {
+            Vehicle = vehicle;
+            Index = index;
+        }
+
+        protected internal override CommandResult Run(Simulation game) => VehicleCommand.OnVehicle(game, Vehicle, v => game.SkipToOrder(v, Index));
+    }
+
+    /// <summary>Sends a bus or truck on from the depot an order stopped it in.</summary>
+    public sealed class StartVehicleCommand : Command
+    {
+        public int Vehicle;
+
+        public StartVehicleCommand()
+        {
+        }
+
+        public StartVehicleCommand(int vehicle)
+        {
+            Vehicle = vehicle;
+        }
+
+        protected internal override CommandResult Run(Simulation game) => VehicleCommand.OnVehicle(game, Vehicle, v => v is RoadVehicle road ? game.StartVehicle(road) : CommandResult.Fail("It is not a road vehicle."));
+    }
+
+    public sealed class IgnoreSignalCommand : Command
     {
         public int Train;
-        public int Index;
-        public bool FullLoad;
 
-        public SetFullLoadCommand()
+        public IgnoreSignalCommand()
         {
         }
 
-        public SetFullLoadCommand(int train, int index, bool fullLoad)
+        public IgnoreSignalCommand(int train)
         {
             Train = train;
-            Index = index;
-            FullLoad = fullLoad;
         }
 
-        protected internal override CommandResult Run(Simulation game) => TrainCommand.OnTrain(game, Train, t => game.SetFullLoad(t, Index, FullLoad));
+        protected internal override CommandResult Run(Simulation game) => TrainCommand.OnTrain(game, Train, game.IgnoreSignal);
+    }
+
+    public sealed class BuildRailWaypointCommand : Command
+    {
+        public TileCoord Tile;
+
+        public BuildRailWaypointCommand()
+        {
+        }
+
+        public BuildRailWaypointCommand(TileCoord tile)
+        {
+            Tile = tile;
+        }
+
+        protected internal override CommandResult Run(Simulation game) => game.BuildRailWaypoint(Tile);
+    }
+
+    public sealed class BuildRoadWaypointCommand : Command
+    {
+        public TileCoord Tile;
+
+        public BuildRoadWaypointCommand()
+        {
+        }
+
+        public BuildRoadWaypointCommand(TileCoord tile)
+        {
+            Tile = tile;
+        }
+
+        protected internal override CommandResult Run(Simulation game) => game.BuildRoadWaypoint(Tile);
+    }
+
+    public sealed class ToggleOneWayCommand : Command
+    {
+        public TileCoord Tile;
+
+        public ToggleOneWayCommand()
+        {
+        }
+
+        public ToggleOneWayCommand(TileCoord tile)
+        {
+            Tile = tile;
+        }
+
+        protected internal override CommandResult Run(Simulation game) => game.ToggleOneWay(Tile);
+    }
+
+    public sealed class ConvertRailCommand : Command
+    {
+        public TileCoord From;
+        public TileCoord To;
+        public RailType Rail;
+
+        public ConvertRailCommand()
+        {
+        }
+
+        public ConvertRailCommand(TileCoord from, TileCoord to, RailType rail = RailType.Rail)
+        {
+            From = from;
+            To = to;
+            Rail = rail;
+        }
+
+        protected internal override CommandResult Run(Simulation game) => game.ConvertRail(From, To, Rail);
     }
 
     public sealed class StartStopTrainCommand : Command
@@ -532,6 +710,20 @@ namespace UnityTTD.Core
         }
 
         protected internal override CommandResult Run(Simulation game) => game.FoundCompany(Name);
+    }
+
+    /// <summary>For commands about one train, bus or truck, named by its id.</summary>
+    internal static class VehicleCommand
+    {
+        public static CommandResult OnVehicle(Simulation game, int id, Func<IHasOrders, CommandResult> act)
+        {
+            var train = game.TrainWithId(id);
+            if (train != null) return TrainCommand.OnTrain(game, id, t => act(t));
+            var vehicle = game.RoadVehicleWithId(id);
+            if (vehicle == null) return CommandResult.Fail("That vehicle is gone.");
+            if (vehicle.Owner != game.Company.Id) return game.NotYours(vehicle.Owner);
+            return act(vehicle);
+        }
     }
 
     /// <summary>For commands about one train, named by its id.</summary>

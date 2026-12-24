@@ -63,6 +63,26 @@ namespace UnityTTD.Core
             return station;
         }
 
+        public CargoStation StationAt(TileCoord tile) => stations.Find(s => s.Tile.Equals(tile));
+
+        /// <summary>Whether anything in reach of the station, an industry or a house, makes this cargo.</summary>
+        public bool Supplies(CargoStation station, string cargoId)
+        {
+            foreach (var industry in Near(station))
+            {
+                foreach (var output in industry.Type.Outputs)
+                {
+                    if (output == cargoId) return true;
+                }
+            }
+            if ((Content.Cargo(cargoId)?.perHouse ?? 0) <= 0) return false;
+            foreach (var tile in station.Catchment)
+            {
+                if (housesNear(tile, 0) > 0) return true;
+            }
+            return false;
+        }
+
         /// <summary>A station that is pulled down takes what was waiting there with it.</summary>
         internal void Remove(CargoStation station) => stations.Remove(station);
 

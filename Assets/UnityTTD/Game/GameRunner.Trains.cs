@@ -18,7 +18,8 @@ namespace UnityTTD.Game
 
         private bool OverUi(Vector2 point) => Panel.Contains(point)
             || (showFinances && FinancePanel.Area.Contains(point))
-            || (tool == Tool.Train && !showFinances && TrainPanel.Contains(point));
+            || (!showFinances && (tool == Tool.Train || tool == Tool.Orders) && TrainPanel.Contains(point))
+            || (!showFinances && HasBuildOptions && BuildOptions.Contains(point));
 
         private void ResetTrainPanel()
         {
@@ -72,16 +73,24 @@ namespace UnityTTD.Game
 
             GUILayout.Label($"Depot, year {simulation.Calendar.Date.Year}");
             var engines = simulation.Settings.engines;
+            var rail = simulation.Map.RailTypeAt(depot.Value);
+            bool Fits(int i) => simulation.CanBuy(engines[i]) && RailTypes.Runs(engines[i].railType, rail);
+            // The engine picked before may not run on this depot's rail.
+            if (engine >= engines.Length || !Fits(engine))
+            {
+                engine = 0;
+                while (engine < engines.Length - 1 && !Fits(engine)) engine++;
+            }
             for (int i = 0; i < engines.Length; i++)
             {
-                if (!simulation.CanBuy(engines[i])) continue;
+                if (!Fits(i)) continue;
                 string mark = i == engine ? "> " : "";
                 if (GUILayout.Button($"{mark}{engines[i].name}: {engines[i].price:N0}")) engine = i;
             }
 
             DrawConsist();
 
-            var choice = engines[Mathf.Min(engine, engines.Length - 1)];
+            var choice = engines[engine];
             if (GUILayout.Button($"Buy for {simulation.TrainPrice(choice, consist):N0}"))
             {
                 Do(new BuyTrainCommand(depot.Value, choice.name, consist), result =>
@@ -148,34 +157,19 @@ namespace UnityTTD.Game
 
         private void DrawTrain()
         {
-            GUILayout.Label($"{train.Engine.name}, {train.State}");
+            GUILayout.Label($"{train.Engine.name}, {(train.BrokenDown ? "Broken down" : train.State.ToString())}, reliability {train.ReliabilityPercent}%");
             DrawLoads();
 
-            var orders = train.Orders.All;
-            int remove = -1;
-            for (int i = 0; i < orders.Count; i++)
-            {
-                var order = orders[i];
-                var station = simulation.RailStationAt(order.Tile);
-                string place = order.IsDepot ? "Depot" : station != null ? station.Town.Name : "(removed)";
-                GUILayout.BeginHorizontal();
-                GUILayout.Label($"{(i == train.Orders.Index ? "> " : "")}{i + 1}. {place} {order.Tile}");
-                if (!order.IsDepot && GUILayout.Button(order.FullLoad ? "Full load" : "Load")) Do(new SetFullLoadCommand(train.Id, i, !order.FullLoad));
-                if (GUILayout.Button("x")) remove = i;
-                GUILayout.EndHorizontal();
-            }
-            if (remove >= 0) Do(new RemoveOrderCommand(train.Id, remove));
-
-            if (GUILayout.Button(addingOrders ? "Done adding orders" : "Add orders"))
-            {
-                addingOrders = !addingOrders;
-                message = addingOrders ? "Click stations or depots in order." : "";
-            }
+            DrawOrders(train, train.Id);
             GUILayout.BeginHorizontal();
             if (GUILayout.Button(train.Started ? "Stop" : "Start")) Do(new StartStopTrainCommand(train.Id), r => message = r.Error ?? "");
             if (GUILayout.Button("Go to depot")) Do(new SendToDepotCommand(train.Id), r => message = r.Error ?? "On its way.");
             if (GUILayout.Button("Sell")) Do(new SellTrainCommand(train.Id), r => message = r.Error ?? "Train sold.");
             GUILayout.EndHorizontal();
+            if (train.State == TrainState.Waiting && GUILayout.Button("Ignore the signal"))
+            {
+                Do(new IgnoreSignalCommand(train.Id), r => message = r.Error ?? "Going on regardless.");
+            }
         }
 
         private void ClickWithTrainTool(TileCoord tile)
