@@ -81,7 +81,7 @@ namespace UnityTTD.Core
         public CommandResult ToggleOneWay(TileCoord tile)
         {
             if (!Map.Contains(tile) || Map[tile] != TileType.Road || Map.TrackAt(tile) != TrackPieces.None
-                || Map.SpanAt(tile) != null || !Axis(tile, out var first))
+                || Map.SpanAt(tile) != null || Map.IsBay(tile) || !Axis(tile, out var first))
             {
                 return CommandResult.Fail("Only plain straight road can be one-way.");
             }

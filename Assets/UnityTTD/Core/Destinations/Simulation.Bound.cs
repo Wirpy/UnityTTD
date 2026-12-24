@@ -78,6 +78,8 @@ namespace UnityTTD.Core
         /// <summary>A station's town, kind and number among its company's stations there.</summary>
         public string StationName(Station station)
         {
+            var given = station.CustomName ?? CargoOf(station)?.CustomName;
+            if (given != null) return given;
             int number = 0;
             foreach (var other in Stations)
             {
@@ -90,6 +92,7 @@ namespace UnityTTD.Core
 
         public string TruckStopName(TruckStop stop)
         {
+            if (stop.Cargo.CustomName != null) return stop.Cargo.CustomName;
             int number = 0;
             foreach (var other in truckStops)
             {

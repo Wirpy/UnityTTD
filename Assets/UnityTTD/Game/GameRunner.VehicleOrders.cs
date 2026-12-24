@@ -65,21 +65,22 @@ namespace UnityTTD.Game
             if (vehicle is Train)
             {
                 var station = simulation.RailStationAt(order.Tile);
-                return station != null ? $"{station.Town.Name} {order.Tile}" : "(removed)";
+                return station != null ? simulation.StationName(station) : "(removed)";
             }
             if (vehicle is Bus)
             {
                 var stop = simulation.StopAt(order.Tile);
-                return stop != null ? $"{stop.Town.Name} {order.Tile}" : "(removed)";
+                return stop != null ? simulation.StationName(stop) : "(removed)";
             }
-            return simulation.TruckStopAt(order.Tile) != null ? $"Truck stop {order.Tile}" : "(removed)";
+            var loading = simulation.TruckStopAt(order.Tile);
+            return loading != null ? simulation.TruckStopName(loading) : "(removed)";
         }
 
         private string CraftPlace(IVehicle vehicle, Order order)
         {
             if (order.IsDepot) return $"{(vehicle is Ship ? "Depot" : "Hangar")} {order.Tile}";
             var station = vehicle is Ship ? (HubStation)simulation.DockAt(order.Tile) : simulation.AirportAt(order.Tile);
-            if (station != null) return $"{station.Town.Name} {order.Tile}";
+            if (station != null) return simulation.StationName(station);
             foreach (var buoy in simulation.Buoys)
             {
                 if (buoy.Equals(order.Tile)) return $"Buoy {order.Tile}";

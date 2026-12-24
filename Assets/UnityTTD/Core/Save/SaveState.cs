@@ -105,6 +105,8 @@ namespace UnityTTD.Core
                 saved.Set("text", sign.Text);
                 return saved;
             });
+            node.SetTiles("lowLand", lowLand);
+            node.Set("untilFlood", untilFlood);
             node.Set("wantedIndustries", wantedIndustries);
             node.Set("builderRandom", unchecked((long)builder.State));
             node.Set("breakdownRandom", unchecked((long)breakdownRandom.State));
@@ -305,6 +307,11 @@ namespace UnityTTD.Core
                 if (vehicle.Id == 0) vehicle.Id = nextVehicleId++;
             }
 
+            if (node.Has("lowLand"))
+            {
+                foreach (var tile in node.GetTiles("lowLand")) lowLand.Add(tile);
+            }
+            untilFlood = node.GetFloat("untilFlood");
             foreach (var saved in node.GetNodes("signs")) signs.Add(new Sign(saved.GetInt("id"), saved.GetTile("tile"), saved.GetString("text")) { Owner = saved.GetInt("owner") });
             wantedIndustries = node.GetFloat("wantedIndustries", Cargo.Industries.Count);
             builder = new GameRandom(0) { State = unchecked((ulong)node.GetLong("builderRandom")) };
@@ -397,6 +404,13 @@ namespace UnityTTD.Core
             node.Set("tramOwner", tramOwner);
             node.Set("track", pieces);
             node.Set("railTypes", (byte[])railTypes.Clone());
+            node.SetNodes("bays", bays, pair =>
+            {
+                var saved = new SaveNode();
+                saved.Set("tile", pair.Key);
+                saved.Set("door", pair.Value.ToString());
+                return saved;
+            });
             node.SetNodes("oneWay", oneWay, pair =>
             {
                 var saved = new SaveNode();
@@ -417,6 +431,7 @@ namespace UnityTTD.Core
                 saved.Set("b", span.B);
                 saved.Set("tunnel", span.Tunnel);
                 saved.Set("road", span.Road);
+                saved.Set("water", span.Water);
                 saved.Set("level", span.Level);
                 if (!span.Tunnel) saved.Set("bridge", span.Bridge.ToString());
                 return saved;
@@ -455,6 +470,7 @@ namespace UnityTTD.Core
                 if (kindsOfRail.Length != map.railTypes.Length) throw new FormatException("The map is incomplete.");
                 Array.Copy(kindsOfRail, map.railTypes, kindsOfRail.Length);
             }
+            foreach (var saved in node.GetNodes("bays")) map.SetBay(saved.GetTile("tile"), saved.GetEnum<Side>("door"));
             if (node.Has("oneWay"))
             {
                 foreach (var saved in node.GetNodes("oneWay")) map.SetOneWay(saved.GetTile("tile"), saved.GetEnum<Side>("way"));
@@ -489,7 +505,7 @@ namespace UnityTTD.Core
             {
                 map.AddSpan(new Span(saved.GetTile("a"), saved.GetTile("b"), saved.GetBool("tunnel"), saved.GetBool("road"), saved.GetInt("level"),
                     // Bridges saved before there were kinds never slowed anyone, so they stay fast.
-                    saved.GetEnum("bridge", saved.GetBool("tunnel") ? BridgeKind.Wooden : BridgeKind.FastCantilever)));
+                    saved.GetEnum("bridge", saved.GetBool("tunnel") ? BridgeKind.Wooden : BridgeKind.FastCantilever), saved.GetBool("water")));
             }
             foreach (var tile in node.GetTiles("foundations")) map.SetFoundation(tile, true);
             foreach (var saved in node.GetNodes("buildings"))
@@ -671,6 +687,7 @@ namespace UnityTTD.Core
         {
             var node = new SaveNode();
             node.Set("waiting", queue.Waiting);
+            node.Set("name", queue.Name);
             node.Set("sincePickup", queue.SincePickup);
             node.Set("sinceRating", queue.SinceRating);
             node.Set("vehicleAgeYears", queue.VehicleAgeYears);
@@ -684,6 +701,7 @@ namespace UnityTTD.Core
         internal void RestoreQueue(SaveNode node)
         {
             queue.Waiting = node.GetFloat("waiting");
+            queue.Name = node.GetString("name");
             queue.SincePickup = node.GetFloat("sincePickup");
             queue.SinceRating = node.GetFloat("sinceRating");
             queue.VehicleAgeYears = node.GetInt("vehicleAgeYears");
@@ -815,6 +833,7 @@ namespace UnityTTD.Core
                 return node;
             }
             node.Set("periodsSinceUnload", shared.PeriodsSinceUnload);
+            node.Set("name", shared.Name);
             // In the order they were first seen, which is the order ratings draw random numbers.
             node.SetNodes("goods", goods, pair =>
             {
@@ -840,6 +859,7 @@ namespace UnityTTD.Core
             if (node.Has("low")) station.Cover(node.GetTile("low"));
             if (node.Has("high")) station.Cover(node.GetTile("high"));
             station.shared.PeriodsSinceUnload = node.GetInt("periodsSinceUnload", ForgetAfterPeriods);
+            station.shared.Name = node.GetString("name");
             foreach (var saved in node.GetNodes("goods"))
             {
                 var goods = new Goods

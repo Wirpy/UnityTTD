@@ -26,6 +26,8 @@ namespace UnityTTD.Core
         /// <summary>Open ground the company has bought, which towns cannot build on.</summary>
         OwnedLand,
         Headquarters,
+        /// <summary>An end of an aqueduct, on the slope it climbs.</summary>
+        Aqueduct,
     }
 
     /// <summary>Owns what is on every tile.</summary>
@@ -121,6 +123,17 @@ namespace UnityTTD.Core
                 yield break;
             }
 
+            // A bay stop has one way in and out.
+            if (bays.TryGetValue(c, out var door))
+            {
+                var next = Track.Next(c, door);
+                if (IsRoad(next) && LetsIn(next, c) && Joins(c, next)) yield return next;
+                yield break;
+            }
+
+            // Nothing cuts a corner any differently for a bay standing there.
+            bool Through(TileCoord t) => IsRoad(t) && !IsBay(t);
+
             for (int dy = -1; dy <= 1; dy++)
             {
                 for (int dx = -1; dx <= 1; dx++)
@@ -128,7 +141,7 @@ namespace UnityTTD.Core
                     if (dx == 0 && dy == 0) continue;
                     var next = c.Offset(dx, dy);
                     if (!IsRoad(next) || !LetsIn(next, c) || !Joins(c, next)) continue;
-                    if (dx != 0 && dy != 0 && (IsRoad(c.Offset(dx, 0)) || IsRoad(c.Offset(0, dy)))) continue;
+                    if (dx != 0 && dy != 0 && (Through(c.Offset(dx, 0)) || Through(c.Offset(0, dy)))) continue;
                     yield return next;
                 }
             }
@@ -137,6 +150,7 @@ namespace UnityTTD.Core
         /// <summary>The end of a bridge or tunnel can only be driven into from straight behind.</summary>
         private bool LetsIn(TileCoord tile, TileCoord from)
         {
+            if (bays.TryGetValue(tile, out var door)) return Track.Next(tile, door).Equals(from);
             var span = SpanAt(tile);
             if (span == null) return true;
             return from.ManhattanDistance(tile) == 1 && Track.Toward(tile, from) == Track.Opposite(span.Inward(tile));

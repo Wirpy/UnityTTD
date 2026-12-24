@@ -66,7 +66,7 @@ namespace UnityTTD.Core
     public class Order
     {
         /// <summary>A tile of the station, stop, depot or waypoint to go to.</summary>
-        public TileCoord Tile { get; }
+        public TileCoord Tile { get; internal set; }
         public OrderKind Kind { get; }
         public LoadChoice Load { get; set; }
         public UnloadChoice Unload { get; set; }

@@ -13,13 +13,14 @@ You should see two towns, a road and a red bus that earns money. Right-drag turn
 Pick a tool in the panel, then click the map:
 
 - **Road** and **Remove**: click or drag.
-- **Stop**: click a road.
+- **Stop**: click a straight road, or the ground beside a road for a bay that vehicles turn into (**Truck stop** too). **Remove** takes a stop down.
 - **Bus**: click two stops that a road connects.
 - **Rail**: drag across open ground, straight or diagonally. Track can cross a straight road at a right angle.
 - **Curve**: drag from where the curve starts, ahead and to one side. It builds a quarter circle 2, 3 or 5 tiles wide. **Remove** takes the whole curve. The wider it is, the faster trains take it.
-- **Station**: drag a line for one platform (up to 12 tiles), or a rectangle for several side by side. A stop, platform, dock or airport built right beside another is the same station, and they share their passengers and waiting cargo. A train loads much more slowly at a platform shorter than it is. **Remove** takes a whole station with its track.
+- **Station**: drag a line for one platform (up to 12 tiles), or a rectangle for several side by side. A stop, platform, dock or airport built right beside another is the same station, and they share their passengers and waiting cargo. A train loads much more slowly at a platform shorter than it is. **Remove** takes a station apart one tile at a time, with its track.
+- **Join stations**: click a station, then the one it is to be part of; they need not touch. The **Stations** list can rename a station.
 - **Rail depot**: click next to the end of a track.
-- **Signal**: pick a kind (path, block, entry, exit or combo), then click plain track, or the end of a rail bridge or tunnel to signal its whole length. Click again to turn it. Path signals are yellow if one-way and white if two-way; the others are square and coloured by kind.
+- **Signal**: pick a kind (path, block, entry, exit or combo), then click plain track, or the end of a rail bridge or tunnel to signal its whole length. Click again to turn it. Drag along track to put one every 4 tiles (`dragSignalSpacing` in `settings.json`). Path signals are yellow if one-way and white if two-way; the others are square and coloured by kind.
 - **Waypoint**: click straight road or track, then add it to a vehicle's orders to route it that way.
 - **One-way**: click straight road. Click again to turn the direction, and once more for two-way.
 - **Convert rail**: pick a kind of rail, then drag over your track. Electric rail, monorail and maglev appear when their first engines do.
@@ -99,8 +100,9 @@ It works the way OpenTTD does, in our own code:
 - **Canal**: dig water on flat ground, at any height. **Lock**: click a slope that rises one way, to take ships up or down a level.
 - **Dock**: click land beside water. **Ship depot** and **Buoy**: click water.
 - **Ship**: click a ship depot and buy a ferry or freighter, fitted for passengers or one cargo. **Add orders**, click docks, buoys or depots, then **Start**.
-- **Airport**: pick a kind and click the corner of level ground. A town takes two at most.
-- **Aircraft**: click an airport to buy one, give it orders and start it. Planes share one runway and circle while it or the gates are busy. Only helicopters use a heliport.
+- **Aqueduct**: drag from a slope on one side of a valley to the slope facing it. Ships sail across; **Remove** an end to take it down.
+- **Airport**: pick a kind and click the corner of level ground. A town takes two at most. Metropolitan and international airports have two runways, the intercontinental four. Heliports, helidepots and helistations take helicopters only; the last two have a hangar.
+- **Aircraft**: click an airport to buy one, give it orders and start it. Planes circle while the runways for landing or the gates are busy.
 - An industry with the id `oil_rig` gets a dock of its own in the water beside it.
 
 - Ships and aircraft lose reliability like other vehicles. A broken down ship lies still until it is repaired. An aircraft with a fault flies at half speed to the next airport and into its hangar. Ships go to a depot for servicing when they can reach one.
@@ -140,7 +142,8 @@ Built to behave like OpenTTD, with our own code:
 - Rail, electric rail, monorail and maglev. Trains slow on climbs, break down, and crash if you send them past a signal into another train.
 - Unlike OpenTTD, bridges and tunnels can have signals along them.
 - Trains are bought in depots and follow orders, with full load. Engines appear in their year.
-- Adjacent stops and platforms make one station.
+- Adjacent stops and platforms make one station. Unlike OpenTTD, two stations already built can be joined, but a bus stop and a truck stop by themselves cannot.
+- Unlike OpenTTD, a bay takes any number of vehicles one behind another, and flooding only takes open ground.
 - Track, station, train and running costs use OpenTTD's low setting.
 - Loans, monthly interest (also on an overdraft), the monthly company fee and prices use OpenTTD's default amounts.
 
@@ -149,14 +152,14 @@ Still different:
 - A random map has hills, a lake, two towns, and a starter road and bus.
 - Road joins its neighbours by itself.
 - Towns lay plain square streets and build on flat ground only, with no bridges or tunnels of their own. All building sites look alike, and houses do not change with the years as in OpenTTD.
-- Acceleration is only modelled on climbs. Remove takes a whole station, or all track on a tile.
+- Acceleration is only modelled on climbs. Remove takes all track on a tile.
 - Finances do not split fares and running costs by vehicle type.
 - Only the default low-cost price level exists.
 - The starter bus is free, so it sells for nothing.
 
 ## Hills
 
-- The **Raise land** and **Lower land** tools move the nearest tile corner one level. Land with something on it stays put.
+- The **Raise land** and **Lower land** tools move the nearest tile corner one level. As in OpenTTD, the ground beside or under a building, road or station can move while the thing itself stays level at the same height, on a foundation. Land dug down to sea level beside the sea floods, a ring at a time; anything built on it stays dry.
 - Road and track climb only straight up or down a slope. Bus and truck stops need flat ground.
 - `hillHeight` in `settings.json` sets how high the hills get; 0 gives a flat map.
 - **Road bridge** and **Rail bridge**: pick a type, then drag from one end to the other. Types appear over the years, and differ in price, speed limit and how far they can go. Each end needs flat ground, or a slope going down under the bridge, at the same height.

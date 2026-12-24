@@ -14,6 +14,7 @@ namespace UnityTTD.Core
 
         public CommandResult BuildTram(TileCoord tile)
         {
+            if (Map.Contains(tile) && Map.IsBay(tile)) return CommandResult.Fail("Trams cannot use a bay stop.");
             if (!Map.Contains(tile)) return CommandResult.Fail("That is outside the map.");
             var type = Map[tile];
             if (Map.HasTram(tile)) return CommandResult.Fail("There is already tramway there.");

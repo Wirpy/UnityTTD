@@ -137,6 +137,7 @@ namespace UnityTTD.Core
             StepTrains();
             StepShips();
             StepAircraft();
+            StepFlooding();
             StepCargo();
             acting = companies[0];
             StepTowns();
@@ -204,6 +205,7 @@ namespace UnityTTD.Core
             if (!allowed.Ok) return allowed;
             if (Map.SpanAt(tile) != null) return RemoveSpan(Map.SpanAt(tile));
             if (IsRoadWaypoint(tile)) return RemoveRoadWaypoint(tile);
+            if (IsBayDoor(tile)) return CommandResult.Fail("A bay stop opens onto that road.");
             if (StopAt(tile) != null || TruckStopAt(tile) != null) return CommandResult.Fail("A stop is in the way.");
             if (Map.HasRoadWorks(tile)) return CommandResult.Fail("Road works are in progress there.");
             if (buses.Exists(b => Needs(b, tile))) return CommandResult.Fail("A bus uses that road.");
@@ -227,8 +229,13 @@ namespace UnityTTD.Core
             return result;
         }
 
-        public CommandResult BuildStop(TileCoord tile)
+        /// <summary>
+        /// Builds a bus stop on a straight road, or on open ground beside a road a bay that
+        /// opens onto it: onto the side asked for if there is road there, else the first that has.
+        /// </summary>
+        public CommandResult BuildStop(TileCoord tile, Side? door = null)
         {
+            if (Map.Contains(tile) && OpenForCompany(tile) && HasRoadBeside(tile)) return BuildBayStop(tile, door, false);
             if (!Map.Contains(tile) || (Map[tile] != TileType.Road && Map[tile] != TileType.Tramway))
             {
                 return CommandResult.Fail("A bus stop has to be on a road or tramway.");

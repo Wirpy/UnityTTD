@@ -17,8 +17,10 @@ namespace UnityTTD.Core
 
         public TruckStop TruckStopAt(TileCoord tile) => truckStops.Find(s => s.Tile.Equals(tile));
 
-        public CommandResult BuildTruckStop(TileCoord tile)
+        /// <summary>Builds a truck stop on a road, or as a bay beside one, like a bus stop.</summary>
+        public CommandResult BuildTruckStop(TileCoord tile, Side? door = null)
         {
+            if (Map.Contains(tile) && OpenForCompany(tile) && HasRoadBeside(tile)) return BuildBayStop(tile, door, true);
             if (!Map.Contains(tile) || Map[tile] != TileType.Road) return CommandResult.Fail("A truck stop has to be on a road.");
             if (StopAt(tile) != null || TruckStopAt(tile) != null) return CommandResult.Fail("There is already a stop there.");
             if (IsRoadWaypoint(tile)) return CommandResult.Fail("A waypoint is in the way.");
