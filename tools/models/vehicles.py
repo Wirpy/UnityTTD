@@ -105,9 +105,11 @@ def truck(cargo):
 
 
 def bed(m, cargo, back, front, half):
-    """An empty body: an open steel box, a timber floor with posts, or low wooden sides."""
+    """An empty body: an open steel box, a timber floor with posts, a van or a tank."""
     m.box(back, front, -half, half, 2.3, 3, MID, FLOOR if cargo != 'coal' else '#404040', IRON)
-    if cargo == 'coal':
+    if cargo not in ('coal', 'wood'):
+        body(m, cargo, back, front, half)
+    elif cargo == 'coal':
         grey, inside, rim = '#6c7484', '#404854', '#a8b0bc'
         t, z = .35, 6.6
         for s in (1, -1):
@@ -128,14 +130,76 @@ def bed(m, cargo, back, front, half):
             m.box(x, x + .45, -half, half, 3, 3.35, GREY)
             for s in (1, -1):
                 m.box(x, x + .45, s * (half - .45), s * half, 3, 7.8, '#646c7c', PALE)
-    else:
+
+
+ROOF = paint('ribs', '#202020', '#303030')
+HOPPER = paint('speckle', '#8c9098', '#80848c', '#989ca4')
+CLOSED = ('mail', 'goods', 'livestock', 'valuables', 'oil')     # nothing to be seen of what is inside
+
+
+def van(m, back, front, half, body, roof, top=8.4):
+    """A covered body with a low rounded roof."""
+    m.box(back, front, -half, half, 3, top, body, roof)
+    for s in (1, -1):
+        m.face([(back, s * half, top), (front, s * half, top), (front, s * half * .55, top + 1.1), (back, s * half * .55, top + 1.1)], roof, (0, s, 1))
+    m.face([(back, -half * .55, top + 1.1), (front, -half * .55, top + 1.1), (front, half * .55, top + 1.1), (back, half * .55, top + 1.1)], roof, (0, 0, 1))
+    for s, x in ((-1, back), (1, front)):
+        m.face([(x, -half, top), (x, half, top), (x, half * .55, top + 1.1), (x, -half * .55, top + 1.1)], body, (s, 0, 0))
+
+
+def body(m, cargo, back, front, half):
+    """The bodies of the other trucks and wagons."""
+    length = front - back
+    if cargo == 'oil':
+        r = half - .1
+        m.tube('x', (0, 3 + r), back + .4, front - .4, r, MID, 14, cap=LOW)
+        for x0, x1 in ((back + length * .4, back + length * .6),):
+            m.tube('x', (0, 3 + r), x0, x1, r + .15, GREY, 14)
+        m.box(back + length * .46, back + length * .54, -1, 1, 3 + 2 * r - .3, 3 + 2 * r + .9, STEEL)
+    elif cargo in ('mail', 'goods', 'livestock'):
+        van(m, back, front, half, MID, ROOF)
         for s in (1, -1):
-            m.box(back, front, s * (half - .3), s * half, 3, 4.4, BOARD, '#947428')
+            if cargo == 'mail':
+                m.side(s, half + .06, back + length * .38, back + length * .62, 3, 8, DARK)
+                m.side(s, half + .09, back + length * .4, back + length * .49, 4, 7.6, HIGH)
+                m.side(s, half + .09, back + length * .51, back + length * .6, 4, 7.6, HIGH)
+            elif cargo == 'goods':
+                for i in range(8):
+                    x = back + .4 + i * (length - 1.2) / 7
+                    m.box(x, x + .4, s * half, s * (half + .14), 3, 8.4, HIGH)
+            else:
+                for i in range(7):
+                    x = back + .6 + i * (length - 2) / 6
+                    for z in (4.2, 6.3):
+                        m.side(s, half + .06, x, x + .9, z, z + 1.2, SOOT)
+    elif cargo == 'valuables':
+        van(m, back, front, half, MID, HIGH, 7.6)
+        for s in (1, -1):
+            m.side(s, half + .06, back + .4, front - .4, 4.2, 4.7, DEEP)
+            m.side(s, half + .06, back + length * .42, back + length * .58, 3, 7, GREY)
+            for x in (back + length * .15, back + length * .75):
+                m.side(s, half + .08, x, x + length * .1, 5.6, 6.8, GLASS)
+    elif cargo == 'grain':
+        for s in (1, -1):
+            m.face([(back + 1.6, s * 1.6, 2.4), (front - 1.6, s * 1.6, 2.4), (front, s * half, 5), (back, s * half, 5)], HOPPER, (0, s, -.4))
+            m.box(back, front, s * (half - .35), s * half, 5, 7.4, HOPPER, PALE)
+            m.side(s, half + .06, back, front, 5.2, 5.8, MID)
+        m.face([(back, -half, 5), (front, -half, 5), (front, half, 5), (back, half, 5)], HOPPER, (0, 0, 1))
+        for x0, x1 in ((back, back + .4), (front - .4, front)):
+            m.box(x0, x1, -half + .35, half - .35, 3, 7.4, HOPPER, PALE)
+    elif cargo == 'iron_ore':
+        for s in (1, -1):
+            m.box(back, front, s * (half - .35), s * half, 3, 6, MID, HIGH)
+            for i in range(6):
+                x = back + i * (length - .4) / 5
+                m.box(x, x + .4, s * half, s * (half + .15), 2.5, 6.2, HIGH)
+        for x0, x1 in ((back, back + .35), (front - .35, front)):
+            m.box(x0, x1, -half + .35, half - .35, 3, 6, MID, HIGH)
+    else:                                                       # steel: a flat floor with stakes
+        for s in (1, -1):
             for i in range(4):
-                x = back + .1 + (front - back - .55) * i / 3
-                m.box(x, x + .35, s * half, s * (half + .14), 2.5, 5, '#9ca0ac')
-        for x0 in (back, front - .3):
-            m.box(x0, x0 + .3, -half + .3, half - .3, 3, 4.4, BOARD, '#947428')
+                x = back + .2 + i * (length - .8) / 3
+                m.box(x, x + .4, s * (half - .4), s * half, 3, 5.6, PALE)
 
 
 def load(cargo, back, front, half):
@@ -160,20 +224,22 @@ def load(cargo, back, front, half):
             for i in range(count):
                 y, z = (i - (count - 1) / 2) * 2 * r, 3.35 + r + row * r * 1.75
                 m.tube('x', (y, z), back - rnd.uniform(0, .5), front - rnd.uniform(0, .6), r, bark[(row + i) % 2], 8, cap=cut)
-    else:
-        wood = [paint('planks', '#b0884c', '#a07838', '#bc9458'), paint('planks', '#9c7038', '#8c6430', '#a87c44')]
-        x, i = back, 0
-        while x < front - 2:
-            size = min(front - x, (4.6, 3.6, 4.9)[i % 3])
-            height = (3.9, 3, 3.6)[i % 3]
-            m.box(x, x + size - .35, -half + .1, half - .1, 3, 3 + height, wood[i % 2])
-            for s in (1, -1):
-                for z in (3, 2.55 + height):
-                    m.side(s, half - .05, x, x + size - .35, z, z + .45, '#603c08')
-            for z in (3, 2.55 + height):
-                m.end(1, x + size - .3, -half + .1, half - .1, z, z + .45, '#603c08')
-                m.end(-1, x - .05, -half + .1, half - .1, z, z + .45, '#603c08')
-            x, i = x + size, i + 1
+    elif cargo in ('grain', 'iron_ore'):
+        what = paint('speckle', '#d8a830', '#c49428', '#e8bc44') if cargo == 'grain' else paint('speckle', '#7c3418', '#642810', '#944824', '#541c0c')
+        base = 6.2 if cargo == 'grain' else 4.6
+        across = [-half, -half * .5, 0, half * .5, half]
+        along = [back + (front - back) * i / 7 for i in range(8)]
+        high = [[base if i in (0, 7) or j in (0, 4) else base + 1.2 + (j == 2) * .7 + rnd.uniform(-.35, .4) for j in range(5)] for i in range(8)]
+        for i in range(7):
+            for j in range(4):
+                a, b, c, d = ((along[p], across[q], high[p][q]) for p, q in ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)))
+                m.face([a, b, c], what, (0, 0, 1))
+                m.face([a, c, d], what, (0, 0, 1))
+    else:                                                        # steel: bars in bundles
+        for row, count in enumerate((4, 3)):
+            for i in range(count):
+                y = (i - (count - 1) / 2) * half * .5
+                m.box(back + .4 * row, front - .4 * row, y - .55, y + .55, 3 + row * 1.2, 4.1 + row * 1.2, '#7c5834' if (row + i) % 2 else '#8c94a0')
     return m
 
 
@@ -418,8 +484,11 @@ def diesel(nose):
 TRUCK_BED, WAGON_BED = (-10.3, 3.8, 3.6), (-10, 10, 3.7)
 MODELS = {3284: bus, 2733: carriage, 2905: jubilee, 2913: streamliner, 2921: tank_engine,
           2929: lambda: diesel(False), 2933: lambda: diesel(True)}
-for _truck, _wagon, _cargo in ((3292, 2737, 'coal'), (3348, 2765, 'wood'), (3356, 2769, 'goods')):
+for _truck, _wagon, _cargo in ((3292, 2737, 'coal'), (3348, 2765, 'wood'), (3300, 2741, 'mail'), (3308, 2745, 'oil'),
+                              (3316, 2749, 'livestock'), (3324, 2753, 'goods'), (3340, 2761, 'grain'),
+                              (3364, 2773, 'iron_ore'), (3356, 2769, 'steel'), (3372, 2777, 'valuables')):
     MODELS[_truck] = lambda c=_cargo: truck(c)
     MODELS[_wagon] = lambda c=_cargo: wagon(c)
-    MODELS[LOAD + _truck] = lambda c=_cargo: load(c, *TRUCK_BED)
-    MODELS[LOAD + _wagon] = lambda c=_cargo: load(c, *WAGON_BED)
+    if _cargo not in CLOSED:
+        MODELS[LOAD + _truck] = lambda c=_cargo: load(c, *TRUCK_BED)
+        MODELS[LOAD + _wagon] = lambda c=_cargo: load(c, *WAGON_BED)

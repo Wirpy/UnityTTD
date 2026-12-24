@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityTTD.Core;
 
@@ -7,6 +8,8 @@ namespace UnityTTD.Game
     public partial class GameRunner
     {
         private TruckStop truckFrom;
+        /// <summary>Set while the player chooses which of several cargoes a new truck carries.</summary>
+        private TruckStop truckTo;
         private bool fullLoad;
         private string contentProblem = "";
 
@@ -42,8 +45,36 @@ namespace UnityTTD.Game
             }
             else
             {
-                message = simulation.BuyTruck(truckFrom, stop, fullLoad).Error ?? "Truck bought.";
-                truckFrom = null;
+                if (simulation.CargoBetween(truckFrom, stop).Count > 1)
+                {
+                    truckTo = stop;
+                    message = "Pick what it carries.";
+                }
+                else BuyTruckFor(stop, null);
+            }
+        }
+
+        private void BuyTruckFor(TruckStop to, string cargoId)
+        {
+            message = simulation.BuyTruck(truckFrom, to, fullLoad, cargoId).Error ?? "Truck bought.";
+            truckFrom = null;
+            truckTo = null;
+        }
+
+        /// <summary>A button for each cargo the two chosen stops can trade, in the main panel.</summary>
+        private void DrawCargoChoice()
+        {
+            if (truckTo == null) return;
+            if (tool != Tool.Truck || truckFrom == null)
+            {
+                truckTo = null;
+                return;
+            }
+            foreach (var cargoId in simulation.CargoBetween(truckFrom, truckTo))
+            {
+                if (!GUILayout.Button(simulation.Cargo.Content.Cargo(cargoId).name)) continue;
+                BuyTruckFor(truckTo, cargoId);
+                break;
             }
         }
 
@@ -57,16 +88,8 @@ namespace UnityTTD.Game
                 Label(at, text);
             }
 
-            foreach (var stop in simulation.TruckStops)
-            {
-                var text = "";
-                foreach (var cargoId in stop.Cargo.ServedCargo)
-                {
-                    var name = simulation.Cargo.Content.Cargo(cargoId).name.ToLowerInvariant();
-                    text += $"{stop.Cargo.Waiting(cargoId)} {name} ({stop.Cargo.Rating(cargoId) * 100 / StationRating.Maximum}%)\n";
-                }
-                if (text != "") Label(new Vector3(stop.Tile.X + 0.1f, 1.1f, stop.Tile.Y + 0.1f), text.TrimEnd());
-            }
+            foreach (var stop in simulation.TruckStops) LabelWaiting(stop.Cargo);
+            foreach (var station in simulation.RailStations) LabelWaiting(station.Cargo);
 
             foreach (var bus in simulation.Buses)
             {
@@ -85,11 +108,23 @@ namespace UnityTTD.Game
             }
         }
 
-        private static void Label(Vector3 world, string text)
+        private void LabelWaiting(CargoStation station)
+        {
+            var lines = new List<string>();
+            foreach (var cargoId in station.ServedCargo)
+            {
+                var name = simulation.Cargo.Content.Cargo(cargoId).name.ToLowerInvariant();
+                lines.Add($"{station.Waiting(cargoId)} {name} ({station.Rating(cargoId) * 100 / StationRating.Maximum}%)");
+            }
+            if (lines.Count == 0) return;
+            Label(new Vector3(station.Tile.X + 0.1f, 1.1f, station.Tile.Y + 0.1f), string.Join("\n", lines), 18f * lines.Count);
+        }
+
+        private static void Label(Vector3 world, string text, float height = 36f)
         {
             var point = Camera.main.WorldToScreenPoint(world);
             if (point.z <= 0f) return;
-            var area = new Rect(point.x - 60f, Screen.height - point.y - 34f, 120f, 36f);
+            var area = new Rect(point.x - 60f, Screen.height - point.y + 2f - height, 120f, height);
             if (area.Overlaps(Panel)) return;
             var style = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.LowerCenter };
             GUI.Label(area, text, style);
