@@ -27,6 +27,7 @@ namespace UnityTTD.Core
                 saved.Set("corner", airport.Corner);
                 return saved;
             });
+            node.Set("nextCraftId", nextCraftId);
             node.SetTiles("shipDepots", shipDepots);
             node.SetTiles("buoys", buoys);
             node.SetTiles("tramDepots", tramDepots);
@@ -70,6 +71,7 @@ namespace UnityTTD.Core
             {
                 var dock = new Dock(towns[saved.GetInt("town")], Cargo.Stations[saved.GetInt("cargo")],
                     saved.GetTile("berth"), saved.GetInt("catchment"));
+                dock.Owner = saved.GetInt("owner");
                 join(dock, saved);
                 docks.Add(dock);
             }
@@ -77,9 +79,11 @@ namespace UnityTTD.Core
             {
                 var airport = new Airport(towns[saved.GetInt("town")], Cargo.Stations[saved.GetInt("cargo")],
                     AirportType.Get(saved.GetString("type")), saved.GetTile("corner"));
+                airport.Owner = saved.GetInt("owner");
                 join(airport, saved);
                 airports.Add(airport);
             }
+            nextCraftId = node.GetInt("nextCraftId", 1);
             shipDepots.AddRange(node.GetTiles("shipDepots"));
             buoys.AddRange(node.GetTiles("buoys"));
             tramDepots.AddRange(node.GetTiles("tramDepots"));
@@ -130,6 +134,8 @@ namespace UnityTTD.Core
         internal SaveNode ToSave()
         {
             var node = new SaveNode();
+            node.Set("id", Id);
+            node.Set("owner", Owner);
             node.Set("type", SaveFields.Write(Type));
             node.Set("cargo", CargoId);
             node.Set("price", Price);
@@ -150,6 +156,8 @@ namespace UnityTTD.Core
 
         internal void Restore(SaveNode node)
         {
+            Id = node.GetInt("id");
+            Owner = node.GetInt("owner");
             Value = node.GetDouble("value");
             State = node.GetEnum("state", CraftState.InDepot);
             Started = node.GetBool("started");

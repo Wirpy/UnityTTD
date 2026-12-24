@@ -22,6 +22,10 @@ namespace UnityTTD.Core
         private const float SliceSeconds = 20 * CargoNetwork.TickSeconds;
         private const int UnitsPerSlice = 10;
 
+        /// <summary>What commands call it by.</summary>
+        public int Id { get; internal set; }
+        /// <summary>The id of the company that owns it.</summary>
+        public int Owner { get; internal set; }
         public CraftType Type { get; }
         /// <summary>The cargo it was fitted for, or null for passengers.</summary>
         public string CargoId { get; }

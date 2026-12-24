@@ -15,6 +15,10 @@ namespace UnityTTD.Core
         private readonly List<TileCoord> shipDepots = new List<TileCoord>();
         private readonly List<TileCoord> buoys = new List<TileCoord>();
         private readonly List<Ship> ships = new List<Ship>();
+        /// <summary>The next id for a ship or aircraft.</summary>
+        private int nextCraftId = 1;
+
+        internal Ship ShipWithId(int id) => ships.Find(s => s.Id == id);
 
         public IReadOnlyList<Dock> Docks => docks;
         public IReadOnlyList<TileCoord> ShipDepots => shipDepots;
@@ -113,6 +117,7 @@ namespace UnityTTD.Core
             if (type == TileType.Trees) TreesCleared(tile);
             Map[tile] = TileType.Water;
             Map.SetCanal(tile, true);
+            Map.SetOwner(tile, acting.Id);
             return result;
         }
 
@@ -128,6 +133,7 @@ namespace UnityTTD.Core
             if (!result.Ok) return result;
             if (type == TileType.Trees) TreesCleared(tile);
             Map[tile] = TileType.Lock;
+            Map.SetOwner(tile, acting.Id);
             return result;
         }
 
@@ -153,7 +159,7 @@ namespace UnityTTD.Core
             if (!result.Ok) return result;
             if (type == TileType.Trees) TreesCleared(tile);
             Map[tile] = TileType.Dock;
-            var dock = new Dock(NearestTown(tile), Cargo.AddStation(tile, Settings.dockCatchmentTiles), berth.Value, Settings.dockCatchmentTiles);
+            var dock = new Dock(NearestTown(tile), Cargo.AddStation(tile, Settings.dockCatchmentTiles), berth.Value, Settings.dockCatchmentTiles) { Owner = acting.Id };
             docks.Add(dock);
             JoinNeighbours(dock, dock.Tiles);
             UpdateHousesInReach();
@@ -165,9 +171,13 @@ namespace UnityTTD.Core
             if (!Map.Contains(tile) || Map[tile] != TileType.Water || !Map.IsFlat(tile)) return CommandResult.Fail("A ship depot is built on water.");
             if (DockAt(tile) != null || buoys.Contains(tile) || Map.UnderBridge(tile)) return CommandResult.Fail("Something is in the way.");
             if (ships.Exists(s => s.State != CraftState.InDepot && s.Uses(tile))) return CommandResult.Fail("A ship is in the way.");
+            // Not on another company's canal.
+            var allowed = MayChange(Map.OwnerAt(tile));
+            if (!allowed.Ok) return allowed;
             var result = Pay(Settings.shipDepotCost);
             if (!result.Ok) return result;
             Map[tile] = TileType.ShipDepot;
+            Map.SetOwner(tile, acting.Id);
             shipDepots.Add(tile);
             return result;
         }
@@ -189,6 +199,8 @@ namespace UnityTTD.Core
             if (ships.Exists(s => s.Uses(tile))) return CommandResult.Fail("A ship is in the way.");
 
             var dock = DockAt(tile);
+            var allowed = MayChange(dock != null ? dock.Owner : Map.OwnerAt(tile));
+            if (!allowed.Ok) return allowed;
             if (dock != null)
             {
                 if (dock.Tile.Equals(dock.Berth)) return CommandResult.Fail("That dock belongs to the oil rig.");
@@ -216,12 +228,17 @@ namespace UnityTTD.Core
                 if (!paid.Ok) return paid;
                 shipDepots.Remove(tile);
                 Map[tile] = TileType.Water;
+                if (!Map.IsCanal(tile)) Map.SetOwner(tile, Nobody);
                 return paid;
             }
             if (type == TileType.Lock)
             {
                 var paid = Pay(Settings.removeLockCost);
-                if (paid.Ok) Map[tile] = TileType.Grass;
+                if (paid.Ok)
+                {
+                    Map[tile] = TileType.Grass;
+                    Map.SetOwner(tile, Nobody);
+                }
                 return paid;
             }
             if (type == TileType.Water && Map.IsCanal(tile))
@@ -231,6 +248,7 @@ namespace UnityTTD.Core
                 if (!paid.Ok) return paid;
                 Map[tile] = TileType.Grass;
                 Map.SetCanal(tile, false);
+                Map.SetOwner(tile, Nobody);
                 return paid;
             }
             return CommandResult.Fail("There is nothing of yours on the water there.");
@@ -242,10 +260,12 @@ namespace UnityTTD.Core
         public CommandResult BuyShip(TileCoord depot, CraftType type, string cargoId = null)
         {
             if (!shipDepots.Contains(depot)) return CommandResult.Fail("Ships are bought in a ship depot.");
+            var allowed = MayChange(Map.OwnerAt(depot));
+            if (!allowed.Ok) return allowed;
             var check = CanFit(type, cargoId);
             if (!check.Ok) return check;
             var result = Pay(type.price, FinanceCategory.Vehicles);
-            if (result.Ok) ships.Add(new Ship(type, cargoId, depot, type.price));
+            if (result.Ok) ships.Add(new Ship(type, cargoId, depot, type.price) { Id = nextCraftId++, Owner = acting.Id });
             return result;
         }
 
@@ -264,6 +284,8 @@ namespace UnityTTD.Core
         public CommandResult AddShipOrder(Ship ship, TileCoord tile)
         {
             var dock = DockAt(tile);
+            var allowed = MayChange(dock != null ? dock.Owner : shipDepots.Contains(tile) ? Map.OwnerAt(tile) : Nobody);
+            if (!allowed.Ok) return allowed;
             if (dock != null) ship.Orders.Add(new Order(dock.Tile));
             else if (shipDepots.Contains(tile)) ship.Orders.Add(new Order(tile, true));
             else if (buoys.Contains(tile)) ship.Orders.Add(new Order(tile));
@@ -293,6 +315,7 @@ namespace UnityTTD.Core
             List<TileCoord> best = null;
             foreach (var depot in shipDepots)
             {
+                if (Map.OwnerAt(depot) != ship.Owner) continue;
                 var path = FindWaterRoute(near, depot);
                 if (path != null && (best == null || path.Count < best.Count)) best = path;
             }
@@ -350,6 +373,7 @@ namespace UnityTTD.Core
             AddRigDocks();
             foreach (var ship in ships)
             {
+                acting = companies[ship.Owner];
                 ship.Grow(StepSeconds);
                 Company.Spend(ship.Type.runningCostPerYear * (StepSeconds / (Settings.daySeconds * 365.0)), FinanceCategory.RunningCosts);
                 StepShip(ship);
@@ -458,7 +482,7 @@ namespace UnityTTD.Core
                     }
                     if (water == null) continue;
                     var berth = water.Value;
-                    docks.Add(new Dock(NearestTown(berth), Cargo.AddStation(berth, Settings.stopCatchmentTiles), berth, 0));
+                    docks.Add(new Dock(NearestTown(berth), Cargo.AddStation(berth, Settings.stopCatchmentTiles), berth, 0) { Owner = Nobody });
                     break;
                 }
             }

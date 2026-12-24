@@ -7,6 +7,13 @@ namespace UnityTTD.Core
     {
         private bool[] tram;
         private bool[] canal;
+        /// <summary>Who laid the tramway on each tile, plus one.</summary>
+        private byte[] tramOwner;
+
+        /// <summary>The company that laid the tramway on a tile, or Simulation.Nobody.</summary>
+        public int TramOwnerAt(TileCoord c) => tramOwner[c.Y * Size + c.X] - 1;
+
+        internal void SetTramOwner(TileCoord c, int company) => tramOwner[c.Y * Size + c.X] = (byte)(company + 1);
 
         /// <summary>Tram rails, on a road or on their own.</summary>
         public bool HasTram(TileCoord c) => Contains(c) && tram[c.Y * Size + c.X];

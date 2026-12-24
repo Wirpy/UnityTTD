@@ -23,6 +23,9 @@ namespace UnityTTD.Core
             }
             if (Map.TrackAt(tile) != TrackPieces.None) return CommandResult.Fail("Tramway cannot cross a railway.");
             if (Map.SpanAt(tile) != null) return CommandResult.Fail("Tramway cannot use bridges or tunnels yet.");
+            // Another company's road may not be dug up for rails; a town's streets may.
+            var allowed = MayChange(Map.RoadOwnerAt(tile));
+            if (!allowed.Ok) return allowed;
             if (!TramFitsSlopes(tile, added: tile)) return CommandResult.Fail(WrongSlope);
             if (stops.Exists(s => Map.HasTram(s.Tile) && !Map.IsStraightTram(s.Tile, added: tile)))
             {
@@ -36,6 +39,7 @@ namespace UnityTTD.Core
             if (type == TileType.Trees) TreesCleared(tile);
             if (type != TileType.Road) Map[tile] = TileType.Tramway;
             Map.SetTram(tile, true);
+            Map.SetTramOwner(tile, acting.Id);
             return result;
         }
 
@@ -43,6 +47,8 @@ namespace UnityTTD.Core
         {
             if (Map.Contains(tile) && Map[tile] == TileType.TramDepot) return RemoveTramDepot(tile);
             if (!Map.HasTram(tile)) return CommandResult.Fail("There is no tramway there.");
+            var allowed = MayChange(Map.TramOwnerAt(tile));
+            if (!allowed.Ok) return allowed;
             if (trams.Exists(t => t.Uses(tile))) return CommandResult.Fail("A tram uses that tramway.");
             if (Map[tile] == TileType.Tramway && StopAt(tile) != null) return CommandResult.Fail("A stop is in the way.");
             if (stops.Exists(s => Map.HasTram(s.Tile) && !s.Tile.Equals(tile) && !Map.IsStraightTram(s.Tile, removed: tile)))
@@ -53,6 +59,7 @@ namespace UnityTTD.Core
             var result = Pay(Settings.removeTramCost);
             if (!result.Ok) return result;
             Map.SetTram(tile, false);
+            Map.SetTramOwner(tile, Nobody);
             if (Map[tile] == TileType.Tramway) Map[tile] = TileType.Grass;
             return result;
         }
@@ -86,6 +93,7 @@ namespace UnityTTD.Core
             if (!result.Ok) return result;
             if (type == TileType.Trees) TreesCleared(tile);
             Map[tile] = TileType.TramDepot;
+            Map.SetOwner(tile, acting.Id);
             tramDepots.Add(tile);
             return result;
         }
@@ -95,7 +103,7 @@ namespace UnityTTD.Core
         {
             foreach (var next in Map.Neighbours(depot))
             {
-                if (!Map.HasTram(next) || StopAt(next) != null || TruckStopAt(next) != null) continue;
+                if (!Map.HasTram(next) || Map.TramOwnerAt(next) != Map.OwnerAt(depot) && Map[depot] == TileType.TramDepot || StopAt(next) != null || TruckStopAt(next) != null) continue;
                 rails = next;
                 return true;
             }
@@ -105,12 +113,15 @@ namespace UnityTTD.Core
 
         private CommandResult RemoveTramDepot(TileCoord tile)
         {
+            var allowed = MayChange(Map.OwnerAt(tile));
+            if (!allowed.Ok) return allowed;
             if (trams.Exists(t => t.Uses(tile))) return CommandResult.Fail("A tram is using that depot.");
             var result = Pay(Settings.removeTramCost);
             if (result.Ok)
             {
                 Map[tile] = TileType.Grass;
                 tramDepots.Remove(tile);
+                Map.SetOwner(tile, Nobody);
             }
             return result;
         }
@@ -119,6 +130,9 @@ namespace UnityTTD.Core
         {
             if (from == null || to == null || from == to) return CommandResult.Fail("Pick two different stops.");
             if (!Map.HasTram(from.Tile) || !Map.HasTram(to.Tile)) return CommandResult.Fail("Trams only call at stops on tramway.");
+            var mayUse = MayChange(from.Owner);
+            if (mayUse.Ok) mayUse = MayChange(to.Owner);
+            if (!mayUse.Ok) return mayUse;
             var route = PathFinder.FindTram(Map, from.Tile, to.Tile);
             if (route == null) return CommandResult.Fail("No tramway connects those stops.");
             var lead = PathFromTramDepot(from.Tile);
@@ -126,7 +140,7 @@ namespace UnityTTD.Core
             var result = Pay(Settings.tramVehicleCost, FinanceCategory.Vehicles);
             if (result.Ok)
             {
-                var tram = new Tram(route, from, to, Settings.tramVehicleCost);
+                var tram = new Tram(route, from, to, Settings.tramVehicleCost) { Owner = acting.Id };
                 tram.StartFrom(lead);
                 trams.Add(tram);
             }
@@ -142,7 +156,7 @@ namespace UnityTTD.Core
             List<TileCoord> best = null;
             foreach (var depot in tramDepots)
             {
-                if (!TramDepotEntrance(depot, out var entrance)) continue;
+                if (Map.OwnerAt(depot) != acting.Id || !TramDepotEntrance(depot, out var entrance)) continue;
                 var path = PathFinder.FindTram(Map, entrance, to);
                 if (path == null || (best != null && path.Count + 1 >= best.Count)) continue;
                 path.Insert(0, depot);
@@ -156,6 +170,7 @@ namespace UnityTTD.Core
             for (int i = 0; i < trams.Count; i++)
             {
                 var tram = trams[i];
+                acting = companies[tram.Owner];
                 double yearsPerStep = StepSeconds / (Settings.daySeconds * 365.0);
                 Company.Spend(Settings.tramRunningCostPerYear * yearsPerStep, FinanceCategory.RunningCosts);
                 Company.Earn(tram.Tick(StepSeconds, Settings, RoadVehicles, breakdownRandom));

@@ -39,6 +39,7 @@ namespace UnityTTD.Core
         private void AddRoadDepot(TileCoord tile)
         {
             Map[tile] = TileType.RoadDepot;
+            Map.SetOwner(tile, acting.Id);
             roadDepots.Add(tile);
         }
 
@@ -57,6 +58,8 @@ namespace UnityTTD.Core
 
         private CommandResult RemoveRoadDepot(TileCoord tile)
         {
+            var allowed = MayChange(Map.OwnerAt(tile));
+            if (!allowed.Ok) return allowed;
             foreach (var vehicle in RoadVehicles)
             {
                 if (vehicle.Uses(tile)) return CommandResult.Fail("A vehicle is using that depot.");
@@ -64,6 +67,7 @@ namespace UnityTTD.Core
             var result = Pay(Settings.removeRoadCost);
             if (result.Ok)
             {
+                Map.SetOwner(tile, Nobody);
                 Map[tile] = TileType.Grass;
                 roadDepots.Remove(tile);
             }
@@ -93,7 +97,7 @@ namespace UnityTTD.Core
             float shortest = float.MaxValue;
             foreach (var depot in roadDepots)
             {
-                if (!RoadDepotEntrance(depot, out var entrance)) continue;
+                if (Map.OwnerAt(depot) != acting.Id || !RoadDepotEntrance(depot, out var entrance)) continue;
                 var path = PathFinder.FindRoad(Map, entrance, to);
                 if (path == null) continue;
                 float length = 0f;
@@ -112,7 +116,7 @@ namespace UnityTTD.Core
             for (int i = vehicles.Count - 1; i >= 0; i--)
             {
                 var vehicle = vehicles[i];
-                if (vehicle.GoingToDepot) continue;
+                if (vehicle.GoingToDepot || vehicle.Owner != acting.Id) continue;
 
                 var home = WayToDepot(vehicle, out var fraction);
                 if (home == null) return CommandResult.Fail($"No road depot is connected to that {name}.");

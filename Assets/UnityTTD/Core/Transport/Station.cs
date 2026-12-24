@@ -22,6 +22,8 @@ namespace UnityTTD.Core
         /// <summary>The nearest town, which the station is named after.</summary>
         public Town Town { get; }
         public TileCoord Tile { get; }
+        /// <summary>The id of the company that built it.</summary>
+        public int Owner { get; internal set; }
         public int Waiting => (int)queue.Waiting;
         /// <summary>0 to 255. A better rated station gets more passengers.</summary>
         public int Rating => queue.Rating;

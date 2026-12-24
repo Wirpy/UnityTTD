@@ -20,6 +20,8 @@ namespace UnityTTD.Core
         public IReadOnlyList<Airport> Airports => airports;
         public IReadOnlyList<Aircraft> Aircraft => aircraft;
 
+        internal Aircraft AircraftWithId(int id) => aircraft.Find(a => a.Id == id);
+
         public Airport AirportAt(TileCoord tile) => airports.Find(a => a.Covers(tile));
 
         public bool CanBuild(AirportType type)
@@ -60,7 +62,7 @@ namespace UnityTTD.Core
 
             var centre = corner.Offset(type.Width / 2, type.Depth / 2);
             int reach = type.Catchment + Math.Max(type.Width, type.Depth) / 2;
-            var airport = new Airport(town, Cargo.AddStation(centre, reach), type, corner);
+            var airport = new Airport(town, Cargo.AddStation(centre, reach), type, corner) { Owner = acting.Id };
             foreach (var tile in airport.Tiles)
             {
                 if (Map[tile] == TileType.Trees) TreesCleared(tile);
@@ -76,6 +78,8 @@ namespace UnityTTD.Core
         {
             var airport = AirportAt(tile);
             if (airport == null) return CommandResult.Fail("There is no airport there.");
+            var allowed = MayChange(airport.Owner);
+            if (!allowed.Ok) return allowed;
             foreach (var plane in aircraft)
             {
                 if (plane.At.Equals(airport.Tile)) return CommandResult.Fail("An aircraft is there, or on its way there.");
@@ -96,11 +100,13 @@ namespace UnityTTD.Core
         {
             var airport = AirportAt(tile);
             if (airport == null || airport.Type.HelicoptersOnly) return CommandResult.Fail("Aircraft are bought at an airport with a hangar.");
+            var allowed = MayChange(airport.Owner);
+            if (!allowed.Ok) return allowed;
             var check = CanFit(type, cargoId);
             if (!check.Ok) return check;
             var result = Pay(type.price, FinanceCategory.Vehicles);
             if (!result.Ok) return result;
-            var plane = new Aircraft(type, cargoId, airport.Tile, type.price);
+            var plane = new Aircraft(type, cargoId, airport.Tile, type.price) { Id = nextCraftId++, Owner = acting.Id };
             Park(plane, airport);
             aircraft.Add(plane);
             return result;
@@ -125,6 +131,8 @@ namespace UnityTTD.Core
         {
             var airport = AirportAt(tile);
             if (airport == null) return CommandResult.Fail("Click an airport.");
+            var allowed = MayChange(airport.Owner);
+            if (!allowed.Ok) return allowed;
             if (!Takes(airport, plane.Type)) return CommandResult.Fail("Only helicopters can use a heliport.");
             airport.Hangar(out var x, out var y);
             bool hangar = !airport.Type.HelicoptersOnly && tile.Equals(new TileCoord((int)x, (int)y));
@@ -151,7 +159,7 @@ namespace UnityTTD.Core
             Airport best = null;
             foreach (var airport in airports)
             {
-                if (airport.Type.HelicoptersOnly) continue;
+                if (airport.Type.HelicoptersOnly || airport.Owner != plane.Owner) continue;
                 if (best == null || Far(plane, airport) < Far(plane, best)) best = airport;
             }
             if (best == null) return CommandResult.Fail("There is no hangar to go to.");
@@ -233,6 +241,7 @@ namespace UnityTTD.Core
         {
             foreach (var plane in aircraft)
             {
+                acting = companies[plane.Owner];
                 plane.Grow(StepSeconds);
                 Company.Spend(plane.Type.runningCostPerYear * (StepSeconds / (Settings.daySeconds * 365.0)), FinanceCategory.RunningCosts);
                 Fly(plane);

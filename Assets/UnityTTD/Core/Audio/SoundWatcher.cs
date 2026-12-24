@@ -13,14 +13,17 @@ namespace UnityTTD.Core
             new Dictionary<RoadVehicle, (bool, bool)>();
         private readonly Dictionary<Train, TrainState> trains = new Dictionary<Train, TrainState>();
         private readonly HashSet<TileCoord> closed = new HashSet<TileCoord>();
+        private readonly int company;
         private int year;
         private double income;
         private int news;
 
-        public SoundWatcher(Simulation simulation)
+        /// <param name="company">Whose money is listened to.</param>
+        public SoundWatcher(Simulation simulation, int company = 0)
         {
             this.simulation = simulation;
-            year = simulation.Company.ThisYear.Year;
+            this.company = company;
+            year = simulation.Companies[company].ThisYear.Year;
             Look(new List<SoundId>());
         }
 
@@ -91,8 +94,8 @@ namespace UnityTTD.Core
 
         private void WatchMoney(List<SoundId> heard)
         {
-            var books = simulation.Company.Years;
-            var current = simulation.Company.ThisYear;
+            var books = simulation.Companies[company].Years;
+            var current = simulation.Companies[company].ThisYear;
             if (current.Year != year)
             {
                 // Judge the year just ended against the one before it, or against breaking even.
