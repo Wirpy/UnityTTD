@@ -10,6 +10,8 @@ A transport game in Unity, modelled on how OpenTTD plays. It has its own C# code
 
 You should see two towns, a road and a red bus that earns money. Right-drag turns, scroll zooms, WASD moves.
 
+With the **Look** tool, click something to open its window, as in OpenTTD: a vehicle, the name of a town, station or sign, or a station, depot, hangar, industry or headquarters itself. A depot's window lists the vehicles in it and leads to buying more. **Town and station names** in the panel hides or shows the names.
+
 Pick a tool in the panel, then click the map:
 
 - **Road** and **Remove**: click or drag.

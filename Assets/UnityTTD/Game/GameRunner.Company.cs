@@ -8,7 +8,7 @@ namespace UnityTTD.Game
     /// <summary>The windows for running a big company: vehicles, stations, towns, industries, subsidies and news.</summary>
     public partial class GameRunner
     {
-        private enum Window { None, Vehicles, Stations, Towns, Industries, Subsidies, Graphs, News, Orders }
+        private enum Window { None, Vehicles, Stations, Towns, Industries, Subsidies, Graphs, News, Orders, Info }
         private static readonly string[] WindowNames = { "Vehicles", "Stations", "Towns", "Industries", "Subsidies", "Graphs", "News", "Map" };
 
         private const float WindowWidth = 440f;
@@ -30,6 +30,7 @@ namespace UnityTTD.Game
         private void ResetWindows()
         {
             placing = null;
+            if (window == Window.Info) window = Window.None;
             orderVehicle = 0;
             listGroup = 0;
             windowScroll = Vector2.zero;
@@ -64,7 +65,7 @@ namespace UnityTTD.Game
 
             GUILayout.BeginArea(WindowArea, GUI.skin.box);
             GUILayout.BeginHorizontal();
-            GUILayout.Label(window.ToString());
+            GUILayout.Label(window == Window.Info ? InfoTitle() : window.ToString());
             if (GUILayout.Button("Close", GUILayout.Width(60f))) window = Window.None;
             GUILayout.EndHorizontal();
             windowScroll = GUILayout.BeginScrollView(windowScroll);
@@ -78,6 +79,7 @@ namespace UnityTTD.Game
                 case Window.Graphs: DrawGraphs(); break;
                 case Window.News: DrawNews(); break;
                 case Window.Orders: DrawOrdersWindow(); break;
+                case Window.Info: DrawInfo(); break;
             }
             GUILayout.EndScrollView();
             GUILayout.EndArea();
@@ -315,40 +317,47 @@ namespace UnityTTD.Game
         {
             foreach (var station in simulation.Stations)
             {
-                if (station.Owner != localCompany) continue;
-                GUILayout.BeginHorizontal();
-                GUILayout.Label($"{simulation.StationName(station)}: {station.Waiting} waiting, " +
-                    (station.Served ? $"rating {station.Rating * 100 / StationRating.Maximum}%" : "not visited"));
-                if (Small("Show")) Look(station.Tile);
-                GUILayout.EndHorizontal();
-                DrawBoundFor("People", simulation.PassengersBoundFor(station));
-                var cargo = station is RailStation rail ? rail.Cargo : (station as HubStation)?.Cargo;
-                if (cargo == null) continue;
-                foreach (var cargoId in cargo.ServedCargo)
-                {
-                    var name = simulation.Cargo.Content.Cargo(cargoId).name;
-                    GUILayout.Label($"  {cargo.Waiting(cargoId)} {name.ToLowerInvariant()} ({cargo.Rating(cargoId) * 100 / StationRating.Maximum}%)");
-                    DrawBoundFor(name, simulation.CargoBoundFor(cargo, cargoId));
-                }
+                if (station.Owner == localCompany) DrawStation(station);
             }
-
             foreach (var truckStop in simulation.TruckStops)
             {
-                if (truckStop.Owner != localCompany) continue;
-                var text = simulation.TruckStopName(truckStop) + ":";
-                foreach (var cargoId in truckStop.Cargo.ServedCargo)
-                {
-                    var name = simulation.Cargo.Content.Cargo(cargoId).name.ToLowerInvariant();
-                    text += $" {truckStop.Cargo.Waiting(cargoId)} {name} ({truckStop.Cargo.Rating(cargoId) * 100 / StationRating.Maximum}%)";
-                }
-                GUILayout.BeginHorizontal();
-                GUILayout.Label(text);
-                if (Small("Show")) Look(truckStop.Tile);
-                GUILayout.EndHorizontal();
-                foreach (var cargoId in truckStop.Cargo.ServedCargo)
-                {
-                    DrawBoundFor(simulation.Cargo.Content.Cargo(cargoId).name, simulation.CargoBoundFor(truckStop.Cargo, cargoId));
-                }
+                if (truckStop.Owner == localCompany) DrawTruckStop(truckStop);
+            }
+        }
+
+        private void DrawStation(Station station)
+        {
+            GUILayout.BeginHorizontal();
+            GUILayout.Label($"{simulation.StationName(station)}: {station.Waiting} waiting, " +
+                (station.Served ? $"rating {station.Rating * 100 / StationRating.Maximum}%" : "not visited"));
+            if (Small("Show")) Look(station.Tile);
+            GUILayout.EndHorizontal();
+            DrawBoundFor("People", simulation.PassengersBoundFor(station));
+            var cargo = station is RailStation rail ? rail.Cargo : (station as HubStation)?.Cargo;
+            if (cargo == null) return;
+            foreach (var cargoId in cargo.ServedCargo)
+            {
+                var name = simulation.Cargo.Content.Cargo(cargoId).name;
+                GUILayout.Label($"  {cargo.Waiting(cargoId)} {name.ToLowerInvariant()} ({cargo.Rating(cargoId) * 100 / StationRating.Maximum}%)");
+                DrawBoundFor(name, simulation.CargoBoundFor(cargo, cargoId));
+            }
+        }
+
+        private void DrawTruckStop(TruckStop truckStop)
+        {
+            var text = simulation.TruckStopName(truckStop) + ":";
+            foreach (var cargoId in truckStop.Cargo.ServedCargo)
+            {
+                var name = simulation.Cargo.Content.Cargo(cargoId).name.ToLowerInvariant();
+                text += $" {truckStop.Cargo.Waiting(cargoId)} {name} ({truckStop.Cargo.Rating(cargoId) * 100 / StationRating.Maximum}%)";
+            }
+            GUILayout.BeginHorizontal();
+            GUILayout.Label(text);
+            if (Small("Show")) Look(truckStop.Tile);
+            GUILayout.EndHorizontal();
+            foreach (var cargoId in truckStop.Cargo.ServedCargo)
+            {
+                DrawBoundFor(simulation.Cargo.Content.Cargo(cargoId).name, simulation.CargoBoundFor(truckStop.Cargo, cargoId));
             }
         }
 
@@ -375,28 +384,7 @@ namespace UnityTTD.Game
 
         private void DrawTowns()
         {
-            for (int t = 0; t < simulation.Towns.Count; t++)
-            {
-                var town = simulation.Towns[t];
-                GUILayout.BeginVertical(GUI.skin.box);
-                GUILayout.BeginHorizontal();
-                GUILayout.Label($"{town.Name}: {town.Houses} houses. Council: {Town.NameOfRating(town.RatingOf(localCompany))}{(town.HasStatue(localCompany) ? ". Has your statue" : "")}");
-                if (Small("Show")) Look(town.Centre);
-                GUILayout.EndHorizontal();
-                if (town.ExclusiveMonths > 0) GUILayout.Label($"{simulation.Companies[town.ExclusiveCompany].Name} has exclusive transport rights for {town.ExclusiveMonths} more months.");
-                if (town.RoadWorkMonths > 0) GUILayout.Label($"Road works for {town.RoadWorkMonths} more months.");
-                foreach (var action in ActionOrder)
-                {
-                    GUI.enabled = simulation.Offers(town, action, localCompany).Ok && MyCompany.Money >= Simulation.CostOf(action);
-                    if (GUILayout.Button($"{ActionNames[(int)action]}: {Simulation.CostOf(action):N0}"))
-                    {
-                        Do(new TownActionCommand(t, action), r => Report(r, "Done."));
-                    }
-                    GUI.enabled = true;
-                }
-                if (town.UnwantedMonths(localCompany) > 0) GUILayout.Label($"They will not deal with you for {town.UnwantedMonths(localCompany)} months.");
-                GUILayout.EndVertical();
-            }
+            for (int t = 0; t < simulation.Towns.Count; t++) DrawTown(t);
 
             if (!simulation.Settings.foundingTowns) return;
             GUILayout.Label("Found a town, then click its centre:");
@@ -411,6 +399,29 @@ namespace UnityTTD.Game
                 }
                 GUI.enabled = true;
             }
+        }
+
+        private void DrawTown(int t)
+        {
+            var town = simulation.Towns[t];
+            GUILayout.BeginVertical(GUI.skin.box);
+            GUILayout.BeginHorizontal();
+            GUILayout.Label($"{town.Name}: {town.Houses} houses. Council: {Town.NameOfRating(town.RatingOf(localCompany))}{(town.HasStatue(localCompany) ? ". Has your statue" : "")}");
+            if (Small("Show")) Look(town.Centre);
+            GUILayout.EndHorizontal();
+            if (town.ExclusiveMonths > 0) GUILayout.Label($"{simulation.Companies[town.ExclusiveCompany].Name} has exclusive transport rights for {town.ExclusiveMonths} more months.");
+            if (town.RoadWorkMonths > 0) GUILayout.Label($"Road works for {town.RoadWorkMonths} more months.");
+            foreach (var action in ActionOrder)
+            {
+                GUI.enabled = simulation.Offers(town, action, localCompany).Ok && MyCompany.Money >= Simulation.CostOf(action);
+                if (GUILayout.Button($"{ActionNames[(int)action]}: {Simulation.CostOf(action):N0}"))
+                {
+                    Do(new TownActionCommand(t, action), r => Report(r, "Done."));
+                }
+                GUI.enabled = true;
+            }
+            if (town.UnwantedMonths(localCompany) > 0) GUILayout.Label($"They will not deal with you for {town.UnwantedMonths(localCompany)} months.");
+            GUILayout.EndVertical();
         }
 
         private void DrawIndustries()

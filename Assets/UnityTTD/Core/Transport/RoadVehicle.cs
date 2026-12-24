@@ -104,6 +104,8 @@ namespace UnityTTD.Core
         /// <summary>Stopped in a depot by an order, until started again.</summary>
         public bool Parked => phase == Phase.Parked;
         internal bool InDepot => phase == Phase.InDepot;
+        /// <summary>Out of sight in a depot, whether it is stopped there or only calling.</summary>
+        public bool IsInDepot => phase == Phase.InDepot || phase == Phase.Parked;
         private bool Waiting => leaving && Position <= 0f;
         private bool Indoors => phase == Phase.InDepot || phase == Phase.Parked || Waiting;
         private TileCoord End => path[path.Count - 1];

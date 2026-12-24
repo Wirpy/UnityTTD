@@ -20,7 +20,7 @@ namespace UnityTTD.Game
         private bool AreaTool => tool == Tool.Level || tool == Tool.Trees || tool == Tool.BuyLand;
 
         private bool ToolPanelShown => !showFinances && (tool == Tool.RoadBridge || tool == Tool.RailBridge
-            || tool == Tool.Headquarters || (tool == Tool.Sign && signTile.HasValue));
+            || tool == Tool.Headquarters || signTile.HasValue);
 
         private string LandHint => tool == Tool.Level ? "Drag over an area. It takes the height where you start."
             : tool == Tool.Trees ? "Drag over grass to plant trees."
@@ -116,7 +116,7 @@ namespace UnityTTD.Game
         {
             if (!ToolPanelShown) return;
             GUILayout.BeginArea(ToolPanel, GUI.skin.box);
-            if (tool == Tool.Sign) DrawSignEditor();
+            if (signTile.HasValue) DrawSignEditor();
             else if (tool == Tool.Headquarters) DrawCompany();
             else DrawBridgeKinds();
             GUILayout.EndArea();
@@ -174,15 +174,6 @@ namespace UnityTTD.Game
             }
             if (GUILayout.Button("Cancel")) CloseSign();
             GUILayout.EndHorizontal();
-        }
-
-        private void DrawSignLabels()
-        {
-            foreach (var sign in simulation.Signs)
-            {
-                var middle = new Vector3(sign.Tile.X + 0.5f, 0f, sign.Tile.Y + 0.5f);
-                Label(middle + Vector3.up * (world.GroundHeight(middle) + 0.3f), sign.Text);
-            }
         }
     }
 }
