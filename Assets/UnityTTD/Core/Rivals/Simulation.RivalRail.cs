@@ -18,7 +18,9 @@ namespace UnityTTD.Core
         private const int RivalWagons = 5;
         private const float FairTrainSpeed = 2f;
         private const int SignalSpacing = 5;
-        private const int MostTrainsPerLine = 4;
+        private const int MostTrainsPerLine = 2;
+        /// <summary>A second track costs too much on a haul longer than this.</summary>
+        private const int LongestLoop = 30;
 
         /// <summary>A platform to be, from the tile farthest from the line towards it.</summary>
         private readonly struct PlatformSite
@@ -111,7 +113,7 @@ namespace UnityTTD.Core
             int basics = train + Settings.depotCost
                 + 2 * (Settings.platformCost + RivalPlatformLength * (Settings.stationCost + RailCost(type) + Settings.clearGrassCost));
 
-            var back = PlanReturn(way, start, end, type, engine.tilesPerSecond);
+            var back = way.Count > LongestLoop ? null : PlanReturn(way, start, end, type, engine.tilesPerSecond);
             var junction = back == null ? default : FindJunction(way, back, start, end);
             if (back != null && (junction.Stretch == null
                 || !Afford(Price(basics + Cost(way) + Cost(back) + (way.Count + back.Count) / SignalSpacing * Settings.signalCost) * 1.1)))
