@@ -92,9 +92,10 @@ namespace UnityTTD.Core
         /// Takes people on into a vehicle's packets. Those put off here go first, unless the
         /// vehicle put them off itself on this call. Returns how many boarded.
         /// </summary>
-        internal int Board(List<CargoPacket> aboard, int space, int vehicleAge, int speed, bool transfersToo)
+        internal int Board(List<CargoPacket> aboard, int space, int vehicleAge, int speed, bool transfersToo,
+            Func<CargoPacket, bool> boards = null)
         {
-            int moved = transfersToo ? (int)CargoPacket.Move(queue.Transfers, aboard, Math.Max(0, space)) : 0;
+            int moved = transfersToo ? (int)CargoPacket.Move(queue.Transfers, aboard, Math.Max(0, space), boards) : 0;
             if (!transfersToo) Visit(vehicleAge, speed);
             int fresh = Board(space - moved, vehicleAge, speed);
             CargoPacket.Add(aboard, fresh, Tile, 0f);
@@ -103,6 +104,11 @@ namespace UnityTTD.Core
 
         /// <summary>Lowers the rating, as after an accident nearby.</summary>
         internal void Punish(int points) => queue.Rating = Math.Max(0, queue.Rating - points);
+
+        internal delegate void Chooser(List<CargoPacket> waiting, ref float fresh);
+
+        /// <summary>Lets those waiting pick destinations. They all wait as packets from then on.</summary>
+        internal void ChooseDestinations(Chooser choose) => choose(queue.Transfers, ref queue.Waiting);
 
         /// <summary>A vehicle has called, whether or not it takes anyone on.</summary>
         internal void Visit(int vehicleAge, int speed)
@@ -115,6 +121,6 @@ namespace UnityTTD.Core
 
         /// <summary>People put off by a vehicle, to wait here for another.</summary>
         internal void Receive(CargoPacket packet) =>
-            CargoPacket.Add(queue.Transfers, packet.Units, packet.Origin, packet.Seconds);
+            CargoPacket.Add(queue.Transfers, packet.Units, packet.Origin, packet.Seconds, packet.Bound ? packet.Destination : (TileCoord?)null);
     }
 }

@@ -298,7 +298,8 @@ namespace UnityTTD.Core
                             return;
                         }
                         double earned = 0;
-                        bool done = plane.Serve(StepSeconds, airport, Cargo, Settings, ref earned);
+                        var plan = plane.CargoId == null ? PassengerCall(plane, plane.Orders, airport) : CargoCall(plane, plane.Orders, airport.Cargo, plane.CargoId);
+                        bool done = plane.Serve(StepSeconds, airport, Cargo, Settings, plan, ref earned);
                         Company.Earn(earned * Economy.PaymentFactor);
                         if (done && !plane.HeadingToDepot.HasValue) plane.Orders.Advance();
                         return;

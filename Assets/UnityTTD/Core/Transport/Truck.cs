@@ -61,7 +61,9 @@ namespace UnityTTD.Core
             }
 
             int wanted = Math.Min(UnitsPerSlice, settings.truckCapacity - Load);
-            int got = station.Load(CargoId, aboard, wanted, ageSeconds / (365f * daySeconds), !transferred);
+            var plan = PlanCall?.Invoke(order) ?? CallPlan.Plain;
+            bool transfersToo = plan.Routed ? order.Unload != UnloadChoice.Transfer : !transferred;
+            int got = station.Load(CargoId, aboard, wanted, ageSeconds / (365f * daySeconds), transfersToo, boards: plan.Boards);
 
             if (Load >= settings.truckCapacity) return false;
             if (order.Load == LoadChoice.Full) return true;
@@ -70,29 +72,24 @@ namespace UnityTTD.Core
 
         private double Unload(CargoStation station, Order order, GameSettings settings)
         {
+            var plan = PlanCall?.Invoke(order) ?? CallPlan.Plain;
+            bool accepted = cargo.Accepts(station, CargoId);
             var slice = new List<CargoPacket>();
-            float taken = CargoPacket.Move(aboard, slice, Math.Min(UnitsPerSlice, Load), except: station.Tile);
+            float taken = CargoPacket.Move(aboard, slice, Math.Min(UnitsPerSlice, Load),
+                p => plan.Unloading(p, station.Tile, order.Unload, accepted) != PacketMove.Keep);
             unloading = taken > 0f && Load > 0;
             if (taken <= 0f) return 0;
-
-            bool accepted = cargo.Accepts(station, CargoId);
-            if (order.Unload == UnloadChoice.Transfer || (!accepted && order.Unload == UnloadChoice.Unload))
-            {
-                foreach (var packet in slice) station.Receive(CargoId, packet);
-                transferred = true;
-                return 0;
-            }
-            if (!accepted)
-            {
-                CargoPacket.Move(slice, aboard, taken);
-                unloading = false;
-                return 0;
-            }
 
             var type = cargo.Content.Cargo(CargoId);
             double income = 0;
             foreach (var packet in slice)
             {
+                if (plan.Unloading(packet, station.Tile, order.Unload, accepted) == PacketMove.Transfer)
+                {
+                    station.Receive(CargoId, packet);
+                    transferred = true;
+                    continue;
+                }
                 int delivered = cargo.Deliver(station, CargoId, (int)packet.Units);
                 double paid = CargoPayment.Income(type.basePayment, packet.Origin.ManhattanDistance(station.Tile), delivered,
                     (int)(packet.Seconds / settings.daySeconds), type.fastPeriods, type.slowPeriods);

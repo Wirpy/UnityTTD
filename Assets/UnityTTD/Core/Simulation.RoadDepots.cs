@@ -100,6 +100,8 @@ namespace UnityTTD.Core
         private void Connect(RoadVehicle vehicle)
         {
             vehicle.TileClosed = CrossingClosed;
+            if (vehicle is Truck truck) vehicle.PlanCall = o => CargoCall(truck, truck.Orders, Cargo.StationAt(o.Tile), truck.CargoId);
+            else vehicle.PlanCall = o => PassengerCall(vehicle, vehicle.Orders, StopAt(o.Tile));
             vehicle.Condition = o => Holds(o, vehicle);
             vehicle.Route = (from, to) => WayFor(vehicle, from, to);
             var depot = vehicle is Tram ? TileType.TramDepot : TileType.RoadDepot;

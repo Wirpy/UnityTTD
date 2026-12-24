@@ -573,14 +573,15 @@ namespace UnityTTD.Core
 
         private void UnloadPassengers(Train train, RailStation station, UnloadChoice choice)
         {
-            train.Transferred = false;
             if (choice == UnloadChoice.None) return;
+            var plan = PassengerCall(train, train.Orders, station);
             for (int i = 0; i < train.Riding.Count; i++)
             {
                 var packet = train.Riding[i];
-                if (packet.Origin.Equals(station.Tile)) continue;
+                var move = plan.Unloading(packet, station.Tile, choice, true);
+                if (move == PacketMove.Keep) continue;
                 station.Visit(train.AgeYears(Settings), SpeedRating(train));
-                if (choice == UnloadChoice.Transfer)
+                if (move == PacketMove.Transfer)
                 {
                     station.Receive(packet);
                     train.Transferred = true;
@@ -642,8 +643,10 @@ namespace UnityTTD.Core
             if (carriages == 0) return true;
             int capacity = carriages * Settings.carriageCapacity;
             int space = Math.Min(carriages * Settings.trainLoadAmount, capacity - train.Passengers);
-            station.Board(train.Riding, space, train.AgeYears(Settings), SpeedRating(train), !train.Transferred);
-            return train.Passengers >= capacity || (station.Waiting == 0 && !fullLoad);
+            var plan = PassengerCall(train, train.Orders, station);
+            bool transfersToo = plan.Routed ? train.Orders.Current?.Unload != UnloadChoice.Transfer : !train.Transferred;
+            int boarded = station.Board(train.Riding, space, train.AgeYears(Settings), SpeedRating(train), transfersToo, plan.Boards);
+            return train.Passengers >= capacity || (!fullLoad && (station.Waiting == 0 || (plan.Routed && boarded < space)));
         }
 
         /// <summary>Unloads and loads the wagons. True once there is no reason to wait.</summary>
@@ -664,36 +667,34 @@ namespace UnityTTD.Core
                 if (load == LoadChoice.None) continue;
 
                 int wanted = Math.Min(Settings.trainLoadAmount, capacity - wagon.Load);
-                station.Cargo.Load(wagon.CargoId, wagon.Aboard, wanted, train.AgeYears(Settings), !wagon.Transferred, SpeedRating(train));
-                if (wagon.Load < capacity && (load == LoadChoice.Full || (station.Cargo.Waiting(wagon.CargoId) > 0 && !wagon.Transferred))) done = false;
+                var plan = CargoCall(train, train.Orders, station.Cargo, wagon.CargoId);
+                bool transfersToo = plan.Routed ? unload != UnloadChoice.Transfer : !wagon.Transferred;
+                int got = station.Cargo.Load(wagon.CargoId, wagon.Aboard, wanted, train.AgeYears(Settings), transfersToo, SpeedRating(train), plan.Boards);
+                bool more = plan.Routed ? got == wanted : station.Cargo.Waiting(wagon.CargoId) > 0 && !wagon.Transferred;
+                if (wagon.Load < capacity && (load == LoadChoice.Full || more)) done = false;
             }
             return done;
         }
 
         private void Unload(Train train, Wagon wagon, RailStation station, UnloadChoice choice)
         {
+            var plan = CargoCall(train, train.Orders, station.Cargo, wagon.CargoId);
+            bool accepted = Cargo.Accepts(station.Cargo, wagon.CargoId);
             var slice = new List<CargoPacket>();
-            float taken = CargoPacket.Move(wagon.Aboard, slice, Math.Min(Settings.trainLoadAmount, wagon.Load), except: station.Tile);
+            float taken = CargoPacket.Move(wagon.Aboard, slice, Math.Min(Settings.trainLoadAmount, wagon.Load),
+                p => plan.Unloading(p, station.Tile, choice, accepted) != PacketMove.Keep);
             wagon.Unloading = taken > 0f && wagon.Load > 0;
             if (taken <= 0f) return;
-
-            bool accepted = Cargo.Accepts(station.Cargo, wagon.CargoId);
-            if (choice == UnloadChoice.Transfer || (!accepted && choice == UnloadChoice.Unload))
-            {
-                foreach (var packet in slice) station.Cargo.Receive(wagon.CargoId, packet);
-                wagon.Transferred = true;
-                return;
-            }
-            if (!accepted)
-            {
-                CargoPacket.Move(slice, wagon.Aboard, taken);
-                wagon.Unloading = false;
-                return;
-            }
 
             var type = Cargo.Content.Cargo(wagon.CargoId);
             foreach (var packet in slice)
             {
+                if (plan.Unloading(packet, station.Tile, choice, accepted) == PacketMove.Transfer)
+                {
+                    station.Cargo.Receive(wagon.CargoId, packet);
+                    wagon.Transferred = true;
+                    continue;
+                }
                 int delivered = Cargo.Deliver(station.Cargo, wagon.CargoId, (int)packet.Units);
                 TrainDelivers(train, new Delivery(wagon.CargoId, packet.Origin, station.Tile, delivered,
                     CargoPayment.Income(type.basePayment, packet.Origin.ManhattanDistance(station.Tile), delivered,
