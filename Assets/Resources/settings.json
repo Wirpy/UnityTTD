@@ -53,6 +53,7 @@
     "serviceIntervalDays": 90,
     "newIndustriesPerDecade": 3.5,
     "truckCost": 4429,
+    "truckRefitCost": 82,
     "railCost": 75,
     "railRefund": 52,
     "stationCost": 150,

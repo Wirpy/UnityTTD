@@ -54,12 +54,8 @@ namespace UnityTTD.Game
             foreach (var stop in simulation.TruckStops) Dot(stop.Tile, new Color32(255, 150, 0, 255));
             foreach (var vehicle in simulation.Vehicles)
             {
-                if (vehicle is RoadVehicle road)
-                {
-                    road.GetSegment(out var from, out _, out _);
-                    Dot(from, new Color32(255, 40, 40, 255));
-                }
-                else if (((Train)vehicle).GetCar(0, out var leg, out _)) Dot(leg.Tile, new Color32(255, 40, 40, 255));
+                bool parked = vehicle is Craft craft ? craft.State == CraftState.InDepot : vehicle is Train train && !train.GetCar(0, out _, out _);
+                if (!parked) Dot(TileOf(vehicle), new Color32(255, 40, 40, 255));
             }
             map.SetPixels32(colours);
             map.Apply();

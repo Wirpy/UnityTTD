@@ -117,6 +117,8 @@ namespace UnityTTD.Core
         public int serviceIntervalDays = 90;
         public float newIndustriesPerDecade = 3.5f;
         public int truckCost = 4429;
+        /// <summary>What it costs to change the cargo a truck carries.</summary>
+        public int truckRefitCost = 82;
         public int railCost = 75;
         public int railRefund = 52;
         public int stationCost = 150;

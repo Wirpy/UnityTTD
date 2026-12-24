@@ -704,8 +704,8 @@ namespace UnityTTD.Core
 
         private void TrainDelivers(Train train, Delivery delivery)
         {
-            double earned = Deliver(delivery);
-            Company.Earn(earned * Economy.PaymentFactor);
+            double earned = Deliver(delivery) * Economy.PaymentFactor;
+            Company.Earn(earned);
             train.ProfitThisYear += earned;
         }
 
