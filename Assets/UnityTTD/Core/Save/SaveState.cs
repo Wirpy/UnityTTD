@@ -382,6 +382,17 @@ namespace UnityTTD.Core
                 return saved;
             });
             node.SetTiles("foundations", foundations);
+            node.SetNodes("buildings", Buildings, building =>
+            {
+                var saved = new SaveNode();
+                saved.Set("tile", building.Tile);
+                saved.Set("kind", building.Kind.ToString());
+                saved.Set("width", building.Width);
+                saved.Set("depth", building.Depth);
+                saved.Set("age", building.Age);
+                saved.Set("rebuilt", building.Rebuilt);
+                return saved;
+            });
             return node;
         }
 
@@ -441,6 +452,12 @@ namespace UnityTTD.Core
                     saved.GetEnum("bridge", saved.GetBool("tunnel") ? BridgeKind.Wooden : BridgeKind.FastCantilever)));
             }
             foreach (var tile in node.GetTiles("foundations")) map.SetFoundation(tile, true);
+            foreach (var saved in node.GetNodes("buildings"))
+            {
+                var building = new Building(saved.GetTile("tile"), saved.GetEnum<BuildingKind>("kind"),
+                    saved.GetInt("width", 1), saved.GetInt("depth", 1), saved.GetFloat("age")) { Rebuilt = saved.GetInt("rebuilt") };
+                foreach (var tile in TilesOf(building)) map.buildings[tile.Y * map.Size + tile.X] = building;
+            }
             return map;
         }
     }
@@ -488,6 +505,7 @@ namespace UnityTTD.Core
             node.SetList("unwanted", unwanted, m => (object)(long)m);
             node.Set("fundedMonths", FundedMonths);
             node.Set("progress", Progress);
+            node.Set("rebuildIn", RebuildIn);
             node.SetNodes("supplied", Supplied, pair =>
             {
                 var saved = new SaveNode();
@@ -507,6 +525,7 @@ namespace UnityTTD.Core
                 Growing = node.GetBool("growing"),
                 FundedMonths = node.GetInt("fundedMonths"),
                 Progress = node.GetFloat("progress"),
+                RebuildIn = node.GetFloat("rebuildIn", 10f),
             };
             var others = node.GetList("otherRatings");
             for (int i = 0; i < others.Count && i + 1 < town.ratings.Length; i++) town.ratings[i + 1] = Convert.ToInt32(others[i]);

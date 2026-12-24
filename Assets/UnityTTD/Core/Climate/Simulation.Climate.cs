@@ -72,6 +72,10 @@ namespace UnityTTD.Core
             }
         }
 
-        private void ListenForSupplies() => Cargo.TownSupplied = (tile, cargo) => NearestTown(tile).Supplied[cargo] = MonthNumber;
+        private void ListenForSupplies()
+        {
+            Cargo.TownSupplied = (tile, cargo) => NearestTown(tile).Supplied[cargo] = MonthNumber;
+            Cargo.MovedIn = Map.IsFinishedHouse;
+        }
     }
 }

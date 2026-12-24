@@ -141,7 +141,7 @@ Still different:
 
 - A random map has hills, a lake, two towns, and a starter road and bus.
 - Road joins its neighbours by itself.
-- Towns lay plain square streets and put up one kind of house on flat ground, with no building stages, large buildings, bridges or tunnels of their own.
+- Towns lay plain square streets and build on flat ground only, with no bridges or tunnels of their own. All building sites look alike, and houses do not change with the years as in OpenTTD.
 - Towns have no exclusive transport rights or road reconstruction yet.
 - Acceleration is only modelled on climbs. Remove takes a whole station, or all track on a tile.
 - Finances do not split fares and running costs by vehicle type.
@@ -162,11 +162,11 @@ Still different:
 
 ## Seas, rivers and heightmaps
 
-The new game screen picks the **Sea** (none, one coast, two coasts or an island) and the **Rivers** (none, few or many). In `settings.json` these are `seaCoasts` (0 to 3) and `rivers` (0 to 2). Rivers run downhill from inland springs to the sea or a lake, with rapids where they drop a level. Cross water with a bridge.
+The new game screen picks the **Sea** (none, one coast, two coasts or an island) and the **Rivers** (none, few or many). In `settings.json` these are `seaCoasts` (0 to 3) and `rivers` (0 to 2). Rivers run downhill from inland springs to the sea or a lake, with rapids where they drop a level. Some end inland in a lake or wetland of their own, and a long river that reaches sea level grows two and then three tiles wide. Cross water with a bridge.
 
 To make land from a picture, put a PNG or JPG in the folder that **Open folder** shows, then pick it at **Land from** on the new game screen. As in OpenTTD, black is sea and brighter is higher; **Terrain** sets how high white is. A game from a heightmap starts with two towns and no road or bus.
 
-Still to come: OpenTTD also widens long rivers and lets them end in lakes and wetlands, and can turn a heightmap to fit the map.
+Still to come: OpenTTD can also turn a heightmap to fit the map.
 
 ## Hard times
 
@@ -197,6 +197,10 @@ The climates have no 3D models of their own yet: their ground, plants and new in
 ## Towns
 
 Towns grow by a house or a tile of road at a time, faster with more stops and stations in use. A town with none grows only now and then. They level small slopes to make room.
+
+- A new house takes about three months to build, and nobody there travels or posts anything until it is done.
+- A growing town now and then pulls an old house down and builds a grander one in its place.
+- A town big enough gets a church, a theatre and a stadium, from 1959 hotels and from 1983 shopping malls. The hotel covers two tiles, and the stadium and mall four. A town has one church and one stadium at most. Pulling down any part of a large building takes the whole of it.
 
 Each council rates you. Busy stations please it; neglected stations, felling trees, pulling down houses (use **Remove**) and taking up town streets upset it. A council that thinks badly of you refuses new stops and stations, and stops you removing its houses and streets.
 

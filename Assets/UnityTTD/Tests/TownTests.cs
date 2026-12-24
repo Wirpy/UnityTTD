@@ -48,7 +48,10 @@ namespace UnityTTD.Tests
                 for (int i = 0; i < 300; i++) s.Grow(town);
 
                 Assert.Greater(town.Houses, before + 20, $"seed {seed}");
-                Assert.AreEqual(s.Towns[0].Houses + s.Towns[1].Houses, Count(s, TileType.House), $"seed {seed}");
+                // A large building covers several tiles and counts once.
+                int tiles = Count(s, TileType.House);
+                foreach (var building in s.Map.Buildings) tiles -= building.Width * building.Depth - 1;
+                Assert.AreEqual(s.Towns[0].Houses + s.Towns[1].Houses, tiles, $"seed {seed}");
                 for (int y = 0; y < s.Map.Size - 1; y++)
                 {
                     for (int x = 0; x < s.Map.Size - 1; x++)

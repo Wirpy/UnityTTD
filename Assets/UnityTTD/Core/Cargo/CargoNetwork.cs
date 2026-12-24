@@ -33,6 +33,8 @@ namespace UnityTTD.Core
         internal Func<bool> InRecession = () => false;
         /// <summary>Set by the game, to hear of cargo handed to a town.</summary>
         internal Action<TileCoord, string> TownSupplied = (tile, cargo) => { };
+        /// <summary>Whether the people of a house tile have moved in, and so send cargo.</summary>
+        internal Func<TileCoord, bool> MovedIn = tile => true;
         public IReadOnlyList<Industry> Industries => industries;
         public IReadOnlyList<CargoStation> Stations => stations;
         /// <summary>Changes in production and closures, newest last.</summary>
@@ -244,7 +246,7 @@ namespace UnityTTD.Core
                 {
                     foreach (var house in station.Catchment)
                     {
-                        if (housesNear(house, 0) == 0) continue;
+                        if (housesNear(house, 0) == 0 || !MovedIn(house)) continue;
                         if (!reaching.TryGetValue(house, out var list))
                         {
                             reaching.Add(house, list = new List<CargoStation>());
