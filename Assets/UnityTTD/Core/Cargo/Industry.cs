@@ -52,10 +52,13 @@ namespace UnityTTD.Core
             return false;
         }
 
+        public bool Produces(string cargoId) => cargoId == Type.produces && Makes
+            || cargoId == Type.producesAlso && !string.IsNullOrEmpty(cargoId);
+
         public bool Accepts(string cargoId) => Type.accepts != null && Array.IndexOf(Type.accepts, cargoId) >= 0;
 
         private bool Makes => !string.IsNullOrEmpty(Type.produces);
-        private bool Processes => Type.accepts != null && Type.accepts.Length > 0;
+        private bool Processes => !Type.keeps && Type.accepts != null && Type.accepts.Length > 0;
 
         /// <summary>The next batch: what it makes by itself, plus what it made from deliveries.</summary>
         internal int Produce()
@@ -67,12 +70,21 @@ namespace UnityTTD.Core
             return batch;
         }
 
+        /// <summary>The next batch of its second cargo, which rises and falls with the first.</summary>
+        internal int ProduceAlso()
+        {
+            if (string.IsNullOrEmpty(Type.producesAlso) || Type.unitsPerBatch <= 0) return 0;
+            int batch = Math.Max(1, Type.unitsPerBatchAlso * Rate / Type.unitsPerBatch);
+            madeThisMonth += batch;
+            return batch;
+        }
+
         internal void Sent(int units) => sentThisMonth += units;
 
         internal void Receive(int amount)
         {
             Received += amount;
-            if (Makes) delivered += amount;
+            if (Processes) delivered += amount;
             monthsIdle = 0;
         }
 
@@ -90,7 +102,8 @@ namespace UnityTTD.Core
         {
             float transported = Transported = madeThisMonth == 0 ? 0f : (float)sentThisMonth / madeThisMonth;
             madeThisMonth = sentThisMonth = 0;
-            if (!Makes) return true;
+            // Sinks, and banks, never change.
+            if (!Makes || Type.keeps) return true;
 
             if (Processes)
             {
@@ -100,7 +113,7 @@ namespace UnityTTD.Core
 
             if (random.Next(22) != 0) return true;
 
-            double chanceUp = transported <= 0.6f ? 1.0 / 3 : transported <= 0.8f ? 2.0 / 3 : 5.0 / 6;
+            double chanceUp = Type.declines ? 0 : transported <= 0.6f ? 1.0 / 3 : transported <= 0.8f ? 2.0 / 3 : 5.0 / 6;
             int step = Math.Max(1, (10 + random.Next(50)) * Rate / 256);
             Rate = Math.Max(1, Math.Min(255, Rate + (random.NextDouble() < chanceUp ? step : -step)));
             return Rate > 1;

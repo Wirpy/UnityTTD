@@ -38,8 +38,10 @@ namespace UnityTTD.Core
         }
 
         /// <summary>Counts a delivery, announces a station's first, and returns what it pays.</summary>
-        private double Deliver(Delivery delivery, double earned)
+        /// <summary>Records a delivery and returns what it earns, with any subsidy.</summary>
+        private double Deliver(Delivery delivery)
         {
+            double earned = delivery.Earned;
             if (delivery.Amount <= 0) return earned;
             Company.QuarterDelivered += delivery.Amount;
             FirstArrival(delivery);

@@ -8,7 +8,7 @@ namespace UnityTTD.Game
     /// <summary>The windows for running a big company: vehicles, stations, towns, industries, subsidies and news.</summary>
     public partial class GameRunner
     {
-        private enum Window { None, Vehicles, Stations, Towns, Industries, Subsidies, Graphs, News }
+        private enum Window { None, Vehicles, Stations, Towns, Industries, Subsidies, Graphs, News, Orders }
         private static readonly string[] WindowNames = { "Vehicles", "Stations", "Towns", "Industries", "Subsidies", "Graphs", "News", "Map" };
 
         private const float WindowWidth = 440f;
@@ -30,6 +30,7 @@ namespace UnityTTD.Game
         private void ResetWindows()
         {
             placing = null;
+            orderVehicle = 0;
             listGroup = 0;
             windowScroll = Vector2.zero;
         }
@@ -57,6 +58,8 @@ namespace UnityTTD.Game
         private void DrawWindows()
         {
             if (showMap) DrawMap();
+            // Adding orders ends when their window is left.
+            if (window != Window.Orders && placing != null && placing(default) is AddOrderCommand) placing = null;
             if (window == Window.None) return;
 
             GUILayout.BeginArea(WindowArea, GUI.skin.box);
@@ -74,6 +77,7 @@ namespace UnityTTD.Game
                 case Window.Subsidies: DrawSubsidies(); break;
                 case Window.Graphs: DrawGraphs(); break;
                 case Window.News: DrawNews(); break;
+                case Window.Orders: DrawOrders(); break;
             }
             GUILayout.EndScrollView();
             GUILayout.EndArea();
@@ -166,7 +170,7 @@ namespace UnityTTD.Game
 
         private string Describe(IVehicle vehicle)
         {
-            if (vehicle is Bus bus) return bus.BrokenDown ? "broken down" : $"{bus.Passengers} aboard, {bus.From.Town.Name} to {bus.To.Town.Name}";
+            if (vehicle is Bus bus) return bus.BrokenDown ? "broken down" : $"{bus.Passengers} aboard, {Route(bus)}";
             if (vehicle is Truck truck)
             {
                 var cargo = simulation.Cargo.Content.Cargo(truck.CargoId).name.ToLowerInvariant();
@@ -184,7 +188,9 @@ namespace UnityTTD.Game
             GUILayout.Label($"Profit this year {vehicle.ProfitThisYear:N0}, last year {vehicle.ProfitLastYear:N0}");
             GUILayout.BeginHorizontal();
             if (Small("Show")) ShowVehicle(vehicle);
+            if (Small("Orders")) OpenOrders(vehicle);
             if (Small("Clone")) Do(new CloneVehicleCommand(vehicle), r => Report(r, "Cloned."));
+            if (Small("Clone sharing orders")) Do(new CloneVehicleCommand(vehicle, true), r => Report(r, "Cloned."));
             if (Small("Sell")) Do(new SellVehicleCommand(vehicle), r => Report(r, "Sold, or on its way to be."));
             if (Small("Move to next group")) Do(new SetGroupCommand(vehicle, NextGroup(vehicle)), r => Report(r, "Moved."));
             if (vehicle is Truck truck)
@@ -413,11 +419,13 @@ namespace UnityTTD.Game
         private bool Place(TileCoord tile)
         {
             if (placing == null) return false;
-            Do(placing(tile), result =>
+            var command = placing(tile);
+            Do(command, result =>
             {
                 message = result.Error ?? "Done.";
                 PlayResult(result, SoundId.Build);
-                if (result.Ok) placing = null;
+                // Orders are added one after another, until the player is done.
+                if (result.Ok && !(command is AddOrderCommand)) placing = null;
             });
             return true;
         }

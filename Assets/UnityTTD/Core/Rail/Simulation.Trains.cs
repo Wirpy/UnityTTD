@@ -27,8 +27,9 @@ namespace UnityTTD.Core
             && trains.Exists(t => t.State != TrainState.InDepot && t.IsNear(tile, Settings.crossingClosesTilesAhead));
 
         /// <summary>Builds a depot, turning its door towards track beside it.</summary>
-        public CommandResult BuildDepot(TileCoord tile)
+        public CommandResult BuildDepot(TileCoord tile, RailType railType = RailType.Rail)
         {
+            if (!Available(railType)) return NotYet();
             if (!Map.Contains(tile)) return CommandResult.Fail("That is outside the map.");
             var type = Map[tile];
             if (type != TileType.Grass && type != TileType.Trees) return CommandResult.Fail("A depot needs open ground.");
@@ -59,6 +60,7 @@ namespace UnityTTD.Core
             if (!result.Ok) return result;
             if (type == TileType.Trees) TreesCleared(tile);
             Map[tile] = TileType.RailDepot;
+            Map.SetRailType(tile, railType);
             Map.SetOwner(tile, acting.Id);
             depots[tile] = door;
             return result;
@@ -75,41 +77,9 @@ namespace UnityTTD.Core
             var result = Pay(Settings.removeDepotCost);
             if (!result.Ok) return result;
             depots.Remove(tile);
+            Map.SetRailType(tile, RailType.Rail);
             Map.SetOwner(tile, Nobody);
             Map[tile] = TileType.Grass;
-            return result;
-        }
-
-        /// <summary>
-        /// Puts a path signal on plain track, or changes the one there: one-way in either
-        /// direction, then two-way in either direction.
-        /// </summary>
-        public CommandResult BuildSignal(TileCoord tile)
-        {
-            if (!Map.Contains(tile) || Map[tile] != TileType.Rail || RailStationAt(tile) != null || Map.SpanAt(tile) != null
-                || Track.Count(Map.TrackAt(tile)) != 1 || OnCurve(tile))
-            {
-                return CommandResult.Fail("A signal goes on a plain piece of track.");
-            }
-            var allowed = MayChange(Map.OwnerAt(tile));
-            if (!allowed.Ok) return allowed;
-            if (trains.Exists(t => t.Uses(tile))) return CommandResult.Fail("A train uses that track.");
-
-            Track.Ends(Map.TrackAt(tile), out var a, out var b);
-            if (!signals.TryGetValue(tile, out var old))
-            {
-                var result = Pay(Settings.signalCost);
-                if (result.Ok) signals[tile] = new Signal(a, true);
-                return result;
-            }
-            signals[tile] = old.Facing == a ? new Signal(b, old.OneWay) : new Signal(a, !old.OneWay);
-            return CommandResult.Success;
-        }
-
-        private CommandResult RemoveSignal(TileCoord tile)
-        {
-            var result = Pay(Settings.removeSignalCost);
-            if (result.Ok) signals.Remove(tile);
             return result;
         }
 
@@ -117,21 +87,45 @@ namespace UnityTTD.Core
 
         public int TrainPrice(EngineType engine, int carriages) => engine.price + carriages * Settings.carriagePrice;
 
-        /// <summary>Buys a train. It stays in the depot until it has orders and is started.</summary>
+        /// <summary>The price with each vehicle named by its cargo, an empty name meaning a passenger carriage.</summary>
+        public int TrainPrice(EngineType engine, IReadOnlyList<string> wagons)
+        {
+            int price = engine.price;
+            foreach (var id in wagons) price += string.IsNullOrEmpty(id) ? Settings.carriagePrice : Cargo.Content.Cargo(id)?.wagonCost ?? 0;
+            return price;
+        }
+
+        public int WagonCapacity(Wagon wagon) =>
+            wagon.IsCarriage ? Settings.carriageCapacity : Cargo.Content.Cargo(wagon.CargoId).wagonCapacity;
+
+        /// <summary>Buys a passenger train. It stays in the depot until it has orders and is started.</summary>
         public CommandResult BuyTrain(TileCoord depot, EngineType engine, int carriages)
+        {
+            var wagons = new List<string>();
+            for (int i = 0; i < Math.Min(carriages, Settings.maxCarriages + 1); i++) wagons.Add("");
+            return BuyTrain(depot, engine, wagons);
+        }
+
+        /// <summary>Buys a train with these carriages and wagons, named by their cargo.</summary>
+        public CommandResult BuyTrain(TileCoord depot, EngineType engine, IReadOnlyList<string> wagons)
         {
             if (!IsDepot(depot)) return CommandResult.Fail("Trains are bought in a depot.");
             if (engine == null || !CanBuy(engine)) return CommandResult.Fail("That engine is not available yet.");
-            if (carriages < 1 || carriages > Settings.maxCarriages) return CommandResult.Fail($"A train has 1 to {Settings.maxCarriages} carriages.");
+            if (!RailTypes.Runs(engine.railType, Map.RailTypeAt(depot))) return CommandResult.Fail("That engine cannot run on this depot's rail.");
+            if (wagons == null || wagons.Count < 1 || wagons.Count > Settings.maxCarriages) return CommandResult.Fail($"A train has 1 to {Settings.maxCarriages} carriages.");
+            foreach (var id in wagons)
+            {
+                if (!string.IsNullOrEmpty(id) && Cargo.Content.Cargo(id) == null) return CommandResult.Fail("There is no wagon for that cargo.");
+            }
             var allowed = MayChange(Map.OwnerAt(depot));
             if (!allowed.Ok) return allowed;
-            int price = TrainPrice(engine, carriages);
+            int price = TrainPrice(engine, wagons);
             var result = Pay(price, FinanceCategory.Vehicles);
             if (result.Ok)
             {
-                trains.Add(new Train(engine, carriages, price, depot)
+                trains.Add(new Train(engine, wagons, price, depot)
                 {
-                    Id = nextTrainId++, Owner = acting.Id, Number = NextNumber(VehicleKind.Train), yearSeconds = YearSeconds,
+                    Id = nextVehicleId++, Owner = acting.Id, Number = NextNumber(VehicleKind.Train), yearSeconds = YearSeconds,
                 });
             }
             return result;
@@ -149,19 +143,19 @@ namespace UnityTTD.Core
         /// <summary>Adds a call at a station or depot to the end of a train's orders.</summary>
         public CommandResult AddOrder(Train train, TileCoord tile)
         {
-            if (RailStationAt(tile) == null && !IsDepot(tile)) return CommandResult.Fail("Pick a train station or a rail depot.");
+            OrderKind kind;
+            if (IsDepot(tile)) kind = OrderKind.Depot;
+            else if (IsRailWaypoint(tile)) kind = OrderKind.Waypoint;
+            else if (RailStationAt(tile) != null) kind = OrderKind.Station;
+            else return CommandResult.Fail("Pick a train station, a rail waypoint or a rail depot.");
             var allowed = MayChange(Map.OwnerAt(tile));
             if (!allowed.Ok) return allowed;
-            train.Orders.Add(new Order(tile, IsDepot(tile)));
+            train.Orders.Add(new Order(tile, kind));
+            Changed(train);
             return CommandResult.Success;
         }
 
-        public CommandResult RemoveOrder(Train train, int index)
-        {
-            if (index < 0 || index >= train.Orders.All.Count) return CommandResult.Fail("There is no such order.");
-            train.Orders.Remove(index);
-            return CommandResult.Success;
-        }
+        public CommandResult RemoveOrder(Train train, int index) => RemoveOrder((IHasOrders)train, index);
 
         /// <summary>Whether to wait at an order's station until full.</summary>
         public CommandResult SetFullLoad(Train train, int index, bool fullLoad)
@@ -174,17 +168,19 @@ namespace UnityTTD.Core
         /// <summary>Starts a stopped train, or stops a running one.</summary>
         public CommandResult StartStopTrain(Train train)
         {
+            if (train.State == TrainState.Crashed) return CommandResult.Fail("It has crashed.");
             if (!train.Started)
             {
                 if (train.Orders.All.Count == 0) return CommandResult.Fail("Give the train orders first.");
                 train.Started = true;
+                train.Orders.RestartClock();
                 if (train.State == TrainState.Stopped) train.State = TrainState.Running;
                 return CommandResult.Success;
             }
 
             train.Started = false;
             train.HeadingToDepot = null;
-            train.ServiceVisit = false;
+            train.Servicing = false;
             if (train.State != TrainState.InDepot) train.State = TrainState.Stopped;
             return CommandResult.Success;
         }
@@ -193,24 +189,33 @@ namespace UnityTTD.Core
         public CommandResult SendToDepot(Train train)
         {
             if (train.State == TrainState.InDepot) return CommandResult.Fail("The train is already in a depot.");
-            var from = train.Path[Math.Min(train.Path.Count - 1, (int)train.Head)];
-            var route = RailPathFinder.Find(from, Following, leg => leg.Span == null && IsDepot(leg.Tile));
-            if (route == null)
-            {
-                // Perhaps there is one behind.
-                var back = new RailLeg(train.Path[0].Tile, train.Path[0].Out, train.Path[0].In);
-                route = RailPathFinder.Find(back, Following, leg => leg.Span == null && IsDepot(leg.Tile));
-            }
+            if (train.State == TrainState.Crashed) return CommandResult.Fail("It has crashed.");
+            var route = WayToRailDepot(train);
             if (route == null) return CommandResult.Fail("No depot can be reached.");
             train.HeadingToDepot = route[route.Count - 1].Tile;
-            train.ServiceVisit = false;
+            train.Servicing = false;
             train.Started = true;
             if (train.State == TrainState.Stopped || train.State == TrainState.Loading) train.State = TrainState.Running;
             return CommandResult.Success;
         }
 
+        /// <summary>The way ahead of a train, or else behind it, to the nearest depot.</summary>
+        private List<RailLeg> WayToRailDepot(Train train)
+        {
+            var from = train.Path[Math.Min(train.Path.Count - 1, (int)train.Head)];
+            var following = FollowingFor(train);
+            Func<RailLeg, bool> depot = leg => leg.Span == null && IsDepot(leg.Tile);
+            var route = RailPathFinder.Find(from, following, depot);
+            if (route != null) return route;
+            // Perhaps there is one behind.
+            var back = new RailLeg(train.Path[0].Tile, train.Path[0].Out, train.Path[0].In);
+            return RailPathFinder.Find(back, following, depot);
+        }
+
+        private Func<RailLeg, IEnumerable<RailLeg>> FollowingFor(Train train) => leg => Following(leg, train.Engine.railType);
+
         /// <summary>The legs a train can take after this one, obeying bends, depot doors and one-way signals.</summary>
-        private IEnumerable<RailLeg> Following(RailLeg leg)
+        private IEnumerable<RailLeg> Following(RailLeg leg, RailType engine)
         {
             // A depot is the end of the line.
             if (leg.Span == null && IsDepot(leg.Tile) && leg.Out != depots[leg.Tile]) yield break;
@@ -222,11 +227,17 @@ namespace UnityTTD.Core
             // On a bridge or in a tunnel the way goes straight on, past whatever is below or above.
             var span = leg.Span;
             var start = span == null ? Map.SpanAt(leg.Tile) : null;
-            if (start != null && !start.Road && start.Inward(leg.Tile) == leg.Out) span = start;
+            if (start != null && !start.Road && start.Inward(leg.Tile) == leg.Out)
+            {
+                // A signalled span is one way, from the end its signals face.
+                if (IsSignalled(start, out var entrance) && !entrance.Equals(leg.Tile)) yield break;
+                span = start;
+            }
             if (span != null)
             {
                 if (!tile.Equals(span.FarEnd(leg.Out)))
                 {
+                    if (!RailTypes.Runs(engine, Map.RailTypeAt(span.A))) yield break;
                     yield return new RailLeg(tile, entry, leg.Out, span);
                     yield break;
                 }
@@ -236,6 +247,7 @@ namespace UnityTTD.Core
 
             // Track of different companies does not connect.
             if (Map.OwnerAt(tile) != Map.OwnerAt(leg.Span != null ? leg.Span.A : leg.Tile)) yield break;
+            if (!RailTypes.Runs(engine, Map.RailTypeAt(tile))) yield break;
 
             if (depots.TryGetValue(tile, out var door))
             {
@@ -269,11 +281,17 @@ namespace UnityTTD.Core
         private TileCoord? Destination(Train train)
         {
             if (train.HeadingToDepot.HasValue) return train.HeadingToDepot;
-            // Skip orders whose station or depot has been removed.
+            // Skip orders whose station, waypoint or depot has been removed, and unneeded services.
             for (int i = 0; i < train.Orders.All.Count; i++)
             {
+                train.Orders.Resolve(o => Holds(o, train));
                 var order = train.Orders.Current;
-                if (order.IsDepot ? IsDepot(order.Tile) : RailStationAt(order.Tile) != null) return order.Tile;
+                if (order.Kind == OrderKind.Conditional) return null;
+                bool there = order.Kind == OrderKind.Depot ? IsDepot(order.Tile)
+                        && (order.Depot != DepotChoice.ServiceIfNeeded || train.Upkeep.Due(Settings))
+                    : order.Kind == OrderKind.Waypoint ? IsRailWaypoint(order.Tile)
+                    : RailStationAt(order.Tile) != null;
+                if (there) return order.Tile;
                 train.Orders.Advance();
             }
             return null;
@@ -294,21 +312,38 @@ namespace UnityTTD.Core
         private bool Extend(Train train, Func<RailLeg, bool> arrived, out bool noWay)
         {
             var last = train.Path[train.Path.Count - 1];
+            var following = FollowingFor(train);
             // Prefer a way no other train is using, such as an empty platform.
-            var route = RailPathFinder.Find(last, leg => Free(Following(leg), train), arrived)
-                ?? RailPathFinder.Find(last, Following, arrived);
+            var route = RailPathFinder.Find(last, leg => Free(following(leg), train), arrived)
+                ?? RailPathFinder.Find(last, following, arrived);
             noWay = route == null;
             if (noWay) return false;
 
             int count = 0;
             while (count < route.Count)
             {
-                if (!IsFree(route[count], train)) return false;
+                var leg = route[count];
+                if (!train.Forced)
+                {
+                    if (!IsFree(leg, train)) return false;
+                    if (leg.Span == null && signals.TryGetValue(leg.Tile, out var here) && here.IsBlock && here.Applies(leg.Out)
+                        && !IsGreen(leg, here, train)) return false;
+                }
                 count++;
-                if (count < route.Count && route[count].Span == null && signals.TryGetValue(route[count].Tile, out var signal) && signal.Facing == route[count].Out) break;
+                if (count < route.Count && HasSignalBefore(route[count])) break;
             }
+            // A train told to pass a signal goes as far as the next one without looking.
+            train.Reckless = train.Forced;
+            train.Forced = false;
             train.Path.AddRange(route.GetRange(0, count));
             return true;
+        }
+
+        /// <summary>Whether a train has to stop short of this leg until it may go on.</summary>
+        private bool HasSignalBefore(RailLeg leg)
+        {
+            if (leg.Span != null) return SpanSignalBefore(leg);
+            return signals.TryGetValue(leg.Tile, out var signal) && signal.Applies(leg.Out);
         }
 
         private IEnumerable<RailLeg> Free(IEnumerable<RailLeg> legs, Train train)
@@ -321,12 +356,20 @@ namespace UnityTTD.Core
 
         private void StepTrains()
         {
-            foreach (var train in trains)
+            for (int i = 0; i < trains.Count; i++)
             {
+                var train = trains[i];
                 acting = companies[train.Owner];
                 train.Age += StepSeconds;
-                train.Aboard += StepSeconds;
+                CargoPacket.Age(train.Riding, StepSeconds);
+                foreach (var wagon in train.Wagons) CargoPacket.Age(wagon.Aboard, StepSeconds);
 
+                if (train.State == TrainState.Crashed)
+                {
+                    train.Wreck -= StepSeconds;
+                    if (train.Wreck <= 0f) trains.RemoveAt(i--);
+                    continue;
+                }
                 if (train.State == TrainState.InDepot)
                 {
                     if (train.Started) Leave(train);
@@ -337,9 +380,33 @@ namespace UnityTTD.Core
                 Company.Spend(cost, FinanceCategory.RunningCosts);
                 train.ProfitThisYear -= cost;
                 if (!train.Started) continue;
+                train.Orders.Clock(StepSeconds);
+                train.Upkeep.Wear(StepSeconds, Settings, breakdownRandom, train.State == TrainState.Loading, train.State != TrainState.Running);
+                if (train.BrokenDown)
+                {
+                    train.Upkeep.Mend(StepSeconds);
+                    continue;
+                }
                 if (train.State == TrainState.Loading) Load(train);
-                else Drive(train);
+                else
+                {
+                    ConsiderService(train);
+                    Drive(train);
+                }
             }
+            CheckCollisions();
+        }
+
+        /// <summary>As in OpenTTD, a train due a service goes to a depot nearby on its own.</summary>
+        private void ConsiderService(Train train)
+        {
+            // Looking for a way is slow, so only once a second.
+            if (train.HeadingToDepot.HasValue || !train.Upkeep.Due(Settings) || Calendar.StepsToday % 20 != 0) return;
+            if (train.Orders.Current?.Kind == OrderKind.Depot) return;
+            var route = WayToRailDepot(train);
+            if (route == null || route.Count > Settings.serviceSearchTiles) return;
+            train.HeadingToDepot = route[route.Count - 1].Tile;
+            train.Servicing = true;
         }
 
         private void Leave(Train train)
@@ -355,6 +422,7 @@ namespace UnityTTD.Core
 
             ReplaceInDepot(train);
             var door = depots[train.Depot];
+            if (!RailTypes.Runs(train.Engine.railType, Map.RailTypeAt(train.Depot))) return;
             var start = new RailLeg(train.Depot, Track.Opposite(door), door);
             if (!IsFree(start, train)) return;
             train.Path.Add(start);
@@ -364,6 +432,7 @@ namespace UnityTTD.Core
                 return;
             }
             train.Head = 0.5f;
+            train.Pace = train.Engine.tilesPerSecond;
             train.State = TrainState.Running;
         }
 
@@ -377,9 +446,20 @@ namespace UnityTTD.Core
             }
 
             var arrived = Arrival(destination.Value);
-            float step = Math.Min(train.Engine.tilesPerSecond, BendSpeedLimit(train)) * StepSeconds;
             int end = train.Path.Count - 1;
             bool atEnd = arrived(train.Path[end]);
+
+            // A waypoint is passed, not stopped at: turn to the next order just before it.
+            if (atEnd && IsRailWaypoint(destination.Value) && !train.HeadingToDepot.HasValue && train.Path.Count - train.Head <= 1f)
+            {
+                train.Orders.Arrived(Settings.daySeconds);
+                train.Orders.Leaving(Settings.daySeconds);
+                train.Orders.Advance();
+                destination = Destination(train);
+                if (!destination.HasValue) return;
+                arrived = Arrival(destination.Value);
+                atEnd = arrived(train.Path[end]);
+            }
 
             // Reserve further on before the front gets to the end of what it has.
             if (!atEnd && train.Path.Count - train.Head <= 1f)
@@ -391,6 +471,7 @@ namespace UnityTTD.Core
                         // Only turn round at the end of a line, never at a signal.
                         if (noWay && CanTurn(train)) TurnIfThatHelps(train, arrived);
                         train.State = TrainState.Waiting;
+                        train.Pace = train.Engine.tilesPerSecond;
                         return;
                     }
                 }
@@ -398,6 +479,7 @@ namespace UnityTTD.Core
             }
 
             train.State = TrainState.Running;
+            float step = Speed(train) * StepSeconds;
             bool intoDepot = atEnd && IsDepot(destination.Value);
             float limit = train.Path.Count - (intoDepot ? 0.5f : 0f);
             train.Head = Math.Min(limit, train.Head + step);
@@ -410,46 +492,93 @@ namespace UnityTTD.Core
         private bool CanTurn(Train train)
         {
             var last = train.Path[train.Path.Count - 1];
-            using (var next = Following(last).GetEnumerator()) return !next.MoveNext() || (last.Span == null && RailStationAt(last.Tile) != null);
+            using (var next = Following(last, train.Engine.railType).GetEnumerator()) return !next.MoveNext() || (last.Span == null && RailStationAt(last.Tile) != null);
         }
 
         private void TurnIfThatHelps(Train train, Func<RailLeg, bool> arrived)
         {
             var rear = train.Path[0];
-            if (RailPathFinder.Find(new RailLeg(rear.Tile, rear.Out, rear.In), Following, arrived) != null) train.Reverse();
+            if (RailPathFinder.Find(new RailLeg(rear.Tile, rear.Out, rear.In), FollowingFor(train), arrived) != null) train.Reverse();
         }
 
         private void Arrive(Train train, TileCoord destination)
         {
+            train.Pace = train.Engine.tilesPerSecond;
             if (IsDepot(destination))
             {
                 train.Depot = destination;
                 train.State = TrainState.InDepot;
                 train.Path.Clear();
+                train.Upkeep.Service(Settings);
+                train.Upkeep.Repair();
                 if (train.HeadingToDepot.HasValue)
                 {
                     train.HeadingToDepot = null;
-                    // One called in to be replaced carries on; one the player sent in stops.
-                    train.Started = train.ServiceVisit;
-                    train.ServiceVisit = false;
+                    // Sent by the player it stays; gone for a service it carries on.
+                    if (!train.Servicing) train.Started = false;
+                    train.Servicing = false;
                 }
-                else train.Orders.Advance();
+                else
+                {
+                    if (train.Orders.Current?.Depot == DepotChoice.Stop) train.Started = false;
+                    train.Orders.Arrived(Settings.daySeconds);
+                    train.Orders.Leaving(Settings.daySeconds);
+                    train.Orders.Advance();
+                }
                 ReplaceInDepot(train);
                 return;
             }
-
+            // Only a station is stopped at.
             var station = RailStationAt(destination);
+            if (station == null) return;
+
             var front = train.Path[train.Path.Count - 1].Tile;
-            if (train.Passengers > 0 && !train.LoadedAt.Equals(station.Tile))
+            UnloadPassengers(train, station, ChoiceAt(train, station, out _));
+            var unload = ChoiceAt(train, station, out _);
+            if (IsCurrentStop(train, station)) train.Orders.Arrived(Settings.daySeconds);
+            // Cargo comes off a few units at a time. Otherwise it stays aboard.
+            foreach (var wagon in train.Wagons)
             {
-                double fare = Deliver(new Delivery(Delivery.Passengers, train.LoadedAt, station.Tile, train.Passengers),
-                    Fares.ForPassengers(train.Passengers, train.LoadedAt.ManhattanDistance(station.Tile), train.Aboard, Settings));
-                Company.Earn(fare);
-                train.ProfitThisYear += fare;
-                train.Passengers = 0;
+                wagon.Unloading = wagon.Load > 0 && unload != UnloadChoice.None;
+                wagon.Transferred = false;
             }
             train.State = TrainState.Loading;
             train.UntilLoad = LoadStep(train, station, front);
+        }
+
+        private static bool IsCurrentStop(Train train, RailStation station)
+        {
+            var order = train.Orders.Current;
+            return order != null && order.Kind == OrderKind.Station && !train.HeadingToDepot.HasValue && station.Covers(order.Tile);
+        }
+
+        /// <summary>What the current order asks of this station. A train just passing through does the usual.</summary>
+        private static UnloadChoice ChoiceAt(Train train, RailStation station, out LoadChoice load)
+        {
+            var order = train.Orders.Current;
+            bool here = order != null && order.Kind == OrderKind.Station && !train.HeadingToDepot.HasValue && station.Covers(order.Tile);
+            load = here ? order.Load : LoadChoice.IfPossible;
+            return here ? order.Unload : UnloadChoice.IfAccepted;
+        }
+
+        private void UnloadPassengers(Train train, RailStation station, UnloadChoice choice)
+        {
+            train.Transferred = false;
+            if (choice == UnloadChoice.None) return;
+            for (int i = 0; i < train.Riding.Count; i++)
+            {
+                var packet = train.Riding[i];
+                if (packet.Origin.Equals(station.Tile)) continue;
+                station.Visit(train.AgeYears(Settings), SpeedRating(train));
+                if (choice == UnloadChoice.Transfer)
+                {
+                    station.Receive(packet);
+                    train.Transferred = true;
+                }
+                else TrainDelivers(train, new Delivery(Delivery.Passengers, packet.Origin, station.Tile, (int)packet.Units,
+                    Fares.ForPassengers((int)packet.Units, packet.Origin.ManhattanDistance(station.Tile), packet.Seconds, Settings)));
+                train.Riding.RemoveAt(i--);
+            }
         }
 
         /// <summary>Loading is much slower when the train is longer than the platform.</summary>
@@ -480,30 +609,103 @@ namespace UnityTTD.Core
             if (train.UntilLoad > 0f) return;
             train.UntilLoad += LoadStep(train, station, front);
 
-            // Every carriage loads at once.
-            int capacity = train.Carriages * Settings.carriageCapacity;
-            int boarded = station.Board(Math.Min(train.Carriages * Settings.trainLoadAmount, capacity - train.Passengers), train.AgeYears(Settings),
-                // OpenTTD's speed numbers for trains are 56 to one tile a second.
-                (int)Math.Min(255f, train.Engine.tilesPerSecond * 56f));
-            if (train.Passengers == 0)
-            {
-                train.Aboard = 0f;
-                train.LoadedAt = station.Tile;
-            }
-            train.Passengers += boarded;
-
             var order = train.Orders.Current;
-            bool fullLoad = order != null && !order.IsDepot && order.FullLoad && !train.HeadingToDepot.HasValue;
-            if (train.Passengers < capacity && (station.Waiting > 0 || fullLoad)) return;
+            var unload = ChoiceAt(train, station, out var load);
+            // Every carriage and wagon loads at once.
+            bool passengersDone = load == LoadChoice.None || LoadPassengers(train, station, load == LoadChoice.Full);
+            bool cargoDone = LoadCargo(train, station, load, unload);
+            if (!passengersDone || !cargoDone) return;
 
-            if (order != null && !order.IsDepot && station.Covers(order.Tile)) train.Orders.Advance();
+            if (order != null && order.Kind == OrderKind.Station && station.Covers(order.Tile))
+            {
+                if (!train.Orders.MayLeave(Settings.daySeconds)) return;
+                train.Orders.Leaving(Settings.daySeconds);
+                train.Orders.Advance();
+            }
             Depart(train);
         }
+
+        /// <summary>Takes people aboard the passenger carriages. True once there is no reason to wait.</summary>
+        private bool LoadPassengers(Train train, RailStation station, bool fullLoad)
+        {
+            int carriages = train.PassengerCarriages;
+            if (carriages == 0) return true;
+            int capacity = carriages * Settings.carriageCapacity;
+            int space = Math.Min(carriages * Settings.trainLoadAmount, capacity - train.Passengers);
+            station.Board(train.Riding, space, train.AgeYears(Settings), SpeedRating(train), !train.Transferred);
+            return train.Passengers >= capacity || (station.Waiting == 0 && !fullLoad);
+        }
+
+        /// <summary>Unloads and loads the wagons. True once there is no reason to wait.</summary>
+        private bool LoadCargo(Train train, RailStation station, LoadChoice load, UnloadChoice unload)
+        {
+            bool done = true;
+            foreach (var wagon in train.Wagons)
+            {
+                if (wagon.IsCarriage) continue;
+                int capacity = WagonCapacity(wagon);
+                if (wagon.Unloading)
+                {
+                    Unload(train, wagon, station, unload);
+                    // An emptied wagon starts loading at the next step.
+                    if (wagon.Unloading || (load != LoadChoice.None && wagon.Load < capacity)) done = false;
+                    continue;
+                }
+                if (load == LoadChoice.None) continue;
+
+                int wanted = Math.Min(Settings.trainLoadAmount, capacity - wagon.Load);
+                station.Cargo.Load(wagon.CargoId, wagon.Aboard, wanted, train.AgeYears(Settings), !wagon.Transferred, SpeedRating(train));
+                if (wagon.Load < capacity && (load == LoadChoice.Full || (station.Cargo.Waiting(wagon.CargoId) > 0 && !wagon.Transferred))) done = false;
+            }
+            return done;
+        }
+
+        private void Unload(Train train, Wagon wagon, RailStation station, UnloadChoice choice)
+        {
+            var slice = new List<CargoPacket>();
+            float taken = CargoPacket.Move(wagon.Aboard, slice, Math.Min(Settings.trainLoadAmount, wagon.Load), except: station.Tile);
+            wagon.Unloading = taken > 0f && wagon.Load > 0;
+            if (taken <= 0f) return;
+
+            bool accepted = Cargo.Accepts(station.Cargo, wagon.CargoId);
+            if (choice == UnloadChoice.Transfer || (!accepted && choice == UnloadChoice.Unload))
+            {
+                foreach (var packet in slice) station.Cargo.Receive(wagon.CargoId, packet);
+                wagon.Transferred = true;
+                return;
+            }
+            if (!accepted)
+            {
+                CargoPacket.Move(slice, wagon.Aboard, taken);
+                wagon.Unloading = false;
+                return;
+            }
+
+            var type = Cargo.Content.Cargo(wagon.CargoId);
+            foreach (var packet in slice)
+            {
+                int delivered = Cargo.Deliver(station.Cargo, wagon.CargoId, (int)packet.Units);
+                TrainDelivers(train, new Delivery(wagon.CargoId, packet.Origin, station.Tile, delivered,
+                    CargoPayment.Income(type.basePayment, packet.Origin.ManhattanDistance(station.Tile), delivered,
+                        (int)(packet.Seconds / Settings.daySeconds), type.fastPeriods, type.slowPeriods)));
+            }
+        }
+
+        private void TrainDelivers(Train train, Delivery delivery)
+        {
+            double earned = Deliver(delivery);
+            Company.Earn(earned);
+            train.ProfitThisYear += earned;
+        }
+
+        /// <summary>OpenTTD's speed numbers for trains are 56 to one tile a second.</summary>
+        private static int SpeedRating(Train train) => (int)Math.Min(255f, train.Engine.tilesPerSecond * 56f);
 
         /// <summary>Leaves a station, turning round first if the way on is behind or shorter that way.</summary>
         private void Depart(Train train)
         {
             train.State = TrainState.Running;
+            train.Pace = train.Engine.tilesPerSecond;
             var destination = Destination(train);
             if (!destination.HasValue || RailStationAt(train.Path[train.Path.Count - 1].Tile)?.Covers(destination.Value) == true)
             {
@@ -512,8 +714,9 @@ namespace UnityTTD.Core
 
             var arrived = Arrival(destination.Value);
             var rear = train.Path[0];
-            var ahead = RailPathFinder.Find(train.Path[train.Path.Count - 1], Following, arrived);
-            var behind = RailPathFinder.Find(new RailLeg(rear.Tile, rear.Out, rear.In), Following, arrived);
+            var following = FollowingFor(train);
+            var ahead = RailPathFinder.Find(train.Path[train.Path.Count - 1], following, arrived);
+            var behind = RailPathFinder.Find(new RailLeg(rear.Tile, rear.Out, rear.In), following, arrived);
             if (behind != null && (ahead == null || behind.Count < ahead.Count)) train.Reverse();
         }
     }

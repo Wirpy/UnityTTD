@@ -43,7 +43,7 @@ namespace UnityTTD.Tests
             var bus = simulation.Buses[0];
             Assert.IsTrue(simulation.CloneVehicle(bus).Ok);
             Assert.AreEqual(2, simulation.Buses[1].Number);
-            Assert.AreSame(bus.From, simulation.Buses[1].From);
+            Assert.AreEqual(bus.Orders.All[0].Tile, simulation.Buses[1].Orders.All[0].Tile);
         }
 
         [Test]

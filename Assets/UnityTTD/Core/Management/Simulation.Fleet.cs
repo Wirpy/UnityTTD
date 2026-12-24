@@ -94,45 +94,68 @@ namespace UnityTTD.Core
             else ((Train)vehicle).GroupId = id;
         }
 
-        /// <summary>Buys another vehicle like this one, with the same route or orders, in the same group.</summary>
-        public CommandResult CloneVehicle(IVehicle vehicle)
+        /// <summary>
+        /// Buys another vehicle like this one, in the same group, with a copy of its orders or,
+        /// with <paramref name="share"/>, the very same orders.
+        /// </summary>
+        public CommandResult CloneVehicle(IVehicle vehicle, bool share = false)
         {
             if (vehicle.Owner != acting.Id) return NotYours(vehicle.Owner);
-            CommandResult result;
-            IVehicle copy = null;
-            if (vehicle is Bus bus)
+            var source = ((IHasOrders)vehicle).Orders;
+            IVehicle copy;
+            if (vehicle is Train train)
             {
-                result = BuyBus(bus.From, bus.To);
-                if (result.Ok) copy = buses[buses.Count - 1];
-            }
-            else if (vehicle is Truck truck)
-            {
-                result = BuyTruck(truck.From, truck.To, truck.FullLoad);
-                if (result.Ok)
-                {
-                    var bought = trucks[trucks.Count - 1];
-                    bought.RefitTo = truck.RefitTo ?? truck.CargoId;
-                    bought.ApplyRefit();
-                    copy = bought;
-                }
+                if (!IsDepot(train.Depot)) return CommandResult.Fail("The depot it came from is gone.");
+                var result = BuyTrain(train.Depot, train.Engine, CarsOf(train));
+                if (!result.Ok) return result;
+                copy = trains[trains.Count - 1];
+                TakeOrders((IHasOrders)copy, source, share);
             }
             else
             {
-                var train = (Train)vehicle;
-                if (!IsDepot(train.Depot)) return CommandResult.Fail("The depot it came from is gone.");
-                result = BuyTrain(train.Depot, train.Engine, train.Carriages);
-                if (result.Ok)
+                TileCoord? first = null;
+                foreach (var order in source.All)
                 {
-                    var bought = trains[trains.Count - 1];
-                    foreach (var order in train.Orders.All)
-                    {
-                        bought.Orders.Add(new Order(order.Tile, order.IsDepot) { FullLoad = order.FullLoad });
-                    }
-                    copy = bought;
+                    bool stop = order.Kind == OrderKind.Station
+                        && (vehicle is Bus ? StopAt(order.Tile) != null : TruckStopAt(order.Tile) != null);
+                    if (stop && first == null) first = order.Tile;
                 }
+                if (first == null) return CommandResult.Fail("It needs a stop in its orders.");
+                var lead = PathFromDepot(first.Value);
+                if (lead == null) return CommandResult.Fail("No road depot is connected to its first stop.");
+
+                int price = vehicle is Bus ? Settings.busCost : Settings.truckCost;
+                var result = Pay(price, FinanceCategory.Vehicles);
+                if (!result.Ok) return result;
+                RoadVehicle bought;
+                if (vehicle is Truck truck) bought = new Truck(lead, truck.RefitTo ?? truck.CargoId, Cargo, price);
+                else bought = new Bus(lead, StopAt, price);
+                bought.Id = nextVehicleId++;
+                bought.Owner = acting.Id;
+                bought.Number = NextNumber(vehicle.Kind);
+                TakeOrders(bought, source, share);
+                bought.StartFrom(lead);
+                Connect(bought);
+                if (bought is Bus bus) buses.Add(bus);
+                else trucks.Add((Truck)bought);
+                copy = bought;
             }
-            if (copy != null) SetGroupId(copy, vehicle.GroupId);
-            return result;
+            SetGroupId(copy, vehicle.GroupId);
+            return CommandResult.Success;
+        }
+
+        private static void TakeOrders(IHasOrders vehicle, OrderList orders, bool share)
+        {
+            if (share) vehicle.Orders.ShareWith(orders);
+            else vehicle.Orders.CopyFrom(orders);
+        }
+
+        /// <summary>The cargo of each of a train's carriages and wagons.</summary>
+        private static List<string> CarsOf(Train train)
+        {
+            var cars = new List<string>();
+            foreach (var wagon in train.Wagons) cars.Add(wagon.CargoId);
+            return cars;
         }
 
         /// <summary>Sells a vehicle. One that is out on the road or rails goes to a depot first.</summary>
@@ -153,15 +176,27 @@ namespace UnityTTD.Core
             return CommandResult.Success;
         }
 
-        /// <summary>The cargoes a truck could carry between its two stops, other than what it carries now.</summary>
+        /// <summary>The cargoes a truck could carry between stops in its orders, other than what it carries now.</summary>
         public List<string> RefitOptions(Truck truck)
         {
-            var options = new List<string>();
-            foreach (var industry in Cargo.Near(truck.From.Tile, Settings.stopCatchmentTiles))
+            var stops = new List<TruckStop>();
+            foreach (var order in truck.Orders.All)
             {
-                var cargo = industry.Type.produces;
-                if (string.IsNullOrEmpty(cargo) || cargo == (truck.RefitTo ?? truck.CargoId) || options.Contains(cargo)) continue;
-                if (Cargo.Accepts(truck.To.Tile, truck.To.Cargo.Reach, cargo)) options.Add(cargo);
+                var stop = order.Kind == OrderKind.Station ? TruckStopAt(order.Tile) : null;
+                if (stop != null) stops.Add(stop);
+            }
+
+            var options = new List<string>();
+            foreach (var from in stops)
+            {
+                foreach (var to in stops)
+                {
+                    if (from == to) continue;
+                    foreach (var cargo in CargoBetween(from, to))
+                    {
+                        if (cargo != (truck.RefitTo ?? truck.CargoId) && !options.Contains(cargo)) options.Add(cargo);
+                    }
+                }
             }
             return options;
         }
@@ -182,6 +217,10 @@ namespace UnityTTD.Core
         {
             if (Engine(from) == null || Engine(to) == null) return CommandResult.Fail("There is no such engine.");
             if (!CanBuy(Engine(to))) return CommandResult.Fail("That engine is not available yet.");
+            if (!RailTypes.Runs(Engine(to).railType, Engine(from).railType))
+            {
+                return CommandResult.Fail("The new engine cannot run on the old one's track.");
+            }
             if (groupId != 0 && (Group(groupId)?.Kind != VehicleKind.Train || Group(groupId).Owner != acting.Id))
             {
                 return CommandResult.Fail("There is no such train group.");
@@ -224,7 +263,8 @@ namespace UnityTTD.Core
         {
             if (!WantsReplacing(train)) return;
             var engine = Replacement(train) ?? train.Engine;
-            int price = TrainPrice(engine, train.Carriages);
+            if (!RailTypes.Runs(engine.railType, Map.RailTypeAt(train.Depot))) return;
+            int price = TrainPrice(engine, CarsOf(train));
             double resale = train.Value;
             if (!CanAffordRenewal(price - resale))
             {
@@ -259,8 +299,8 @@ namespace UnityTTD.Core
                 acting = companies[train.Owner];
                 if (!train.Started || train.State == TrainState.InDepot || train.HeadingToDepot.HasValue || !WantsReplacing(train)) continue;
                 var engine = Replacement(train) ?? train.Engine;
-                if (!CanAffordRenewal(TrainPrice(engine, train.Carriages) - train.Value)) continue;
-                if (SendToDepot(train).Ok) train.ServiceVisit = true;
+                if (!CanAffordRenewal(TrainPrice(engine, CarsOf(train)) - train.Value)) continue;
+                if (SendToDepot(train).Ok) train.Servicing = true;
             }
             acting = companies[0];
         }

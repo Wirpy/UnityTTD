@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System;
 
 namespace UnityTTD.Core
@@ -9,6 +10,7 @@ namespace UnityTTD.Core
     {
         private void ManagementToSave(SaveNode node)
         {
+            SharedOrdersToSave(node);
             node.SetNodes("groups", groups, group =>
             {
                 var saved = new SaveNode();
@@ -55,6 +57,30 @@ namespace UnityTTD.Core
             node.Set("managementRandom", unchecked((long)management.State));
         }
 
+        private static int IdOf(IVehicle vehicle) => vehicle is RoadVehicle road ? road.Id : ((Train)vehicle).Id;
+
+        private IHasOrders WithOrders(int id) => TrainWithId(id) ?? (IHasOrders)RoadVehicleWithId(id);
+
+        /// <summary>Which vehicles share orders, each named with the first one that has them.</summary>
+        private void SharedOrdersToSave(SaveNode node)
+        {
+            var pairs = new List<(int Vehicle, int With)>();
+            var seen = new List<IVehicle>();
+            foreach (var vehicle in Vehicles)
+            {
+                var first = seen.Find(v => ((IHasOrders)v).Orders.SharesWith(((IHasOrders)vehicle).Orders));
+                if (first == null) seen.Add(vehicle);
+                else pairs.Add((IdOf(vehicle), IdOf(first)));
+            }
+            node.SetNodes("sharedOrders", pairs, pair =>
+            {
+                var saved = new SaveNode();
+                saved.Set("vehicle", pair.Vehicle);
+                saved.Set("with", pair.With);
+                return saved;
+            });
+        }
+
         private void RestoreManagement(SaveNode node)
         {
             foreach (var saved in node.GetNodes("groups"))
@@ -98,6 +124,12 @@ namespace UnityTTD.Core
             }
             acting = actor;
             foreach (var train in trains) train.yearSeconds = YearSeconds;
+            foreach (var saved in node.GetNodes("sharedOrders"))
+            {
+                var sharer = WithOrders(saved.GetInt("vehicle"));
+                var source = WithOrders(saved.GetInt("with"));
+                if (sharer != null && source != null) sharer.Orders.ShareWith(source.Orders, keepPlace: true);
+            }
         }
     }
 

@@ -16,8 +16,14 @@ namespace UnityTTD.Tests
             Assert.IsEmpty(content.Problems());
             for (int seed = 0; seed < 200; seed++)
             {
-                var simulation = new Simulation(new GameSettings { seed = seed }, content);
-                Assert.AreEqual(4, simulation.Cargo.Industries.Count, $"seed {seed}");
+                var simulation = new Simulation(new GameSettings { seed = seed, mapSize = 64 }, content);
+                // Everything the start year allows: oil rigs only come in 1960.
+                int wanted = 0;
+                foreach (var industry in content.industries)
+                {
+                    if (industry.AvailableIn(1950)) wanted += industry.count;
+                }
+                Assert.AreEqual(wanted, simulation.Cargo.Industries.Count, $"seed {seed}");
             }
         }
 
@@ -32,7 +38,10 @@ namespace UnityTTD.Tests
                 var settings = new GameSettings();
                 new NewGameChoices { MapSize = 3, Industries = 3, Seed = seed }.Apply(settings, content);
                 int wanted = 0;
-                foreach (var industry in content.industries) wanted += industry.count;
+                foreach (var industry in content.industries)
+                {
+                    if (industry.AvailableIn(settings.startYear)) wanted += industry.count;
+                }
                 Assert.AreEqual(wanted, new Simulation(settings, content).Cargo.Industries.Count, $"seed {seed}");
             }
         }

@@ -1,13 +1,28 @@
 {
     "cargo": [
-        { "id": "coal",  "name": "Coal",  "basePayment": 5916, "fastPeriods": 7,  "slowPeriods": 255, "townHousesNeeded": 0 },
-        { "id": "wood",  "name": "Wood",  "basePayment": 5005, "fastPeriods": 15, "slowPeriods": 255, "townHousesNeeded": 0 },
-        { "id": "goods", "name": "Goods", "basePayment": 6144, "fastPeriods": 5,  "slowPeriods": 28,  "townHousesNeeded": 4 }
+        { "id": "coal", "name": "Coal", "basePayment": 5916, "fastPeriods": 7, "slowPeriods": 255, "townHousesNeeded": 0, "wagonCapacity": 30, "wagonCost": 1031 },
+        { "id": "wood", "name": "Wood", "basePayment": 5005, "fastPeriods": 15, "slowPeriods": 255, "townHousesNeeded": 0, "wagonCapacity": 30, "wagonCost": 1060 },
+        { "id": "goods", "name": "Goods", "basePayment": 6144, "fastPeriods": 5, "slowPeriods": 28, "townHousesNeeded": 4, "wagonCapacity": 25, "wagonCost": 1113 },
+        { "id": "mail", "name": "Mail", "basePayment": 4550, "fastPeriods": 20, "slowPeriods": 90, "townHousesNeeded": 4, "wagonCapacity": 30, "wagonCost": 1336, "perHouse": 16 },
+        { "id": "oil", "name": "Oil", "basePayment": 4437, "fastPeriods": 25, "slowPeriods": 255, "townHousesNeeded": 0, "wagonCapacity": 30, "wagonCost": 1172 },
+        { "id": "livestock", "name": "Livestock", "basePayment": 4322, "fastPeriods": 4, "slowPeriods": 18, "townHousesNeeded": 0, "wagonCapacity": 25, "wagonCost": 1125 },
+        { "id": "grain", "name": "Grain", "basePayment": 4778, "fastPeriods": 4, "slowPeriods": 40, "townHousesNeeded": 0, "wagonCapacity": 30, "wagonCost": 1066 },
+        { "id": "iron_ore", "name": "Iron ore", "basePayment": 5120, "fastPeriods": 9, "slowPeriods": 255, "townHousesNeeded": 0, "wagonCapacity": 30, "wagonCost": 1049 },
+        { "id": "steel", "name": "Steel", "basePayment": 5688, "fastPeriods": 7, "slowPeriods": 255, "townHousesNeeded": 0, "wagonCapacity": 20, "wagonCost": 1148 },
+        { "id": "valuables", "name": "Valuables", "basePayment": 7509, "fastPeriods": 1, "slowPeriods": 32, "townHousesNeeded": 0, "wagonCapacity": 20, "wagonCost": 1494 }
     ],
     "industries": [
         { "id": "coal_mine",     "name": "Coal mine",     "produces": "coal",  "accepts": [],       "unitsPerBatch": 15, "count": 1, "shapes": ["XXX/XXX/.XX", "XX/XX/XX", "XXXX/XXX."], "colour": "#2b2b2b", "height": 0.8, "costShare": 210 },
         { "id": "power_station", "name": "Power station", "produces": "",      "accepts": ["coal"], "unitsPerBatch": 0,  "count": 1, "shapes": ["XXXX/XXXX", "XXX/XXX/.XX", "XXX/XXX"], "colour": "#b0b0b8", "height": 1.6, "costShare": 240 },
         { "id": "forest",        "name": "Forest",        "produces": "wood",  "accepts": [],       "unitsPerBatch": 13, "count": 1, "shapes": ["XXXX/XXXX/XXXX/XXXX", "XXXX/XXXXX/XXXXX/.XXX.", ".XX./XXXX/XXXX/XXXX/.XX."], "colour": "#7a4f26", "height": 0.5, "costShare": 200 },
-        { "id": "sawmill",       "name": "Sawmill",       "produces": "goods", "accepts": ["wood"], "unitsPerBatch": 0,  "count": 1, "shapes": ["XXX/XXX/XX.", "XXX/X.X/XXX", "XXXX/.XXX"], "colour": "#d08a3e", "height": 0.7, "costShare": 224 }
+        { "id": "sawmill",       "name": "Sawmill",       "produces": "goods", "accepts": ["wood"], "unitsPerBatch": 0,  "count": 1, "shapes": ["XXX/XXX/XX.", "XXX/X.X/XXX", "XXXX/.XXX"], "colour": "#d08a3e", "height": 0.7, "costShare": 224 },
+        { "id": "oil_wells", "name": "Oil wells", "produces": "oil", "accepts": [], "unitsPerBatch": 12, "declines": true, "lastYear": 1950, "count": 1, "shapes": ["XX/XX", "XXX/X.X", "X.X/.X."], "colour": "#303840", "height": 0.6 },
+        { "id": "oil_refinery", "name": "Oil refinery", "produces": "goods", "accepts": ["oil"], "unitsPerBatch": 0, "place": "edge", "count": 1, "shapes": ["XXX/XXX/XX.", "XXXX/XXXX"], "colour": "#9098a8", "height": 1.2 },
+        { "id": "oil_rig", "name": "Oil rig", "produces": "oil", "accepts": [], "unitsPerBatch": 15, "place": "sea", "firstYear": 1960, "count": 1, "shapes": ["X"], "colour": "#c8a030", "height": 1.2 },
+        { "id": "farm", "name": "Farm", "produces": "grain", "accepts": [], "unitsPerBatch": 10, "producesAlso": "livestock", "unitsPerBatchAlso": 10, "count": 1, "shapes": ["XXX/XXX/XXX", "XXX/XXX", "XX/XXX/XXX"], "colour": "#a86838", "height": 0.6 },
+        { "id": "factory", "name": "Factory", "produces": "goods", "accepts": ["livestock", "grain", "steel"], "unitsPerBatch": 0, "count": 1, "shapes": ["XXXX/XXXX", "XXXX/XXXX/XX.."], "colour": "#a05048", "height": 1.0 },
+        { "id": "iron_mine", "name": "Iron ore mine", "produces": "iron_ore", "accepts": [], "unitsPerBatch": 10, "count": 1, "shapes": ["XXXX/XXXX/XXXX", "XXXX/XXXX", "XXX/XXX/XXX"], "colour": "#8a4830", "height": 0.7 },
+        { "id": "steel_mill", "name": "Steel mill", "produces": "steel", "accepts": ["iron_ore"], "unitsPerBatch": 0, "count": 1, "shapes": ["XXXX/XXXX/XX..", "XXXX/XXXX"], "colour": "#606878", "height": 1.3 },
+        { "id": "bank", "name": "Bank", "produces": "valuables", "accepts": ["valuables"], "unitsPerBatch": 6, "keeps": true, "place": "town", "count": 2, "shapes": ["XX", "X/X"], "colour": "#e0d8c0", "height": 1.4 }
     ]
 }

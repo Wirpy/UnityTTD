@@ -13,6 +13,9 @@ namespace UnityTTD.Core
         {
         }
 
+        /// <summary>What cargo waits here, and its ratings.</summary>
+        public CargoStation Cargo { get; internal set; }
+
         public IEnumerable<TileCoord> Tiles => platformLength.Keys;
         public bool Covers(TileCoord tile) => platformLength.ContainsKey(tile);
         /// <summary>How long the platform under this tile is.</summary>
@@ -37,6 +40,7 @@ namespace UnityTTD.Core
             foreach (var t in tiles)
             {
                 platformLength[t] = tiles.Count;
+                Cargo?.Cover(t);
                 minX = Math.Min(minX, t.X);
                 minY = Math.Min(minY, t.Y);
                 maxX = Math.Max(maxX, t.X);

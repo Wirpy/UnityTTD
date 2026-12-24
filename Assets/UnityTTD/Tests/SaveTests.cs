@@ -239,8 +239,8 @@ namespace UnityTTD.Tests
         // there, then name it here. Classes of plain public fields are saved without help.
         private static readonly Dictionary<string, string> Accounted = new Dictionary<string, string>
         {
-            { "Simulation", "Settings Map companies acting nextTrainId Calendar Towns Cargo stops buses houseStops roadDepots breakdownRandom railStations trains depots signals truckStops trucks wantedIndustries builder curves townRoads changedTiles growth groups replaceRules subsidies news cargoNewsSeen NewsPosted visited management" },
-            { "GameMap", "Size tiles track owner roadOwner changedTiles heights layers spans ends" },
+            { "Simulation", "Settings Map companies acting nextVehicleId Calendar Towns Cargo stops buses houseStops roadDepots breakdownRandom railStations trains depots signals truckStops trucks wantedIndustries builder curves townRoads changedTiles growth signalledSpans railWaypoints roadWaypoints groups replaceRules subsidies news cargoNewsSeen NewsPosted visited management" },
+            { "GameMap", "Size tiles track owner roadOwner changedTiles heights layers spans ends railTypes oneWay" },
             { "Span", "A B Tunnel Road Level" },
             { "TrackCurve", "Legs Size Heading Left Added" },
             { "Calendar", "stepsPerDay stepsToday Date" },
@@ -248,23 +248,26 @@ namespace UnityTTD.Tests
             { "YearlyFinances", "amounts Year" },
             { "Town", "Name Centre Houses ratings Growing Progress statues unwanted FundedMonths" },
             { "BusStop", "queue Town Tile Owner" },
-            { "RailStation", "queue Town Tile Owner platformLength minX minY maxX maxY" },
-            { "Queue", "Waiting SincePickup SinceRating VehicleAgeYears VehicleSpeed Rating Served" },
+            { "RailStation", "queue Town Tile Owner platformLength minX minY maxX maxY Cargo" },
+            { "Queue", "Waiting SincePickup SinceRating VehicleAgeYears VehicleSpeed Rating Served Transfers" },
             { "CargoNetwork", "RatingBonus industries stations housesNear random untilProduction ratingSeconds untilRating monthSeconds untilMonth months news closed Content" },
             { "Industry", "delivered madeThisMonth sentThisMonth monthsIdle Transported Type Tile Cells Width Depth Rate Received" },
-            { "CargoStation", "goods Tile Reach periodsSinceUnload" },
-            { "Goods", "Waiting Fraction AgeSeconds Rating Served PeriodsSincePickup VehicleAgeYears" },
+            { "CargoStation", "goods Tile Reach Low High periodsSinceUnload" },
+            { "Goods", "Waiting Fraction AgeSeconds Rating Served PeriodsSincePickup VehicleAgeYears VehicleSpeed Transfers" },
             { "TruckStop", "Tile Cargo Owner" },
-            { "Bus", "first last atStop atFar untilLoad age aboard Passengers route path phase forward blocked held reliability daysSinceService breakdownRisk dayTimer untilBreakdown repairTime brokenFor leftAt savedPosition savedForward Value Owner daysOwned TileClosed Position Stopped Number GroupId ProfitThisYear ProfitLastYear Delivered JustServiced RefitTo" },
-            { "Truck", "cargo untilSlice cargoSeconds ageSeconds unloading daySeconds From To CargoId FullLoad Load route path phase forward blocked held reliability daysSinceService breakdownRisk dayTimer untilBreakdown repairTime brokenFor leftAt savedPosition savedForward Value Owner daysOwned TileClosed Position Stopped Number GroupId ProfitThisYear ProfitLastYear Delivered JustServiced RefitTo" },
-            { "Train", "Id Owner Path Head Age Aboard UntilLoad LoadedAt HeadingToDepot Engine Carriages Orders State Started Depot Passengers Price Number GroupId ProfitThisYear ProfitLastYear yearSeconds ServiceVisit" },
+            { "Bus", "stopAt aboard untilLoad age transferred path phase calling leaving servicing replan blocked retry upkeep daysOwned Id Owner Value TileClosed Route IsRoadDepot Condition Position Stopped Orders Number GroupId ProfitThisYear ProfitLastYear Delivered JustServiced" },
+            { "Truck", "cargo aboard untilSlice ageSeconds unloading transferred daySeconds CargoId path phase calling leaving servicing replan blocked retry upkeep daysOwned Id Owner Value TileClosed Route IsRoadDepot Condition Position Stopped Orders Number GroupId ProfitThisYear ProfitLastYear Delivered JustServiced RefitTo" },
+            { "Upkeep", "reliability daysSinceService breakdownRisk dayTimer untilBreakdown repairTime brokenFor" },
+            { "CargoPacket", "Units Origin Seconds" },
+            { "Train", "Id Owner Path Head Age UntilLoad Riding Transferred Upkeep Pace Forced Reckless Servicing Wreck HeadingToDepot Engine wagons Orders State Started Depot Price Number GroupId ProfitThisYear ProfitLastYear yearSeconds" },
+            { "Wagon", "CargoId Aboard Unloading Transferred" },
             { "VehicleGroup", "Id Owner Kind Name" },
             { "ReplaceRule", "Owner From To GroupId" },
             { "Subsidy", "Cargo From To MonthsLeft Winner" },
             { "NewsItem", "Date Kind Text Tile Company" },
             { "QuarterStats", "Year Quarter Income OperatingProfit Delivered CompanyValue" },
-            { "OrderList", "orders Index" },
-            { "Order", "Tile IsDepot FullLoad" },
+            { "OrderList", "orders Index LateSeconds elapsed autofill" },
+            { "Order", "Tile Kind Load Unload Depot Variable Compare Value JumpTo WaitDays TravelDays" },
             { "GameRandom", "State" },
         };
 
@@ -322,7 +325,7 @@ namespace UnityTTD.Tests
                 var left = items.Cast<object>().ToList();
                 var right = ((IEnumerable)b).Cast<object>().ToList();
                 // Looked up by tile only; their order depends on what has been removed.
-                if (path.EndsWith(".ends") || path.EndsWith(".layers") || path.EndsWith(".townRoads"))
+                if (path.EndsWith(".ends") || path.EndsWith(".layers") || path.EndsWith(".townRoads") || path.EndsWith(".oneWay"))
                 {
                     left = left.OrderBy(Key).ToList();
                     right = right.OrderBy(Key).ToList();

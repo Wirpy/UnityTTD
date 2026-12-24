@@ -4,8 +4,8 @@ using System.Collections.Generic;
 namespace UnityTTD.Core
 {
     /// <summary>
-    /// Loads at one truck stop, delivers at the other and comes back. Cargo goes on and off a
-    /// few units at a time. With full load set, it waits at the first stop until it is full.
+    /// Carries one kind of cargo between the truck stops in its orders. Cargo goes on and off a few
+    /// units at a time.
     /// </summary>
     public partial class Truck : RoadVehicle
     {
@@ -13,24 +13,20 @@ namespace UnityTTD.Core
         private const float SliceSeconds = 20 * CargoNetwork.TickSeconds;
 
         private readonly CargoNetwork cargo;
+        private readonly List<CargoPacket> aboard = new List<CargoPacket>();
         private float untilSlice;
-        private float cargoSeconds;
         private float ageSeconds;
         private bool unloading;
+        /// <summary>Set when cargo was put off to wait on this call, so it is not taken straight back.</summary>
+        private bool transferred;
         private float daySeconds = 2f;
 
-        public TruckStop From { get; }
-        public TruckStop To { get; }
         public string CargoId { get; private set; }
-        public bool FullLoad { get; }
-        public int Load { get; private set; }
+        public int Load => (int)CargoPacket.Total(aboard);
 
-        public Truck(List<TileCoord> route, TruckStop from, TruckStop to, string cargoId, bool fullLoad, CargoNetwork cargo, double value) : base(route, value)
+        public Truck(List<TileCoord> way, string cargoId, CargoNetwork cargo, double value) : base(way, value)
         {
-            From = from;
-            To = to;
             CargoId = cargoId;
-            FullLoad = fullLoad;
             this.cargo = cargo;
         }
 
@@ -39,13 +35,20 @@ namespace UnityTTD.Core
         protected override void Age(float seconds)
         {
             ageSeconds += seconds;
-            if (Load > 0) cargoSeconds += seconds;
+            CargoPacket.Age(aboard, seconds);
         }
 
-        protected override bool HeldAtStop(float seconds, bool atFirstEnd, GameSettings settings, ref double earned)
+        protected override bool Busy(float seconds, Order order, GameSettings settings, ref double earned)
         {
             daySeconds = settings.daySeconds;
-            if (!atFirstEnd && !unloading) return false;
+            var station = cargo.StationAt(order.Tile);
+            if (station == null) return false;
+            if (!unloading)
+            {
+                if (order.Load == LoadChoice.None || Load >= settings.truckCapacity) return false;
+                // Nothing to wait for where the cargo never comes from.
+                if (order.Load != LoadChoice.Full && station.Waiting(CargoId) == 0 && !cargo.Supplies(station, CargoId)) return false;
+            }
 
             untilSlice -= seconds;
             if (untilSlice > 0f) return true;
@@ -53,39 +56,56 @@ namespace UnityTTD.Core
 
             if (unloading)
             {
-                earned = Unload(settings);
-                return unloading;
+                earned += Unload(station, order, settings);
+                return unloading || (order.Load != LoadChoice.None && Load < settings.truckCapacity);
             }
 
             int wanted = Math.Min(UnitsPerSlice, settings.truckCapacity - Load);
-            int got = From.Cargo.Load(CargoId, wanted, ageSeconds / (365f * daySeconds), out var age);
-            if (got > 0)
-            {
-                cargoSeconds = (cargoSeconds * Load + age * got) / (Load + got);
-                Load += got;
-            }
+            int got = station.Load(CargoId, aboard, wanted, ageSeconds / (365f * daySeconds), !transferred);
 
             if (Load >= settings.truckCapacity) return false;
-            if (FullLoad) return true;
+            if (order.Load == LoadChoice.Full) return true;
             return got == wanted; // More is waiting.
         }
 
-        private double Unload(GameSettings settings)
+        private double Unload(CargoStation station, Order order, GameSettings settings)
         {
-            int slice = Math.Min(UnitsPerSlice, Load);
-            int delivered = cargo.Deliver(To.Tile, To.Cargo.Reach, CargoId, slice);
-            Load -= delivered;
-            unloading = Load > 0 && delivered > 0;
+            var slice = new List<CargoPacket>();
+            float taken = CargoPacket.Move(aboard, slice, Math.Min(UnitsPerSlice, Load), except: station.Tile);
+            unloading = taken > 0f && Load > 0;
+            if (taken <= 0f) return 0;
+
+            bool accepted = cargo.Accepts(station, CargoId);
+            if (order.Unload == UnloadChoice.Transfer || (!accepted && order.Unload == UnloadChoice.Unload))
+            {
+                foreach (var packet in slice) station.Receive(CargoId, packet);
+                transferred = true;
+                return 0;
+            }
+            if (!accepted)
+            {
+                CargoPacket.Move(slice, aboard, taken);
+                unloading = false;
+                return 0;
+            }
 
             var type = cargo.Content.Cargo(CargoId);
-            Delivered = new Delivery(CargoId, From.Tile, To.Tile, delivered);
-            return CargoPayment.Income(type.basePayment, From.Tile.ManhattanDistance(To.Tile), delivered,
-                (int)(cargoSeconds / settings.daySeconds), type.fastPeriods, type.slowPeriods);
+            double income = 0;
+            foreach (var packet in slice)
+            {
+                int delivered = cargo.Deliver(station, CargoId, (int)packet.Units);
+                double paid = CargoPayment.Income(type.basePayment, packet.Origin.ManhattanDistance(station.Tile), delivered,
+                    (int)(packet.Seconds / settings.daySeconds), type.fastPeriods, type.slowPeriods);
+                Delivered.Add(new Delivery(CargoId, packet.Origin, station.Tile, delivered, paid));
+                income += paid;
+            }
+            return income;
         }
 
-        protected override double Arrive(bool atFarEnd, GameSettings settings)
+        protected override double Arrive(Order order, GameSettings settings)
         {
-            unloading = atFarEnd && Load > 0;
+            unloading = order.Unload != UnloadChoice.None && Load > 0;
+            transferred = false;
             return 0;
         }
     }

@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+
 namespace UnityTTD.Core
 {
     public enum VehicleKind { Bus, Truck, Train }
@@ -64,13 +66,16 @@ namespace UnityTTD.Core
         public readonly TileCoord From;
         public readonly TileCoord To;
         public readonly int Amount;
+        /// <summary>What was paid for it, before any subsidy.</summary>
+        public readonly double Earned;
 
-        public Delivery(string cargo, TileCoord from, TileCoord to, int amount)
+        public Delivery(string cargo, TileCoord from, TileCoord to, int amount, double earned)
         {
             Cargo = cargo;
             From = from;
             To = to;
             Amount = amount;
+            Earned = earned;
         }
     }
 
@@ -83,8 +88,8 @@ namespace UnityTTD.Core
         public double ProfitLastYear { get; internal set; }
         public int AgeDays => daysOwned;
 
-        /// <summary>Set by a delivery during a step, and taken by the simulation straight after.</summary>
-        internal Delivery? Delivered;
+        /// <summary>Deliveries made during a step, taken by the simulation straight after.</summary>
+        internal readonly List<Delivery> Delivered = new List<Delivery>();
         /// <summary>Set by a visit to a depot for service, and taken by the simulation straight after.</summary>
         internal bool JustServiced;
 
@@ -117,8 +122,7 @@ namespace UnityTTD.Core
             if (RefitTo == null) return;
             CargoId = RefitTo;
             RefitTo = null;
-            Load = 0;
-            cargoSeconds = 0f;
+            aboard.Clear();
             unloading = false;
         }
     }
@@ -133,7 +137,5 @@ namespace UnityTTD.Core
         public double Value => Price * System.Math.Pow(0.85, (int)(Age / yearSeconds));
         /// <summary>One game year in seconds, so that the value can be worked out without the settings.</summary>
         internal float yearSeconds = 730f;
-        /// <summary>Set while a train calls at a depot to be replaced, after which it carries on.</summary>
-        internal bool ServiceVisit;
     }
 }

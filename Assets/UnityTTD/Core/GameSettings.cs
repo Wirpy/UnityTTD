@@ -87,6 +87,8 @@ namespace UnityTTD.Core
         public int stationSpread = 12;
         public int depotCost = 450;
         public int removeDepotCost = 60;
+        public int waypointCost = 150;
+        public int oneWayCost = 150;
         public int signalCost = 49;
         public int removeSignalCost = 7;
         public int carriagePrice = 1447;
@@ -102,6 +104,12 @@ namespace UnityTTD.Core
         public float trainLoadStepSeconds = 0.54f;
         /// <summary>Road traffic stops when a train is this close to a level crossing.</summary>
         public int crossingClosesTilesAhead = 4;
+        /// <summary>Trains on bridges and in tunnels with signals keep this many tiles apart.</summary>
+        public int spanSignalSpacing = 4;
+        /// <summary>How far a train will go out of its way, in tiles, to be serviced.</summary>
+        public int serviceSearchTiles = 40;
+        /// <summary>Stations this close to an accident lose rating.</summary>
+        public int accidentReachTiles = 22;
         public EngineType[] engines = EngineType.Defaults();
     }
 }

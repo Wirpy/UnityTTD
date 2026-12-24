@@ -174,6 +174,7 @@ namespace UnityTTD.Game
             }
             fullLoad = GUILayout.Toggle(fullLoad, "New trucks wait for a full load");
             DrawWindowButtons();
+            DrawCargoChoice();
             if (GUILayout.Button(showFinances ? "Hide finances" : "Finances")) showFinances = !showFinances;
             if (GUILayout.Button("Menu (Esc)")) Show(Screens.Pause);
             GUILayout.Label(message);

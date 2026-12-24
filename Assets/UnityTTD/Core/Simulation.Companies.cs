@@ -16,7 +16,7 @@ namespace UnityTTD.Core
         private readonly List<Company> companies = new List<Company>();
         /// <summary>The company whose command or vehicle is being worked on.</summary>
         private Company acting;
-        private int nextTrainId = 1;
+        private int nextVehicleId = 1;
 
         public IReadOnlyList<Company> Companies => companies;
 
@@ -63,6 +63,7 @@ namespace UnityTTD.Core
         }
 
         internal Train TrainWithId(int id) => trains.Find(t => t.Id == id);
+        internal RoadVehicle RoadVehicleWithId(int id) => (RoadVehicle)buses.Find(b => b.Id == id) ?? trucks.Find(t => t.Id == id);
 
         /// <summary>Fails if the owner is another company. Nobody's things may be changed by all.</summary>
         private CommandResult MayChange(int owner) =>

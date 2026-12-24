@@ -41,10 +41,10 @@ namespace UnityTTD.Game
         }
 
         /// <summary>One four-cornered piece of ground, following the corner heights.</summary>
-        private void DrawGround(TileCoord tile, Color colour, Transform holder)
+        private void DrawGround(TileCoord tile, Color colour, bool water, Transform holder)
         {
             var map = simulation.Map;
-            float sink = map[tile] == TileType.Water ? -0.05f : 0f;
+            float sink = water ? -0.05f : 0f;
             Vector3 Corner(int x, int y) => new Vector3(x, map.CornerHeight(x, y) * LevelHeight + sink, y);
 
             var southWest = Corner(tile.X, tile.Y);
@@ -65,7 +65,7 @@ namespace UnityTTD.Game
             var ground = new GameObject("Ground");
             ground.AddComponent<MeshFilter>().sharedMesh = mesh;
             var plain = GroundMaterial(colour);
-            var textured = models?.Ground(map[tile] == TileType.Water ? "water" : "grass", plain);
+            var textured = models?.Ground(water ? "water" : "grass", plain);
             ground.AddComponent<MeshRenderer>().sharedMaterial = textured != null ? textured : plain;
             ground.transform.SetParent(holder, true);
         }

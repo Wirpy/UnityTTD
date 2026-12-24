@@ -11,8 +11,9 @@ namespace UnityTTD.Core
     public partial class Simulation
     {
         /// <summary>Builds a bridge for road, or else rail, from one end tile to the other.</summary>
-        public CommandResult BuildBridge(TileCoord from, TileCoord to, bool road)
+        public CommandResult BuildBridge(TileCoord from, TileCoord to, bool road, RailType railType = RailType.Rail)
         {
+            if (!road && !Available(railType)) return NotYet();
             if (!Map.Contains(from) || !Map.Contains(to)) return CommandResult.Fail("That is outside the map.");
             if (from.X != to.X && from.Y != to.Y) return CommandResult.Fail("A bridge has to run straight.");
             int length = from.ManhattanDistance(to);
@@ -36,15 +37,16 @@ namespace UnityTTD.Core
                 if (Highest(tile) >= deck) return CommandResult.Fail("The ground is too high for the bridge.");
                 if (Overlaps(tile, span.Layer)) return CommandResult.Fail("Another bridge or tunnel is at that height.");
             }
-            return Build(span, Settings.bridgeCostPerTile);
+            return Build(span, Settings.bridgeCostPerTile, railType);
         }
 
         /// <summary>
         /// Bores a tunnel for road, or else rail, into the slope on a tile. It comes out on the
         /// first slope facing the other way at the same height.
         /// </summary>
-        public CommandResult BuildTunnel(TileCoord from, bool road)
+        public CommandResult BuildTunnel(TileCoord from, bool road, RailType railType = RailType.Rail)
         {
+            if (!road && !Available(railType)) return NotYet();
             if (!Map.Contains(from)) return CommandResult.Fail("That is outside the map.");
             if (!ClearForEnd(from)) return CommandResult.Fail("A tunnel starts on open ground.");
             var sides = new List<Side>();
@@ -75,10 +77,10 @@ namespace UnityTTD.Core
             {
                 if (Overlaps(t, span.Layer)) return CommandResult.Fail("Another bridge or tunnel is at that height.");
             }
-            return Build(span, Settings.tunnelCostPerTile);
+            return Build(span, Settings.tunnelCostPerTile, railType);
         }
 
-        private CommandResult Build(Span span, int costPerTile)
+        private CommandResult Build(Span span, int costPerTile, RailType railType)
         {
             var result = Pay(costPerTile * (span.Length + 1));
             if (!result.Ok) return result;
@@ -89,7 +91,11 @@ namespace UnityTTD.Core
                 if (span.Road) Map.SetRoadOwner(end, acting.Id);
                 else Map.SetOwner(end, acting.Id);
                 Map[end] = span.Road ? TileType.Road : TileType.Rail;
-                if (!span.Road) Map.SetTrack(end, span.Piece);
+                if (!span.Road)
+                {
+                    Map.SetTrack(end, span.Piece);
+                    Map.SetRailType(end, railType);
+                }
             }
             return result;
         }
@@ -109,10 +115,12 @@ namespace UnityTTD.Core
 
             var result = Pay(Settings.removeRoadCost * (span.Length + 1));
             if (!result.Ok) return result;
+            signalledSpans.RemoveAll(end => Map.SpanAt(end) == span);
             Map.RemoveSpan(span);
             foreach (var end in new[] { span.A, span.B })
             {
                 Map.SetTrack(end, TrackPieces.None);
+                Map.SetRailType(end, RailType.Rail);
                 Map.SetOwner(end, Nobody);
                 Map.SetRoadOwner(end, Nobody);
                 Map[end] = TileType.Grass;
