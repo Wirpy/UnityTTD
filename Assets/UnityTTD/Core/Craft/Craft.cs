@@ -37,7 +37,7 @@ namespace UnityTTD.Core
         public TileCoord? HeadingToDepot { get; internal set; }
         /// <summary>The depot or hangar it is in, or left last.</summary>
         public TileCoord Depot { get; internal set; }
-        public int Load { get; internal set; }
+        public int Load => (int)CargoPacket.Total(Hold);
         public int Price { get; internal set; }
         /// <summary>What it can be sold for. It falls as it ages.</summary>
         public double Value { get; internal set; }
@@ -56,9 +56,11 @@ namespace UnityTTD.Core
         /// <summary>Deliveries made during a step, taken by the simulation straight after.</summary>
         internal readonly List<Delivery> Delivered = new List<Delivery>();
 
-        internal TileCoord LoadedAt;
+        /// <summary>The people or cargo aboard, by where they came from.</summary>
+        internal readonly List<CargoPacket> Hold = new List<CargoPacket>();
+        /// <summary>Set once it puts something off here to be moved on, so it does not take it straight back.</summary>
+        private bool transferred;
         internal float Age;
-        internal float Aboard;
         internal float UntilSlice;
         internal int DaysOwned;
 
@@ -79,85 +81,92 @@ namespace UnityTTD.Core
         internal void Grow(float seconds)
         {
             Age += seconds;
-            if (Load > 0) Aboard += seconds;
+            CargoPacket.Age(Hold, seconds);
         }
 
         /// <summary>
-        /// One step at a station: unloads anything that came from elsewhere, then takes more on.
-        /// Returns true when it is ready to leave, and adds what it earned to <paramref name="earned"/>.
+        /// One step at a station: unloads what is to come off here, then takes more on. Returns
+        /// true when it is ready to leave, and adds what it earned to <paramref name="earned"/>.
         /// </summary>
-        internal bool Serve(float seconds, HubStation station, CargoNetwork cargo, GameSettings settings, ref double earned)
+        internal bool Serve(float seconds, HubStation station, CargoNetwork cargo, GameSettings settings, CallPlan plan, ref double earned)
         {
             UntilSlice -= seconds;
             if (UntilSlice > 0f) return false;
             UntilSlice += SliceSeconds;
 
-            bool elsewhere = Load > 0 && !LoadedAt.Equals(station.Tile);
-            int distance = LoadedAt.ManhattanDistance(station.Tile);
             var order = Orders.Current;
             bool waitForFull = order != null && order.FullLoad;
-            bool unloads = order == null || order.Unload != UnloadChoice.None;
+            var choice = order?.Unload ?? UnloadChoice.IfAccepted;
             bool loads = order == null || order.Load != LoadChoice.None;
-            int before = Load;
+            int years = (int)(Age / (settings.daySeconds * 365f));
+            bool transfersToo = plan.Routed ? choice != UnloadChoice.Transfer : !transferred;
 
             if (CargoId == null)
             {
-                if (elsewhere && unloads)
+                bool off = false;
+                for (int i = 0; i < Hold.Count; i++)
                 {
-                    double fare = Fares.ForPassengers(Load, distance, Aboard, settings);
-                    Delivered.Add(new Delivery(Delivery.Passengers, LoadedAt, station.Tile, Load, fare));
-                    earned += fare;
-                    Load = 0;
-                    return false;
+                    var packet = Hold[i];
+                    var move = plan.Unloading(packet, station.Tile, choice, true);
+                    if (move == PacketMove.Keep) continue;
+                    if (move == PacketMove.Transfer)
+                    {
+                        station.Receive(packet);
+                        transferred = true;
+                    }
+                    else
+                    {
+                        double fare = Fares.ForPassengers((int)packet.Units, packet.Origin.ManhattanDistance(station.Tile), packet.Seconds, settings);
+                        Delivered.Add(new Delivery(Delivery.Passengers, packet.Origin, station.Tile, (int)packet.Units, fare));
+                        earned += fare;
+                    }
+                    Hold.RemoveAt(i--);
+                    off = true;
                 }
-                // Nobody boards on top of people who are staying aboard from elsewhere.
-                if (!loads || (Load > 0 && !LoadedAt.Equals(station.Tile))) return true;
-                int years = (int)(Age / (settings.daySeconds * 365f));
-                int boarded = station.Board(Math.Min(UnitsPerSlice, Capacity - Load), years,
-                    (int)Math.Min(255f, Type.tilesPerSecond * settings.speedPerTilePerSecond));
-                Take(station, boarded);
+                if (off) return false;
+                if (!loads) return true;
+                int space = Math.Min(UnitsPerSlice, Capacity - Load);
+                int boarded = station.Board(Hold, space, years,
+                    (int)Math.Min(255f, Type.tilesPerSecond * settings.speedPerTilePerSecond), transfersToo, plan.Boards);
                 if (Load >= Capacity) return true;
-                return !waitForFull && station.Waiting == 0;
+                return !waitForFull && (station.Waiting == 0 || (plan.Routed && boarded < space));
             }
 
             var type = cargo.Content.Cargo(CargoId);
             if (type == null) return true;
-            if (elsewhere && unloads && cargo.Accepts(station.Tile, station.Cargo.Reach, CargoId))
+            bool accepted = cargo.Accepts(station.Cargo, CargoId);
+            var slice = new List<CargoPacket>();
+            float taken = CargoPacket.Move(Hold, slice, Math.Min(UnitsPerSlice, Load),
+                p => plan.Unloading(p, station.Tile, choice, accepted) != PacketMove.Keep);
+            foreach (var packet in slice)
             {
-                int delivered = cargo.Deliver(station.Tile, station.Cargo.Reach, CargoId, Math.Min(UnitsPerSlice, Load));
-                Load -= delivered;
-                double paid = CargoPayment.Income(type.basePayment, distance, delivered,
-                    (int)(Aboard / settings.daySeconds), type.fastPeriods, type.slowPeriods);
-                if (delivered > 0) Delivered.Add(new Delivery(CargoId, LoadedAt, station.Tile, delivered, paid));
+                if (plan.Unloading(packet, station.Tile, choice, accepted) == PacketMove.Transfer)
+                {
+                    station.Cargo.Receive(CargoId, packet);
+                    transferred = true;
+                    continue;
+                }
+                int delivered = cargo.Deliver(station.Cargo, CargoId, (int)packet.Units);
+                double paid = CargoPayment.Income(type.basePayment, packet.Origin.ManhattanDistance(station.Tile), delivered,
+                    (int)(packet.Seconds / settings.daySeconds), type.fastPeriods, type.slowPeriods);
+                if (delivered > 0) Delivered.Add(new Delivery(CargoId, packet.Origin, station.Tile, delivered, paid));
                 earned += paid;
-                if (delivered > 0) return false;
             }
-            // Whatever could not be delivered stays aboard, and nothing is loaded on top of it.
-            if (!loads || (Load > 0 && !LoadedAt.Equals(station.Tile))) return true;
+            if (taken > 0f) return false;
+            // Without destinations, nothing is loaded on top of what could not be delivered.
+            if (!loads || (!plan.Routed && Hold.Exists(p => !p.Origin.Equals(station.Tile)))) return true;
 
-            int got = station.Cargo.Load(CargoId, Math.Min(UnitsPerSlice, Capacity - Load),
-                Age / (365f * settings.daySeconds), out var waited);
-            if (got > 0) Aboard = (Aboard * before + waited * got) / (before + got);
-            Take(station, got);
+            int wanted = Math.Min(UnitsPerSlice, Capacity - Load);
+            int got = station.Cargo.Load(CargoId, Hold, wanted, years, transfersToo, boards: plan.Boards);
             if (Load >= Capacity) return true;
             return !waitForFull && got < UnitsPerSlice;
-        }
-
-        private void Take(HubStation station, int amount)
-        {
-            if (amount <= 0) return;
-            if (Load == 0)
-            {
-                LoadedAt = station.Tile;
-                if (CargoId == null) Aboard = 0f;
-            }
-            Load += amount;
         }
 
         /// <summary>A vehicle of either kind that is about to be sent somewhere else drops what it is doing.</summary>
         internal void Arrived()
         {
             UntilSlice = SliceSeconds;
+            transferred = false;
         }
     }
 }

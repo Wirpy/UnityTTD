@@ -51,7 +51,7 @@ When adding something to the game, save it in `Assets/UnityTTD/Core/Save/SaveSta
 
 The buttons **Vehicles**, **Stations**, **Towns**, **Industries**, **Subsidies**, **Graphs**, **News** and **Map** in the panel open these:
 
-- **Vehicles**: lists with each vehicle's profit, clone and sell, your own groups, and start, stop or send home every train, ship or aircraft in a group. Buses, trucks, trains, trams, ships and aircraft are all listed. Trains can have an engine replaced, and ships and aircraft their type, for all of them or one group; they call at a depot or hangar and carry on. Ships and aircraft cannot transfer cargo yet. Old vehicles can be renewed automatically. A truck can be refitted if its stops can handle another cargo.
+- **Vehicles**: lists with each vehicle's profit, clone and sell, your own groups, and start, stop or send home every train, ship or aircraft in a group. Buses, trucks, trains, trams, ships and aircraft are all listed. Trains can have an engine replaced, and ships and aircraft their type, for all of them or one group; they call at a depot or hangar and carry on. Old vehicles can be renewed automatically. A truck can be refitted if its stops can handle another cargo.
 - **Orders** (on any vehicle in that list): what to load and unload at each place; conditional orders that jump to another order by load, reliability, age or service; a timetable, typed in or timed from one round; and orders shared between vehicles or copied from one.
 - **Towns**: advertise, put up a statue, fund new buildings or bribe the council, and found new towns.
 - **Industries**: pay for a new one. One that only produces is prospected for and turns up somewhere.
@@ -104,6 +104,14 @@ It works the way OpenTTD does, in our own code:
 - An industry with the id `oil_rig` gets a dock of its own in the water beside it.
 
 Not done yet: trams on bridges, tunnels or level crossings, ship and aircraft breakdowns, plane crashes, and airport noise limits.
+
+## Destinations
+
+The new game screen has **Destinations**: off (the default), passengers, or everything. OpenTTD calls this cargo distribution.
+
+With it on, people and cargo waiting at a station each pick somewhere to go among the places your vehicles' orders lead to. Passengers favour bigger and nearer places; cargo goes where it is accepted. They board only vehicles that bring them closer, change vehicles where no one goes the whole way, and pay for the whole trip when they arrive. You need no transfer orders for this, but an explicit transfer order still works.
+
+Not done yet: the station window does not show where those waiting are headed, mail is set together with cargo, and destinations follow the shape of your routes but not how much each can carry.
 
 ## Compared with OpenTTD
 

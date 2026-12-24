@@ -1,0 +1,288 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace UnityTTD.Core
+{
+    /// <summary>
+    /// Cargo that travels to chosen destinations, which OpenTTD calls cargo distribution. The
+    /// vehicles' orders make a map of where each kind of cargo can be carried. What waits at a
+    /// station picks a destination on that map, boards only vehicles that bring it closer, and
+    /// changes vehicle on the way where it has to.
+    /// </summary>
+    public partial class Simulation
+    {
+        /// <summary>A way this much longer than the shortest will do.</summary>
+        private const float Detour = 1.25f;
+        /// <summary>A destination this far away draws half as much as one next door.</summary>
+        private const float HalfDistance = 32f;
+        /// <summary>This many units choose their destination together.</summary>
+        private const int Party = 5;
+
+        private GameRandom routingRandom;
+
+        /// <summary>The route maps drawn so far in this step. Cleared each step, as orders change.</summary>
+        private readonly Dictionary<string, RouteMap> routes = new Dictionary<string, RouteMap>();
+
+        private sealed class RouteMap
+        {
+            public readonly List<TileCoord> Places = new List<TileCoord>();
+            public readonly Dictionary<TileCoord, List<TileCoord>> Legs = new Dictionary<TileCoord, List<TileCoord>>();
+            private readonly Dictionary<TileCoord, Dictionary<TileCoord, int>> distances = new Dictionary<TileCoord, Dictionary<TileCoord, int>>();
+
+            public void Add(TileCoord from, TileCoord to)
+            {
+                if (from.Equals(to)) return;
+                if (!Legs.TryGetValue(from, out var next))
+                {
+                    Legs[from] = next = new List<TileCoord>();
+                    Places.Add(from);
+                }
+                if (!next.Contains(to)) next.Add(to);
+            }
+
+            /// <summary>The shortest way by these legs to everywhere that can be reached.</summary>
+            public Dictionary<TileCoord, int> From(TileCoord start)
+            {
+                if (distances.TryGetValue(start, out var found)) return found;
+                found = distances[start] = new Dictionary<TileCoord, int> { { start, 0 } };
+                var open = new List<TileCoord> { start };
+                while (open.Count > 0)
+                {
+                    int best = 0;
+                    for (int i = 1; i < open.Count; i++)
+                    {
+                        if (found[open[i]] < found[open[best]]) best = i;
+                    }
+                    var place = open[best];
+                    open.RemoveAt(best);
+                    if (!Legs.TryGetValue(place, out var next)) continue;
+                    foreach (var to in next)
+                    {
+                        int distance = found[place] + place.ManhattanDistance(to);
+                        if (found.TryGetValue(to, out var known) && known <= distance) continue;
+                        found[to] = distance;
+                        if (!open.Contains(to)) open.Add(to);
+                    }
+                }
+                return found;
+            }
+        }
+
+        public bool HasDestinations(string cargoId) =>
+            Settings.destinations == "everything" || (Settings.destinations == "passengers" && cargoId == Delivery.Passengers);
+
+        /// <summary>The station a bus stop or platform belongs to, named by its first part.</summary>
+        private TileCoord PlaceOf(Station station)
+        {
+            foreach (var stop in stops)
+            {
+                if (stop.SameStationAs(station)) return stop.Tile;
+            }
+            foreach (var other in railStations)
+            {
+                if (other.SameStationAs(station)) return other.Tile;
+            }
+            return station.Tile;
+        }
+
+        private TileCoord? PassengerPlace(Station station) => station == null ? (TileCoord?)null : PlaceOf(station);
+
+        /// <summary>The place an order of this vehicle stands for, or null if it is not a station for the cargo.</summary>
+        private TileCoord? PlaceAt(object vehicle, TileCoord tile, string cargoId)
+        {
+            bool people = cargoId == Delivery.Passengers;
+            switch (vehicle)
+            {
+                case Bus _:
+                    return PassengerPlace(StopAt(tile));
+                case Truck _:
+                    return Cargo.StationAt(tile)?.Tile;
+                case Train _:
+                    var rail = RailStationAt(tile);
+                    return people ? PassengerPlace(rail) : rail?.Cargo?.Tile;
+                case Ship _:
+                    var dock = DockAt(tile);
+                    return people ? PassengerPlace(dock) : dock?.Cargo.Tile;
+                case Aircraft _:
+                    var airport = AirportAt(tile);
+                    return people ? PassengerPlace(airport) : airport?.Cargo.Tile;
+                default:
+                    return null;
+            }
+        }
+
+        private RouteMap Routes(string cargoId)
+        {
+            if (routes.TryGetValue(cargoId, out var map)) return map;
+            map = routes[cargoId] = new RouteMap();
+            bool people = cargoId == Delivery.Passengers;
+
+            void Follow(object vehicle, OrderList orders)
+            {
+                var calls = new List<TileCoord>();
+                foreach (var order in orders.All)
+                {
+                    if (order.Kind != OrderKind.Station) continue;
+                    var place = PlaceAt(vehicle, order.Tile, cargoId);
+                    if (place.HasValue) calls.Add(place.Value);
+                }
+                for (int i = 0; i < calls.Count; i++) map.Add(calls[i], calls[(i + 1) % calls.Count]);
+            }
+
+            if (people)
+            {
+                foreach (var bus in buses) Follow(bus, bus.Orders);
+                foreach (var tram in trams) Follow(tram, tram.Orders);
+            }
+            else
+            {
+                foreach (var truck in trucks)
+                {
+                    if (truck.CargoId == cargoId) Follow(truck, truck.Orders);
+                }
+            }
+            foreach (var train in trains)
+            {
+                if (!train.Started) continue;
+                bool carries = people ? train.PassengerCarriages > 0 : train.Wagons.Any(w => !w.IsCarriage && w.CargoId == cargoId);
+                if (carries) Follow(train, train.Orders);
+            }
+            string held = people ? null : cargoId;
+            foreach (var ship in ships)
+            {
+                if (ship.Started && ship.CargoId == held) Follow(ship, ship.Orders);
+            }
+            foreach (var plane in aircraft)
+            {
+                if (plane.Started && plane.CargoId == held) Follow(plane, plane.Orders);
+            }
+            return map;
+        }
+
+        /// <summary>
+        /// Where cargo waiting at a place might go, with how much each draws. People go to where
+        /// more houses are; other cargo goes to whatever takes it. Nearer draws more.
+        /// </summary>
+        private List<KeyValuePair<TileCoord, float>> Destinations(string cargoId, TileCoord here)
+        {
+            var map = Routes(cargoId);
+            var result = new List<KeyValuePair<TileCoord, float>>();
+            var distances = map.From(here);
+            foreach (var place in map.Places)
+            {
+                if (place.Equals(here) || !distances.TryGetValue(place, out int distance)) continue;
+                float size = 1f;
+                if (cargoId == Delivery.Passengers)
+                {
+                    foreach (var inReach in houseStops)
+                    {
+                        if (inReach.Exists(s => PlaceOf(s).Equals(place))) size++;
+                    }
+                }
+                else
+                {
+                    var station = Cargo.StationAt(place);
+                    if (station == null || !Cargo.Accepts(station, cargoId)) continue;
+                }
+                result.Add(new KeyValuePair<TileCoord, float>(place, size / (1f + distance / HalfDistance)));
+            }
+            return result;
+        }
+
+        /// <summary>
+        /// Gives everything waiting at a place somewhere to go, and frees what can no longer get
+        /// where it was going.
+        /// </summary>
+        /// <param name="fresh">Units that have not chosen yet. Those that do are taken from it.</param>
+        private void ChooseDestinations(string cargoId, TileCoord here, TileCoord station, List<CargoPacket> waiting,
+            ref float fresh, float freshSeconds)
+        {
+            var distances = Routes(cargoId).From(here);
+            var choosing = new List<CargoPacket>();
+            for (int i = 0; i < waiting.Count; i++)
+            {
+                var packet = waiting[i];
+                if (packet.Bound && !packet.Destination.Equals(here) && distances.ContainsKey(packet.Destination)) continue;
+                choosing.Add(new CargoPacket(packet.Units, packet.Origin, packet.Seconds));
+                waiting.RemoveAt(i--);
+            }
+            var destinations = Destinations(cargoId, here);
+            if (destinations.Count == 0)
+            {
+                foreach (var packet in choosing) CargoPacket.Add(waiting, packet.Units, packet.Origin, packet.Seconds);
+                return;
+            }
+            int units = (int)fresh;
+            if (units > 0)
+            {
+                fresh -= units;
+                choosing.Add(new CargoPacket(units, station, freshSeconds));
+            }
+            float total = 0f;
+            foreach (var destination in destinations) total += destination.Value;
+            foreach (var packet in choosing)
+            {
+                for (float left = packet.Units; left > 0f; left -= Party)
+                {
+                    double pick = routingRandom.NextDouble() * total;
+                    int chosen = 0;
+                    while (chosen < destinations.Count - 1 && (pick -= destinations[chosen].Value) > 0) chosen++;
+                    CargoPacket.Add(waiting, Math.Min(left, Party), packet.Origin, packet.Seconds, destinations[chosen].Key);
+                }
+            }
+        }
+
+        /// <summary>The place of the next call after this one.</summary>
+        private TileCoord? NextPlace(object vehicle, OrderList orders, TileCoord here, string cargoId)
+        {
+            var all = orders.All;
+            for (int i = 0; i < all.Count; i++)
+            {
+                var order = all[(orders.Index + i) % all.Count];
+                if (order.Kind != OrderKind.Station) continue;
+                var place = PlaceAt(vehicle, order.Tile, cargoId);
+                if (place.HasValue && !place.Value.Equals(here)) return place;
+            }
+            return null;
+        }
+
+        private CallPlan Plan(object vehicle, OrderList orders, TileCoord here, string cargoId)
+        {
+            var map = Routes(cargoId);
+            var next = NextPlace(vehicle, orders, here, cargoId);
+            var distances = map.From(here);
+            return new CallPlan
+            {
+                Routed = true,
+                Here = here,
+                Reachable = distances.ContainsKey,
+                Onward = destination =>
+                {
+                    if (!next.HasValue || !distances.TryGetValue(destination, out int direct)) return false;
+                    if (!map.From(next.Value).TryGetValue(destination, out int after)) return false;
+                    return after < direct && here.ManhattanDistance(next.Value) + after <= direct * Detour;
+                },
+            };
+        }
+
+        /// <summary>The plan for people at a stop or station, after those waiting have chosen where to go.</summary>
+        internal CallPlan PassengerCall(object vehicle, OrderList orders, Station station)
+        {
+            if (!HasDestinations(Delivery.Passengers) || station == null) return CallPlan.Plain;
+            var here = PlaceOf(station);
+            station.ChooseDestinations((List<CargoPacket> waiting, ref float fresh) =>
+                ChooseDestinations(Delivery.Passengers, here, station.Tile, waiting, ref fresh, 0f));
+            return Plan(vehicle, orders, here, Delivery.Passengers);
+        }
+
+        /// <summary>The same for one kind of cargo.</summary>
+        internal CallPlan CargoCall(object vehicle, OrderList orders, CargoStation station, string cargoId)
+        {
+            if (!HasDestinations(cargoId) || station == null) return CallPlan.Plain;
+            station.ChooseDestinations(cargoId, (List<CargoPacket> waiting, ref float fresh, float seconds) =>
+                ChooseDestinations(cargoId, station.Tile, station.Tile, waiting, ref fresh, seconds));
+            return Plan(vehicle, orders, station.Tile, cargoId);
+        }
+    }
+}

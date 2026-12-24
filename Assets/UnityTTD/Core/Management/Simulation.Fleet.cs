@@ -302,7 +302,7 @@ namespace UnityTTD.Core
             craft.DaysOwned = 0;
             craft.Age = 0f;
             // What a smaller one has no room for is lost.
-            craft.Load = Math.Min(craft.Load, craft.Capacity);
+            CargoPacket.Move(craft.Hold, null, craft.Load - craft.Capacity);
         }
 
         private CommandResult SendToHome(Craft craft) =>

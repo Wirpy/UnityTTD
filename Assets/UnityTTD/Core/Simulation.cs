@@ -90,12 +90,14 @@ namespace UnityTTD.Core
             StartDisasters();
             StartGoals();
             StartRivals();
+            routingRandom = new GameRandom(unchecked(settings.seed * 149 + 31));
         }
 
         public void Step()
         {
             // Time stands still in the scenario editor.
             if (Editing) return;
+            routes.Clear();
             if (Calendar.Step())
             {
                 foreach (var vehicle in RoadVehicles) vehicle.AgeOneDay();

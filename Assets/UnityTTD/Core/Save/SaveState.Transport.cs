@@ -140,10 +140,9 @@ namespace UnityTTD.Core
             node.Set("depot", Depot);
             node.Set("state", State.ToString());
             node.Set("started", Started);
-            node.Set("load", Load);
-            node.Set("loadedAt", LoadedAt);
             node.Set("age", Age);
-            node.Set("aboard", Aboard);
+            node.SetPackets("hold", Hold);
+            node.Set("transferred", transferred);
             node.Set("untilSlice", UntilSlice);
             node.Set("daysOwned", DaysOwned);
             if (HeadingToDepot.HasValue) node.Set("headingToDepot", HeadingToDepot.Value);
@@ -168,10 +167,11 @@ namespace UnityTTD.Core
             Servicing = node.GetBool("servicing");
             State = node.GetEnum("state", CraftState.InDepot);
             Started = node.GetBool("started");
-            Load = node.GetInt("load");
-            LoadedAt = node.GetTile("loadedAt");
             Age = node.GetFloat("age");
-            Aboard = node.GetFloat("aboard");
+            if (node.Has("hold")) node.GetPackets("hold", Hold);
+            // Saves from before destinations kept only one origin.
+            else CargoPacket.Add(Hold, node.GetInt("load"), node.GetTile("loadedAt"), node.GetFloat("aboard"));
+            transferred = node.GetBool("transferred");
             UntilSlice = node.GetFloat("untilSlice");
             DaysOwned = node.GetInt("daysOwned");
             HeadingToDepot = node.Has("headingToDepot") ? node.GetTile("headingToDepot") : (TileCoord?)null;

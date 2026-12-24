@@ -65,7 +65,6 @@ namespace UnityTTD.Core
         public CommandResult SetOrderUnload(IHasOrders vehicle, int index, UnloadChoice unload)
         {
             if (!HasOrder(vehicle, index) || vehicle.Orders.All[index].Kind != OrderKind.Station || !Enum.IsDefined(typeof(UnloadChoice), unload)) return NoSuchOrder();
-            if (vehicle is Craft && (unload == UnloadChoice.Unload || unload == UnloadChoice.Transfer)) return CommandResult.Fail("Ships and aircraft cannot transfer yet.");
             vehicle.Orders.All[index].Unload = unload;
             return CommandResult.Success;
         }

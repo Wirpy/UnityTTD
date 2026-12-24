@@ -57,6 +57,9 @@ namespace UnityTTD.Core
         /// <summary>The id of the company that owns it.</summary>
         public int Owner { get; internal set; }
 
+        /// <summary>How destinations bear on a call for an order. Set by the game.</summary>
+        internal Func<Order, CallPlan> PlanCall;
+
         /// <summary>Says whether a conditional order's condition holds for this vehicle.</summary>
         internal Func<Order, bool> Condition { get; set; }
         internal bool ServiceDue(GameSettings settings) => upkeep.Due(settings);

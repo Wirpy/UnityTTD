@@ -31,9 +31,9 @@ namespace UnityTTD.Tests
         }
 
         /// <summary>A game with a bit of everything going on: buses, trucks, trains, signals and breakdowns.</summary>
-        internal static Simulation Busy()
+        internal static Simulation Busy(string destinations = "off")
         {
-            var settings = new GameSettings { startMoney = 1000000, vehicleBreakdowns = 2, serviceIntervalDays = 30 };
+            var settings = new GameSettings { destinations = destinations, startMoney = 1000000, vehicleBreakdowns = 2, serviceIntervalDays = 30 };
             var simulation = new Simulation(settings, CargoTests.TestContent());
 
             var (from, to) = CargoTests.Connect(simulation, CargoTests.Named(simulation, "mine"), CargoTests.Named(simulation, "plant"));
@@ -50,6 +50,18 @@ namespace UnityTTD.Tests
             TrainTests.Start(simulation, depot, line[13], depot);
             Assert.IsTrue(simulation.Borrow().Ok);
             return simulation;
+        }
+
+        [Test]
+        public void TrucksAndTrainsStillEarnWhenCargoChoosesDestinations()
+        {
+            var original = Busy("everything");
+            Run(original, 600f);
+            Assert.Greater(original.Company.TotalEarned, 0);
+            var loaded = SaveGame.Read(SaveGame.Write(original));
+            Run(original, 600f);
+            Run(loaded, 600f);
+            AssertSame(original, loaded);
         }
 
         [Test]
@@ -253,17 +265,17 @@ namespace UnityTTD.Tests
         // there, then name it here. Classes of plain public fields are saved without help.
         private static readonly Dictionary<string, string> Accounted = new Dictionary<string, string>
         {
-            { "Simulation", "Settings Map companies acting nextVehicleId Calendar Towns Cargo stops buses houseStops roadDepots breakdownRandom railStations trains depots signals truckStops trucks wantedIndustries builder curves townRoads changedTiles growth signalledSpans railWaypoints roadWaypoints groups replaceRules subsidies news cargoNewsSeen NewsPosted visited management trams tramDepots docks shipDepots buoys ships airports aircraft Economy disasterRandom daysToDisaster goalStates rivalRandom signs" },
+            { "Simulation", "Settings Map companies acting nextVehicleId Calendar Towns Cargo stops buses houseStops roadDepots breakdownRandom railStations trains depots signals truckStops trucks wantedIndustries builder curves townRoads changedTiles growth signalledSpans railWaypoints roadWaypoints groups replaceRules subsidies news cargoNewsSeen NewsPosted visited management trams tramDepots docks shipDepots buoys ships airports aircraft Economy disasterRandom daysToDisaster goalStates rivalRandom signs routingRandom routes" },
             { "GameMap", "Size tiles track owner roadOwner changedTiles heights layers spans ends railTypes oneWay tram canal tramOwner foundations" },
             { "Span", "A B Tunnel Road Level Bridge" },
             { "TrackCurve", "Legs Size Heading Left Added" },
             { "Calendar", "stepsPerDay stepsToday Date" },
             { "Company", "Id Name years Money Loan TotalEarned TotalSpent MonthsInTrouble QuarterIncome QuarterRunning QuarterDelivered history Autorenew Computer Closed Colour Headquarters HeadquartersLevel" },
-            { "Bus", "stopAt aboard untilLoad age transferred path phase calling leaving servicing replan blocked retry upkeep daysOwned Id Owner Value TileClosed Route IsRoadDepot Condition Position Stopped Orders Number GroupId ProfitThisYear ProfitLastYear Delivered JustServiced SpeedLimit" },
-            { "Tram", "stopAt aboard untilLoad age transferred path phase calling leaving servicing replan blocked retry upkeep daysOwned Id Owner Value TileClosed Route IsRoadDepot Condition Position Stopped Orders Number GroupId ProfitThisYear ProfitLastYear Delivered JustServiced SpeedLimit" },
-            { "Truck", "cargo aboard untilSlice ageSeconds unloading transferred daySeconds CargoId path phase calling leaving servicing replan blocked retry upkeep daysOwned Id Owner Value TileClosed Route IsRoadDepot Condition Position Stopped Orders Number GroupId ProfitThisYear ProfitLastYear Delivered JustServiced RefitTo SpeedLimit" },
+            { "Bus", "stopAt aboard untilLoad age transferred path phase calling leaving servicing replan blocked retry upkeep daysOwned Id Owner Value TileClosed Route IsRoadDepot Condition Position Stopped Orders Number GroupId ProfitThisYear ProfitLastYear Delivered JustServiced SpeedLimit PlanCall" },
+            { "Tram", "stopAt aboard untilLoad age transferred path phase calling leaving servicing replan blocked retry upkeep daysOwned Id Owner Value TileClosed Route IsRoadDepot Condition Position Stopped Orders Number GroupId ProfitThisYear ProfitLastYear Delivered JustServiced SpeedLimit PlanCall" },
+            { "Truck", "cargo aboard untilSlice ageSeconds unloading transferred daySeconds CargoId path phase calling leaving servicing replan blocked retry upkeep daysOwned Id Owner Value TileClosed Route IsRoadDepot Condition Position Stopped Orders Number GroupId ProfitThisYear ProfitLastYear Delivered JustServiced RefitTo SpeedLimit PlanCall" },
             { "Upkeep", "reliability daysSinceService breakdownRisk dayTimer untilBreakdown repairTime brokenFor" },
-            { "CargoPacket", "Units Origin Seconds" },
+            { "CargoPacket", "Units Origin Seconds Bound Destination" },
             { "Train", "Id Owner Path Head Age UntilLoad Riding Transferred Upkeep Pace Forced Reckless Servicing Wreck HeadingToDepot Engine wagons Orders State Started Depot Price Number GroupId ProfitThisYear ProfitLastYear yearSeconds" },
             { "Wagon", "CargoId Aboard Unloading Transferred" },
             { "VehicleGroup", "Id Owner Kind Name" },
@@ -273,8 +285,8 @@ namespace UnityTTD.Tests
             { "QuarterStats", "Year Quarter Income OperatingProfit Delivered CompanyValue" },
             { "OrderList", "orders Index LateSeconds elapsed autofill" },
             { "Order", "Tile Kind Load Unload Depot Variable Compare Value JumpTo WaitDays TravelDays" },
-            { "Ship", "Id Owner Path Position Retry Type CargoId Orders State Started HeadingToDepot Depot Load Price Value LoadedAt Age Aboard UntilSlice DaysOwned Number GroupId ProfitThisYear ProfitLastYear Servicing Delivered" },
-            { "Aircraft", "Phase X Y Altitude HeadingX HeadingY At Gate OnRunway Circle Id Owner Type CargoId Orders State Started HeadingToDepot Depot Load Price Value LoadedAt Age Aboard UntilSlice DaysOwned Number GroupId ProfitThisYear ProfitLastYear Servicing Delivered" },
+            { "Ship", "Id Owner Path Position Retry Type CargoId Orders State Started HeadingToDepot Depot Price Value Hold Age UntilSlice DaysOwned Number GroupId ProfitThisYear ProfitLastYear Servicing Delivered transferred" },
+            { "Aircraft", "Phase X Y Altitude HeadingX HeadingY At Gate OnRunway Circle Id Owner Type CargoId Orders State Started HeadingToDepot Depot Price Value Hold Age UntilSlice DaysOwned Number GroupId ProfitThisYear ProfitLastYear Servicing Delivered transferred" },
             { "Dock", "queue Town Tile Owner Cargo Corner Width Depth catchment Berth" },
             { "Airport", "queue Town Tile Owner Cargo Corner Width Depth catchment Type" },
             { "AirportType", "Id Name Width Depth FromYear ToYear Catchment Gates" },
@@ -312,6 +324,8 @@ namespace UnityTTD.Tests
             if (a is Delegate || b is Delegate) return;
             // What the view has yet to redraw. A loaded game is drawn whole.
             if (path.EndsWith(".changedTiles")) return;
+            // Route maps are drawn afresh each step.
+            if (path == "game.routes") return;
             if (a == null || b == null)
             {
                 Assert.IsTrue(a == null && b == null, $"{path}: {a ?? "null"} became {b ?? "null"}");

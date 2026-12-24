@@ -112,13 +112,25 @@ namespace UnityTTD.Core
         /// A vehicle collects up to this many units into its packets: first what another vehicle
         /// put off here, then what was made nearby. Returns how many it got.
         /// </summary>
-        internal int Load(string cargoId, List<CargoPacket> aboard, int most, float vehicleAgeYears, bool transfersToo, int vehicleSpeed = 0)
+        internal int Load(string cargoId, List<CargoPacket> aboard, int most, float vehicleAgeYears, bool transfersToo, int vehicleSpeed = 0,
+            Func<CargoPacket, bool> boards = null)
         {
             var g = Entry(cargoId);
-            int moved = transfersToo ? (int)CargoPacket.Move(g.Transfers, aboard, Math.Max(0, most)) : 0;
+            int moved = transfersToo ? (int)CargoPacket.Move(g.Transfers, aboard, Math.Max(0, most), boards) : 0;
             int fresh = Load(cargoId, most - moved, vehicleAgeYears, out float age, vehicleSpeed);
             CargoPacket.Add(aboard, fresh, Tile, age);
             return moved + fresh;
+        }
+
+        internal delegate void Chooser(List<CargoPacket> waiting, ref float fresh, float freshSeconds);
+
+        /// <summary>Lets what waits here pick destinations. It all waits as packets from then on.</summary>
+        internal void ChooseDestinations(string cargoId, Chooser choose)
+        {
+            var g = Entry(cargoId);
+            float fresh = g.Waiting;
+            choose(g.Transfers, ref fresh, g.AgeSeconds);
+            g.Waiting = (int)fresh;
         }
 
         /// <summary>Cargo put off by a vehicle, to wait here for another.</summary>
@@ -126,7 +138,7 @@ namespace UnityTTD.Core
         {
             var g = Entry(cargoId);
             g.Served = true;
-            CargoPacket.Add(g.Transfers, packet.Units, packet.Origin, packet.Seconds);
+            CargoPacket.Add(g.Transfers, packet.Units, packet.Origin, packet.Seconds, packet.Bound ? packet.Destination : (TileCoord?)null);
         }
 
         /// <summary>Lowers every rating, as after an accident nearby.</summary>
@@ -186,16 +198,20 @@ namespace UnityTTD.Core
                     continue;
                 }
 
-                g.Rating = StationRating.Next(g.Rating, g.PeriodsSincePickup, g.Waiting, (int)g.VehicleAgeYears, g.VehicleSpeed, bonus);
+                int bound = 0;
+                foreach (var packet in g.Transfers)
+                {
+                    if (packet.Bound) bound += (int)packet.Units;
+                }
+                int waiting = g.Waiting + bound;
+                g.Rating = StationRating.Next(g.Rating, g.PeriodsSincePickup, waiting, (int)g.VehicleAgeYears, g.VehicleSpeed, bonus);
 
-                if (g.Rating <= 64 && g.Waiting >= 100)
-                {
-                    g.Waiting -= 1 + random.Next(g.Waiting < 200 ? 8 : 32);
-                }
-                if (g.Rating <= 127 && g.Waiting > 0 && g.Rating <= random.Next(128))
-                {
-                    g.Waiting = Math.Max(0, g.Waiting - 1 - random.Next(4));
-                }
+                int lost = 0;
+                if (g.Rating <= 64 && waiting >= 100) lost += 1 + random.Next(waiting < 200 ? 8 : 32);
+                if (g.Rating <= 127 && waiting > lost && g.Rating <= random.Next(128)) lost += 1 + random.Next(4);
+                int fresh = Math.Min(lost, g.Waiting);
+                g.Waiting -= fresh;
+                if (bound > 0) CargoPacket.Move(g.Transfers, null, lost - fresh, p => p.Bound);
             }
         }
 

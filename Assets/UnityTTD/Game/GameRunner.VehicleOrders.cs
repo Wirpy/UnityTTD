@@ -154,9 +154,7 @@ namespace UnityTTD.Game
                     string unload = order.Unload == UnloadChoice.IfAccepted ? "Deliver" : order.Unload == UnloadChoice.Unload ? "Unload all"
                         : order.Unload == UnloadChoice.Transfer ? "Transfer" : "No unloading";
                     if (Small(load)) act = new SetOrderLoadCommand(id, i, Next(order.Load));
-                    // Ships and aircraft deliver or keep what they have; they cannot transfer yet.
-                    var after = vehicle is Craft ? (order.Unload == UnloadChoice.None ? UnloadChoice.IfAccepted : UnloadChoice.None) : Next(order.Unload);
-                    if (Small(unload)) act = new SetOrderUnloadCommand(id, i, after);
+                    if (Small(unload)) act = new SetOrderUnloadCommand(id, i, Next(order.Unload));
                 }
                 else if (order.IsDepot)
                 {

@@ -107,7 +107,6 @@ namespace UnityTTD.Tests
 
             Ok(simulation.Execute(new AddConditionalOrderCommand(plane)));
             Ok(simulation.Execute(new SetOrderConditionCommand(plane, 2, ConditionVariable.Reliability, Comparator.Equal, 100, 0)));
-            Assert.IsFalse(simulation.Execute(new SetOrderUnloadCommand(plane.Id, 0, UnloadChoice.Transfer)).Ok);
             Assert.IsFalse(simulation.Execute(new SetOrderDepotCommand(plane.Id, 0, DepotChoice.Stop)).Ok, "not a depot order");
 
             var planes = simulation.Settings.planes;
@@ -115,6 +114,34 @@ namespace UnityTTD.Tests
             Run(simulation, 62f * 4);
             Assert.AreEqual(planes[1].name, plane.Type.name);
             Assert.IsTrue(plane.Started);
+        }
+
+        [Test]
+        public void AShipTransfersItsLoadForAnotherToFinish()
+        {
+            var simulation = TransportTests.Rich();
+            var (a, b, depot) = TransportTests.Canal(simulation);
+            var corner = new TileCoord(a.Tile.X, a.Tile.Y);
+            Ok(simulation.BuildDock(corner.Offset(6, 0)));
+            var c = simulation.Docks[2];
+
+            var feeder = TransportTests.Sail(simulation, depot, null, a.Tile, b.Tile);
+            feeder.Orders.All[0].FullLoad = false;
+            Ok(simulation.Execute(new SetOrderUnloadCommand(feeder.Id, 1, UnloadChoice.Transfer)));
+            Run(simulation, 30f);
+            a.Generate(20, 100);
+            double before = simulation.Company.ThisYear[FinanceCategory.TransportIncome];
+            Run(simulation, 60f);
+            Assert.Greater(b.Waiting, 0, "they wait at the transfer dock");
+            Assert.AreEqual(before, simulation.Company.ThisYear[FinanceCategory.TransportIncome], "a transfer pays nothing yet");
+
+            var loaded = SaveGame.Read(SaveGame.Write(simulation));
+            Assert.AreEqual(b.Waiting, loaded.Docks[1].Waiting);
+
+            var onward = TransportTests.Sail(simulation, depot, null, b.Tile, c.Tile);
+            onward.Orders.All[0].FullLoad = false;
+            Run(simulation, 120f);
+            Assert.Greater(simulation.Company.ThisYear[FinanceCategory.TransportIncome], before);
         }
 
         [Test]
