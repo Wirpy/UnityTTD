@@ -1,14 +1,14 @@
 {
     "cargo": [
-        {"id": "coal", "name": "Coal", "basePayment": 5916, "fastPeriods": 7, "slowPeriods": 255, "townHousesNeeded": 0},
-        {"id": "wood", "name": "Wood", "basePayment": 5005, "fastPeriods": 15, "slowPeriods": 255, "townHousesNeeded": 0},
-        {"id": "paper", "name": "Paper", "basePayment": 5461, "fastPeriods": 7, "slowPeriods": 60, "townHousesNeeded": 0},
-        {"id": "goods", "name": "Goods", "basePayment": 6144, "fastPeriods": 5, "slowPeriods": 28, "townHousesNeeded": 4},
-        {"id": "wheat", "name": "Wheat", "basePayment": 4778, "fastPeriods": 4, "slowPeriods": 40, "townHousesNeeded": 0},
-        {"id": "livestock", "name": "Livestock", "basePayment": 4322, "fastPeriods": 4, "slowPeriods": 18, "townHousesNeeded": 0},
-        {"id": "food", "name": "Food", "basePayment": 5688, "fastPeriods": 0, "slowPeriods": 30, "townHousesNeeded": 4, "neededIn": ["snow"]},
-        {"id": "gold", "name": "Gold", "basePayment": 5802, "fastPeriods": 10, "slowPeriods": 40, "townHousesNeeded": 0},
-        {"id": "oil", "name": "Oil", "basePayment": 4437, "fastPeriods": 25, "slowPeriods": 255, "townHousesNeeded": 0}
+        {"id": "coal", "name": "Coal", "basePayment": 5916, "fastPeriods": 7, "slowPeriods": 255, "townHousesNeeded": 0, "wagonCapacity": 30, "wagonCost": 1031},
+        {"id": "wood", "name": "Wood", "basePayment": 5005, "fastPeriods": 15, "slowPeriods": 255, "townHousesNeeded": 0, "wagonCapacity": 30, "wagonCost": 1060},
+        {"id": "paper", "name": "Paper", "basePayment": 5461, "fastPeriods": 7, "slowPeriods": 60, "townHousesNeeded": 0, "wagonCapacity": 20, "wagonCost": 1148},
+        {"id": "goods", "name": "Goods", "basePayment": 6144, "fastPeriods": 5, "slowPeriods": 28, "townHousesNeeded": 4, "wagonCapacity": 25, "wagonCost": 1113},
+        {"id": "wheat", "name": "Wheat", "basePayment": 4778, "fastPeriods": 4, "slowPeriods": 40, "townHousesNeeded": 0, "wagonCapacity": 30, "wagonCost": 1066},
+        {"id": "livestock", "name": "Livestock", "basePayment": 4322, "fastPeriods": 4, "slowPeriods": 18, "townHousesNeeded": 0, "wagonCapacity": 25, "wagonCost": 1125},
+        {"id": "food", "name": "Food", "basePayment": 5688, "fastPeriods": 0, "slowPeriods": 30, "townHousesNeeded": 4, "neededIn": ["snow"], "wagonCapacity": 25, "wagonCost": 1119},
+        {"id": "gold", "name": "Gold", "basePayment": 5802, "fastPeriods": 10, "slowPeriods": 40, "townHousesNeeded": 0, "wagonCapacity": 20, "wagonCost": 1494},
+        {"id": "oil", "name": "Oil", "basePayment": 4437, "fastPeriods": 25, "slowPeriods": 255, "townHousesNeeded": 0, "wagonCapacity": 30, "wagonCost": 1172}
     ],
     "industries": [
         {"id": "coal_mine", "name": "Coal mine", "produces": "coal", "accepts": [], "unitsPerBatch": 15, "count": 1, "shapes": ["XXX/XXX", "XX/XX"], "colour": "#2b2b2b", "height": 0.8, "disaster": "subsidence"},

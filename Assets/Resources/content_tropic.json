@@ -1,15 +1,15 @@
 {
     "cargo": [
-        {"id": "water", "name": "Water", "basePayment": 4664, "fastPeriods": 20, "slowPeriods": 80, "townHousesNeeded": 4, "neededIn": ["desert"]},
-        {"id": "food", "name": "Food", "basePayment": 5688, "fastPeriods": 0, "slowPeriods": 30, "townHousesNeeded": 4, "neededIn": ["desert"]},
-        {"id": "maize", "name": "Maize", "basePayment": 4322, "fastPeriods": 4, "slowPeriods": 40, "townHousesNeeded": 0},
-        {"id": "fruit", "name": "Fruit", "basePayment": 4209, "fastPeriods": 0, "slowPeriods": 15, "townHousesNeeded": 0},
-        {"id": "rubber", "name": "Rubber", "basePayment": 4437, "fastPeriods": 2, "slowPeriods": 20, "townHousesNeeded": 0},
-        {"id": "copper", "name": "Copper ore", "basePayment": 4892, "fastPeriods": 12, "slowPeriods": 255, "townHousesNeeded": 0},
-        {"id": "wood", "name": "Wood", "basePayment": 7964, "fastPeriods": 15, "slowPeriods": 255, "townHousesNeeded": 0},
-        {"id": "goods", "name": "Goods", "basePayment": 6144, "fastPeriods": 5, "slowPeriods": 28, "townHousesNeeded": 4},
-        {"id": "diamonds", "name": "Diamonds", "basePayment": 5802, "fastPeriods": 10, "slowPeriods": 255, "townHousesNeeded": 0},
-        {"id": "oil", "name": "Oil", "basePayment": 4892, "fastPeriods": 25, "slowPeriods": 255, "townHousesNeeded": 0}
+        {"id": "water", "name": "Water", "basePayment": 4664, "fastPeriods": 20, "slowPeriods": 80, "townHousesNeeded": 4, "neededIn": ["desert"], "wagonCapacity": 25, "wagonCost": 1166},
+        {"id": "food", "name": "Food", "basePayment": 5688, "fastPeriods": 0, "slowPeriods": 30, "townHousesNeeded": 4, "neededIn": ["desert"], "wagonCapacity": 25, "wagonCost": 1119},
+        {"id": "maize", "name": "Maize", "basePayment": 4322, "fastPeriods": 4, "slowPeriods": 40, "townHousesNeeded": 0, "wagonCapacity": 30, "wagonCost": 1066},
+        {"id": "fruit", "name": "Fruit", "basePayment": 4209, "fastPeriods": 0, "slowPeriods": 15, "townHousesNeeded": 0, "wagonCapacity": 25, "wagonCost": 1066},
+        {"id": "rubber", "name": "Rubber", "basePayment": 4437, "fastPeriods": 2, "slowPeriods": 20, "townHousesNeeded": 0, "wagonCapacity": 21, "wagonCost": 1084},
+        {"id": "copper", "name": "Copper ore", "basePayment": 4892, "fastPeriods": 12, "slowPeriods": 255, "townHousesNeeded": 0, "wagonCapacity": 30, "wagonCost": 1049},
+        {"id": "wood", "name": "Wood", "basePayment": 7964, "fastPeriods": 15, "slowPeriods": 255, "townHousesNeeded": 0, "wagonCapacity": 30, "wagonCost": 1060},
+        {"id": "goods", "name": "Goods", "basePayment": 6144, "fastPeriods": 5, "slowPeriods": 28, "townHousesNeeded": 4, "wagonCapacity": 25, "wagonCost": 1113},
+        {"id": "diamonds", "name": "Diamonds", "basePayment": 5802, "fastPeriods": 10, "slowPeriods": 255, "townHousesNeeded": 0, "wagonCapacity": 20, "wagonCost": 1494},
+        {"id": "oil", "name": "Oil", "basePayment": 4892, "fastPeriods": 25, "slowPeriods": 255, "townHousesNeeded": 0, "wagonCapacity": 30, "wagonCost": 1172}
     ],
     "industries": [
         {"id": "water_supply", "name": "Water supply", "produces": "water", "accepts": [], "unitsPerBatch": 12, "count": 1, "shapes": ["XXX/XXX", "XX/XX"], "colour": "#4a90c8", "height": 0.8, "zone": "notDesert"},

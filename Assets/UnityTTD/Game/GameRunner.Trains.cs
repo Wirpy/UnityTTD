@@ -83,6 +83,13 @@ namespace UnityTTD.Game
                 engine = 0;
                 while (engine < engines.Length - 1 && !Fits(engine)) engine++;
             }
+            // Some climates have no engine for a kind of rail until years into the game.
+            if (!Fits(engine))
+            {
+                GUILayout.Label("No engine is sold for this rail yet.");
+                return;
+            }
+
             for (int i = 0; i < engines.Length; i++)
             {
                 if (!Fits(i)) continue;

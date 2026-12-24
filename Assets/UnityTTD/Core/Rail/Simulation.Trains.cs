@@ -89,7 +89,10 @@ namespace UnityTTD.Core
             return result;
         }
 
-        public bool CanBuy(EngineType engine) => engine.year <= Calendar.Date.Year;
+        /// <summary>Whether this game's climate has it at all, in whatever year.</summary>
+        public bool InClimate(EngineType engine) => engine.SoldIn(Settings.climate);
+
+        public bool CanBuy(EngineType engine) => InClimate(engine) && engine.year <= Calendar.Date.Year;
 
         public int TrainPrice(EngineType engine, int carriages) => Price(BaseTrainPrice(engine, carriages));
 

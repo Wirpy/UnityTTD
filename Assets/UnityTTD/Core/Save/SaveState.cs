@@ -169,7 +169,12 @@ namespace UnityTTD.Core
                     old.power = current.power;
                     old.weight = current.weight;
                 }
-                else if (current.railType != RailType.Rail) engines.Add(current);
+                else if (current.railType != RailType.Rail && current.SoldIn("temperate"))
+                {
+                    // Saves of that age had the temperate engines in every climate, and keep them so.
+                    current.climates = "";
+                    engines.Add(current);
+                }
             }
             return engines.ToArray();
         }

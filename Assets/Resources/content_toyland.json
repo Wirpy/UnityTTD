@@ -1,15 +1,15 @@
 {
     "cargo": [
-        {"id": "sugar", "name": "Sugar", "basePayment": 4437, "fastPeriods": 20, "slowPeriods": 255, "townHousesNeeded": 0},
-        {"id": "toffee", "name": "Toffee", "basePayment": 4778, "fastPeriods": 14, "slowPeriods": 60, "townHousesNeeded": 0},
-        {"id": "candyfloss", "name": "Candyfloss", "basePayment": 5005, "fastPeriods": 10, "slowPeriods": 25, "townHousesNeeded": 0},
-        {"id": "sweets", "name": "Sweets", "basePayment": 6144, "fastPeriods": 8, "slowPeriods": 40, "townHousesNeeded": 4},
-        {"id": "cola", "name": "Cola", "basePayment": 4892, "fastPeriods": 5, "slowPeriods": 75, "townHousesNeeded": 0},
-        {"id": "bubbles", "name": "Bubbles", "basePayment": 5077, "fastPeriods": 20, "slowPeriods": 80, "townHousesNeeded": 0},
-        {"id": "fizzy_drinks", "name": "Fizzy drinks", "basePayment": 6250, "fastPeriods": 30, "slowPeriods": 50, "townHousesNeeded": 4},
-        {"id": "plastic", "name": "Plastic", "basePayment": 4664, "fastPeriods": 30, "slowPeriods": 255, "townHousesNeeded": 0},
-        {"id": "toys", "name": "Toys", "basePayment": 5574, "fastPeriods": 25, "slowPeriods": 255, "townHousesNeeded": 0},
-        {"id": "batteries", "name": "Batteries", "basePayment": 4322, "fastPeriods": 2, "slowPeriods": 30, "townHousesNeeded": 0}
+        {"id": "sugar", "name": "Sugar", "basePayment": 4437, "fastPeriods": 20, "slowPeriods": 255, "townHousesNeeded": 0, "wagonCapacity": 30, "wagonCost": 1031},
+        {"id": "toffee", "name": "Toffee", "basePayment": 4778, "fastPeriods": 14, "slowPeriods": 60, "townHousesNeeded": 0, "wagonCapacity": 30, "wagonCost": 1125},
+        {"id": "candyfloss", "name": "Candyfloss", "basePayment": 5005, "fastPeriods": 10, "slowPeriods": 25, "townHousesNeeded": 0, "wagonCapacity": 30, "wagonCost": 1043},
+        {"id": "sweets", "name": "Sweets", "basePayment": 6144, "fastPeriods": 8, "slowPeriods": 40, "townHousesNeeded": 4, "wagonCapacity": 25, "wagonCost": 1060},
+        {"id": "cola", "name": "Cola", "basePayment": 4892, "fastPeriods": 5, "slowPeriods": 75, "townHousesNeeded": 0, "wagonCapacity": 25, "wagonCost": 1066},
+        {"id": "bubbles", "name": "Bubbles", "basePayment": 5077, "fastPeriods": 20, "slowPeriods": 80, "townHousesNeeded": 0, "wagonCapacity": 20, "wagonCost": 1113},
+        {"id": "fizzy_drinks", "name": "Fizzy drinks", "basePayment": 6250, "fastPeriods": 30, "slowPeriods": 50, "townHousesNeeded": 4, "wagonCapacity": 25, "wagonCost": 1131},
+        {"id": "plastic", "name": "Plastic", "basePayment": 4664, "fastPeriods": 30, "slowPeriods": 255, "townHousesNeeded": 0, "wagonCapacity": 30, "wagonCost": 1119},
+        {"id": "toys", "name": "Toys", "basePayment": 5574, "fastPeriods": 25, "slowPeriods": 255, "townHousesNeeded": 0, "wagonCapacity": 20, "wagonCost": 1072},
+        {"id": "batteries", "name": "Batteries", "basePayment": 4322, "fastPeriods": 2, "slowPeriods": 30, "townHousesNeeded": 0, "wagonCapacity": 22, "wagonCost": 1148}
     ],
     "industries": [
         {"id": "sugar_mine", "name": "Sugar mine", "produces": "sugar", "accepts": [], "unitsPerBatch": 11, "count": 1, "shapes": ["XXX/XXX", "XX/XX"], "colour": "#f4f4ff", "height": 0.8},

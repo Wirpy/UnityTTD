@@ -71,7 +71,7 @@ namespace UnityTTD.Core
             StartFleetYear();
             foreach (var engine in Settings.engines)
             {
-                if (engine.year == Calendar.Date.Year) Post(NewsKind.Vehicle, $"New engine available: {engine.name}.");
+                if (InClimate(engine) && engine.year == Calendar.Date.Year) Post(NewsKind.Vehicle, $"New engine available: {engine.name}.");
             }
         }
 

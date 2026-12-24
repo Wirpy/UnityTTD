@@ -270,6 +270,7 @@ namespace UnityTTD.Game
             {
                 foreach (var engine in simulation.Settings.engines)
                 {
+                    if (!simulation.InClimate(engine)) continue;
                     names.Add(engine.name);
                     buyable.Add(simulation.CanBuy(engine));
                 }
