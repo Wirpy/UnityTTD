@@ -100,8 +100,21 @@ namespace UnityTTD.Core
             return true;
         }
 
+        /// <summary>
+        /// While all the towns take their step, houses in reach are counted once at the end. Counting
+        /// after every house stalls the game when many towns on a large map build at the same moment.
+        /// </summary>
+        private bool steppingTowns, housesChanged;
+
+        private void HousesChanged()
+        {
+            if (steppingTowns) housesChanged = true;
+            else UpdateHousesInReach();
+        }
+
         private void StepTowns()
         {
+            steppingTowns = true;
             StepBuildings();
             foreach (var town in Towns)
             {
@@ -112,6 +125,10 @@ namespace UnityTTD.Core
                 // After a failed try the town has another go soon rather than waiting a whole turn.
                 town.Progress = Grow(town) ? 0f : 1f - Math.Min(1f, TicksPerTownTick * (Settings.daySeconds / TicksPerDay) / SecondsPerGrowth(town));
             }
+            steppingTowns = false;
+            if (!housesChanged) return;
+            housesChanged = false;
+            UpdateHousesInReach();
         }
 
         /// <summary>Adds one building or one road tile to the town. False if the walk found no room.</summary>

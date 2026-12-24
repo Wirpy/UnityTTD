@@ -31,7 +31,7 @@ namespace UnityTTD.Game
         }
 
         private string Offer(RoadVehicleType type) =>
-            $"{type.price:N0}, {type.capacity} aboard, speed {Mathf.RoundToInt(type.tilesPerSecond * simulation.Settings.speedPerTilePerSecond)}";
+            $"{Money(simulation.Price(type.price))}, {type.capacity} aboard, speed {Mathf.RoundToInt(type.tilesPerSecond * simulation.Settings.speedPerTilePerSecond)}";
 
         private void PickTruckStop(TileCoord tile)
         {

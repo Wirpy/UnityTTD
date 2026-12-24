@@ -140,9 +140,10 @@ namespace UnityTTD.Core
         {
             // The farthest apart first, as they pay best.
             var pairs = new List<(Town a, Town b)>();
-            for (int i = 0; i < Towns.Count; i++)
+            var far = FarFlungTowns();
+            for (int i = 0; i < far.Count; i++)
             {
-                for (int j = i + 1; j < Towns.Count; j++) pairs.Add((Towns[i], Towns[j]));
+                for (int j = i + 1; j < far.Count; j++) pairs.Add((far[i], far[j]));
             }
             pairs = pairs.OrderByDescending(p => p.a.Centre.ManhattanDistance(p.b.Centre)).Take(3).ToList();
 
@@ -155,6 +156,21 @@ namespace UnityTTD.Core
                 if (apart >= ShortestRailHaul && (BuildPassengerRail(a, b) || BuildFerry(a, b))) return true;
             }
             return BuildBusRoute();
+        }
+
+        /// <summary>
+        /// The towns that the three pairs farthest apart are sure to be among: the three farthest out
+        /// towards each corner of the map. Pairing every town with every other is too slow on a large map.
+        /// </summary>
+        private List<Town> FarFlungTowns()
+        {
+            var chosen = new HashSet<Town>();
+            foreach (var (x, y) in new[] { (1, 1), (-1, -1), (1, -1), (-1, 1) })
+            {
+                chosen.UnionWith(Towns.OrderByDescending(t => t.Centre.X * x + t.Centre.Y * y).Take(3));
+            }
+            // In the map's order, so that equal pairs fall out the same way on every computer.
+            return Towns.Where(chosen.Contains).ToList();
         }
 
         private static bool NearCentre(Town town, TileCoord t, int reach) =>

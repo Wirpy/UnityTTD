@@ -243,3 +243,4 @@ Loan interest=Intérêts
 Construction=Construction
 Other=Autre
 Pay for a new one:=En financer une nouvelle :
+Town and station names=Noms des villes et des gares

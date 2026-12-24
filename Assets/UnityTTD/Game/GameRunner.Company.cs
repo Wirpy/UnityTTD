@@ -239,7 +239,7 @@ namespace UnityTTD.Game
                     if (shown++ % 3 == 0)
                     {
                         GUILayout.EndHorizontal();
-                        if (shown == 1) GUILayout.Label($"Refitting costs {simulation.TruckRefitPrice:N0}, paid at the depot.");
+                        if (shown == 1) GUILayout.Label($"Refitting costs {Money(simulation.TruckRefitPrice)}, paid at the depot.");
                         GUILayout.BeginHorizontal();
                     }
                     var name = simulation.Cargo.Content.Cargo(cargo).name.ToLowerInvariant();

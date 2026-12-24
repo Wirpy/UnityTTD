@@ -200,7 +200,7 @@ namespace UnityTTD.Game
             {
                 var goal = simulation.Settings.goals[i];
                 var state = simulation.GoalStateOf(i);
-                string how = state == GoalState.Open ? $"{simulation.GoalProgress(goal):N0} of {goal.target:N0}" : state.ToString().ToLowerInvariant();
+                string how = state == GoalState.Open ? goal.kind == Goal.Money ? $"{Money(simulation.GoalProgress(goal))} of {Money(goal.target)}" : $"{simulation.GoalProgress(goal):N0} of {goal.target:N0}" : state.ToString().ToLowerInvariant();
                 GUILayout.Label($"{T("Goal")}: {goal.Describe(sum => Money(sum))} ({how})");
             }
             // A map can have dozens of towns, so past a few only those you serve are listed here.

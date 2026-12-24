@@ -78,8 +78,10 @@ namespace UnityTTD.Core
             if (!old.Closed || old.Computer) return CommandResult.Fail("Your company is still trading.");
             var company = new Company(Settings.startMoney, Settings.startLoan, Calendar.Date.Year)
             {
-                Id = old.Id, Name = old.Name, Colour = old.Colour, Autorenew = Settings.autorenew,
+                Id = old.Id, Name = old.Name, FoundedAs = old.FoundedAs, Manager = old.Manager, Colour = old.Colour,
+                Autorenew = Settings.autorenew,
             };
+            company.CopyLiveries(old);
             companies[old.Id] = company;
             // The councils do not hold the old company against the new one.
             foreach (var town in Towns) town.Forget(company.Id);

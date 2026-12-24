@@ -243,3 +243,4 @@ Loan interest=Låneränta
 Construction=Byggande
 Other=Övrigt
 Pay for a new one:=Bekosta en ny:
+Town and station names=Namn på städer och stationer

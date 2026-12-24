@@ -60,7 +60,7 @@ namespace UnityTTD.Core
                     cleared = true;
                 }
             }
-            if (cleared) UpdateHousesInReach();
+            if (cleared) HousesChanged();
         }
 
         /// <summary>Tiles from one street to the next in a grid town, or 0 for a town without a grid.</summary>

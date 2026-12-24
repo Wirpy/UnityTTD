@@ -177,7 +177,7 @@ Built to behave like OpenTTD, with our own code:
 - Rail, electric rail, monorail and maglev. Trains slow on climbs, break down, and crash if you send them past a signal into another train.
 - Unlike OpenTTD, bridges and tunnels can have signals along them.
 - Trains are bought in depots and follow orders, with full load. Engines appear in their year.
-- A train is any mix of engines, carriages and wagons, up to 14. Select one stopped in a depot to buy more onto it, move vehicles up or down, take them off, sell them or join another train on. Carriages and wagons taken off wait in the depot; an engine taken off becomes a new train. Engines add their power and running costs, and the slowest one sets the speed. An electric engine gives no power without wires. Unlike OpenTTD, a train is always led by an engine, and there are no two-headed engines.
+- A train is any mix of engines, carriages and wagons, up to 14. Select one stopped in a depot to buy more onto it, move vehicles up or down, take them off, sell them or join another train on. Carriages and wagons taken off wait in the depot; an engine taken off becomes a new train. Engines add their power and running costs, and the slowest one sets the speed. An electric engine gives no power without wires. Unlike OpenTTD, a train is always led by an engine.
 - Adjacent stops and platforms make one station. Unlike OpenTTD, two stations already built can be joined, but a bus stop and a truck stop by themselves cannot.
 - Unlike OpenTTD, a bay takes any number of vehicles one behind another, and flooding only takes open ground.
 - Track, station, train and running costs use OpenTTD's low setting.
@@ -189,7 +189,6 @@ Still different:
 - Road joins its neighbours by itself.
 - Towns lay plain square streets and build on flat ground only, and dig no tunnels of their own. All building sites look alike, and houses do not change with the years as in OpenTTD.
 - Remove takes all track on a tile.
-- Finances do not split fares and running costs by vehicle type.
 - Only the default low-cost price level exists.
 - The starter bus is free, so it sells for nothing.
 

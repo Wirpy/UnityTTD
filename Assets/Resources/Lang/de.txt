@@ -243,3 +243,4 @@ Loan interest=Kreditzinsen
 Construction=Bau
 Other=Sonstiges
 Pay for a new one:=Neue finanzieren:
+Town and station names=Orts- und Stationsnamen

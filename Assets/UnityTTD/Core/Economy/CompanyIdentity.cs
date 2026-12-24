@@ -13,6 +13,11 @@ namespace UnityTTD.Core
 
         public bool HasOwnColour(VehicleKind kind) => liveries.ContainsKey(kind);
 
+        internal void CopyLiveries(Company from)
+        {
+            foreach (var pair in from.liveries) liveries[pair.Key] = pair.Value;
+        }
+
         /// <param name="colour">Null puts that kind back in the company's colour.</param>
         internal void SetLivery(VehicleKind kind, CompanyColour? colour)
         {
