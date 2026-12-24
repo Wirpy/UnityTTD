@@ -123,7 +123,7 @@ def main(out, numbers, behind, check):
         left, top = i % across * cell[0], i // across * cell[1]
         name = getattr(MODELS[number], '__name__', '').replace('<lambda>', '')
         draw.text((left + 6, top + 3), f'{number} {name}', fill='black', font=font)
-        view = number
+        view = number if number in data else number - 300000             # transport.OWN
         if number < 4000 and number > 2700:                      # a vehicle driving to the lower left
             view = number + 5 if number in first and number not in (2929, 2933) and not 2733 <= number < 2905 else number + 1
         entry = data[view]

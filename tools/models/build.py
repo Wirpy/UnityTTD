@@ -6,22 +6,23 @@ models.bytes, little-endian: 'UTM2', the number of models, then for each model i
 number and number of faces (int32 each), then for each face its number of corners (byte), its
 texture's cell (uint16) and its corners: x, y, z in 1/4096 tile and u, v in 1/1024 repeat (int16).
 Corners go clockwise, as Unity wants. textures.png holds CELLS x CELLS textures, the first one at
-the lower left; averages.png has one pixel for each, its average colour, for use far away.
+the lower left; averages.png has one pixel for each, its average colour, for use far away. Alpha 192 marks
+company colour in both, 0 is see-through and everything else is 255.
 """
 import math, os, struct
 from PIL import Image
-import buildings, industries, textures, trees, vehicles
+import buildings, industries, textures, transport, trees, vehicles
 from kit import TILE
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../Assets/Resources/Models')
 CELLS = 16
-MODELS = {**buildings.MODELS, **industries.MODELS, **vehicles.MODELS, **trees.MODELS}
+MODELS = {**buildings.MODELS, **industries.MODELS, **vehicles.MODELS, **transport.MODELS, **trees.MODELS}
 
 
 def place(number, point):
-    """From the kit's axes to a model's place in Unity, where vehicles look along z."""
+    """From the kit's axes to a model's place in Unity, where vehicles, roads and track run along z."""
     x, y, z = (v / TILE for v in point)
-    if number in vehicles.MODELS:
+    if number in vehicles.MODELS or number in transport.MODELS:
         return -y, z, x
     if number in trees.MODELS:
         return y, z, -x
@@ -53,7 +54,7 @@ def main():
         image.putdata([pixel for line in reversed(rows) for pixel in line])
         sheet.paste(image, (column * size, row * size))
         seen = [pixel for line in rows for pixel in line if pixel[3]]
-        averages.putpixel((column, row), tuple(round(sum(p[i] for p in seen) / len(seen)) for i in range(3)) + (255,))
+        averages.putpixel((column, row), tuple(round(sum(p[i] for p in seen) / len(seen)) for i in range(3)) + (textures.MARK if sum(p[3] == textures.MARK for p in seen) * 2 > len(seen) else 255,))
     os.makedirs(OUT, exist_ok=True)
     with open(os.path.join(OUT, 'models.bytes'), 'wb') as f:
         f.write(b''.join(out))
