@@ -12,12 +12,32 @@ namespace UnityTTD.Game
         /// <summary>The player's saved games.</summary>
         public SaveSlots Slots => slots ?? (slots = new SaveSlots(Path.Combine(Application.persistentDataPath, "saves")));
 
+        private SaveSlots scenarios;
+        private SaveSlots Scenarios => scenarios ?? (scenarios = new SaveSlots(Path.Combine(Application.persistentDataPath, "scenarios")));
+
         /// <summary>Saves the running game. Returns null, or what to tell the player went wrong.</summary>
         public string SaveGameAs(string name)
         {
             try
             {
-                Slots.Save(name, simulation);
+                (simulation.Editing ? Scenarios : Slots).Save(name, simulation);
+                return null;
+            }
+            catch (SaveException error)
+            {
+                Debug.LogWarning(error);
+                return error.Message;
+            }
+        }
+
+        /// <summary>Opens a scenario to edit it, or starts a game from it.</summary>
+        private string OpenScenario(string name)
+        {
+            try
+            {
+                var scenario = Scenarios.Load(name);
+                if (!editScenario) scenario.StartPlaying();
+                Begin(scenario);
                 return null;
             }
             catch (SaveException error)

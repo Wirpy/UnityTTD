@@ -16,8 +16,10 @@ namespace UnityTTD.Game
         private float pending;
         private float speed = 1f;
 
-        private enum Tool { Look, Road, Remove, Stop, Bus, Rail, Station, Signal, Depot, Train, TruckStop, Truck, RoadDepot, Curve, Raise, Lower, RoadBridge, RailBridge, RoadTunnel, RailTunnel }
-        private static readonly string[] ToolNames = { "Look", "Road", "Remove", "Bus stop", "Bus", "Rail", "Station", "Signal", "Rail depot", "Train", "Truck stop", "Truck", "Road depot", "Curve", "Raise land", "Lower land", "Road bridge", "Rail bridge", "Road tunnel", "Rail tunnel" };
+        private enum Tool { Look, Road, Remove, Stop, Bus, Rail, Station, Signal, Depot, Train, TruckStop, Truck, RoadDepot, Curve, Raise, Lower, RoadBridge, RailBridge, RoadTunnel, RailTunnel, Water, House, Industry }
+        private static readonly string[] ToolNames = { "Look", "Road", "Remove", "Bus stop", "Bus", "Rail", "Station", "Signal", "Rail depot", "Train", "Truck stop", "Truck", "Road depot", "Curve", "Raise land", "Lower land", "Road bridge", "Rail bridge", "Road tunnel", "Rail tunnel", "Water", "House", "Industry" };
+        /// <summary>The last tools belong to the scenario editor alone.</summary>
+        private const int PlayTools = (int)Tool.Water;
         private static readonly Rect Panel = new Rect(10, 10, 300, 700);
         private Tool tool;
         private bool showFinances;
@@ -48,11 +50,12 @@ namespace UnityTTD.Game
         }
 
         /// <summary>Starts a game from the settings file, changed by what was picked on the new game screen.</summary>
-        private void NewGame(NewGameChoices picked = null, Heightmap heightmap = null)
+        private void NewGame(NewGameChoices picked = null, Heightmap heightmap = null, bool editing = false)
         {
             var settings = LoadSettings();
             var content = LoadContent();
             picked?.Apply(settings, content);
+            settings.editing = editing;
 
             Begin(new Simulation(settings, content, heightmap));
             message = contentProblem;
@@ -122,6 +125,13 @@ namespace UnityTTD.Game
             }
 
             GUI.changed = false;
+            if (simulation.Editing)
+            {
+                DrawEditor();
+                if (GUI.changed) sounds.Play(SoundId.Click);
+                HandleMapClick(Event.current);
+                return;
+            }
             GUILayout.BeginArea(Panel, GUI.skin.box);
             GUILayout.Label($"{simulation.Calendar.Date:d MMM yyyy}");
             GUILayout.Label($"Money: {MyCompany.Money:N0}");
@@ -149,21 +159,8 @@ namespace UnityTTD.Game
                 GUILayout.Label($"   Council: {Town.NameOfRating(town.RatingOf(localCompany))}");
             }
 
-            var picked = (Tool)GUILayout.SelectionGrid((int)tool, ToolNames, 4);
-            if (picked != tool)
-            {
-                tool = picked;
-                busFrom = null;
-                truckFrom = null;
-                ResetTrainPanel();
-                drag.Clear();
-                message = tool == Tool.Bus ? "Click the first stop." : tool == Tool.Rail ? "Drag to lay track." : tool == Tool.Curve ? "Drag ahead and to one side."
-                    : tool == Tool.Station ? "Drag along the platforms." : tool == Tool.Depot ? "Click next to a track end."
-                    : tool == Tool.Signal ? "Click track. Click again to turn the signal."
-                    : tool == Tool.RoadBridge || tool == Tool.RailBridge ? "Drag from one end to the other."
-                    : tool == Tool.RoadTunnel || tool == Tool.RailTunnel ? "Click a slope going into a hill."
-                    : tool == Tool.Truck ? "Click the truck stop to load at." : "";
-            }
+            var picked = (Tool)GUILayout.SelectionGrid((int)tool, PlayToolNames, 4);
+            PickTool(picked);
 
             GUILayout.BeginHorizontal();
             if (GUILayout.Button("Pause")) speed = 0f;
@@ -190,6 +187,25 @@ namespace UnityTTD.Game
             HandleMapClick(Event.current);
         }
 
+        private void PickTool(Tool picked)
+        {
+            if (picked != tool)
+            {
+                tool = picked;
+                busFrom = null;
+                truckFrom = null;
+                ResetTrainPanel();
+                drag.Clear();
+                message = tool == Tool.Bus ? "Click the first stop." : tool == Tool.Rail ? "Drag to lay track." : tool == Tool.Curve ? "Drag ahead and to one side."
+                    : tool == Tool.Station ? "Drag along the platforms." : tool == Tool.Depot ? "Click next to a track end."
+                    : tool == Tool.Signal ? "Click track. Click again to turn the signal."
+                    : tool == Tool.RoadBridge || tool == Tool.RailBridge ? "Drag from one end to the other."
+                    : tool == Tool.RoadTunnel || tool == Tool.RailTunnel ? "Click a slope going into a hill."
+                    : tool == Tool.Truck ? "Click the truck stop to load at."
+                    : tool == Tool.Industry ? "Click where its corner goes." : "";
+            }
+        }
+
         private void HandleMapClick(Event e)
         {
             if (e.button != 0) return;
@@ -202,7 +218,7 @@ namespace UnityTTD.Game
             bool down = e.type == EventType.MouseDown;
             bool dragged = e.type == EventType.MouseDrag;
             if ((!down && !dragged) || tool == Tool.Look || OverUi(e.mousePosition)) return;
-            if (dragged && tool != Tool.Road && tool != Tool.Remove) return;
+            if (dragged && tool != Tool.Road && tool != Tool.Remove && tool != Tool.Water && tool != Tool.House) return;
             if (!TileUnder(e.mousePosition, out var tile, out var fromCentre) || (dragged && tile.Equals(lastTile))) return;
             // While dragging, ignore the edges of tiles, so a diagonal drag does not catch the corners.
             if (dragged && fromCentre > 0.4f) return;
@@ -247,6 +263,9 @@ namespace UnityTTD.Game
             Command command;
             var changed = new List<TileCoord> { tile };
             if (tool == Tool.Road) command = new BuildRoadCommand(tile);
+            else if (tool == Tool.Water) command = new EditWaterCommand(tile, true);
+            else if (tool == Tool.House) command = new EditHouseCommand(tile);
+            else if (tool == Tool.Industry) command = new EditIndustryCommand(editorIndustry, tile);
             else if (tool == Tool.Remove)
             {
                 foreach (var curve in simulation.Curves)
@@ -262,7 +281,14 @@ namespace UnityTTD.Game
                     changed.Add(span.Other(tile));
                 }
                 var type = simulation.Map[tile];
-                if (type == TileType.House) command = new DemolishHouseCommand(tile);
+                if (simulation.Editing && type == TileType.Water) command = new EditWaterCommand(tile, false);
+                else if (simulation.Editing && type == TileType.Industry)
+                {
+                    var industry = simulation.Cargo.At(tile);
+                    if (industry != null) changed.AddRange(industry.Cells);
+                    command = new EditRemoveIndustryCommand(tile);
+                }
+                else if (type == TileType.House) command = new DemolishHouseCommand(tile);
                 else if (type == TileType.Road || type == TileType.RoadDepot) command = new RemoveRoadCommand(tile);
                 else command = new RemoveRailCommand(tile);
             }

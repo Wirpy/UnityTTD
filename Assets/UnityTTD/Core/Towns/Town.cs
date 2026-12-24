@@ -41,6 +41,8 @@ namespace UnityTTD.Core
             else if (step > 0 && rating < limit) ratings[company] = System.Math.Min(limit, rating + step);
         }
 
+        internal void ResetRatings() => System.Array.Copy(NewRatings(), ratings, ratings.Length);
+
         private static int[] NewRatings()
         {
             var ratings = new int[Simulation.MaxCompanies];

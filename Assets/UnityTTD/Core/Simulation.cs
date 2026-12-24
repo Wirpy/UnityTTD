@@ -10,7 +10,7 @@ namespace UnityTTD.Core
 
         public GameSettings Settings { get; }
         public GameMap Map { get; }
-        public Calendar Calendar { get; }
+        public Calendar Calendar { get; private set; }
         public IReadOnlyList<Town> Towns { get; }
         public IReadOnlyList<BusStop> Stops => stops;
         public IReadOnlyList<Bus> Buses => buses;
@@ -63,15 +63,18 @@ namespace UnityTTD.Core
                 if (road == null) throw new InvalidOperationException("No road can be built between the towns.");
                 foreach (var tile in road) Map[tile] = TileType.Road;
                 CreateIndustries(content);
-                AddStartingRoadDepot(road);
+                if (!settings.editing) AddStartingRoadDepot(road);
                 MapGenerator.AddTrees(Map, random);
                 MapGenerator.AddHills(Map, settings.seed, settings.hillHeight);
                 MapGenerator.AddRivers(Map, settings.seed, settings.rivers);
 
-                var westStop = AddStop(road.Find(t => Map.IsStraightRoad(t)));
-                var eastStop = AddStop(road.FindLast(t => Map.IsStraightRoad(t)));
-                var route = PathFinder.FindRoad(Map, westStop.Tile, eastStop.Tile);
-                buses.Add(new Bus(route, westStop, eastStop));
+                if (!settings.editing)
+                {
+                    var westStop = AddStop(road.Find(t => Map.IsStraightRoad(t)));
+                    var eastStop = AddStop(road.FindLast(t => Map.IsStraightRoad(t)));
+                    var route = PathFinder.FindRoad(Map, westStop.Tile, eastStop.Tile);
+                    buses.Add(new Bus(route, westStop, eastStop));
+                }
             }
             StartTowns();
             StartEconomy();
@@ -81,6 +84,8 @@ namespace UnityTTD.Core
 
         public void Step()
         {
+            // Time stands still in the scenario editor.
+            if (Editing) return;
             if (Calendar.Step())
             {
                 foreach (var vehicle in RoadVehicles) vehicle.AgeOneDay();
@@ -276,6 +281,7 @@ namespace UnityTTD.Core
         /// <summary>Charges a price given before inflation.</summary>
         private CommandResult Pay(int basePrice, FinanceCategory category = FinanceCategory.Construction)
         {
+            if (Editing) return CommandResult.Success;
             int cost = Price(basePrice);
             if (Company.Money < cost) return CommandResult.Fail($"You need {cost} money for that.");
             Company.Spend(cost, category);

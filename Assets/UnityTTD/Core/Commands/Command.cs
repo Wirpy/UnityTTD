@@ -20,6 +20,9 @@ namespace UnityTTD.Core
 
         protected internal abstract CommandResult Run(Simulation game);
 
+        /// <summary>Whether the scenario editor can do this. It has no company of its own to buy with.</summary>
+        protected internal virtual bool AllowedInEditor => false;
+
         private static Dictionary<string, Type> types;
 
         /// <summary>Every kind of command, by name.</summary>

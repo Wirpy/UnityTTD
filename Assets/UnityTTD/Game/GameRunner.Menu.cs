@@ -51,7 +51,7 @@ namespace UnityTTD.Game
             var matrix = GUI.matrix;
             GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1f));
             // Pausing has the most buttons.
-            float height = screen == Screens.NewGame ? 830f : screen == Screens.Load || screen == Screens.Save ? 520f : screen == Screens.Pause ? 480f : screen == Screens.Options ? 590f : 420f;
+            float height = screen == Screens.NewGame ? 830f : screen == Screens.Load || screen == Screens.Save ? 520f : screen == Screens.Pause ? 480f : screen == Screens.Options ? 590f : screen == Screens.Title ? 500f : 420f;
             GUILayout.BeginArea(new Rect((Screen.width / scale - MenuWidth) / 2f, Mathf.Max(0f, (Screen.height / scale - height) / 2f), MenuWidth, height), GUI.skin.box);
             var title = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 32, fontStyle = FontStyle.Bold };
             GUILayout.Label(GameInfo.Title, title);
@@ -72,6 +72,8 @@ namespace UnityTTD.Game
         {
             if (MenuButton("New game")) OpenNewGame();
             if (MenuButton("Load game")) OpenSaves(Screens.Load);
+            if (MenuButton("Play scenario")) OpenScenarios(edit: false);
+            if (MenuButton("Scenario editor")) OpenNewGame(editor: true);
             if (MenuButton("Options")) Show(Screens.Options);
             if (MenuButton("Quit")) Quit();
         }
@@ -79,8 +81,16 @@ namespace UnityTTD.Game
         private void DrawPause()
         {
             if (MenuButton("Resume")) Show(Screens.None);
-            if (MenuButton("Save game")) OpenSaves(Screens.Save);
-            if (MenuButton("Load game")) OpenSaves(Screens.Load);
+            if (simulation.Editing)
+            {
+                if (MenuButton("Save scenario")) OpenSaves(Screens.Save);
+                if (MenuButton("Edit a saved scenario")) OpenScenarios(edit: true);
+            }
+            else
+            {
+                if (MenuButton("Save game")) OpenSaves(Screens.Save);
+                if (MenuButton("Load game")) OpenSaves(Screens.Load);
+            }
             if (MenuButton("New game")) OpenNewGame();
             if (MenuButton("Options")) Show(Screens.Options);
             if (MenuButton("Quit to title"))
@@ -92,8 +102,9 @@ namespace UnityTTD.Game
             if (MenuButton("Quit")) Quit();
         }
 
-        private void OpenNewGame()
+        private void OpenNewGame(bool editor = false)
         {
+            forEditor = editor;
             if (choices == null) choices = NewGameChoices.From(LoadSettings());
             seedText = choices.Seed.ToString();
             FindHeightmaps();

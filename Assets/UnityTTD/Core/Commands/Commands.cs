@@ -18,6 +18,7 @@ namespace UnityTTD.Core
             Tile = tile;
         }
 
+        protected internal override bool AllowedInEditor => true;
         protected internal override CommandResult Run(Simulation game) => game.BuildRoad(Tile);
     }
 
@@ -34,6 +35,7 @@ namespace UnityTTD.Core
             Tile = tile;
         }
 
+        protected internal override bool AllowedInEditor => true;
         protected internal override CommandResult Run(Simulation game) => game.RemoveRoad(Tile);
     }
 
@@ -240,6 +242,7 @@ namespace UnityTTD.Core
             Road = road;
         }
 
+        protected internal override bool AllowedInEditor => true;
         protected internal override CommandResult Run(Simulation game) => game.BuildBridge(From, To, Road);
     }
 
@@ -258,6 +261,7 @@ namespace UnityTTD.Core
             Road = road;
         }
 
+        protected internal override bool AllowedInEditor => true;
         protected internal override CommandResult Run(Simulation game) => game.BuildTunnel(From, Road);
     }
 
@@ -278,6 +282,7 @@ namespace UnityTTD.Core
             Change = change;
         }
 
+        protected internal override bool AllowedInEditor => true;
         protected internal override CommandResult Run(Simulation game) => game.ChangeHeight(X, Y, Change);
     }
 
@@ -294,6 +299,7 @@ namespace UnityTTD.Core
             Tile = tile;
         }
 
+        protected internal override bool AllowedInEditor => true;
         protected internal override CommandResult Run(Simulation game) => game.DemolishHouse(Tile);
     }
 

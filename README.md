@@ -120,6 +120,10 @@ Three switches on the new game screen, all off unless you turn them on, as in Op
 
 In `settings.json` they are `inflation`, `recessions` and `disasters`. To let an industry be struck, give it `"disaster": "subsidence"`, `"airplane"` or `"helicopter"` in `content.json`.
 
+## Scenarios
+
+**Scenario editor** on the start menu makes a map as **New game** does, then lets you change it: roads, land height, water, houses, industries, the starting year and up to eight goals. Time stands still and building is free. **Save scenario** keeps it in the `scenarios` folder, and **Play scenario** starts a new game from it. Not yet in the editor: founding towns and planting trees.
+
 ## Towns
 
 Towns grow by a house or a tile of road at a time, faster with more stops and stations in use. A town with none grows only now and then. They level small slopes to make room.

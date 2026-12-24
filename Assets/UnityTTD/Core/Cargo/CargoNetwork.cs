@@ -65,6 +65,8 @@ namespace UnityTTD.Core
             return station;
         }
 
+        internal void Remove(Industry industry) => industries.Remove(industry);
+
         public Industry At(TileCoord tile) => industries.Find(i => i.Covers(tile));
 
         /// <summary>The industries within this many tiles, counting diagonals.</summary>

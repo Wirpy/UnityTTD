@@ -66,12 +66,12 @@ namespace UnityTTD.Game
         {
             if (heightmapFile == null)
             {
-                NewGame(picked);
+                NewGame(picked, editing: forEditor);
                 return true;
             }
             try
             {
-                NewGame(picked, ReadHeightmap(heightmapFile));
+                NewGame(picked, ReadHeightmap(heightmapFile), forEditor);
                 return true;
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is InvalidOperationException || e is ArgumentException)

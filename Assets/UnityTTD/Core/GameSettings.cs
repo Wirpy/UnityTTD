@@ -18,6 +18,8 @@ namespace UnityTTD.Core
         /// <summary>Now and then a year of recession halves what industries send out.</summary>
         public bool recessions;
         public bool disasters;
+        /// <summary>True in the scenario editor and in saved scenarios.</summary>
+        public bool editing;
         public Goal[] goals = new Goal[0];
         /// <summary>What it costs to move one corner of the ground by one level.</summary>
         public int terraformCost = 187;
