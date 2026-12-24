@@ -74,6 +74,9 @@ namespace UnityTTD.Core
             repairTime = (128 + random.Next(128)) * 2 * CargoNetwork.TickSeconds;
         }
 
+        /// <summary>Stops the vehicle for this long, whatever its reliability.</summary>
+        internal void Break(float seconds) => brokenFor = Math.Max(brokenFor, seconds);
+
         /// <summary>How much risk must build up before a vehicle this reliable fails: steeply more when reliable.</summary>
         private static int RiskNeeded(int reliability)
         {

@@ -53,7 +53,7 @@ The buttons **Vehicles**, **Stations**, **Towns**, **Industries**, **Subsidies**
 
 - **Vehicles**: lists with each vehicle's profit, clone and sell, your own groups, and start, stop or send home every train in a group. Trains can have an engine replaced, for all of them or one group; they call at a depot and carry on. Old vehicles can be renewed automatically. A truck can be refitted if its stops can handle another cargo.
 - **Orders** (on any vehicle in that list): what to load and unload at each place; conditional orders that jump to another order by load, reliability, age or service; a timetable, typed in or timed from one round; and orders shared between vehicles or copied from one.
-- **Towns**: advertise, put up a statue, fund new buildings or bribe the council, and found new towns.
+- **Towns**: advertise, put up a statue, fund new buildings or bribe the council, and found new towns. **Road reconstruction** digs up streets near the centre for six months; vehicles go round, or wait if there is no other way. **Exclusive transport rights** last a year, during which only your stations are sent the town's passengers and cargo, unless a rival bribes the council. `fundRoads` and `exclusiveRights` in `settings.json` turn these two off.
 - **Industries**: pay for a new one. One that only produces is prospected for and turns up somewhere.
 - **Subsidies**: the first to carry what is offered is paid extra for a while.
 - **Graphs**: income, profit, deliveries, company value and what each cargo pays.
@@ -142,7 +142,6 @@ Still different:
 - A random map has hills, a lake, two towns, and a starter road and bus.
 - Road joins its neighbours by itself.
 - Towns lay plain square streets and put up one kind of house on flat ground, with no building stages, large buildings, bridges or tunnels of their own.
-- Towns have no exclusive transport rights or road reconstruction yet.
 - Acceleration is only modelled on climbs. Remove takes a whole station, or all track on a tile.
 - Finances do not split fares and running costs by vehicle type.
 - Only the default low-cost price level exists.
@@ -174,13 +173,13 @@ Three switches on the new game screen, all off unless you turn them on, as in Op
 
 - **Inflation**: prices and payments rise from 1920 to 2090, prices a little faster.
 - **Recessions**: every few decades, about a year when industries send out half as much and none open.
-- **Disasters**: every two to three years, one that suits the date. A small UFO wrecks a road vehicle (1940-1969), the ground under a coal mine gives way, taking track and houses (1950-1984), and jets and helicopters bomb industries (1960-1999; no industry in the list can be bombed yet). They happen at once, with a news message. OpenTTD's zeppelin, big UFO and submarines are not in.
+- **Disasters**: every two to three years, one that suits the date. A zeppelin crashes on a small airfield or city airport and blocks its runway for half a year (1930-1954), a small UFO wrecks a road vehicle (1940-1969), submarines cruise the sea and do no harm (1940-1964 and 1975-2009), the ground under a coal mine gives way, taking track and houses (1950-1984), jets and helicopters bomb industries (1960-1999; no industry in the list can be bombed yet), and a large UFO lands by one of your trains, breaking down vehicles around it before the air force blows it up along with the track and houses there (2000-2099). Apart from the zeppelin wreck and the submarines, drawn as plain shapes, they happen at once with a news message.
 
 In `settings.json` they are `inflation`, `recessions` and `disasters`. To let an industry be struck, give it `"disaster": "subsidence"`, `"airplane"` or `"helicopter"` in `content.json`.
 
 ## Scenarios
 
-**Scenario editor** on the start menu makes a map as **New game** does, then lets you change it: roads, land height, water, houses, industries, the starting year and up to eight goals. Time stands still and building is free. **Save scenario** keeps it in the `scenarios` folder, and **Play scenario** starts a new game from it. Not yet in the editor: founding towns and planting trees.
+**Scenario editor** on the start menu makes a map as **New game** does, then lets you change it: roads, land height, water, houses, trees, towns, industries, the starting year and up to eight goals. Time stands still and building is free. **Save scenario** keeps it in the `scenarios` folder, and **Play scenario** starts a new game from it.
 
 ## Computer rivals
 

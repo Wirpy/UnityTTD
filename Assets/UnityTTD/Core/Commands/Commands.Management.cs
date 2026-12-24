@@ -200,6 +200,7 @@ namespace UnityTTD.Core
             Large = large;
         }
 
+        protected internal override bool AllowedInEditor => true;
         protected internal override CommandResult Run(Simulation game) => game.FoundTown(Tile, Large);
     }
 

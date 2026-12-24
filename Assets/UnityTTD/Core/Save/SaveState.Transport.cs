@@ -25,6 +25,7 @@ namespace UnityTTD.Core
                 saved.Set("cargo", cargoStations.IndexOf(airport.Cargo));
                 saved.Set("type", airport.Type.Id);
                 saved.Set("corner", airport.Corner);
+                saved.Set("closedDays", airport.ClosedDays);
                 return saved;
             });
             node.Set("nextCraftId", nextCraftId);
@@ -78,6 +79,7 @@ namespace UnityTTD.Core
                 var airport = new Airport(towns[saved.GetInt("town")], Cargo.Stations[saved.GetInt("cargo")],
                     AirportType.Get(saved.GetString("type")), saved.GetTile("corner"));
                 airport.Owner = saved.GetInt("owner");
+                airport.ClosedDays = saved.GetInt("closedDays");
                 join(airport, saved);
                 airports.Add(airport);
             }

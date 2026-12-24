@@ -41,6 +41,11 @@ namespace UnityTTD.Core
         /// <summary>Tiles changed since the view last asked. It is not part of the game and is not saved.</summary>
         internal readonly HashSet<TileCoord> changedTiles = new HashSet<TileCoord>();
 
+        /// <summary>Road tiles closed for reconstruction, with the days each has left.</summary>
+        internal readonly Dictionary<TileCoord, int> roadWorks = new Dictionary<TileCoord, int>();
+
+        public bool HasRoadWorks(TileCoord c) => roadWorks.ContainsKey(c);
+
         public int Size { get; }
 
         /// <summary>The company that owns the track or depot on a tile, or Simulation.Nobody.</summary>

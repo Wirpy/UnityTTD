@@ -301,7 +301,14 @@ namespace UnityTTD.Game
         }
 
         private static readonly string[] ActionNames =
-            { "Small advertising", "Medium advertising", "Large advertising", "Statue", "Fund new buildings", "Bribe the council" };
+            { "Small advertising", "Medium advertising", "Large advertising", "Statue", "Fund new buildings", "Bribe the council", "Road reconstruction", "Exclusive transport rights" };
+
+        /// <summary>The order OpenTTD lists them in, cheapest first.</summary>
+        private static readonly TownAction[] ActionOrder =
+        {
+            TownAction.SmallAdvert, TownAction.MediumAdvert, TownAction.LargeAdvert, TownAction.RoadReconstruction,
+            TownAction.Statue, TownAction.NewBuildings, TownAction.ExclusiveRights, TownAction.Bribe,
+        };
 
         private void DrawTowns()
         {
@@ -313,11 +320,12 @@ namespace UnityTTD.Game
                 GUILayout.Label($"{town.Name}: {town.Houses} houses. Council: {Town.NameOfRating(town.RatingOf(localCompany))}{(town.HasStatue(localCompany) ? ". Has your statue" : "")}");
                 if (Small("Show")) Look(town.Centre);
                 GUILayout.EndHorizontal();
-                for (int i = 0; i < ActionNames.Length; i++)
+                if (town.ExclusiveMonths > 0) GUILayout.Label($"{simulation.Companies[town.ExclusiveCompany].Name} has exclusive transport rights for {town.ExclusiveMonths} more months.");
+                if (town.RoadWorkMonths > 0) GUILayout.Label($"Road works for {town.RoadWorkMonths} more months.");
+                foreach (var action in ActionOrder)
                 {
-                    var action = (TownAction)i;
                     GUI.enabled = simulation.Offers(town, action, localCompany).Ok && MyCompany.Money >= Simulation.CostOf(action);
-                    if (GUILayout.Button($"{ActionNames[i]}: {Simulation.CostOf(action):N0}"))
+                    if (GUILayout.Button($"{ActionNames[(int)action]}: {Simulation.CostOf(action):N0}"))
                     {
                         Do(new TownActionCommand(t, action), r => Report(r, "Done."));
                     }

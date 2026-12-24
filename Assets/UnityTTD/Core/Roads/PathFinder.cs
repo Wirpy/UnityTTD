@@ -48,8 +48,15 @@ namespace UnityTTD.Core
         public static List<TileCoord> FindTram(GameMap map, TileCoord from, TileCoord to) =>
             map.HasTram(from) && map.HasTram(to) ? Find(map, from, to, map.HasTram) : null;
 
-        /// <summary>Shortest way by road, including diagonal stretches, or null if there is none.</summary>
-        public static List<TileCoord> FindRoad(GameMap map, TileCoord from, TileCoord to)
+        /// <summary>
+        /// Shortest way by road, including diagonal stretches, or null if there is none. It goes
+        /// round road works, and through them only when there is no other way.
+        /// </summary>
+        public static List<TileCoord> FindRoad(GameMap map, TileCoord from, TileCoord to) =>
+            map.roadWorks.Count == 0 ? Shortest(map, from, to, false)
+            : Shortest(map, from, to, true) ?? Shortest(map, from, to, false);
+
+        private static List<TileCoord> Shortest(GameMap map, TileCoord from, TileCoord to, bool avoidWorks)
         {
             var distance = new Dictionary<TileCoord, float> { { from, 0f } };
             var cameFrom = new Dictionary<TileCoord, TileCoord>();
@@ -80,6 +87,7 @@ namespace UnityTTD.Core
                 foreach (var next in map.RoadLinks(current))
                 {
                     if (!map.MayDrive(current, next)) continue;
+                    if (avoidWorks && !next.Equals(to) && map.HasRoadWorks(next)) continue;
                     float total = distance[current] + StepLength(current, next);
                     if (distance.TryGetValue(next, out var known) && known <= total) continue;
                     distance[next] = total;

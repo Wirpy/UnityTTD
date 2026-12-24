@@ -71,6 +71,10 @@ namespace UnityTTD.Core
         /// <summary>How long a won subsidy lasts. 0 turns subsidies off.</summary>
         public int subsidyYears = 1;
         public bool foundingTowns = true;
+        /// <summary>Whether a company can buy a town's exclusive transport rights.</summary>
+        public bool exclusiveRights = true;
+        /// <summary>Whether a company can pay for road works in a town.</summary>
+        public bool fundRoads = true;
         /// <summary>A small town; a large one costs two thirds more. OpenTTD's price.</summary>
         public int foundTownCost = 11250000;
         /// <summary>Replace vehicles that are getting old when they visit a depot.</summary>

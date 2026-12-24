@@ -109,9 +109,11 @@ namespace UnityTTD.Core
                     MonthlyManagement();
                 }
                 StepDisasterDay();
+                StepRoadWorksDay();
                 StepRivalDay();
             }
 
+            StepSubmarines();
             GeneratePassengers(StepSeconds);
             TickStations();
 
@@ -203,6 +205,7 @@ namespace UnityTTD.Core
             if (Map.SpanAt(tile) != null) return RemoveSpan(Map.SpanAt(tile));
             if (IsRoadWaypoint(tile)) return RemoveRoadWaypoint(tile);
             if (StopAt(tile) != null || TruckStopAt(tile) != null) return CommandResult.Fail("A stop is in the way.");
+            if (Map.HasRoadWorks(tile)) return CommandResult.Fail("Road works are in progress there.");
             if (buses.Exists(b => Needs(b, tile))) return CommandResult.Fail("A bus uses that road.");
             if (trucks.Exists(t => Needs(t, tile))) return CommandResult.Fail("A truck uses that road.");
             if (StopBends(removed: tile)) return CommandResult.Fail("That would leave a stop on a bend.");
@@ -448,7 +451,7 @@ namespace UnityTTD.Core
                 int best = 0, total = 0;
                 foreach (var stop in inReach)
                 {
-                    if (!stop.Served) continue;
+                    if (!stop.Served || !stop.Town.MaySendTo(stop.Owner)) continue;
                     best = Math.Max(best, stop.Rating);
                     total += stop.Rating;
                 }
@@ -457,7 +460,7 @@ namespace UnityTTD.Core
                 float travelling = Settings.passengersPerHousePerSecond * seconds * best / StationRating.Maximum;
                 foreach (var stop in inReach)
                 {
-                    if (stop.Served) stop.Generate(travelling * stop.Rating / total, Settings.maxWaitingPassengers);
+                    if (stop.Served && stop.Town.MaySendTo(stop.Owner)) stop.Generate(travelling * stop.Rating / total, Settings.maxWaitingPassengers);
                 }
             }
         }

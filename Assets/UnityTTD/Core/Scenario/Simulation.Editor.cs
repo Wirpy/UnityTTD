@@ -25,7 +25,11 @@ namespace UnityTTD.Core
             signs.Clear();
             acting = AddCompany("Company 1");
             foreach (var town in Towns) town.ResetRatings();
-            townRoads.Clear();
+            // Streets of towns founded in the editor stay theirs.
+            foreach (var tile in new List<TileCoord>(townRoads.Keys))
+            {
+                if (Map[tile] != TileType.Road) townRoads.Remove(tile);
+            }
             StartTowns();
             StartEconomy();
             StartDisasters();
