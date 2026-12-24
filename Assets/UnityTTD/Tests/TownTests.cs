@@ -13,9 +13,9 @@ namespace UnityTTD.Tests
         private static int Count(Simulation s, TileType type)
         {
             int count = 0;
-            for (int y = 0; y < s.Map.Size; y++)
+            for (int y = 0; y < s.Map.Height; y++)
             {
-                for (int x = 0; x < s.Map.Size; x++)
+                for (int x = 0; x < s.Map.Width; x++)
                 {
                     if (s.Map[new TileCoord(x, y)] == type) count++;
                 }
@@ -25,9 +25,9 @@ namespace UnityTTD.Tests
 
         private static TileCoord Find(Simulation s, System.Func<TileCoord, bool> wanted)
         {
-            for (int y = 0; y < s.Map.Size; y++)
+            for (int y = 0; y < s.Map.Height; y++)
             {
-                for (int x = 0; x < s.Map.Size; x++)
+                for (int x = 0; x < s.Map.Width; x++)
                 {
                     var tile = new TileCoord(x, y);
                     if (wanted(tile)) return tile;
@@ -52,9 +52,9 @@ namespace UnityTTD.Tests
                 int tiles = Count(s, TileType.House);
                 foreach (var building in s.Map.Buildings) tiles -= building.Width * building.Depth - 1;
                 Assert.AreEqual(s.Towns[0].Houses + s.Towns[1].Houses, tiles, $"seed {seed}");
-                for (int y = 0; y < s.Map.Size - 1; y++)
+                for (int y = 0; y < s.Map.Height - 1; y++)
                 {
-                    for (int x = 0; x < s.Map.Size - 1; x++)
+                    for (int x = 0; x < s.Map.Width - 1; x++)
                     {
                         var at = new TileCoord(x, y);
                         if (s.Map[at] == TileType.House) Assert.IsTrue(s.Map.IsFlat(at), $"seed {seed} house {at}");
@@ -89,9 +89,9 @@ namespace UnityTTD.Tests
             for (int i = 0; i < 600; i++) s.Grow(s.Towns[0]);
 
             Assert.AreEqual(money, (int)s.Company.Money);
-            for (int y = 0; y < s.Map.Size; y++)
+            for (int y = 0; y < s.Map.Height; y++)
             {
-                for (int x = 0; x < s.Map.Size; x++)
+                for (int x = 0; x < s.Map.Width; x++)
                 {
                     Assert.LessOrEqual(System.Math.Abs(s.Map.CornerHeight(x, y) - s.Map.CornerHeight(x + 1, y)), 1);
                     Assert.LessOrEqual(System.Math.Abs(s.Map.CornerHeight(x, y) - s.Map.CornerHeight(x, y + 1)), 1);

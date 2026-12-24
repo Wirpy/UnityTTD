@@ -73,9 +73,9 @@ namespace UnityTTD.Tests
 
         private static System.Collections.Generic.IEnumerable<TileCoord> Tiles(Simulation simulation)
         {
-            for (int y = 0; y < simulation.Map.Size; y++)
+            for (int y = 0; y < simulation.Map.Height; y++)
             {
-                for (int x = 0; x < simulation.Map.Size; x++) yield return new TileCoord(x, y);
+                for (int x = 0; x < simulation.Map.Width; x++) yield return new TileCoord(x, y);
             }
         }
 
@@ -110,12 +110,12 @@ namespace UnityTTD.Tests
         public void SubmarinesCruiseTheSeaAndLeave()
         {
             var simulation = Rich(1945);
-            for (int x = 0; x < simulation.Map.Size; x++)
+            for (int x = 0; x < simulation.Map.Width; x++)
             {
                 for (int y = 0; y < 4; y++)
                 {
                     simulation.Map[new TileCoord(x, y)] = TileType.Water;
-                    simulation.Map[new TileCoord(x, simulation.Map.Size - 1 - y)] = TileType.Water;
+                    simulation.Map[new TileCoord(x, simulation.Map.Height - 1 - y)] = TileType.Water;
                 }
             }
             simulation.SubmarineSurfaces(false);

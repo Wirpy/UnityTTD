@@ -213,9 +213,9 @@ namespace UnityTTD.Core
         /// <summary>Comes in from the top or bottom edge of the map, if there is sea where it tries.</summary>
         internal void SubmarineSurfaces(bool big)
         {
-            int x = disasterRandom.Next(Map.Size);
+            int x = disasterRandom.Next(Map.Width);
             bool far = disasterRandom.Next(2) == 0;
-            var tile = new TileCoord(x, far ? Map.Size - 1 : 0);
+            var tile = new TileCoord(x, far ? Map.Height - 1 : 0);
             if (Map[tile] != TileType.Water) return;
             submarines.Add(new Submarine { From = tile, To = tile, HeadingY = far ? -1 : 1, DaysLeft = SubmarineDays, Big = big });
         }

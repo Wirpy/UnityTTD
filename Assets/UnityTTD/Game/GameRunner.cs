@@ -95,8 +95,16 @@ namespace UnityTTD.Game
             var orbit = camera.GetComponent<OrbitCamera>();
             if (orbit == null) orbit = camera.gameObject.AddComponent<OrbitCamera>();
             if (FindAnyObjectByType<AudioListener>() == null) camera.gameObject.AddComponent<AudioListener>();
-            float middle = simulation.Map.Size / 2f;
-            if (!keepView) orbit.Frame(new Vector3(middle, 0f, middle), simulation.Map.Size);
+            var size = simulation.Map;
+            var middle = new Vector3(size.Width / 2f, 0f, size.Height / 2f);
+            if (!keepView)
+            {
+                // A large map is looked at from no farther than what is drawn of it reaches.
+                if (world.Streamed) orbit.Frame(middle, 64f, 110f);
+                else orbit.Frame(middle, Mathf.Max(size.Width, size.Height));
+            }
+            camera.farClipPlane = 2000f;
+            world.Stream(orbit.Target, orbit.Distance, allAtOnce: true);
 
             if (FindAnyObjectByType<Light>() == null)
             {
@@ -119,6 +127,9 @@ namespace UnityTTD.Game
                 pending -= Simulation.StepSeconds;
             }
             world.ShowCompanyColour(MyCompany.Colour);
+            var orbit = Camera.main != null ? Camera.main.GetComponent<OrbitCamera>() : null;
+            if (orbit != null) world.Stream(orbit.Target, orbit.Distance);
+            MakeAwaitedMap();
             world.Refresh();
             PlayGameSounds();
             TickAutosave();

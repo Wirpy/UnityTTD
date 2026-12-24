@@ -5,11 +5,25 @@ namespace UnityTTD.Core
 {
     internal static partial class MapGenerator
     {
+        /// <summary>The longest side of the square the first towns and the lake are laid out in.</summary>
+        private const int TownSpan = 128;
+
+        /// <summary>
+        /// The corner and sides of the part of the map the game starts in: all of it up to 128
+        /// tiles a side, and the middle of anything larger.
+        /// </summary>
+        public static (TileCoord origin, TileCoord span) TownArea(GameMap map)
+        {
+            var span = new TileCoord(Math.Min(TownSpan, map.Width), Math.Min(TownSpan, map.Height));
+            return (new TileCoord((map.Width - span.X) / 2, (map.Height - span.Y) / 2), span);
+        }
+
         public static void AddLake(GameMap map, Random random)
         {
             // North of the middle, so it never cuts one town off from the other.
-            var centre = new TileCoord(map.Size / 2, map.Size * 3 / 4);
-            int radius = map.Size / 8;
+            var (origin, span) = TownArea(map);
+            var centre = origin.Offset(span.X / 2, span.Y * 3 / 4);
+            int radius = Math.Min(span.X, span.Y) / 8;
             for (int y = -radius; y <= radius; y++)
             {
                 for (int x = -radius; x <= radius; x++)
@@ -19,6 +33,13 @@ namespace UnityTTD.Core
                 }
             }
         }
+
+        /// <summary>
+        /// The area a map counts as when working out how many industries it gets. Up to 128 by 128
+        /// they are packed as on the smallest maps; beyond that they thin out to about as many as
+        /// OpenTTD puts on a map of the size.
+        /// </summary>
+        public static int IndustryArea(int area) => area <= 16384 ? area : 16384 + (area - 16384) / 3;
 
         public static Town AddTown(GameMap map, Random random, string name, TileCoord centre, int houses)
         {
@@ -98,7 +119,7 @@ namespace UnityTTD.Core
                     if (HasOne(cargo, type, town, towns)) continue;
                     corner = town.Centre.Offset(random.Next(-4, 5), random.Next(-4, 5));
                 }
-                else corner = new TileCoord(random.Next(2, map.Size - 1 - width), random.Next(2, map.Size - 1 - depth));
+                else corner = new TileCoord(random.Next(2, map.Width - 1 - width), random.Next(2, map.Height - 1 - depth));
 
                 bool sea = type.place == "sea";
                 if (!IsOpen(map, corner, shape, sea ? TileType.Water : TileType.Grass)) continue;
@@ -184,8 +205,8 @@ namespace UnityTTD.Core
         /// <summary>Within a quarter of the map from its edge, where OpenTTD puts refineries and oil rigs.</summary>
         private static bool NearEdge(GameMap map, TileCoord corner, int width, int depth)
         {
-            int reach = map.Size / 4;
-            return corner.X < reach || corner.Y < reach || corner.X + width > map.Size - reach || corner.Y + depth > map.Size - reach;
+            int across = map.Width / 4, up = map.Height / 4;
+            return corner.X < across || corner.Y < up || corner.X + width > map.Width - across || corner.Y + depth > map.Height - up;
         }
 
         /// <summary>Clear of the towns, and far enough from other industries that no stop reaches both.</summary>
@@ -215,19 +236,19 @@ namespace UnityTTD.Core
             if (hillHeight <= 0) return;
             hillHeight = Math.Min(hillHeight, GameMap.MaxHeight);
             var random = new Random(unchecked(seed * 53 + 3));
-            int corners = map.Size + 1;
-            var height = new int[corners, corners];
+            int columns = map.Width + 1, rows = map.Height + 1;
+            var height = new int[columns, rows];
 
             // Smooth noise: random heights on a coarse grid, blended in between.
             const int spacing = 8;
-            var grid = new double[map.Size / spacing + 2, map.Size / spacing + 2];
+            var grid = new double[map.Width / spacing + 2, map.Height / spacing + 2];
             for (int y = 0; y < grid.GetLength(1); y++)
             {
                 for (int x = 0; x < grid.GetLength(0); x++) grid[x, y] = random.NextDouble();
             }
-            for (int y = 0; y < corners; y++)
+            for (int y = 0; y < rows; y++)
             {
-                for (int x = 0; x < corners; x++)
+                for (int x = 0; x < columns; x++)
                 {
                     int gx = x / spacing, gy = y / spacing;
                     double fx = (x % spacing) / (double)spacing, fy = (y % spacing) / (double)spacing;
@@ -239,9 +260,9 @@ namespace UnityTTD.Core
                 }
             }
 
-            for (int y = 0; y < map.Size; y++)
+            for (int y = 0; y < map.Height; y++)
             {
-                for (int x = 0; x < map.Size; x++)
+                for (int x = 0; x < map.Width; x++)
                 {
                     var type = map[new TileCoord(x, y)];
                     if (type == TileType.Grass || type == TileType.Trees) continue;
@@ -251,43 +272,53 @@ namespace UnityTTD.Core
 
             LowerSteepCorners(height);
 
-            for (int y = 0; y < corners; y++)
+            for (int y = 0; y < rows; y++)
             {
-                for (int x = 0; x < corners; x++) map.SetCornerHeight(x, y, height[x, y]);
+                for (int x = 0; x < columns; x++) map.SetCornerHeight(x, y, height[x, y]);
             }
         }
 
-        /// <summary>Lowers corners until no two that touch differ by more than one level.</summary>
+        /// <summary>
+        /// Lowers corners until no two that touch differ by more than one level. One sweep up the
+        /// map and one back down are enough, since lowering only spreads outwards from low corners.
+        /// </summary>
         internal static void LowerSteepCorners(int[,] height)
         {
-            int corners = height.GetLength(0);
-            bool changed = true;
-            while (changed)
+            int columns = height.GetLength(0), rows = height.GetLength(1);
+            // Column by column, which is the order the array lies in memory.
+            for (int x = 0; x < columns; x++)
             {
-                changed = false;
-                for (int y = 0; y < corners; y++)
+                for (int y = 0; y < rows; y++)
                 {
-                    for (int x = 0; x < corners; x++)
+                    int most = height[x, y];
+                    if (y > 0) most = Math.Min(most, height[x, y - 1] + 1);
+                    if (x > 0)
                     {
-                        for (int ny = Math.Max(0, y - 1); ny <= Math.Min(corners - 1, y + 1); ny++)
-                        {
-                            for (int nx = Math.Max(0, x - 1); nx <= Math.Min(corners - 1, x + 1); nx++)
-                            {
-                                if (height[x, y] <= height[nx, ny] + 1) continue;
-                                height[x, y] = height[nx, ny] + 1;
-                                changed = true;
-                            }
-                        }
+                        for (int ny = Math.Max(0, y - 1); ny <= Math.Min(rows - 1, y + 1); ny++) most = Math.Min(most, height[x - 1, ny] + 1);
                     }
+                    height[x, y] = most;
+                }
+            }
+            for (int x = columns - 1; x >= 0; x--)
+            {
+                for (int y = rows - 1; y >= 0; y--)
+                {
+                    int most = height[x, y];
+                    if (y < rows - 1) most = Math.Min(most, height[x, y + 1] + 1);
+                    if (x < columns - 1)
+                    {
+                        for (int ny = Math.Max(0, y - 1); ny <= Math.Min(rows - 1, y + 1); ny++) most = Math.Min(most, height[x + 1, ny] + 1);
+                    }
+                    height[x, y] = most;
                 }
             }
         }
 
         public static void AddTrees(GameMap map, Random random)
         {
-            for (int i = 0; i < map.Size * map.Size / 12; i++)
+            for (int i = 0; i < map.Area / 12; i++)
             {
-                var tile = new TileCoord(random.Next(map.Size), random.Next(map.Size));
+                var tile = new TileCoord(random.Next(map.Width), random.Next(map.Height));
                 if (map[tile] == TileType.Grass) map[tile] = TileType.Trees;
             }
         }

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace UnityTTD.Core
 {
-    public enum TileType
+    public enum TileType : byte
     {
         Grass,
         Water,
@@ -49,40 +49,77 @@ namespace UnityTTD.Core
 
         public bool HasRoadWorks(TileCoord c) => roadWorks.ContainsKey(c);
 
-        public int Size { get; }
+        /// <summary>The longest a side can be, as in OpenTTD.</summary>
+        public const int MaxSide = 4096;
 
-        /// <summary>The company that owns the track or depot on a tile, or Simulation.Nobody.</summary>
-        public int OwnerAt(TileCoord c) => owner[c.Y * Size + c.X] - 1;
-        /// <summary>The company that built the road on a tile, or Simulation.Nobody.</summary>
-        public int RoadOwnerAt(TileCoord c) => roadOwner[c.Y * Size + c.X] - 1;
+        /// <summary>Tiles from west to east.</summary>
+        public int Width { get; }
+        /// <summary>Tiles from south to north.</summary>
+        public int Height { get; }
+        public int Area => Width * Height;
+        public int ShorterSide => Math.Min(Width, Height);
 
-        internal void SetOwner(TileCoord c, int company) => owner[c.Y * Size + c.X] = (byte)(company + 1);
-        internal void SetRoadOwner(TileCoord c, int company) => roadOwner[c.Y * Size + c.X] = (byte)(company + 1);
+        // Kept up to date as the map changes, so that nothing has to search a huge map for them.
+        // Each is in index order, which runs row by row from south to north.
+        private readonly SortedSet<int> houseTiles = new SortedSet<int>();
+        private readonly SortedSet<int> trackTiles = new SortedSet<int>();
 
-        public GameMap(int size)
+        private TileCoord CoordOf(int index) => new TileCoord(index % Width, index / Width);
+
+        /// <summary>Every house tile, finished or not, row by row from south to north.</summary>
+        public IEnumerable<TileCoord> HouseTiles
         {
-            if (size < 16) throw new ArgumentOutOfRangeException(nameof(size), "The map must be at least 16 tiles wide.");
-            Size = size;
-            tiles = new TileType[size * size];
-            track = new TrackPieces[size * size];
-            railTypes = new byte[size * size];
-            owner = new byte[size * size];
-            roadOwner = new byte[size * size];
-            heights = new int[(size + 1) * (size + 1)];
-            tram = new bool[size * size];
-            canal = new bool[size * size];
-            buildings = new Building[size * size];
-            tramOwner = new byte[size * size];
+            get { foreach (int i in houseTiles) yield return CoordOf(i); }
         }
 
-        public bool Contains(TileCoord c) => c.X >= 0 && c.Y >= 0 && c.X < Size && c.Y < Size;
+        /// <summary>Every tile with track on it, row by row from south to north.</summary>
+        public IEnumerable<TileCoord> TrackTiles
+        {
+            get { foreach (int i in trackTiles) yield return CoordOf(i); }
+        }
+
+        /// <summary>The company that owns the track or depot on a tile, or Simulation.Nobody.</summary>
+        public int OwnerAt(TileCoord c) => owner[c.Y * Width + c.X] - 1;
+        /// <summary>The company that built the road on a tile, or Simulation.Nobody.</summary>
+        public int RoadOwnerAt(TileCoord c) => roadOwner[c.Y * Width + c.X] - 1;
+
+        internal void SetOwner(TileCoord c, int company) => owner[c.Y * Width + c.X] = (byte)(company + 1);
+        internal void SetRoadOwner(TileCoord c, int company) => roadOwner[c.Y * Width + c.X] = (byte)(company + 1);
+
+        public GameMap(int size) : this(size, size)
+        {
+        }
+
+        public GameMap(int width, int height)
+        {
+            if (width < 16 || width > MaxSide) throw new ArgumentOutOfRangeException(nameof(width), "A map side must be 16 to 4096 tiles.");
+            if (height < 16 || height > MaxSide) throw new ArgumentOutOfRangeException(nameof(height), "A map side must be 16 to 4096 tiles.");
+            Width = width;
+            Height = height;
+            int size = width * height;
+            tiles = new TileType[size];
+            track = new TrackPieces[size];
+            railTypes = new byte[size];
+            owner = new byte[size];
+            roadOwner = new byte[size];
+            heights = new byte[(width + 1) * (height + 1)];
+            tram = new bool[size];
+            canal = new bool[size];
+            buildings = new Building[size];
+            tramOwner = new byte[size];
+        }
+
+        public bool Contains(TileCoord c) => c.X >= 0 && c.Y >= 0 && c.X < Width && c.Y < Height;
 
         public TileType this[TileCoord c]
         {
-            get => tiles[c.Y * Size + c.X];
+            get => tiles[c.Y * Width + c.X];
             set
             {
-                tiles[c.Y * Size + c.X] = value;
+                int index = c.Y * Width + c.X;
+                tiles[index] = value;
+                if (value == TileType.House) houseTiles.Add(index);
+                else houseTiles.Remove(index);
                 if (value != TileType.House) PullDown(c);
                 if (IsBare(value)) SetFoundation(c, false);
                 changedTiles.Add(c);
@@ -151,20 +188,23 @@ namespace UnityTTD.Core
         }
 
         /// <summary>Track on a tile. A road tile with track on it is a level crossing.</summary>
-        public TrackPieces TrackAt(TileCoord c) => track[c.Y * Size + c.X];
+        public TrackPieces TrackAt(TileCoord c) => track[c.Y * Width + c.X];
 
         internal void SetTrack(TileCoord c, TrackPieces pieces)
         {
-            track[c.Y * Size + c.X] = pieces;
+            int index = c.Y * Width + c.X;
+            track[index] = pieces;
+            if (pieces != TrackPieces.None) trackTiles.Add(index);
+            else trackTiles.Remove(index);
             changedTiles.Add(c);
         }
 
         /// <summary>The kind of rail on a tile with track or a depot.</summary>
-        public RailType RailTypeAt(TileCoord c) => (RailType)railTypes[c.Y * Size + c.X];
+        public RailType RailTypeAt(TileCoord c) => (RailType)railTypes[c.Y * Width + c.X];
 
         internal void SetRailType(TileCoord c, RailType type)
         {
-            railTypes[c.Y * Size + c.X] = (byte)type;
+            railTypes[c.Y * Width + c.X] = (byte)type;
             changedTiles.Add(c);
         }
 

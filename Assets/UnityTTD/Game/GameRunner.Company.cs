@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using UnityTTD.Core;
 
@@ -413,9 +414,20 @@ namespace UnityTTD.Game
             }
         }
 
+        /// <summary>A large map has thousands of industries, too many to list.</summary>
+        private const int MostListed = 100;
+
         private void DrawIndustries()
         {
-            foreach (var industry in simulation.Cargo.Industries)
+            IEnumerable<Industry> listed = simulation.Cargo.Industries;
+            var orbit = Camera.main != null ? Camera.main.GetComponent<OrbitCamera>() : null;
+            if (simulation.Cargo.Industries.Count > MostListed && orbit != null)
+            {
+                var here = new TileCoord((int)orbit.Target.x, (int)orbit.Target.z);
+                listed = simulation.Cargo.Industries.OrderBy(i => i.Tile.ManhattanDistance(here)).Take(MostListed);
+                GUILayout.Label($"The {MostListed} nearest to where you are looking, of {simulation.Cargo.Industries.Count}:");
+            }
+            foreach (var industry in listed)
             {
                 GUILayout.BeginHorizontal();
                 GUILayout.Label(industry.Rate > 0 ? $"{industry.Type.name}: makes {industry.Rate}, {industry.Transported:P0} carried" : industry.Type.name);

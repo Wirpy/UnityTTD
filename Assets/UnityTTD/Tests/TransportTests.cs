@@ -22,9 +22,9 @@ namespace UnityTTD.Tests
         internal static TileCoord Open(Simulation simulation, int width, int depth, int fromX = 1)
         {
             var map = simulation.Map;
-            for (int y = 1; y + depth < map.Size - 1; y++)
+            for (int y = 1; y + depth < map.Height - 1; y++)
             {
-                for (int x = fromX; x + width < map.Size - 1; x++)
+                for (int x = fromX; x + width < map.Width - 1; x++)
                 {
                     bool free = true;
                     for (int dy = -1; dy <= depth && free; dy++)

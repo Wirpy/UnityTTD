@@ -29,12 +29,15 @@ namespace UnityTTD.Core
             Settings = settings;
             breakdownRandom = new GameRandom(unchecked(settings.seed * 101 + 11));
             var random = new Random(settings.seed);
-            Map = new GameMap(Math.Max(32, settings.mapSize));
+            int Side(int wanted) => Math.Max(32, Math.Min(GameMap.MaxSide, wanted));
+            Map = new GameMap(Side(settings.mapSize), Side(settings.mapHeight > 0 ? settings.mapHeight : settings.mapSize));
             Calendar = new Calendar(settings.startYear, settings.daySeconds);
             acting = AddCompany("Company 1");
 
-            var westCentre = new TileCoord(Map.Size / 5, Map.Size / 3);
-            var eastCentre = new TileCoord(Map.Size * 4 / 5, Map.Size / 2);
+            // The two first towns stand by the middle of the map, however large it is.
+            var (origin, span) = MapGenerator.TownArea(Map);
+            var westCentre = origin.Offset(span.X / 5, span.Y / 3);
+            var eastCentre = origin.Offset(span.X * 4 / 5, span.Y / 2);
             if (heightmap == null)
             {
                 MapGenerator.AddSea(Map, settings.seed, settings.seaCoasts, westCentre, eastCentre);
@@ -445,20 +448,17 @@ namespace UnityTTD.Core
         private void UpdateHousesInReach()
         {
             houseStops.Clear();
-            for (int y = 0; y < Map.Size; y++)
+            var parts = new List<Station>(Parts());
+            if (parts.Count == 0) return;
+            foreach (var house in Map.HouseTiles)
             {
-                for (int x = 0; x < Map.Size; x++)
+                if (!Map.IsFinishedHouse(house)) continue;
+                var inReach = new List<Station>();
+                foreach (var part in parts)
                 {
-                    if (!Map.IsFinishedHouse(new TileCoord(x, y))) continue;
-
-                    var house = new TileCoord(x, y);
-                    var inReach = new List<Station>();
-                    foreach (var part in Parts())
-                    {
-                        if (part.Reaches(house, Settings) && !inReach.Exists(part.SameStationAs)) inReach.Add(part);
-                    }
-                    if (inReach.Count > 0) houseStops.Add(inReach);
+                    if (part.Reaches(house, Settings) && !inReach.Exists(part.SameStationAs)) inReach.Add(part);
                 }
+                if (inReach.Count > 0) houseStops.Add(inReach);
             }
         }
 

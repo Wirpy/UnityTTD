@@ -182,7 +182,7 @@ namespace UnityTTD.Core
         {
             if (!Editing && !Settings.foundingTowns) return CommandResult.Fail("Founding towns is turned off in the settings.");
             const int edge = 4;
-            if (tile.X < edge || tile.Y < edge || tile.X >= Map.Size - edge || tile.Y >= Map.Size - edge)
+            if (tile.X < edge || tile.Y < edge || tile.X >= Map.Width - edge || tile.Y >= Map.Height - edge)
             {
                 return CommandResult.Fail("That is too close to the edge of the map.");
             }

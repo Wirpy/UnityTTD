@@ -379,7 +379,8 @@ namespace UnityTTD.Core
         internal SaveNode ToSave()
         {
             var node = new SaveNode();
-            node.Set("size", Size);
+            node.Set("size", Width);
+            node.Set("rows", Height);
             node.SetList("tileTypes", Enum.GetNames(typeof(TileType)), name => (object)name);
             var kinds = new List<TileType>((TileType[])Enum.GetValues(typeof(TileType)));
             var types = new byte[tiles.Length];
@@ -407,7 +408,7 @@ namespace UnityTTD.Core
 
             // One byte for each corner.
             var corners = new byte[heights.Length];
-            for (int i = 0; i < heights.Length; i++) corners[i] = (byte)heights[i];
+            for (int i = 0; i < heights.Length; i++) corners[i] = heights[i];
             node.Set("heights", corners);
 
             node.SetNodes("spans", spans, span =>
@@ -438,7 +439,8 @@ namespace UnityTTD.Core
 
         internal static GameMap FromSave(SaveNode node)
         {
-            var map = new GameMap(node.GetInt("size"));
+            // Maps saved before the sides could differ are square.
+            var map = new GameMap(node.GetInt("size"), node.GetInt("rows", node.GetInt("size")));
             var names = node.GetList("tileTypes");
             var types = node.GetBytes("tiles");
             var pieces = node.GetBytes("track");
@@ -447,6 +449,8 @@ namespace UnityTTD.Core
             {
                 map.tiles[i] = (TileType)Enum.Parse(typeof(TileType), (string)names[types[i]]);
                 map.track[i] = (TrackPieces)pieces[i];
+                if (map.tiles[i] == TileType.House) map.houseTiles.Add(i);
+                if (map.track[i] != TrackPieces.None) map.trackTiles.Add(i);
             }
 
             var kindsOfRail = node.GetBytes("railTypes");
@@ -496,7 +500,8 @@ namespace UnityTTD.Core
             {
                 var building = new Building(saved.GetTile("tile"), saved.GetEnum<BuildingKind>("kind"),
                     saved.GetInt("width", 1), saved.GetInt("depth", 1), saved.GetFloat("age")) { Rebuilt = saved.GetInt("rebuilt") };
-                foreach (var tile in TilesOf(building)) map.buildings[tile.Y * map.Size + tile.X] = building;
+                foreach (var tile in TilesOf(building)) map.buildings[tile.Y * map.Width + tile.X] = building;
+                map.buildingCorners.Add(building.Tile.Y * map.Width + building.Tile.X);
             }
             return map;
         }
@@ -737,7 +742,7 @@ namespace UnityTTD.Core
 
         internal void Restore(SaveNode node)
         {
-            foreach (var saved in node.GetNodes("industries")) industries.Add(Industry.FromSave(saved, Content));
+            foreach (var saved in node.GetNodes("industries")) Stand(Industry.FromSave(saved, Content));
             foreach (var saved in node.GetNodes("closed")) closed.Add(Industry.FromSave(saved, Content));
             var parts = new List<(int order, CargoStation station, TileCoord first)>();
             foreach (var saved in node.GetNodes("stations"))

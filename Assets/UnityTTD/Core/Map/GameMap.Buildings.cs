@@ -8,19 +8,17 @@ namespace UnityTTD.Core
         /// <summary>Every tile of a building leads to the same one.</summary>
         private readonly Building[] buildings;
 
+        private readonly SortedSet<int> buildingCorners = new SortedSet<int>();
+
         /// <summary>The building on a tile, or null for an ordinary finished house or no house at all.</summary>
-        public Building BuildingAt(TileCoord c) => buildings[c.Y * Size + c.X];
+        public Building BuildingAt(TileCoord c) => buildings[c.Y * Width + c.X];
 
         /// <summary>Each building once, row by row from south to north.</summary>
         public IEnumerable<Building> Buildings
         {
             get
             {
-                for (int i = 0; i < buildings.Length; i++)
-                {
-                    var building = buildings[i];
-                    if (building != null && building.Tile.Y * Size + building.Tile.X == i) yield return building;
-                }
+                foreach (int i in buildingCorners) yield return buildings[i];
             }
         }
 
@@ -38,17 +36,19 @@ namespace UnityTTD.Core
         /// <summary>Puts a building on its tiles, which become house tiles.</summary>
         internal void AddBuilding(Building building)
         {
+            buildingCorners.Add(building.Tile.Y * Width + building.Tile.X);
             foreach (var tile in TilesOf(building))
             {
                 this[tile] = TileType.House;
-                buildings[tile.Y * Size + tile.X] = building;
+                buildings[tile.Y * Width + tile.X] = building;
             }
         }
 
         /// <summary>Forgets what makes a building more than an ordinary house, leaving its tiles.</summary>
         internal void ForgetBuilding(Building building)
         {
-            foreach (var tile in TilesOf(building)) buildings[tile.Y * Size + tile.X] = null;
+            buildingCorners.Remove(building.Tile.Y * Width + building.Tile.X);
+            foreach (var tile in TilesOf(building)) buildings[tile.Y * Width + tile.X] = null;
         }
 
         /// <summary>A large building comes down whole: its other tiles are left bare.</summary>

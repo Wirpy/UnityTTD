@@ -8,8 +8,9 @@ namespace UnityTTD.Core
     /// </summary>
     public class NewGameChoices
     {
-        public static readonly int[] MapSizes = { 48, 64, 96, 128 };
-        public static readonly string[] MapSizeNames = { "48 x 48", "64 x 64", "96 x 96", "128 x 128" };
+        /// <summary>The lengths a side can have, the same as in OpenTTD.</summary>
+        public static readonly int[] MapSizes = { 64, 128, 256, 512, 1024, 2048, 4096 };
+        public static readonly string[] MapSizeNames = { "64", "128", "256", "512", "1024", "2048", "4096" };
         public static readonly int[] HillHeights = { 0, 2, 4, 8 };
         public static readonly string[] TerrainNames = { "Flat", "Low", "Hilly", "Mountainous" };
         public static readonly string[] SeaNames = { "None", "One coast", "Two coasts", "Island" };
@@ -23,7 +24,10 @@ namespace UnityTTD.Core
         public static readonly int[] StartYears = { 1930, 1950, 1970, 1990 };
         public static readonly string[] BreakdownNames = { "Off", "Reduced", "Normal" };
 
+        /// <summary>Index into MapSizes: the side from west to east.</summary>
         public int MapSize;
+        /// <summary>Index into MapSizes: the side from south to north.</summary>
+        public int MapHeight;
         public bool PassengerDestinations;
         public bool MailDestinations;
         public bool CargoDestinations;
@@ -46,6 +50,7 @@ namespace UnityTTD.Core
         public static NewGameChoices From(GameSettings settings) => new NewGameChoices
         {
             MapSize = Closest(MapSizes, settings.mapSize),
+            MapHeight = Closest(MapSizes, settings.mapHeight > 0 ? settings.mapHeight : settings.mapSize),
             Terrain = Closest(HillHeights, settings.hillHeight),
             Sea = Math.Max(0, Math.Min(SeaNames.Length - 1, settings.seaCoasts)),
             Rivers = Math.Max(0, Math.Min(RiverNames.Length - 1, settings.rivers)),
@@ -66,6 +71,7 @@ namespace UnityTTD.Core
         public void Apply(GameSettings settings, Content content)
         {
             settings.mapSize = MapSizes[MapSize];
+            settings.mapHeight = MapSizes[MapHeight];
             settings.hillHeight = HillHeights[Terrain];
             settings.seaCoasts = Sea;
             settings.rivers = Rivers;
@@ -83,8 +89,7 @@ namespace UnityTTD.Core
 
             float amount = IndustryAmounts[Industries];
             // A bigger map gets more industries, and more open later to keep it that way.
-            float area = settings.mapSize / 48f;
-            float scale = amount * area * area;
+            float scale = amount * MapGenerator.IndustryArea(settings.mapSize * settings.mapHeight) / (48f * 48f);
             settings.newIndustriesPerDecade *= scale;
             foreach (var industry in content.industries)
             {

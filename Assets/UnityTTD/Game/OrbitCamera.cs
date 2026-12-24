@@ -17,11 +17,15 @@ namespace UnityTTD.Game
 
         private float farthest = 100f;
 
-        public void Frame(Vector3 centre, float size)
+        /// <summary>The point being looked at.</summary>
+        public Vector3 Target => target;
+        public float Distance => distance;
+
+        public void Frame(Vector3 centre, float size, float limit = 0f)
         {
             target = centre;
             distance = size * 0.9f;
-            farthest = Mathf.Max(100f, size * 1.8f);
+            farthest = limit > 0f ? limit : Mathf.Max(100f, size * 1.8f);
             // At once, as this is also called while a menu has the camera switched off.
             Place();
         }
@@ -57,7 +61,9 @@ namespace UnityTTD.Game
             if (held.Contains(KeyCode.S)) move.z -= 1f;
             if (held.Contains(KeyCode.D)) move.x += 1f;
             if (held.Contains(KeyCode.A)) move.x -= 1f;
-            target += Quaternion.Euler(0f, yaw, 0f) * move * (distance * 0.5f * Time.unscaledDeltaTime);
+            // Shift goes faster, for crossing a large map.
+            float pace = held.Contains(KeyCode.LeftShift) || held.Contains(KeyCode.RightShift) ? 2f : 0.5f;
+            target += Quaternion.Euler(0f, yaw, 0f) * move * (distance * pace * Time.unscaledDeltaTime);
 
             Place();
         }

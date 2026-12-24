@@ -61,9 +61,9 @@ namespace UnityTTD.Core
         /// <summary>Gives everything one company owns to another, or to nobody.</summary>
         private void PassOn(int from, int to)
         {
-            for (int y = 0; y < Map.Size; y++)
+            for (int y = 0; y < Map.Height; y++)
             {
-                for (int x = 0; x < Map.Size; x++)
+                for (int x = 0; x < Map.Width; x++)
                 {
                     var tile = new TileCoord(x, y);
                     if (Map.OwnerAt(tile) == from) Map.SetOwner(tile, to);
@@ -96,9 +96,9 @@ namespace UnityTTD.Core
             foreach (var sign in signs) sign.Owner = sign.Owner == from ? to : sign.Owner;
             if (to == Nobody)
             {
-                for (int y = 0; y < Map.Size; y++)
+                for (int y = 0; y < Map.Height; y++)
                 {
-                    for (int x = 0; x < Map.Size; x++)
+                    for (int x = 0; x < Map.Width; x++)
                     {
                         var tile = new TileCoord(x, y);
                         if (Map[tile] == TileType.OwnedLand && Map.OwnerAt(tile) == Nobody) Map[tile] = TileType.Grass;

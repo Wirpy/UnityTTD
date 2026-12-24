@@ -157,7 +157,7 @@ namespace UnityTTD.Core
         private void ConsiderNewIndustry()
         {
             const float StandardArea = 256f * 256f;
-            wantedIndustries += Settings.newIndustriesPerDecade / 120f * Map.Size * Map.Size / StandardArea;
+            wantedIndustries += Settings.newIndustriesPerDecade / 120f * MapGenerator.IndustryArea(Map.Area) / StandardArea;
             if (Cargo.Industries.Count + 1 > wantedIndustries || builder.Next(4) != 0) return;
 
             // The kind furthest below its share, or the next one if that has nowhere to go.

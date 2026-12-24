@@ -151,28 +151,25 @@ namespace UnityTTD.Core
         {
             var sites = new List<PlatformSite>();
             // Each tile is looked at many times over, so remember the answers.
-            var room = new bool?[Map.Size * Map.Size];
-            var nearby = new bool?[Map.Size * Map.Size];
-            bool Room(TileCoord t) => room[t.Y * Map.Size + t.X] ?? (room[t.Y * Map.Size + t.X] = RoomForStation(t)).Value;
-            bool Near(TileCoord t) => nearby[t.Y * Map.Size + t.X] ?? (nearby[t.Y * Map.Size + t.X] = near(t)).Value;
-            for (int y = 0; y < Map.Size; y++)
+            var room = new bool?[Map.Area];
+            var nearby = new bool?[Map.Area];
+            bool Room(TileCoord t) => room[t.Y * Map.Width + t.X] ?? (room[t.Y * Map.Width + t.X] = RoomForStation(t)).Value;
+            bool Near(TileCoord t) => nearby[t.Y * Map.Width + t.X] ?? (nearby[t.Y * Map.Width + t.X] = near(t)).Value;
+            foreach (var corner in SiteSearchTiles(near))
             {
-                for (int x = 0; x < Map.Size; x++)
+                foreach (var along in Track.Sides)
                 {
-                    foreach (var along in Track.Sides)
+                    var site = new PlatformSite(corner, along);
+                    bool fits = true;
+                    for (int i = withDepot ? -1 : 0; fits && i < RivalPlatformLength; i++)
                     {
-                        var site = new PlatformSite(new TileCoord(x, y), along);
-                        bool fits = true;
-                        for (int i = withDepot ? -1 : 0; fits && i < RivalPlatformLength; i++)
-                        {
-                            var tile = site.At(i);
-                            fits = Map.Contains(tile) && Room(tile) && Map.TileHeight(tile) == Map.TileHeight(site.Tile);
-                        }
-                        if (!fits) continue;
-                        bool reaches = false;
-                        for (int i = 0; !reaches && i < RivalPlatformLength; i++) reaches = Near(site.At(i));
-                        if (reaches && AllowsNewStation(site.Tile).Ok) sites.Add(site);
+                        var tile = site.At(i);
+                        fits = Map.Contains(tile) && Room(tile) && Map.TileHeight(tile) == Map.TileHeight(site.Tile);
                     }
+                    if (!fits) continue;
+                    bool reaches = false;
+                    for (int i = 0; !reaches && i < RivalPlatformLength; i++) reaches = Near(site.At(i));
+                    if (reaches && AllowsNewStation(site.Tile).Ok) sites.Add(site);
                 }
             }
             return sites;

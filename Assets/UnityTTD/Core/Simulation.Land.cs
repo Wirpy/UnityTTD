@@ -150,9 +150,9 @@ namespace UnityTTD.Core
             var other = companies.Find(c => c != Company && c.Colour == colour);
             if (other != null) return CommandResult.Fail($"{other.Name} has that colour.");
             Company.Colour = colour;
-            for (int y = 0; y < Map.Size; y++)
+            for (int y = 0; y < Map.Height; y++)
             {
-                for (int x = 0; x < Map.Size; x++)
+                for (int x = 0; x < Map.Width; x++)
                 {
                     var tile = new TileCoord(x, y);
                     if (Map[tile] == TileType.Headquarters || Map[tile] == TileType.OwnedLand) changedTiles.Add(tile);

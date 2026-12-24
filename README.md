@@ -35,11 +35,17 @@ Pick a tool in the panel, then click the map:
 
 ## Menu and sound
 
-The start menu has **New game** (map size, terrain, how many industries, starting year, vehicle breakdowns and map number), **Load game**, **Options** (sound volume and which sounds play) and **Quit**. During a game, press **Esc** or the **Menu** button; the game waits while the menu is open. What you pick on the new game screen replaces those values in `settings.json`.
+The start menu has **New game** (map width and height, terrain, how many industries, starting year, vehicle breakdowns and map number), **Load game**, **Options** (sound volume and which sounds play) and **Quit**. During a game, press **Esc** or the **Menu** button; the game waits while the menu is open. What you pick on the new game screen replaces those values in `settings.json`.
 
 All sounds are made by the game's own code (`Core/Audio/SoundSynth.cs`), so there are no sound files or extra licences. To use your own, put an audio file in `Assets/Resources/Sounds/` named after the sound, for example `Cash.wav`; the names are in `Core/Audio/SoundId.cs`. The game has four tunes of its own, also made by code (`Core/Audio/MusicSynth.cs`). **Options** turns music on or off, sets its volume and skips to the next tune. Put audio files in `Assets/Resources/Music/` to play those instead.
 
 The game's name is set in one place, `Core/GameInfo.cs`.
+
+## Map size
+
+As in OpenTTD, each side of a map can be 64, 128, 256, 512, 1024, 2048 or 4096 tiles, and the two can differ. The first two towns stand by the middle of the map.
+
+Above 128 by 128, only the land around the camera is drawn in detail, with a rough picture of the rest under it, and you cannot zoom out as far. Click the small **Map** to jump across, or hold Shift with WASD to move faster. Very large maps are heavy: 4096 by 4096 takes about a minute to make, several gigabytes of memory, and a few seconds for each save.
 
 ## Save and load
 

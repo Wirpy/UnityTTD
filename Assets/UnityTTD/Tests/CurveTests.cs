@@ -16,9 +16,9 @@ namespace UnityTTD.Tests
         /// <summary>The lower left corner of an empty block of this size.</summary>
         private static TileCoord OpenBlock(Simulation simulation, int width, int height)
         {
-            for (int y = 0; y + height <= simulation.Map.Size; y++)
+            for (int y = 0; y + height <= simulation.Map.Height; y++)
             {
-                for (int x = 0; x + width <= simulation.Map.Size; x++)
+                for (int x = 0; x + width <= simulation.Map.Width; x++)
                 {
                     bool open = true;
                     for (int dy = 0; dy < height; dy++)

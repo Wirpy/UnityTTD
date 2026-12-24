@@ -204,7 +204,7 @@ namespace UnityTTD.Core
         }
 
         private bool IsOpenGround(TileCoord tile) =>
-            Map.Contains(tile) && tile.X > 0 && tile.Y > 0 && tile.X < Map.Size - 1 && tile.Y < Map.Size - 1 &&
+            Map.Contains(tile) && tile.X > 0 && tile.Y > 0 && tile.X < Map.Width - 1 && tile.Y < Map.Height - 1 &&
             (Map[tile] == TileType.Grass || Map[tile] == TileType.Trees) && Map.SpanAt(tile) == null && !Map.UnderBridge(tile);
 
         private int HouseNeighbours(TileCoord tile)
