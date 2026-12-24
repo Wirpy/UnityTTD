@@ -207,8 +207,15 @@ namespace UnityTTD.Game
             if (Small("Move to next group")) Do(new SetGroupCommand(vehicle, NextGroup(vehicle)), r => Report(r, "Moved."));
             if (vehicle is Truck truck)
             {
+                int shown = 0;
                 foreach (var cargo in simulation.RefitOptions(truck))
                 {
+                    // Three to a row.
+                    if (shown++ % 3 == 0)
+                    {
+                        GUILayout.EndHorizontal();
+                        GUILayout.BeginHorizontal();
+                    }
                     var name = simulation.Cargo.Content.Cargo(cargo).name.ToLowerInvariant();
                     if (Small($"Refit to {name}")) Do(new RefitTruckCommand(truck, cargo), r => Report(r, "It will change at the depot."));
                 }
@@ -306,24 +313,29 @@ namespace UnityTTD.Game
 
         private void DrawStations()
         {
-            var counts = new Dictionary<Town, int>();
             foreach (var station in simulation.Stations)
             {
                 if (station.Owner != localCompany) continue;
-                counts.TryGetValue(station.Town, out var number);
-                counts[station.Town] = ++number;
                 GUILayout.BeginHorizontal();
-                GUILayout.Label($"{station.Town.Name} {(station is RailStation ? "station" : "bus stop")} {number}: {station.Waiting} waiting, " +
+                GUILayout.Label($"{simulation.StationName(station)}: {station.Waiting} waiting, " +
                     (station.Served ? $"rating {station.Rating * 100 / StationRating.Maximum}%" : "not visited"));
                 if (Small("Show")) Look(station.Tile);
                 GUILayout.EndHorizontal();
+                DrawBoundFor("People", simulation.PassengersBoundFor(station));
+                var cargo = station is RailStation rail ? rail.Cargo : (station as HubStation)?.Cargo;
+                if (cargo == null) continue;
+                foreach (var cargoId in cargo.ServedCargo)
+                {
+                    var name = simulation.Cargo.Content.Cargo(cargoId).name;
+                    GUILayout.Label($"  {cargo.Waiting(cargoId)} {name.ToLowerInvariant()} ({cargo.Rating(cargoId) * 100 / StationRating.Maximum}%)");
+                    DrawBoundFor(name, simulation.CargoBoundFor(cargo, cargoId));
+                }
             }
 
-            int stop = 0;
             foreach (var truckStop in simulation.TruckStops)
             {
                 if (truckStop.Owner != localCompany) continue;
-                var text = $"Truck stop {++stop}:";
+                var text = simulation.TruckStopName(truckStop) + ":";
                 foreach (var cargoId in truckStop.Cargo.ServedCargo)
                 {
                     var name = simulation.Cargo.Content.Cargo(cargoId).name.ToLowerInvariant();
@@ -333,7 +345,22 @@ namespace UnityTTD.Game
                 GUILayout.Label(text);
                 if (Small("Show")) Look(truckStop.Tile);
                 GUILayout.EndHorizontal();
+                foreach (var cargoId in truckStop.Cargo.ServedCargo)
+                {
+                    DrawBoundFor(simulation.Cargo.Content.Cargo(cargoId).name, simulation.CargoBoundFor(truckStop.Cargo, cargoId));
+                }
             }
+        }
+
+        /// <summary>One line naming the few places most of those waiting are going.</summary>
+        private static void DrawBoundFor(string what, List<BoundFor> bound)
+        {
+            const int most = 4;
+            if (bound.Count == 0) return;
+            var parts = new List<string>();
+            for (int i = 0; i < bound.Count && i < most; i++) parts.Add($"{bound[i].Units} to {bound[i].Place}");
+            if (bound.Count > most) parts.Add($"and {bound.Count - most} more places");
+            GUILayout.Label($"    {what} going: {string.Join(", ", parts)}");
         }
 
         private static readonly string[] ActionNames =

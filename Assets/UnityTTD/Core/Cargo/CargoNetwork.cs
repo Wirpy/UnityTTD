@@ -94,7 +94,11 @@ namespace UnityTTD.Core
         }
 
         /// <summary>A station that is pulled down takes what was waiting there with it.</summary>
-        internal void Remove(CargoStation station) => stations.Remove(station);
+        internal void Remove(CargoStation station)
+        {
+            station.Leave();
+            stations.Remove(station);
+        }
 
         /// <summary>The industries within a station's reach.</summary>
         public IEnumerable<Industry> Near(CargoStation station)
@@ -172,13 +176,19 @@ namespace UnityTTD.Core
 
         internal void Step(float seconds)
         {
-            foreach (var station in stations) station.Age(seconds);
+            foreach (var station in stations)
+            {
+                if (station.IsFirst) station.Age(seconds);
+            }
 
             untilRating -= seconds;
             if (untilRating <= 0f)
             {
                 untilRating += ratingSeconds;
-                foreach (var station in stations) station.UpdateRatings(random, RatingBonus?.Invoke(station.Tile) ?? 0);
+                foreach (var station in stations)
+                {
+                    if (station.IsFirst) station.UpdateRatings(random, RatingBonus?.Invoke(station.Tile) ?? 0);
+                }
             }
 
             untilMonth -= seconds;
@@ -238,7 +248,7 @@ namespace UnityTTD.Core
             foreach (var type in Content.cargo)
             {
                 if (type.perHouse <= 0) continue;
-                var serving = stations.FindAll(s => s.Serves(type.id) && s.Rating(type.id) > 0 && MayReceive(s));
+                var serving = stations.FindAll(s => s.IsFirst && s.Serves(type.id) && s.Rating(type.id) > 0 && MayReceive(s));
                 if (serving.Count == 0) continue;
 
                 // A house within reach of several stations is counted once, and split between them.
@@ -311,7 +321,7 @@ namespace UnityTTD.Core
         }
 
         private bool Takes(CargoStation station, Industry industry, string cargoId) =>
-            MayReceive(station) && station.Serves(cargoId) && station.Rating(cargoId) > 0 && station.Reaches(industry);
+            station.IsFirst && MayReceive(station) && station.Serves(cargoId) && station.Rating(cargoId) > 0 && station.Reaches(industry);
 
         private bool TownAccepts(CargoStation station, string cargoId)
         {

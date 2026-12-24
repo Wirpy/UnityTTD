@@ -148,7 +148,7 @@ namespace UnityTTD.Core
             var name = contents.ReadString().Trim();
             bool ownCompany = contents.ReadBoolean();
 
-            var refusal = version != NetProtocol.Version ? "The host has a different version of the game."
+            var refusal = version != NetProtocol.Fingerprint ? "The host has a different version of the game."
                 : given != password ? "That is not the password."
                 : ownCompany && Game.Companies.Count >= Simulation.MaxCompanies ? "There is no room for another company."
                 : null;

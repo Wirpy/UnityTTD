@@ -111,6 +111,7 @@ namespace UnityTTD.Core
                 StepDisasterDay();
                 StepRoadWorksDay();
                 StepRivalDay();
+                StepDestinationDay();
             }
 
             StepSubmarines();
@@ -400,6 +401,28 @@ namespace UnityTTD.Core
                 {
                     Station beside = (Station)StopAt(next) ?? (Station)RailStationAt(next) ?? (Station)DockOn(next) ?? AirportAt(next);
                     if (beside == null || beside == built || beside.Owner != built.Owner) continue;
+                    built.Join(beside);
+                    return;
+                }
+            }
+        }
+
+        /// <summary>Cargo, too, is shared by stops, platforms, docks and airports built side by side.</summary>
+        private void JoinCargo(CargoStation built, int owner, IEnumerable<TileCoord> tiles)
+        {
+            foreach (var tile in tiles)
+            {
+                foreach (var next in Map.Neighbours(tile))
+                {
+                    var truck = TruckStopAt(next);
+                    var rail = RailStationAt(next);
+                    var dock = DockOn(next);
+                    var airport = AirportAt(next);
+                    var beside = truck != null && truck.Owner == owner ? truck.Cargo
+                        : rail != null && rail.Owner == owner ? rail.Cargo
+                        : dock != null && dock.Owner == owner ? dock.Cargo
+                        : airport != null && airport.Owner == owner ? airport.Cargo : null;
+                    if (beside == null || beside == built || beside.SameStationAs(built)) continue;
                     built.Join(beside);
                     return;
                 }

@@ -739,7 +739,15 @@ namespace UnityTTD.Core
         {
             foreach (var saved in node.GetNodes("industries")) industries.Add(Industry.FromSave(saved, Content));
             foreach (var saved in node.GetNodes("closed")) closed.Add(Industry.FromSave(saved, Content));
-            foreach (var saved in node.GetNodes("stations")) stations.Add(CargoStation.FromSave(saved));
+            var parts = new List<(int order, CargoStation station, TileCoord first)>();
+            foreach (var saved in node.GetNodes("stations"))
+            {
+                var station = CargoStation.FromSave(saved);
+                stations.Add(station);
+                if (saved.Has("joined")) parts.Add((saved.GetInt("part"), station, saved.GetTile("joined")));
+            }
+            parts.Sort((a, b) => a.order.CompareTo(b.order));
+            foreach (var part in parts) part.station.Join(StationAt(part.first));
             foreach (var line in node.GetList("news")) news.Add((string)line);
             untilProduction = node.GetFloat("untilProduction", ProductionSeconds);
             untilRating = node.GetFloat("untilRating", ratingSeconds);
@@ -799,7 +807,14 @@ namespace UnityTTD.Core
             node.Set("reach", Reach);
             node.Set("low", Low);
             node.Set("high", High);
-            node.Set("periodsSinceUnload", periodsSinceUnload);
+            if (!IsFirst)
+            {
+                // What is waiting is written once, with the oldest part.
+                node.Set("joined", Place);
+                node.Set("part", shared.Parts.IndexOf(this));
+                return node;
+            }
+            node.Set("periodsSinceUnload", shared.PeriodsSinceUnload);
             // In the order they were first seen, which is the order ratings draw random numbers.
             node.SetNodes("goods", goods, pair =>
             {
@@ -824,7 +839,7 @@ namespace UnityTTD.Core
             var station = new CargoStation(node.GetTile("tile"), node.GetInt("reach"));
             if (node.Has("low")) station.Cover(node.GetTile("low"));
             if (node.Has("high")) station.Cover(node.GetTile("high"));
-            station.periodsSinceUnload = node.GetInt("periodsSinceUnload", ForgetAfterPeriods);
+            station.shared.PeriodsSinceUnload = node.GetInt("periodsSinceUnload", ForgetAfterPeriods);
             foreach (var saved in node.GetNodes("goods"))
             {
                 var goods = new Goods
@@ -863,6 +878,7 @@ namespace UnityTTD.Core
             node.Set("owner", Owner);
             node.Set("blocked", blocked);
             node.Set("retry", retry);
+            node.Set("pace", pace);
             upkeep.ToSave(node);
             node.Set("daysOwned", daysOwned);
             node.Set("number", Number);
@@ -879,6 +895,7 @@ namespace UnityTTD.Core
             Id = node.GetInt("id");
             Owner = node.GetInt("owner");
             blocked = node.GetFloat("blocked");
+            pace = node.GetFloat("pace", 1f);
             upkeep.Restore(node);
             daysOwned = node.GetInt("daysOwned");
             Number = node.GetInt("number");

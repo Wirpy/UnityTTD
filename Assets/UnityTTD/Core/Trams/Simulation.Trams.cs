@@ -17,7 +17,7 @@ namespace UnityTTD.Core
             if (!Map.Contains(tile)) return CommandResult.Fail("That is outside the map.");
             var type = Map[tile];
             if (Map.HasTram(tile)) return CommandResult.Fail("There is already tramway there.");
-            if (type != TileType.Road && type != TileType.Grass && type != TileType.Trees && type != TileType.Rail)
+            if (type != TileType.Road && type != TileType.Grass && type != TileType.Trees && type != TileType.Rail && !OpenForCompany(tile))
             {
                 return CommandResult.Fail("Tramway goes on roads, open ground, bridges or straight across track.");
             }
@@ -50,6 +50,7 @@ namespace UnityTTD.Core
             if (!result.Ok) return result;
             if (type == TileType.Trees) TreesCleared(tile);
             if (type != TileType.Road && type != TileType.Rail) Map[tile] = TileType.Tramway;
+            if (type == TileType.OwnedLand) Map.SetOwner(tile, Nobody);
             Map.SetTram(tile, true);
             Map.SetTramOwner(tile, acting.Id);
             return result;
@@ -156,11 +157,11 @@ namespace UnityTTD.Core
         {
             if (!Map.Contains(tile)) return CommandResult.Fail("That is outside the map.");
             var type = Map[tile];
-            if (type != TileType.Grass && type != TileType.Trees) return CommandResult.Fail("A depot needs open ground.");
+            if (!OpenForCompany(tile)) return CommandResult.Fail("A depot needs open ground.");
             if (!Map.IsFlat(tile)) return CommandResult.Fail(NeedsFlat);
             if (Map.UnderBridge(tile)) return CommandResult.Fail("A bridge is in the way.");
             if (!TramDepotEntrance(tile, out _)) return CommandResult.Fail("A tram depot has to be next to tramway without a stop.");
-            var result = Pay(Settings.tramDepotCost + (type == TileType.Trees ? Settings.clearTreesCost : Settings.clearGrassCost));
+            var result = Pay(Settings.tramDepotCost + ClearCost(type));
             if (!result.Ok) return result;
             if (type == TileType.Trees) TreesCleared(tile);
             Map[tile] = TileType.TramDepot;

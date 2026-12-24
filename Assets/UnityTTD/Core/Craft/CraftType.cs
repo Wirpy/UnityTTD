@@ -43,20 +43,29 @@ namespace UnityTTD.Core
             this.helicopter = helicopter;
         }
 
+        /// <summary>
+        /// Price, running cost, speed and passengers are those of the OpenTTD ship each stands
+        /// for, at its low-cost prices: MPS ferry, Yate cargo ship, Bakewell 300 hovercraft and
+        /// Bakewell cargo ship.
+        /// </summary>
         public static CraftType[] Ships() => new[]
         {
-            new CraftType("Harbour ferry", 1925, 10000, 900, 0.9f, 100, 0, 3669),
-            new CraftType("Coaster", 1925, 14000, 1100, 0.7f, 0, 120, 3677),
-            new CraftType("Hovercraft", 1968, 22000, 2400, 2.4f, 100, 0, 3685),
-            new CraftType("Motor freighter", 1975, 30000, 2000, 1.3f, 0, 250, 3693),
+            new CraftType("Harbour ferry", 1926, 18281, 1477, 0.57f, 100, 0, 3669),
+            new CraftType("Coaster", 1927, 24375, 2461, 0.43f, 0, 160, 3677),
+            new CraftType("Hovercraft", 1967, 28184, 3117, 2f, 100, 0, 3685),
+            new CraftType("Motor freighter", 1974, 27422, 1854, 0.71f, 0, 190, 3693),
         };
 
+        /// <summary>
+        /// The same for aircraft: Sampson U52, Coleman Count, Tricario helicopter and Bakewell
+        /// Luckett LB80, at OpenTTD's usual quarter plane speed. Cargo capacities are our own.
+        /// </summary>
         public static CraftType[] Planes() => new[]
         {
-            new CraftType("Twin-prop", 1930, 24000, 2600, 2.6f, 25, 18, 3733),
-            new CraftType("Prop airliner", 1950, 33000, 3800, 3.2f, 70, 40, 3741),
-            new CraftType("Helicopter", 1958, 14000, 2200, 2.2f, 20, 12, 3805, true),
-            new CraftType("Jet airliner", 1962, 52000, 6500, 4.8f, 130, 80, 3749, jet: true),
+            new CraftType("Twin-prop", 1930, 28711, 2391, 2.1f, 25, 18, 3733),
+            new CraftType("Prop airliner", 1950, 30762, 2813, 2.1f, 65, 40, 3741),
+            new CraftType("Helicopter", 1958, 30762, 2278, 1.43f, 40, 25, 3805, true),
+            new CraftType("Jet airliner", 1962, 36914, 6891, 4.2f, 150, 90, 3749, jet: true),
         };
     }
 }

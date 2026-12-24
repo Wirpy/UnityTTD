@@ -146,7 +146,7 @@ namespace UnityTTD.Core
         {
             if (train.State != TrainState.InDepot) return CommandResult.Fail("A train has to be in a depot to be sold.");
             trains.Remove(train);
-            Company.Earn(train.Price * Math.Pow(0.85, train.AgeYears(Settings)), FinanceCategory.Vehicles);
+            Company.Earn(train.Price * DeterministicMath.Pow(0.85, train.AgeYears(Settings)), FinanceCategory.Vehicles);
             return CommandResult.Success;
         }
 
@@ -682,14 +682,14 @@ namespace UnityTTD.Core
             bool accepted = Cargo.Accepts(station.Cargo, wagon.CargoId);
             var slice = new List<CargoPacket>();
             float taken = CargoPacket.Move(wagon.Aboard, slice, Math.Min(Settings.trainLoadAmount, wagon.Load),
-                p => plan.Unloading(p, station.Tile, choice, accepted) != PacketMove.Keep);
+                p => plan.Unloading(p, station.Cargo.Place, choice, accepted) != PacketMove.Keep);
             wagon.Unloading = taken > 0f && wagon.Load > 0;
             if (taken <= 0f) return;
 
             var type = Cargo.Content.Cargo(wagon.CargoId);
             foreach (var packet in slice)
             {
-                if (plan.Unloading(packet, station.Tile, choice, accepted) == PacketMove.Transfer)
+                if (plan.Unloading(packet, station.Cargo.Place, choice, accepted) == PacketMove.Transfer)
                 {
                     station.Cargo.Receive(wagon.CargoId, packet);
                     wagon.Transferred = true;

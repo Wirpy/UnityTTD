@@ -27,8 +27,56 @@ namespace UnityTTD.Core
             public int VehicleSpeed;
         }
 
-        private readonly Dictionary<string, Goods> goods = new Dictionary<string, Goods>();
-        private int periodsSinceUnload = ForgetAfterPeriods;
+        /// <summary>
+        /// What the parts of one station have in common: truck stops, platforms, docks and airports
+        /// built side by side share their waiting cargo and ratings.
+        /// </summary>
+        private sealed class Shared
+        {
+            public readonly Dictionary<string, Goods> Goods = new Dictionary<string, Goods>();
+            public readonly List<CargoStation> Parts = new List<CargoStation>();
+            public int PeriodsSinceUnload = ForgetAfterPeriods;
+        }
+
+        private Shared shared = new Shared();
+        private Dictionary<string, Goods> goods => shared.Goods;
+
+        /// <summary>Stands for the whole station: the tile of its oldest part.</summary>
+        public TileCoord Place => shared.Parts[0].Tile;
+        /// <summary>Whether it is the oldest part, which acts for the whole station where it must count once.</summary>
+        internal bool IsFirst => shared.Parts[0] == this;
+        public bool SameStationAs(CargoStation other) => shared == other.shared;
+
+        /// <summary>Makes this part, and any already joined to it, part of another station.</summary>
+        internal void Join(CargoStation existing)
+        {
+            if (shared == existing.shared) return;
+            var mine = shared;
+            var theirs = existing.shared;
+            foreach (var pair in mine.Goods)
+            {
+                if (!theirs.Goods.TryGetValue(pair.Key, out var g))
+                {
+                    theirs.Goods.Add(pair.Key, pair.Value);
+                    continue;
+                }
+                g.Waiting = Math.Min(MostWaiting, g.Waiting + pair.Value.Waiting);
+                g.Served |= pair.Value.Served;
+                g.Transfers.AddRange(pair.Value.Transfers);
+            }
+            theirs.PeriodsSinceUnload = Math.Min(theirs.PeriodsSinceUnload, mine.PeriodsSinceUnload);
+            foreach (var part in mine.Parts)
+            {
+                part.shared = theirs;
+                theirs.Parts.Add(part);
+            }
+        }
+
+        /// <summary>Takes this part away from its station, which the others keep.</summary>
+        internal void Leave()
+        {
+            if (shared.Parts.Count > 1) shared.Parts.Remove(this);
+        }
 
         /// <summary>Where it is, which payment measures distances from.</summary>
         public TileCoord Tile { get; }
@@ -41,6 +89,7 @@ namespace UnityTTD.Core
         {
             Tile = Low = High = tile;
             Reach = reach;
+            shared.Parts.Add(this);
         }
 
         /// <summary>Takes in another tile of the station, widening what it reaches.</summary>
@@ -66,6 +115,24 @@ namespace UnityTTD.Core
         {
             get
             {
+                if (shared.Parts.Count == 1) return Around;
+                var seen = new HashSet<TileCoord>();
+                var tiles = new List<TileCoord>();
+                foreach (var part in shared.Parts)
+                {
+                    foreach (var tile in part.Around)
+                    {
+                        if (seen.Add(tile)) tiles.Add(tile);
+                    }
+                }
+                return tiles;
+            }
+        }
+
+        private IEnumerable<TileCoord> Around
+        {
+            get
+            {
                 for (int y = Low.Y - Reach; y <= High.Y + Reach; y++)
                 {
                     for (int x = Low.X - Reach; x <= High.X + Reach; x++) yield return new TileCoord(x, y);
@@ -73,7 +140,9 @@ namespace UnityTTD.Core
             }
         }
 
-        public bool Reaches(Industry industry)
+        public bool Reaches(Industry industry) => shared.Parts.Exists(part => part.Touches(industry));
+
+        private bool Touches(Industry industry)
         {
             foreach (var cell in industry.Cells)
             {
@@ -129,9 +198,12 @@ namespace UnityTTD.Core
             var g = Entry(cargoId);
             int moved = transfersToo ? (int)CargoPacket.Move(g.Transfers, aboard, Math.Max(0, most), boards) : 0;
             int fresh = Load(cargoId, most - moved, vehicleAgeYears, out float age, vehicleSpeed);
-            CargoPacket.Add(aboard, fresh, Tile, age);
+            CargoPacket.Add(aboard, fresh, Place, age);
             return moved + fresh;
         }
+
+        internal IReadOnlyList<CargoPacket> Transfers(string cargoId) =>
+            goods.TryGetValue(cargoId, out var g) ? g.Transfers : (IReadOnlyList<CargoPacket>)Array.Empty<CargoPacket>();
 
         internal delegate void Chooser(List<CargoPacket> waiting, ref float fresh, float freshSeconds);
 
@@ -158,12 +230,12 @@ namespace UnityTTD.Core
             foreach (var g in goods.Values) g.Rating = Math.Max(0, g.Rating - points);
         }
 
-        internal void Unloaded() => periodsSinceUnload = 0;
+        internal void Unloaded() => shared.PeriodsSinceUnload = 0;
 
         /// <summary>Whether a vehicle has loaded or unloaded here in the last so many rating periods.</summary>
         internal bool UsedWithin(int periods)
         {
-            if (periodsSinceUnload < periods) return true;
+            if (shared.PeriodsSinceUnload < periods) return true;
             foreach (var g in goods.Values)
             {
                 if (g.Served && g.PeriodsSincePickup < periods) return true;
@@ -196,7 +268,7 @@ namespace UnityTTD.Core
         /// <summary>Moves each rating a little towards what the service deserves, and loses neglected cargo.</summary>
         internal void UpdateRatings(Random random, int bonus = 0)
         {
-            if (periodsSinceUnload < ForgetAfterPeriods) periodsSinceUnload++;
+            if (shared.PeriodsSinceUnload < ForgetAfterPeriods) shared.PeriodsSinceUnload++;
             foreach (var g in goods.Values)
             {
                 if (!g.Served) continue;

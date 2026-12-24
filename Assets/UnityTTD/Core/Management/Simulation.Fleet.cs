@@ -198,7 +198,10 @@ namespace UnityTTD.Core
             return CommandResult.Success;
         }
 
-        /// <summary>The cargoes a truck could carry between stops in its orders, other than what it carries now.</summary>
+        /// <summary>
+        /// Every cargo a truck could be refitted for, other than what it carries now: first those
+        /// that its stops can handle.
+        /// </summary>
         public List<string> RefitOptions(Truck truck)
         {
             var stops = new List<TruckStop>();
@@ -220,6 +223,10 @@ namespace UnityTTD.Core
                     }
                 }
             }
+            foreach (var type in Cargo.Content.cargo)
+            {
+                if (type.id != (truck.RefitTo ?? truck.CargoId) && !options.Contains(type.id)) options.Add(type.id);
+            }
             return options;
         }
 
@@ -228,7 +235,7 @@ namespace UnityTTD.Core
         {
             if (truck.Owner != acting.Id) return NotYours(truck.Owner);
             if (truck.GoingToDepot) return CommandResult.Fail("It is on its way to be sold.");
-            if (!RefitOptions(truck).Contains(cargo)) return CommandResult.Fail("Its stops cannot handle that cargo.");
+            if (!RefitOptions(truck).Contains(cargo)) return CommandResult.Fail("A truck cannot carry that.");
             truck.RefitTo = cargo == truck.CargoId ? null : cargo;
             if (truck.RefitTo != null) SendForService(truck);
             return CommandResult.Success;

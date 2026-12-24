@@ -68,7 +68,7 @@ namespace UnityTTD.Core
 
             float radius = Size - 0.5f;
             double angle = t * Math.PI / 2.0;
-            float sin = (float)Math.Sin(angle), cos = (float)Math.Cos(angle);
+            float sin = (float)DeterministicMath.Sin(angle), cos = (float)DeterministicMath.Cos(angle);
             float u = -0.5f + radius * sin;
             float v = radius - radius * cos;
 

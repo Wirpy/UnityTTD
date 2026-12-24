@@ -22,6 +22,8 @@ namespace UnityTTD.Core
 
         protected override float TilesPerSecond(GameSettings settings) => settings.busTilesPerSecond;
 
+        protected override float LoadShare(GameSettings settings) => Math.Min(1f, Passengers / (float)Capacity(settings));
+
         internal virtual int Capacity(GameSettings settings) => settings.busCapacity;
 
         protected override void Age(float seconds)

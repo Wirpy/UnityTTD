@@ -59,9 +59,9 @@ namespace UnityTTD.Tests
         }
 
         /// <summary>A game with a bit of everything going on: buses, trucks, trains, signals and breakdowns.</summary>
-        internal static Simulation Busy(string destinations = "off")
+        internal static Simulation Busy(bool destinations = false)
         {
-            var settings = new GameSettings { destinations = destinations, startMoney = 1000000, vehicleBreakdowns = 2, serviceIntervalDays = 30 };
+            var settings = new GameSettings { passengerDestinations = destinations, mailDestinations = destinations, cargoDestinations = destinations, startMoney = 1000000, vehicleBreakdowns = 2, serviceIntervalDays = 30 };
             var simulation = new Simulation(settings, CargoTests.TestContent());
 
             var (from, to) = CargoTests.Connect(simulation, CargoTests.Named(simulation, "mine"), CargoTests.Named(simulation, "plant"));
@@ -83,7 +83,7 @@ namespace UnityTTD.Tests
         [Test]
         public void TrucksAndTrainsStillEarnWhenCargoChoosesDestinations()
         {
-            var original = Busy("everything");
+            var original = Busy(true);
             Run(original, 600f);
             Assert.Greater(original.Company.TotalEarned, 0);
             var loaded = SaveGame.Read(SaveGame.Write(original));
@@ -301,9 +301,9 @@ namespace UnityTTD.Tests
             { "TrackCurve", "Legs Size Heading Left Added" },
             { "Calendar", "stepsPerDay stepsToday Date" },
             { "Company", "Id Name years Money Loan TotalEarned TotalSpent MonthsInTrouble QuarterIncome QuarterRunning QuarterDelivered history Autorenew Computer Closed Colour Headquarters HeadquartersLevel" },
-            { "Bus", "stopAt aboard untilLoad age transferred path phase calling leaving servicing replan blocked retry upkeep daysOwned Id Owner Value TileClosed Route IsRoadDepot Condition Position Stopped Orders Number GroupId ProfitThisYear ProfitLastYear Delivered JustServiced SpeedLimit PlanCall" },
-            { "Tram", "stopAt aboard untilLoad age transferred path phase calling leaving servicing replan blocked retry upkeep daysOwned Id Owner Value TileClosed Route IsRoadDepot Condition Position Stopped Orders Number GroupId ProfitThisYear ProfitLastYear Delivered JustServiced SpeedLimit PlanCall" },
-            { "Truck", "cargo aboard untilSlice ageSeconds unloading transferred daySeconds CargoId path phase calling leaving servicing replan blocked retry upkeep daysOwned Id Owner Value TileClosed Route IsRoadDepot Condition Position Stopped Orders Number GroupId ProfitThisYear ProfitLastYear Delivered JustServiced RefitTo SpeedLimit PlanCall" },
+            { "Bus", "pace Uphill stopAt aboard untilLoad age transferred path phase calling leaving servicing replan blocked retry upkeep daysOwned Id Owner Value TileClosed Route IsRoadDepot Condition Position Stopped Orders Number GroupId ProfitThisYear ProfitLastYear Delivered JustServiced SpeedLimit PlanCall" },
+            { "Tram", "pace Uphill stopAt aboard untilLoad age transferred path phase calling leaving servicing replan blocked retry upkeep daysOwned Id Owner Value TileClosed Route IsRoadDepot Condition Position Stopped Orders Number GroupId ProfitThisYear ProfitLastYear Delivered JustServiced SpeedLimit PlanCall" },
+            { "Truck", "pace Uphill cargo aboard untilSlice ageSeconds unloading transferred daySeconds CargoId path phase calling leaving servicing replan blocked retry upkeep daysOwned Id Owner Value TileClosed Route IsRoadDepot Condition Position Stopped Orders Number GroupId ProfitThisYear ProfitLastYear Delivered JustServiced RefitTo SpeedLimit PlanCall" },
             { "Upkeep", "reliability daysSinceService breakdownRisk dayTimer untilBreakdown repairTime brokenFor" },
             { "CargoPacket", "Units Origin Seconds Bound Destination" },
             { "Train", "Id Owner Path Head Age UntilLoad Riding Transferred Upkeep Pace Forced Reckless Servicing Wreck HeadingToDepot Engine wagons Orders State Started Depot Price Number GroupId ProfitThisYear ProfitLastYear yearSeconds" },
@@ -328,7 +328,8 @@ namespace UnityTTD.Tests
             { "Queue", "Waiting SincePickup SinceRating VehicleAgeYears VehicleSpeed Rating Served Transfers" },
             { "CargoNetwork", "RatingBonus industries stations housesNear random untilProduction ratingSeconds untilRating monthSeconds untilMonth months news closed Content InRecession TownSupplied MayReceive MovedIn" },
             { "Industry", "delivered madeThisMonth sentThisMonth monthsIdle Transported Type Tile Cells Width Depth Rate Received wreckedMonths" },
-            { "CargoStation", "goods Tile Reach Low High periodsSinceUnload" },
+            { "CargoStation", "shared Tile Reach Low High" },
+            { "Shared", "Goods Parts PeriodsSinceUnload" },
             { "Goods", "Waiting Fraction AgeSeconds Rating Served PeriodsSincePickup VehicleAgeYears VehicleSpeed Transfers" },
             { "Economy", "random fluct PriceFactor PaymentFactor" },
             { "TruckStop", "Tile Cargo Owner" },
