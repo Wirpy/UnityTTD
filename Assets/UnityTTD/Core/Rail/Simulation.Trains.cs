@@ -58,7 +58,7 @@ namespace UnityTTD.Core
             }
 
             var result = Pay(Settings.depotCost + (founded ? Settings.foundationCost : 0)
-                + (type == TileType.Trees ? Settings.clearTreesCost : Settings.clearGrassCost));
+                + (type == TileType.Trees ? Settings.clearTreesCost : GrassCost(tile)));
             if (!result.Ok)
             {
                 if (founded) Map.SetFoundation(tile, false);

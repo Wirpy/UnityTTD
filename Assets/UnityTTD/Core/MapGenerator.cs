@@ -219,7 +219,8 @@ namespace UnityTTD.Core
             var height = new int[corners, corners];
 
             // Smooth noise: random heights on a coarse grid, blended in between.
-            const int spacing = 8;
+            // Higher hills need more room to climb, or every slope would be cut back.
+            int spacing = hillHeight <= 8 ? 8 : hillHeight * 3 / 2;
             var grid = new double[map.Size / spacing + 2, map.Size / spacing + 2];
             for (int y = 0; y < grid.GetLength(1); y++)
             {

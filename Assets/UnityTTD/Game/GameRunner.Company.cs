@@ -380,7 +380,7 @@ namespace UnityTTD.Game
                 var town = simulation.Towns[t];
                 GUILayout.BeginVertical(GUI.skin.box);
                 GUILayout.BeginHorizontal();
-                GUILayout.Label($"{town.Name}{(town.City ? " (city)" : "")}: {simulation.Population(town):N0} people in {town.Houses} houses. Council: {Town.NameOfRating(town.RatingOf(localCompany))}{(town.HasStatue(localCompany) ? ". Has your statue" : "")}");
+                GUILayout.Label($"{town.Name}{(town.City ? " (city)" : "")}: {town.Population:N0} people in {town.Houses} houses. Council: {Town.NameOfRating(town.RatingOf(localCompany))}{(town.HasStatue(localCompany) ? ". Has your statue" : "")}");
                 if (Small("Show")) Look(town.Centre);
                 GUILayout.EndHorizontal();
                 if (town.ExclusiveMonths > 0) GUILayout.Label($"{simulation.Companies[town.ExclusiveCompany].Name} has exclusive transport rights for {town.ExclusiveMonths} more months.");

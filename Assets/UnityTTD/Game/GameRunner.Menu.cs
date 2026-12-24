@@ -53,11 +53,11 @@ namespace UnityTTD.Game
         {
             // Larger on tall screens, so that it stays readable.
             // The new game screen is the tallest.
-            float scale = screen == Screens.NewGame ? Screen.height / 1070f : Mathf.Max(1f, Screen.height / 720f);
+            float scale = screen == Screens.NewGame ? Screen.height / 1130f : Mathf.Max(1f, Screen.height / 720f);
             var matrix = GUI.matrix;
             GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1f));
             // Pausing has the most buttons.
-            float height = screen == Screens.NewGame ? 1050f : screen == Screens.Load || screen == Screens.Save ? 520f : screen == Screens.Pause ? 570f
+            float height = screen == Screens.NewGame ? 1110f : screen == Screens.Load || screen == Screens.Save ? 520f : screen == Screens.Pause ? 570f
                 : screen == Screens.Options ? 700f : screen == Screens.Multiplayer || screen == Screens.Rules ? 560f : 540f;
             GUILayout.BeginArea(new Rect((Screen.width / scale - MenuWidth) / 2f, Mathf.Max(0f, (Screen.height / scale - height) / 2f), MenuWidth, height), GUI.skin.box);
             var title = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 32, fontStyle = FontStyle.Bold };
@@ -141,8 +141,8 @@ namespace UnityTTD.Game
             choices.Rivers = Choice("Rivers", choices.Rivers, NewGameChoices.RiverNames);
             DrawHeightmapChoice();
             choices.Industries = Choice("Industries", choices.Industries, NewGameChoices.IndustryNames);
-            var years = System.Array.ConvertAll(NewGameChoices.StartYears, y => y.ToString());
-            choices.StartYear = Choice("Starting year", choices.StartYear, years);
+            DrawStartYear();
+            choices.TownRoads = Choice("Town roads", choices.TownRoads, NewGameChoices.TownRoadNames);
             choices.Rivals = Choice("Computer rivals", choices.Rivals, NewGameChoices.RivalNames);
             choices.Breakdowns = Choice("Vehicle breakdowns", choices.Breakdowns, NewGameChoices.BreakdownNames);
 
@@ -170,6 +170,21 @@ namespace UnityTTD.Game
                 if (TryNewGame(choices)) Play();
             }
             if (MenuButton("Back")) Back();
+        }
+
+        private void DrawStartYear()
+        {
+            GUILayout.Label("Starting year");
+            GUILayout.BeginHorizontal();
+            int year = choices.StartYear;
+            if (GUILayout.Button("-10", GUILayout.Height(28f))) year -= 10;
+            if (GUILayout.Button("-1", GUILayout.Height(28f))) year -= 1;
+            var middle = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter };
+            GUILayout.Label(NewGameChoices.StartYears[choices.StartYear].ToString(), middle, GUILayout.Width(90f), GUILayout.Height(28f));
+            if (GUILayout.Button("+1", GUILayout.Height(28f))) year += 1;
+            if (GUILayout.Button("+10", GUILayout.Height(28f))) year += 10;
+            GUILayout.EndHorizontal();
+            choices.StartYear = Mathf.Clamp(year, 0, NewGameChoices.StartYears.Length - 1);
         }
 
         /// <summary>Closes the menus on a game that has just been started or loaded.</summary>

@@ -44,7 +44,7 @@ namespace UnityTTD.Core
     /// </summary>
     public partial class GameMap
     {
-        public const int MaxHeight = 15;
+        public const int MaxHeight = 255;
 
         private static readonly IReadOnlyList<TileLayer> NoLayers = new TileLayer[0];
         private int[] heights;

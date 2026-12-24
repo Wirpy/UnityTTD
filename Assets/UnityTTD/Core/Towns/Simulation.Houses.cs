@@ -49,21 +49,6 @@ namespace UnityTTD.Core
             return kinds[TileMix(tile.X, tile.Y, 2 + rebuilt * 10) % kinds.Length];
         }
 
-        /// <summary>The people living in a town's finished buildings.</summary>
-        public int Population(Town town)
-        {
-            int people = 0;
-            for (int y = 0; y < Map.Size; y++)
-            {
-                for (int x = 0; x < Map.Size; x++)
-                {
-                    var tile = new TileCoord(x, y);
-                    if (Map.IsFinishedHouse(tile) && NearestTown(tile) == town) people += HouseOn(tile).Population;
-                }
-            }
-            return people;
-        }
-
         /// <summary>How much of what a station needs one house tile accepts, in eighths, or -1 if houses are all alike for this cargo.</summary>
         private int HouseAccepts(TileCoord tile, string cargoId)
         {

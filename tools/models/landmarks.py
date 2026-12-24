@@ -5,7 +5,7 @@ right, and the stadium and shopping mall cover four: the first tile and those lo
 upper right and up from it.
 """
 import math
-from kit import Model, TILE, paint, shade, up
+from kit import Model, TILE, cross, paint, shade, up
 from buildings import (House, rows, RED, RUST, STONE, CONCRETE, WHITE, SLATE, GRAVEL, PALE, ORANGE, LIGHT, GREY, GLASS,
                        DOOR, SOOT, SIDES)
 
@@ -262,4 +262,71 @@ def mall():
     return m
 
 
-MODELS = {1421: footings, 1422: shell, 1436: church, 1553: theatre, 1450: hotel, 1483: stadium, 4406: mall}
+# ---- on the landscape
+
+def bar(m, a, b, r, colour):
+    """A thin square rod from one point to another."""
+    d = tuple(b[i] - a[i] for i in range(3))
+    helper = (0, 0, 1) if abs(d[0]) + abs(d[1]) > abs(d[2]) * .1 else (1, 0, 0)
+    u = cross(d, helper)
+    v = cross(d, u)
+    u, v = (tuple(c * r / math.sqrt(sum(x * x for x in w)) for c in w) for w in (u, v))
+    ring = [tuple(u[i] * p + v[i] * q for i in range(3)) for p, q in ((1, 1), (-1, 1), (-1, -1), (1, -1))]
+    for i in range(4):
+        e, f = ring[i], ring[(i + 1) % 4]
+        out = tuple(e[k] + f[k] for k in range(3))
+        m.face([tuple(a[k] + e[k] for k in range(3)), tuple(a[k] + f[k] for k in range(3)),
+                tuple(b[k] + f[k] for k in range(3)), tuple(b[k] + e[k] for k in range(3))], colour, out)
+
+
+def transmitter():
+    """2601: a steel lattice mast on guy wires, with three dishes at the top."""
+    m, c, half, top = Model(), TILE / 2, 3.4, 58
+    steel, shadow, dish, red = '#b4b4b4', '#787878', '#505050', '#c81818'
+    corners = [(c - half, c - half), (c + half, c - half), (c + half, c + half), (c - half, c + half)]
+    for x, y in corners:
+        bar(m, (x, y, 0), (x, y, up(top)), .4, steel)
+    for level in range(8):
+        low, high = up(top * level / 8), up(top * (level + 1) / 8)
+        for i in range(4):
+            (x, y), (p, q) = corners[i], corners[(i + 1) % 4]
+            bar(m, (x, y, low), (p, q, high), .2, shadow)
+            bar(m, (x, y, high), (p, q, high), .2, steel)
+    for x, y in ((c - 17, c), (c + 17, c), (c, c - 17), (c, c + 17)):
+        bar(m, (x, y, 0), (c, c, up(top * .72)), .15, steel)
+    bar(m, (c, c, up(top)), (c, c, up(top + 16)), .45, shadow)
+    for axis, sign, height in (('x', 1, top + 3), ('y', -1, top + 3), ('x', -1, top + 11)):
+        middle, start = (c, up(height + 4)), c + sign * 1.5
+        m.tube(axis, middle, start, start + sign * 2.4, 2, dish, r1=6, cap=shade(dish, 1.9))
+    m.box(c - .6, c + .6, c - .6, c + .6, up(top + 16), up(top + 17.5), red)
+    return m
+
+
+def lighthouse():
+    """2602: a white tower with a dark band and a lantern, and the keeper's cottage beside it."""
+    m = Model()
+    x, y = TILE * .62, TILE * .62
+    band, lamp = '#606470', '#e8d820'
+    for z0, z1, r0, r1, colour in ((0, 15, 7.6, 6.8, WHITE), (15, 26, 6.8, 6.1, band), (26, 37, 6.1, 5.4, WHITE)):
+        m.tube('z', (x, y), up(z0), up(z1), r0, colour, r1=r1)
+    m.tube('z', (x, y), up(37), up(39), 7, '#303030')
+    m.tube('z', (x, y), up(39), up(46), 4.2, '#484820')
+    m.tube('z', (x, y), up(40.5), up(44.5), 4.35, lamp, sides=5)
+    m.tube('z', (x, y), up(46), up(52), 5.4, SLATE, r1=.4)
+    for z in (7, 19, 30):
+        m.box(x - .8, x + .8, y - 8, y - 5, up(z), up(z + 4), SOOT)
+    # The cottage runs off from the foot of the tower.
+    a, b, front, back, ridge = TILE * .08, x - 3, y - 6, y + 3, y - 1.5
+    m.box(a, b, front, back, 0, up(9), WHITE)
+    for edge in (front - .8, back + .8):
+        m.face([(a - .6, edge, up(8.6)), (b, edge, up(8.6)), (b, ridge, up(15)), (a - .6, ridge, up(15))], SLATE,
+               (0, edge - ridge, 4))
+    m.face([(a, front, up(9)), (a, back, up(9)), (a, ridge, up(15))], WHITE, (-1, 0, 0))
+    door = (a + b) / 2
+    m.box(door - 1.5, door + 1.5, front - .3, front, 0, up(6), DOOR)
+    for wx in (a + 3, b - 5):
+        m.box(wx, wx + 2.4, front - .3, front, up(3), up(6), GLASS)
+    return m
+
+
+MODELS = {1421: footings, 1422: shell, 1436: church, 1553: theatre, 1450: hotel, 1483: stadium, 4406: mall, 2601: transmitter, 2602: lighthouse}

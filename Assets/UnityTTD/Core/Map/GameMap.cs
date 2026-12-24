@@ -26,6 +26,9 @@ namespace UnityTTD.Core
         /// <summary>Open ground the company has bought, which towns cannot build on.</summary>
         OwnedLand,
         Headquarters,
+        /// <summary>Lighthouses and transmitters stand where the map was made with them, for good.</summary>
+        Lighthouse,
+        Transmitter,
     }
 
     /// <summary>Owns what is on every tile.</summary>
@@ -73,6 +76,7 @@ namespace UnityTTD.Core
             canal = new bool[size * size];
             buildings = new Building[size * size];
             tramOwner = new byte[size * size];
+            cover = new byte[size * size];
         }
 
         public bool Contains(TileCoord c) => c.X >= 0 && c.Y >= 0 && c.X < Size && c.Y < Size;
@@ -85,6 +89,7 @@ namespace UnityTTD.Core
                 tiles[c.Y * Size + c.X] = value;
                 if (value != TileType.House) PullDown(c);
                 if (IsBare(value)) SetFoundation(c, false);
+                ForgetGround(c, value);
                 changedTiles.Add(c);
             }
         }

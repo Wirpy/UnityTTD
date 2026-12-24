@@ -111,7 +111,10 @@ namespace UnityTTD.Game
                 int number = TreeKinds[Mix(tile.X, tile.Y, 3 + i) % TreeKinds.Length];
                 if (!models.Has(number)) return false;
                 var spot = new Vector3(Mix(tile.X, tile.Y, 10 + i) % 100 / 160f - 0.31f, 0f, Mix(tile.X, tile.Y, 20 + i) % 100 / 160f - 0.31f);
-                models.Add(number, parent, at + spot);
+                var tree = models.Add(number, parent, at + spot);
+                // Young trees are small.
+                int young = simulation.Map.TreeMonthsToGrow(tile);
+                if (young > 0) tree.localScale *= 1f - 0.2f * Mathf.Min(young, 3);
             }
             return true;
         }

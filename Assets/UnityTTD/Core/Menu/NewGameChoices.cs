@@ -10,8 +10,8 @@ namespace UnityTTD.Core
     {
         public static readonly int[] MapSizes = { 48, 64, 96, 128 };
         public static readonly string[] MapSizeNames = { "48 x 48", "64 x 64", "96 x 96", "128 x 128" };
-        public static readonly int[] HillHeights = { 0, 2, 4, 8 };
-        public static readonly string[] TerrainNames = { "Flat", "Low", "Hilly", "Mountainous" };
+        public static readonly int[] HillHeights = { 0, 2, 4, 8, 24 };
+        public static readonly string[] TerrainNames = { "Flat", "Low", "Hilly", "Mountainous", "Alpine" };
         public static readonly string[] SeaNames = { "None", "One coast", "Two coasts", "Island" };
         public static readonly string[] RiverNames = { "None", "Few", "Many" };
         public static readonly string[] RivalNames = { "None", "1", "2", "3", "5", "7" };
@@ -20,7 +20,11 @@ namespace UnityTTD.Core
         public static readonly string[] ClimateNames = { "Temperate", "Arctic", "Tropical", "Toyland" };
         public static readonly float[] IndustryAmounts = { 0f, 0.5f, 1f, 2f };
         public static readonly string[] IndustryNames = { "None", "Few", "Normal", "Many" };
-        public static readonly int[] StartYears = { 1930, 1950, 1970, 1990 };
+        public const int FirstStartYear = 1920;
+        public const int LastStartYear = 2090;
+        /// <summary>Every year a new game can start in.</summary>
+        public static readonly int[] StartYears = Years();
+        public static readonly string[] TownRoadNames = { "Original", "Better roads", "2x2 grid", "3x3 grid", "Random" };
         public static readonly string[] BreakdownNames = { "Off", "Reduced", "Normal" };
 
         public int MapSize;
@@ -34,6 +38,8 @@ namespace UnityTTD.Core
         public int Rivers;
         public int Industries = 2;
         public int StartYear;
+        /// <summary>Index into TownRoadNames.</summary>
+        public int TownRoads = 1;
         public int Breakdowns;
         public int Seed;
         /// <summary>Index into RivalCounts.</summary>
@@ -51,6 +57,7 @@ namespace UnityTTD.Core
             Rivers = Math.Max(0, Math.Min(RiverNames.Length - 1, settings.rivers)),
             StartYear = Closest(StartYears, settings.startYear),
             Breakdowns = Math.Max(0, Math.Min(2, settings.vehicleBreakdowns)),
+            TownRoads = Math.Max(0, Math.Min(TownRoadNames.Length - 1, settings.townRoadLayout)),
             Seed = settings.seed,
             PassengerDestinations = settings.passengerDestinations,
             MailDestinations = settings.mailDestinations,
@@ -70,6 +77,7 @@ namespace UnityTTD.Core
             settings.seaCoasts = Sea;
             settings.rivers = Rivers;
             settings.startYear = StartYears[StartYear];
+            settings.townRoadLayout = TownRoads;
             settings.vehicleBreakdowns = Breakdowns;
             settings.seed = Seed;
             settings.passengerDestinations = PassengerDestinations;
@@ -92,6 +100,13 @@ namespace UnityTTD.Core
                 if (scale <= 0f) industry.count = 0;
                 else if (industry.place != "town") industry.count = Math.Max(1, (int)Math.Round(industry.count * scale / 2f));
             }
+        }
+
+        private static int[] Years()
+        {
+            var years = new int[LastStartYear - FirstStartYear + 1];
+            for (int i = 0; i < years.Length; i++) years[i] = FirstStartYear + i;
+            return years;
         }
 
         private static int Closest(int[] offered, int wanted)

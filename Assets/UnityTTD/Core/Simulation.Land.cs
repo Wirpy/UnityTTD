@@ -21,8 +21,8 @@ namespace UnityTTD.Core
             || Map[tile] == TileType.OwnedLand && Map.OwnerAt(tile) == acting.Id;
 
         /// <summary>What clearing open ground costs. Bought land has been cleared already.</summary>
-        private int ClearCost(TileType type) =>
-            type == TileType.Trees ? Settings.clearTreesCost : type == TileType.Grass ? Settings.clearGrassCost : 0;
+        private int ClearCost(TileCoord tile) =>
+            Map[tile] == TileType.Trees ? Settings.clearTreesCost : Map[tile] == TileType.Grass ? GrassCost(tile) : 0;
 
         private static IEnumerable<TileCoord> Area(TileCoord from, TileCoord to)
         {
@@ -69,10 +69,10 @@ namespace UnityTTD.Core
             bool planted = false;
             foreach (var tile in Area(from, to))
             {
-                if (Map[tile] != TileType.Grass || Map.SpanAt(tile) != null || Map.UnderBridge(tile)) continue;
+                if (Map[tile] != TileType.Grass || Map.CoverAt(tile) == GroundCover.Rocks || Map.SpanAt(tile) != null || Map.UnderBridge(tile)) continue;
                 var result = Pay(Settings.plantTreesCost);
                 if (!result.Ok) return planted ? CommandResult.Success : result;
-                Map[tile] = TileType.Trees;
+                PutTrees(tile);
                 AuthorityAt(tile)?.ChangeRating(acting.Id, 7, 0);
                 planted = true;
             }
@@ -89,7 +89,7 @@ namespace UnityTTD.Core
             {
                 var type = Map[tile];
                 if (type != TileType.Grass && type != TileType.Trees || Map.LayersAt(tile).Count > 0) continue;
-                var result = Pay(Settings.buyLandCost + (type == TileType.Trees ? Settings.clearTreesCost : Settings.clearGrassCost));
+                var result = Pay(Settings.buyLandCost + (type == TileType.Trees ? Settings.clearTreesCost : GrassCost(tile)));
                 if (!result.Ok) return bought ? CommandResult.Success : result;
                 if (type == TileType.Trees) TreesCleared(tile);
                 Map[tile] = TileType.OwnedLand;
@@ -186,7 +186,7 @@ namespace UnityTTD.Core
                 if ((Map.IsFlat(tile) ? Map.TileHeight(tile) : Map.HighestCorner(tile)) != level) return CommandResult.Fail(NeedsFlat);
                 if (!Map.IsFlat(tile)) sloping.Add(tile);
                 if (type == TileType.Trees) cost += Settings.clearTreesCost;
-                else if (type != TileType.Headquarters) cost += Settings.clearGrassCost;
+                else if (type != TileType.Headquarters) cost += GrassCost(tile);
             }
             cost += sloping.Count * Settings.foundationCost;
             var result = Pay(cost);

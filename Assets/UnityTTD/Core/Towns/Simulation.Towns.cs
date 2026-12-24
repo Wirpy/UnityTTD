@@ -39,6 +39,7 @@ namespace UnityTTD.Core
             growth = GrowthRandom(Settings.seed);
             MarkTownStreets();
             LayOutTowns();
+            UpdateHousesInReach();
             foreach (var town in Towns) DecideGrowth(town);
         }
 

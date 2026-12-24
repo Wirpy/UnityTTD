@@ -97,6 +97,16 @@ namespace UnityTTD.Core
         public int stopCatchmentTiles = 3;
         public int roadCost = 142;
         public int clearGrassCost = 15;
+        public int clearRoughCost = 30;
+        public int clearRocksCost = 150;
+        /// <summary>A new map has patches of rough and rocky ground.</summary>
+        public bool roughAndRocks;
+        /// <summary>Farms plant fields round them.</summary>
+        public bool farmFields;
+        /// <summary>A new map has lighthouses by the sea and transmitters on the heights.</summary>
+        public bool landmarks;
+        /// <summary>Trees start young, grow, spread and die.</summary>
+        public bool treeGrowth;
         public int clearTreesCost = 15;
         public int plantTreesCost = 15;
         public int buyLandCost = 300;

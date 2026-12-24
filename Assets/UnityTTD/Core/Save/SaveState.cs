@@ -52,6 +52,7 @@ namespace UnityTTD.Core
                 return road;
             });
             node.Set("growthRandom", unchecked((long)growth.State));
+            node.Set("landscapeRandom", unchecked((long)landscape.State));
 
             node.Set("cargo", Cargo.ToSave());
             node.SetList("truckStops", truckStops, s => (object)(long)cargoStations.IndexOf(s.Cargo));
@@ -329,6 +330,8 @@ namespace UnityTTD.Core
             SubmarinesFromSave(node);
             UpdateHousesInReach();
             RestoreTowns(node);
+            landscape = LandscapeRandom(Settings.seed);
+            if (node.Has("landscapeRandom")) landscape.State = unchecked((ulong)node.GetLong("landscapeRandom"));
             RestoreManagement(node);
         }
 
@@ -395,6 +398,14 @@ namespace UnityTTD.Core
             node.Set("owner", owner);
             node.Set("roadOwner", roadOwner);
             node.Set("tramOwner", tramOwner);
+            node.Set("cover", cover);
+            node.SetNodes("saplings", saplings, pair =>
+            {
+                var saved = new SaveNode();
+                saved.Set("tile", pair.Key);
+                saved.Set("months", pair.Value);
+                return saved;
+            });
             node.Set("track", pieces);
             node.Set("railTypes", (byte[])railTypes.Clone());
             node.SetNodes("oneWay", oneWay, pair =>
@@ -477,6 +488,10 @@ namespace UnityTTD.Core
                 map.canal[i] = dug != null && dug[i] != 0;
                 if (tramOwners != null) map.tramOwner[i] = tramOwners[i];
             }
+
+            var ground = node.GetBytes("cover");
+            if (ground != null) Array.Copy(ground, map.cover, map.cover.Length);
+            foreach (var saved in node.GetNodes("saplings")) map.saplings[saved.GetTile("tile")] = saved.GetInt("months");
 
             // A save from before there were hills has neither, and is flat.
             var corners = node.GetBytes("heights");

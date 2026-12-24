@@ -31,6 +31,7 @@ namespace UnityTTD.Core
                 if (Map[tile] != TileType.Road) townRoads.Remove(tile);
             }
             StartTowns();
+            StartLandscape();
             StartEconomy();
             StartDisasters();
             StartGoals();

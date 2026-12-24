@@ -8,11 +8,13 @@ namespace UnityTTD.Game
     {
         private bool Toyland => simulation.Settings.climate == "toyland";
 
-        private bool PlainGrass(TileCoord tile) => !Toyland && simulation.ZoneAt(tile) == Zone.Normal;
+        private bool PlainGrass(TileCoord tile) => !Toyland && simulation.ZoneAt(tile) == Zone.Normal && simulation.Map.CoverAt(tile) == GroundCover.None;
 
         private Color ClimateGround(TileCoord tile)
         {
             bool light = (tile.X + tile.Y) % 2 == 0;
+            var cover = simulation.Map.CoverAt(tile);
+            if (cover != GroundCover.None) return CoverColour(cover, light);
             switch (simulation.ZoneAt(tile))
             {
                 case Zone.Snow: return light ? new Color(0.93f, 0.95f, 0.98f) : new Color(0.89f, 0.92f, 0.96f);

@@ -88,6 +88,7 @@ namespace UnityTTD.Core
                 }
             }
             StartTowns();
+            StartLandscape();
             StartEconomy();
             StartDisasters();
             StartGoals();
@@ -183,7 +184,7 @@ namespace UnityTTD.Core
             if (!FoundRoad(tile, founded)) return CommandResult.Fail(WrongSlope);
             var result = RoadMeetsCliff(tile) ? CommandResult.Fail(Cliff)
                 : Pay(Settings.roadCost + founded.Count * Settings.foundationCost
-                    + (type == TileType.Trees ? Settings.clearTreesCost : type == TileType.Tramway ? 0 : Settings.clearGrassCost));
+                    + (type == TileType.Trees ? Settings.clearTreesCost : type == TileType.Tramway ? 0 : GrassCost(tile)));
             if (!result.Ok)
             {
                 Unfound(founded);
@@ -332,6 +333,7 @@ namespace UnityTTD.Core
                 DecideGrowth(town);
             }
 
+            StepLandscapeMonth();
             EndEconomyMonth();
             CheckGoals();
             CheckCompaniesInTrouble();
@@ -462,6 +464,7 @@ namespace UnityTTD.Core
         {
             houseStops.Clear();
             houseWeights.Clear();
+            foreach (var town in Towns) town.Population = 0;
             for (int y = 0; y < Map.Size; y++)
             {
                 for (int x = 0; x < Map.Size; x++)
@@ -469,6 +472,8 @@ namespace UnityTTD.Core
                     if (!Map.IsFinishedHouse(new TileCoord(x, y))) continue;
 
                     var house = new TileCoord(x, y);
+                    var type = HouseOn(house);
+                    NearestTown(house).Population += type.Population;
                     var inReach = new List<Station>();
                     foreach (var part in Parts())
                     {
@@ -476,7 +481,7 @@ namespace UnityTTD.Core
                     }
                     if (inReach.Count == 0) continue;
                     houseStops.Add(inReach);
-                    houseWeights.Add(HouseOn(house).Population / (float)HouseType.UsualPopulation);
+                    houseWeights.Add(type.Population / (float)HouseType.UsualPopulation);
                 }
             }
         }
