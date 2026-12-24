@@ -54,7 +54,7 @@ namespace UnityTTD.Core
         internal void Generate(float passengers, int maximum) => queue.Waiting = Math.Min(maximum, queue.Waiting + passengers);
 
         /// <summary>Updates the rating. Call once for each station, not for each of its parts.</summary>
-        internal void Tick(float seconds, GameSettings settings)
+        internal void Tick(float seconds, GameSettings settings, int bonus = 0)
         {
             if (!Served) return;
             CargoPacket.Age(queue.Transfers, seconds);
@@ -63,13 +63,21 @@ namespace UnityTTD.Core
             if (queue.SinceRating < settings.periodSeconds) return;
             queue.SinceRating -= settings.periodSeconds;
             queue.Rating = StationRating.Next(queue.Rating, (int)(queue.SincePickup / settings.periodSeconds), Waiting,
-                queue.VehicleAgeYears, queue.VehicleSpeed);
+                queue.VehicleAgeYears, queue.VehicleSpeed, bonus);
             float leaving = StationRating.GivingUp(queue.Rating, Waiting);
             leaving -= Math.Min(leaving, queue.Waiting);
             queue.Waiting = Math.Max(0f, queue.Waiting - StationRating.GivingUp(queue.Rating, Waiting));
             // Those who came on another vehicle give up once nobody else is left.
             CargoPacket.Move(queue.Transfers, null, leaving);
         }
+
+        /// <summary>Advertising lifts the rating for a while.</summary>
+        internal void Boost(int amount)
+        {
+            if (Served) queue.Rating = Math.Min(StationRating.Maximum, queue.Rating + amount);
+        }
+
+        internal void Disgrace() => queue.Rating = 0;
 
         /// <summary>A vehicle is here and takes on up to this many people.</summary>
         internal int Board(int space, int vehicleAge, int speed = 0)

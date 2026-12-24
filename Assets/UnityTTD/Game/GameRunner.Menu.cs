@@ -6,7 +6,7 @@ namespace UnityTTD.Game
     /// <summary>The start menu, the new game and options screens, and the menu during a game.</summary>
     public partial class GameRunner
     {
-        private enum Screens { None, Title, NewGame, Load, Save, Options, Pause, Multiplayer }
+        private enum Screens { None, Title, NewGame, Load, Save, Options, Pause, Multiplayer, Rules }
 
         private Screens screen = Screens.Title;
         /// <summary>False while the game behind the menus is only there to look at.</summary>
@@ -39,7 +39,11 @@ namespace UnityTTD.Game
 
         private void Back()
         {
-            if (screen == Screens.Options) sounds.SaveOptions();
+            if (screen == Screens.Options)
+            {
+                sounds.SaveOptions();
+                SavePlayerOptions();
+            }
             // Leaving the screen while still connecting gives up.
             if (screen == Screens.Multiplayer && !inGame) LeaveNetworkGame();
             Show(inGame ? Screens.Pause : Screens.Title);
@@ -52,7 +56,7 @@ namespace UnityTTD.Game
             var matrix = GUI.matrix;
             GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1f));
             // Pausing has the most buttons.
-            float height = screen == Screens.NewGame ? 620f : screen == Screens.Load || screen == Screens.Save ? 520f : screen == Screens.Pause ? 520f : screen == Screens.Multiplayer ? 560f : 420f;
+            float height = screen == Screens.NewGame ? 620f : screen == Screens.Load || screen == Screens.Save ? 520f : screen == Screens.Pause ? 570f : screen == Screens.Multiplayer || screen == Screens.Rules ? 560f : 540f;
             GUILayout.BeginArea(new Rect((Screen.width / scale - MenuWidth) / 2f, Mathf.Max(0f, (Screen.height / scale - height) / 2f), MenuWidth, height), GUI.skin.box);
             var title = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 32, fontStyle = FontStyle.Bold };
             GUILayout.Label(GameInfo.Title, title);
@@ -64,6 +68,7 @@ namespace UnityTTD.Game
             else if (screen == Screens.Save) DrawSave();
             else if (screen == Screens.Options) DrawOptions();
             else if (screen == Screens.Multiplayer) DrawMultiplayer();
+            else if (screen == Screens.Rules) DrawRules();
             else DrawPause();
 
             GUILayout.EndArea();
@@ -94,6 +99,7 @@ namespace UnityTTD.Game
                 if (MenuButton("New game")) OpenNewGame();
                 if (MenuButton("Multiplayer")) Show(Screens.Multiplayer);
             }
+            if (MenuButton("Game settings")) Show(Screens.Rules);
             if (MenuButton("Options")) Show(Screens.Options);
             if (MenuButton(Joined ? "Leave game" : "Quit to title"))
             {
@@ -166,6 +172,8 @@ namespace UnityTTD.Game
             options.levelCrossings = GUILayout.Toggle(options.levelCrossings, "Level crossing bells");
             options.news = GUILayout.Toggle(options.news, "News and end of year");
             GUILayout.Space(12f);
+            DrawPlayerOptions();
+            GUILayout.Space(8f);
             if (MenuButton("Back")) Back();
         }
 

@@ -57,7 +57,7 @@ namespace UnityTTD.Core
 
         private Company AddCompany(string name)
         {
-            var company = new Company(Settings.startMoney, Settings.startLoan, Calendar.Date.Year) { Id = companies.Count, Name = name };
+            var company = new Company(Settings.startMoney, Settings.startLoan, Calendar.Date.Year) { Id = companies.Count, Name = name, Autorenew = Settings.autorenew };
             companies.Add(company);
             return company;
         }

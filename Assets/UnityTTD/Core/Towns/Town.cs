@@ -18,6 +18,29 @@ namespace UnityTTD.Core
         public int RatingOf(int company) => ratings[company];
         /// <summary>Whether the town is building this month.</summary>
         public bool Growing { get; internal set; }
+        private readonly bool[] statues = new bool[Simulation.MaxCompanies];
+        private readonly int[] unwanted = new int[Simulation.MaxCompanies];
+        public bool HasStatue(int company) => statues[company];
+        internal void SetStatue(int company) => statues[company] = true;
+        /// <summary>Months left of the faster growth the company has paid for.</summary>
+        public int FundedMonths { get; internal set; }
+        /// <summary>Months left during which the town will not deal with a company.</summary>
+        public int UnwantedMonths(int company) => unwanted[company];
+
+        /// <summary>A company was caught bribing: it is shunned, and thought no better of than this.</summary>
+        internal void Disgrace(int company, int months, int rating)
+        {
+            unwanted[company] = months;
+            ratings[company] = System.Math.Min(ratings[company], rating);
+        }
+
+        internal void ForgiveOneMonth()
+        {
+            for (int i = 0; i < unwanted.Length; i++)
+            {
+                if (unwanted[i] > 0) unwanted[i]--;
+            }
+        }
         /// <summary>How far along the next house or road is, from 0 to 1.</summary>
         internal float Progress;
 

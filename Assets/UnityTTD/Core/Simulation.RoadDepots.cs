@@ -94,6 +94,7 @@ namespace UnityTTD.Core
         {
             vehicle.TileClosed = CrossingClosed;
             vehicle.Route = RoadWay;
+            vehicle.Condition = o => Holds(o, vehicle);
             vehicle.IsRoadDepot = t => Map[t] == TileType.RoadDepot;
         }
 
@@ -119,7 +120,10 @@ namespace UnityTTD.Core
             var orders = vehicle.Orders.All;
             for (int i = 0; i < orders.Count; i++)
             {
-                var way = RoadWay(orders[i].Tile, orders[(i + 1) % orders.Count].Tile);
+                var from = LastPlace(vehicle.Orders, i + 1) ?? LastPlace(vehicle.Orders, orders.Count);
+                int next = orders[i].Kind == OrderKind.Conditional ? orders[i].JumpTo : (i + 1) % orders.Count;
+                if (from == null || orders[next].Kind == OrderKind.Conditional) continue;
+                var way = RoadWay(from.Value, orders[next].Tile);
                 if (way != null && way.Contains(tile)) return true;
             }
             return false;

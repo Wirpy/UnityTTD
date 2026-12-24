@@ -1,0 +1,141 @@
+using System.Collections.Generic;
+
+namespace UnityTTD.Core
+{
+    public enum VehicleKind { Bus, Truck, Train }
+
+    /// <summary>What vehicle lists, groups and autoreplace need to know about any vehicle.</summary>
+    public interface IVehicle
+    {
+        VehicleKind Kind { get; }
+        /// <summary>The id of the company that owns it.</summary>
+        int Owner { get; }
+        /// <summary>Counts from 1 for each company and kind, and stays with the vehicle for its life.</summary>
+        int Number { get; }
+        /// <summary>The group it is in, or 0 for none.</summary>
+        int GroupId { get; }
+        double ProfitThisYear { get; }
+        double ProfitLastYear { get; }
+        /// <summary>What it could be sold for now.</summary>
+        double Value { get; }
+    }
+
+    /// <summary>A named set of vehicles of one kind.</summary>
+    public class VehicleGroup
+    {
+        public int Id { get; }
+        /// <summary>The id of the company whose group it is.</summary>
+        public int Owner { get; }
+        public VehicleKind Kind { get; }
+        public string Name { get; internal set; }
+
+        public VehicleGroup(int id, int owner, VehicleKind kind, string name)
+        {
+            Id = id;
+            Owner = owner;
+            Kind = kind;
+            Name = name;
+        }
+    }
+
+    /// <summary>"Replace this engine with that one", for one group or for every train.</summary>
+    public class ReplaceRule
+    {
+        public int Owner { get; }
+        public string From { get; }
+        public string To { get; internal set; }
+        /// <summary>The group it applies to, or 0 for all the company's trains.</summary>
+        public int GroupId { get; }
+
+        public ReplaceRule(int owner, string from, string to, int groupId)
+        {
+            Owner = owner;
+            From = from;
+            To = to;
+            GroupId = groupId;
+        }
+    }
+
+    /// <summary>One load handed over, for subsidies, graphs and news.</summary>
+    internal readonly struct Delivery
+    {
+        /// <summary>A cargo id, or <see cref="Passengers"/>.</summary>
+        public const string Passengers = "passengers";
+
+        public readonly string Cargo;
+        public readonly TileCoord From;
+        public readonly TileCoord To;
+        public readonly int Amount;
+        /// <summary>What was paid for it, before any subsidy.</summary>
+        public readonly double Earned;
+
+        public Delivery(string cargo, TileCoord from, TileCoord to, int amount, double earned)
+        {
+            Cargo = cargo;
+            From = from;
+            To = to;
+            Amount = amount;
+            Earned = earned;
+        }
+    }
+
+    public abstract partial class RoadVehicle : IVehicle
+    {
+        public abstract VehicleKind Kind { get; }
+        public int Number { get; internal set; }
+        public int GroupId { get; internal set; }
+        public double ProfitThisYear { get; internal set; }
+        public double ProfitLastYear { get; internal set; }
+        public int AgeDays => daysOwned;
+
+        /// <summary>Deliveries made during a step, taken by the simulation straight after.</summary>
+        internal readonly List<Delivery> Delivered = new List<Delivery>();
+        /// <summary>Set by a visit to a depot for service, and taken by the simulation straight after.</summary>
+        internal bool JustServiced;
+
+        /// <summary>Makes it a new vehicle again, after autorenew has paid for it.</summary>
+        internal void Renew(double price)
+        {
+            Value = price;
+            daysOwned = 0;
+            Renewed();
+        }
+
+        protected virtual void Renewed() { }
+    }
+
+    public partial class Bus
+    {
+        public override VehicleKind Kind => VehicleKind.Bus;
+        protected override void Renewed() => age = 0f;
+    }
+
+    public partial class Truck
+    {
+        public override VehicleKind Kind => VehicleKind.Truck;
+        /// <summary>The cargo it changes to at its next depot visit, or null.</summary>
+        public string RefitTo { get; internal set; }
+        protected override void Renewed() => ageSeconds = 0f;
+
+        internal void ApplyRefit()
+        {
+            if (RefitTo == null) return;
+            CargoId = RefitTo;
+            RefitTo = null;
+            aboard.Clear();
+            unloading = false;
+        }
+    }
+
+    public partial class Train : IVehicle
+    {
+        public VehicleKind Kind => VehicleKind.Train;
+        public int Number { get; internal set; }
+        public int GroupId { get; internal set; }
+        public double ProfitThisYear { get; internal set; }
+        public double ProfitLastYear { get; internal set; }
+        public double Value => Price * System.Math.Pow(0.85, (int)(Age / yearSeconds));
+        /// <summary>One game year in seconds, so that the value can be worked out without the settings.</summary>
+        internal float yearSeconds = 730f;
+    }
+}

@@ -57,6 +57,10 @@ namespace UnityTTD.Core
         /// <summary>The id of the company that owns it.</summary>
         public int Owner { get; internal set; }
 
+        /// <summary>Says whether a conditional order's condition holds for this vehicle.</summary>
+        internal Func<Order, bool> Condition { get; set; }
+        internal bool ServiceDue(GameSettings settings) => upkeep.Due(settings);
+
         /// <summary>Says a tile may not be driven onto, such as a level crossing with a train coming.</summary>
         public Func<TileCoord, bool> TileClosed { get; set; }
         /// <summary>Finds the way by road from one tile to another, either of which may be a depot.</summary>
@@ -121,6 +125,7 @@ namespace UnityTTD.Core
             if (phase != Phase.Parked) return;
             phase = Phase.AtStop;
             retry = 0f;
+            Orders.RestartClock();
         }
 
         /// <summary>Notes that the orders have changed.</summary>
@@ -149,7 +154,7 @@ namespace UnityTTD.Core
             if (GoingToDepot) return false;
             foreach (var order in Orders.All)
             {
-                if (order.Tile.Equals(tile)) return true;
+                if (order.Kind != OrderKind.Conditional && order.Tile.Equals(tile)) return true;
             }
             return false;
         }
@@ -191,6 +196,7 @@ namespace UnityTTD.Core
                 Stopped = true;
                 return 0;
             }
+            Orders.Clock(seconds);
             if (!Waiting) upkeep.Wear(seconds, settings, random, calling, Stopped);
 
             double earned = 0;
@@ -207,7 +213,10 @@ namespace UnityTTD.Core
                 if (calling)
                 {
                     if (Busy(seconds, Orders.Current, settings, ref earned)) return earned;
+                    // Early for its timetable, it waits.
+                    if (!Orders.MayLeave(settings.daySeconds)) return earned;
                     calling = false;
+                    Orders.Leaving(settings.daySeconds);
                     Orders.Advance();
                 }
                 retry -= seconds;
@@ -256,16 +265,19 @@ namespace UnityTTD.Core
             {
                 servicing = false;
                 upkeep.Service(settings);
+                JustServiced = true;
                 return Depart(settings);
             }
 
+            Orders.Resolve(Condition);
             var order = Orders.Current;
             if (order == null)
             {
                 phase = Phase.AtStop;
                 return 0;
             }
-            if (!order.Tile.Equals(End)) return Depart(settings);
+            if (order.Kind == OrderKind.Conditional || !order.Tile.Equals(End)) return Depart(settings);
+            Orders.Arrived(settings.daySeconds);
 
             if (order.Kind == OrderKind.Station)
             {
@@ -274,7 +286,12 @@ namespace UnityTTD.Core
                 return Arrive(order, settings);
             }
 
-            if (order.Kind == OrderKind.Depot) upkeep.Service(settings);
+            if (order.Kind == OrderKind.Depot)
+            {
+                upkeep.Service(settings);
+                JustServiced = true;
+            }
+            Orders.Leaving(settings.daySeconds);
             Orders.Advance();
             if (order.Kind == OrderKind.Depot && order.Depot == DepotChoice.Stop)
             {
@@ -292,13 +309,15 @@ namespace UnityTTD.Core
             // A depot only wanted for a service that is not due is passed by.
             for (int i = 0; i < Orders.All.Count; i++)
             {
+                Orders.Resolve(Condition);
                 var skip = Orders.Current;
                 if (skip.Kind != OrderKind.Depot || skip.Depot != DepotChoice.ServiceIfNeeded || upkeep.Due(settings)) break;
                 Orders.Advance();
             }
 
+            Orders.Resolve(Condition);
             var order = Orders.Current;
-            if (order == null) return 0;
+            if (order == null || order.Kind == OrderKind.Conditional) return 0;
             var here = End;
             if (order.Tile.Equals(here))
             {
@@ -327,8 +346,9 @@ namespace UnityTTD.Core
         private void Replan()
         {
             replan = false;
+            Orders.Resolve(Condition);
             var order = Orders.Current;
-            if (order == null) return;
+            if (order == null || order.Kind == OrderKind.Conditional) return;
             GetSegment(out var from, out var to, out var fraction);
             List<TileCoord> way;
             if (to.Equals(order.Tile)) way = new List<TileCoord> { to };

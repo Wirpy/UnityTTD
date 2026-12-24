@@ -33,6 +33,7 @@ namespace UnityTTD.Game
         private void Start()
         {
             sounds = new SoundPlayer(gameObject);
+            LoadPlayerOptions();
             NewGame();
             Show(Screens.Title);
         }
@@ -71,6 +72,8 @@ namespace UnityTTD.Game
             busFrom = null;
             truckFrom = null;
             ResetTrainPanel();
+            ResetWindows();
+            autosave.Reset();
             drag.Clear();
             message = "";
 
@@ -107,6 +110,7 @@ namespace UnityTTD.Game
             }
             world.Refresh();
             PlayGameSounds();
+            TickAutosave();
         }
 
         private void OnGUI()
@@ -145,6 +149,7 @@ namespace UnityTTD.Game
             if (picked != tool)
             {
                 tool = picked;
+                placing = null;
                 busFrom = null;
                 truckFrom = null;
                 ResetTrainPanel();
@@ -172,15 +177,14 @@ namespace UnityTTD.Game
                 if (GUILayout.Button("4x")) speed = 4f;
                 GUILayout.EndHorizontal();
             }
-            if (GUILayout.Button("Sell newest bus (via depot)")) Do(new SellBusCommand(), r => message = r.Error ?? "Bus heading to a depot to be sold.");
             fullLoad = GUILayout.Toggle(fullLoad, "New trucks wait for a full load");
-            if (GUILayout.Button("Sell newest truck (via depot)")) Do(new SellTruckCommand(), r => message = r.Error ?? "Truck heading to a depot to be sold.");
+            DrawWindowButtons();
             DrawCargoChoice();
             if (GUILayout.Button(showFinances ? "Hide finances" : "Finances")) showFinances = !showFinances;
             if (GUILayout.Button("Menu (Esc)")) Show(Screens.Pause);
             GUILayout.Label(message);
-            var news = simulation.Cargo.News;
-            if (news.Count > 0) GUILayout.Label($"News: {news[news.Count - 1]}");
+            var latest = LatestNews();
+            if (latest != null) GUILayout.Label($"News: {latest}");
             GUILayout.Label("Right-drag: turn. Scroll: zoom. WASD: move.");
             GUILayout.EndArea();
             DrawTrainPanel();
@@ -189,6 +193,7 @@ namespace UnityTTD.Game
 
             DrawCargoLabels();
             if (showFinances) FinancePanel.Draw(simulation, MyCompany, command => Do(command, r => message = r.Error ?? (command is BorrowCommand ? "Money borrowed." : "Loan repaid.")));
+            DrawWindows();
             // A button, switch or choice was used.
             if (GUI.changed) sounds.Play(SoundId.Click);
 
@@ -198,9 +203,15 @@ namespace UnityTTD.Game
         private void HandleMapClick(Event e)
         {
             if (e.button != 0) return;
-            if (tool == Tool.Rail || tool == Tool.Station || tool == Tool.Curve || tool == Tool.RoadBridge || tool == Tool.RailBridge || tool == Tool.Convert)
+            if (placing == null && (tool == Tool.Rail || tool == Tool.Station || tool == Tool.Curve || tool == Tool.RoadBridge || tool == Tool.RailBridge || tool == Tool.Convert))
             {
                 HandleDrag(e);
+                return;
+            }
+
+            if (placing != null)
+            {
+                if (e.type == EventType.MouseDown && !OverUi(e.mousePosition) && TileUnder(e.mousePosition, out var spot)) Place(spot);
                 return;
             }
 

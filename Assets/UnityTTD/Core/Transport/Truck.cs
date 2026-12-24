@@ -21,7 +21,7 @@ namespace UnityTTD.Core
         private bool transferred;
         private float daySeconds = 2f;
 
-        public string CargoId { get; }
+        public string CargoId { get; private set; }
         public int Load => (int)CargoPacket.Total(aboard);
 
         public Truck(List<TileCoord> way, string cargoId, CargoNetwork cargo, double value) : base(way, value)
@@ -94,8 +94,10 @@ namespace UnityTTD.Core
             foreach (var packet in slice)
             {
                 int delivered = cargo.Deliver(station, CargoId, (int)packet.Units);
-                income += CargoPayment.Income(type.basePayment, packet.Origin.ManhattanDistance(station.Tile), delivered,
+                double paid = CargoPayment.Income(type.basePayment, packet.Origin.ManhattanDistance(station.Tile), delivered,
                     (int)(packet.Seconds / settings.daySeconds), type.fastPeriods, type.slowPeriods);
+                Delivered.Add(new Delivery(CargoId, packet.Origin, station.Tile, delivered, paid));
+                income += paid;
             }
             return income;
         }

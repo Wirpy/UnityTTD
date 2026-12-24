@@ -65,6 +65,7 @@ namespace UnityTTD.Game
             }
 
             if (type == TileType.RoadDepot) DrawRoadDepot(tile, at);
+            if (type == TileType.Statue) DrawStatue(at);
             if (span == null) DrawTrack(tile, at);
 
             if (simulation.Depots.TryGetValue(tile, out var door)) DrawDepot(at, door);
@@ -96,6 +97,16 @@ namespace UnityTTD.Game
             if (span != null) DrawSpanEnd(tile, span);
             DrawSpansOver(tile);
             DrawSpanSignal(tile);
+        }
+
+        /// <summary>A figure on a plinth.</summary>
+        private void DrawStatue(Vector3 at)
+        {
+            var stone = new Color(0.75f, 0.73f, 0.68f);
+            var bronze = new Color(0.35f, 0.5f, 0.4f);
+            Shape(PrimitiveType.Cube, at + Vector3.up * 0.15f, new Vector3(0.4f, 0.3f, 0.4f), stone);
+            Shape(PrimitiveType.Capsule, at + Vector3.up * 0.55f, new Vector3(0.18f, 0.25f, 0.18f), bronze);
+            Shape(PrimitiveType.Sphere, at + Vector3.up * 0.88f, new Vector3(0.14f, 0.14f, 0.14f), bronze);
         }
 
         /// <summary>Draws a tile and those around it, since road joins up with its neighbours.</summary>

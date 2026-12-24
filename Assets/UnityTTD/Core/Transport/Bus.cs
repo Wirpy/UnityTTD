@@ -71,7 +71,12 @@ namespace UnityTTD.Core
                     stop.Receive(packet);
                     transferred = true;
                 }
-                else fare += Fares.ForPassengers((int)packet.Units, packet.Origin.ManhattanDistance(stop.Tile), packet.Seconds, settings);
+                else
+                {
+                    double paid = Fares.ForPassengers((int)packet.Units, packet.Origin.ManhattanDistance(stop.Tile), packet.Seconds, settings);
+                    Delivered.Add(new Delivery(Delivery.Passengers, packet.Origin, stop.Tile, (int)packet.Units, paid));
+                    fare += paid;
+                }
                 aboard.RemoveAt(i--);
             }
             return fare;

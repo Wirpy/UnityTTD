@@ -121,7 +121,13 @@ namespace UnityTTD.Core
             if (!allowed.Ok) return allowed;
             int price = TrainPrice(engine, wagons);
             var result = Pay(price, FinanceCategory.Vehicles);
-            if (result.Ok) trains.Add(new Train(engine, wagons, price, depot) { Id = nextVehicleId++, Owner = acting.Id });
+            if (result.Ok)
+            {
+                trains.Add(new Train(engine, wagons, price, depot)
+                {
+                    Id = nextVehicleId++, Owner = acting.Id, Number = NextNumber(VehicleKind.Train), yearSeconds = YearSeconds,
+                });
+            }
             return result;
         }
 
@@ -145,15 +151,11 @@ namespace UnityTTD.Core
             var allowed = MayChange(Map.OwnerAt(tile));
             if (!allowed.Ok) return allowed;
             train.Orders.Add(new Order(tile, kind));
+            Changed(train);
             return CommandResult.Success;
         }
 
-        public CommandResult RemoveOrder(Train train, int index)
-        {
-            if (index < 0 || index >= train.Orders.All.Count) return CommandResult.Fail("There is no such order.");
-            train.Orders.Remove(index);
-            return CommandResult.Success;
-        }
+        public CommandResult RemoveOrder(Train train, int index) => RemoveOrder((IHasOrders)train, index);
 
         /// <summary>Whether to wait at an order's station until full.</summary>
         public CommandResult SetFullLoad(Train train, int index, bool fullLoad)
@@ -171,6 +173,7 @@ namespace UnityTTD.Core
             {
                 if (train.Orders.All.Count == 0) return CommandResult.Fail("Give the train orders first.");
                 train.Started = true;
+                train.Orders.RestartClock();
                 if (train.State == TrainState.Stopped) train.State = TrainState.Running;
                 return CommandResult.Success;
             }
@@ -281,7 +284,9 @@ namespace UnityTTD.Core
             // Skip orders whose station, waypoint or depot has been removed, and unneeded services.
             for (int i = 0; i < train.Orders.All.Count; i++)
             {
+                train.Orders.Resolve(o => Holds(o, train));
                 var order = train.Orders.Current;
+                if (order.Kind == OrderKind.Conditional) return null;
                 bool there = order.Kind == OrderKind.Depot ? IsDepot(order.Tile)
                         && (order.Depot != DepotChoice.ServiceIfNeeded || train.Upkeep.Due(Settings))
                     : order.Kind == OrderKind.Waypoint ? IsRailWaypoint(order.Tile)
@@ -371,8 +376,11 @@ namespace UnityTTD.Core
                     continue;
                 }
 
-                Company.Spend(train.Engine.runningCostPerYear / (Settings.daySeconds * 365.0) * StepSeconds, FinanceCategory.RunningCosts);
+                double cost = train.Engine.runningCostPerYear / (Settings.daySeconds * 365.0) * StepSeconds;
+                Company.Spend(cost, FinanceCategory.RunningCosts);
+                train.ProfitThisYear -= cost;
                 if (!train.Started) continue;
+                train.Orders.Clock(StepSeconds);
                 train.Upkeep.Wear(StepSeconds, Settings, breakdownRandom, train.State == TrainState.Loading, train.State != TrainState.Running);
                 if (train.BrokenDown)
                 {
@@ -412,6 +420,7 @@ namespace UnityTTD.Core
                 return;
             }
 
+            ReplaceInDepot(train);
             var door = depots[train.Depot];
             if (!RailTypes.Runs(train.Engine.railType, Map.RailTypeAt(train.Depot))) return;
             var start = new RailLeg(train.Depot, Track.Opposite(door), door);
@@ -443,6 +452,8 @@ namespace UnityTTD.Core
             // A waypoint is passed, not stopped at: turn to the next order just before it.
             if (atEnd && IsRailWaypoint(destination.Value) && !train.HeadingToDepot.HasValue && train.Path.Count - train.Head <= 1f)
             {
+                train.Orders.Arrived(Settings.daySeconds);
+                train.Orders.Leaving(Settings.daySeconds);
                 train.Orders.Advance();
                 destination = Destination(train);
                 if (!destination.HasValue) return;
@@ -510,8 +521,11 @@ namespace UnityTTD.Core
                 else
                 {
                     if (train.Orders.Current?.Depot == DepotChoice.Stop) train.Started = false;
+                    train.Orders.Arrived(Settings.daySeconds);
+                    train.Orders.Leaving(Settings.daySeconds);
                     train.Orders.Advance();
                 }
+                ReplaceInDepot(train);
                 return;
             }
             // Only a station is stopped at.
@@ -521,6 +535,7 @@ namespace UnityTTD.Core
             var front = train.Path[train.Path.Count - 1].Tile;
             UnloadPassengers(train, station, ChoiceAt(train, station, out _));
             var unload = ChoiceAt(train, station, out _);
+            if (IsCurrentStop(train, station)) train.Orders.Arrived(Settings.daySeconds);
             // Cargo comes off a few units at a time. Otherwise it stays aboard.
             foreach (var wagon in train.Wagons)
             {
@@ -529,6 +544,12 @@ namespace UnityTTD.Core
             }
             train.State = TrainState.Loading;
             train.UntilLoad = LoadStep(train, station, front);
+        }
+
+        private static bool IsCurrentStop(Train train, RailStation station)
+        {
+            var order = train.Orders.Current;
+            return order != null && order.Kind == OrderKind.Station && !train.HeadingToDepot.HasValue && station.Covers(order.Tile);
         }
 
         /// <summary>What the current order asks of this station. A train just passing through does the usual.</summary>
@@ -554,7 +575,8 @@ namespace UnityTTD.Core
                     station.Receive(packet);
                     train.Transferred = true;
                 }
-                else Company.Earn(Fares.ForPassengers((int)packet.Units, packet.Origin.ManhattanDistance(station.Tile), packet.Seconds, Settings));
+                else TrainDelivers(train, new Delivery(Delivery.Passengers, packet.Origin, station.Tile, (int)packet.Units,
+                    Fares.ForPassengers((int)packet.Units, packet.Origin.ManhattanDistance(station.Tile), packet.Seconds, Settings)));
                 train.Riding.RemoveAt(i--);
             }
         }
@@ -594,7 +616,12 @@ namespace UnityTTD.Core
             bool cargoDone = LoadCargo(train, station, load, unload);
             if (!passengersDone || !cargoDone) return;
 
-            if (order != null && order.Kind == OrderKind.Station && station.Covers(order.Tile)) train.Orders.Advance();
+            if (order != null && order.Kind == OrderKind.Station && station.Covers(order.Tile))
+            {
+                if (!train.Orders.MayLeave(Settings.daySeconds)) return;
+                train.Orders.Leaving(Settings.daySeconds);
+                train.Orders.Advance();
+            }
             Depart(train);
         }
 
@@ -619,7 +646,7 @@ namespace UnityTTD.Core
                 int capacity = WagonCapacity(wagon);
                 if (wagon.Unloading)
                 {
-                    Unload(wagon, station, unload);
+                    Unload(train, wagon, station, unload);
                     // An emptied wagon starts loading at the next step.
                     if (wagon.Unloading || (load != LoadChoice.None && wagon.Load < capacity)) done = false;
                     continue;
@@ -633,7 +660,7 @@ namespace UnityTTD.Core
             return done;
         }
 
-        private void Unload(Wagon wagon, RailStation station, UnloadChoice choice)
+        private void Unload(Train train, Wagon wagon, RailStation station, UnloadChoice choice)
         {
             var slice = new List<CargoPacket>();
             float taken = CargoPacket.Move(wagon.Aboard, slice, Math.Min(Settings.trainLoadAmount, wagon.Load), except: station.Tile);
@@ -658,9 +685,17 @@ namespace UnityTTD.Core
             foreach (var packet in slice)
             {
                 int delivered = Cargo.Deliver(station.Cargo, wagon.CargoId, (int)packet.Units);
-                Company.Earn(CargoPayment.Income(type.basePayment, packet.Origin.ManhattanDistance(station.Tile), delivered,
-                    (int)(packet.Seconds / Settings.daySeconds), type.fastPeriods, type.slowPeriods));
+                TrainDelivers(train, new Delivery(wagon.CargoId, packet.Origin, station.Tile, delivered,
+                    CargoPayment.Income(type.basePayment, packet.Origin.ManhattanDistance(station.Tile), delivered,
+                        (int)(packet.Seconds / Settings.daySeconds), type.fastPeriods, type.slowPeriods)));
             }
+        }
+
+        private void TrainDelivers(Train train, Delivery delivery)
+        {
+            double earned = Deliver(delivery);
+            Company.Earn(earned);
+            train.ProfitThisYear += earned;
         }
 
         /// <summary>OpenTTD's speed numbers for trains are 56 to one tile a second.</summary>

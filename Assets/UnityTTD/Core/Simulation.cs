@@ -32,7 +32,8 @@ namespace UnityTTD.Core
             MapGenerator.AddLake(Map, random);
             var west = MapGenerator.AddTown(Map, random, "Westby", new TileCoord(Map.Size / 5, Map.Size / 3), settings.housesPerTown);
             var east = MapGenerator.AddTown(Map, random, "Eastholm", new TileCoord(Map.Size * 4 / 5, Map.Size / 2), settings.housesPerTown);
-            Towns = new[] { west, east };
+            Towns = new List<Town> { west, east };
+            management = ManagementRandom(settings.seed);
 
             var road = PathFinder.Find(Map, west.Centre, east.Centre,
                 t => Map[t] != TileType.Water && Map[t] != TileType.House);
@@ -47,7 +48,7 @@ namespace UnityTTD.Core
             var eastStop = AddStop(road.FindLast(t => Map.IsStraightRoad(t)));
             var route = PathFinder.FindRoad(Map, westStop.Tile, eastStop.Tile);
             route.Reverse();
-            var bus = new Bus(route, StopAt) { Id = nextVehicleId++ };
+            var bus = new Bus(route, StopAt) { Id = nextVehicleId++, Number = 1 };
             bus.Orders.Add(new Order(westStop.Tile));
             bus.Orders.Add(new Order(eastStop.Tile));
             bus.StartAtStop(route);
@@ -61,7 +62,11 @@ namespace UnityTTD.Core
             if (Calendar.Step())
             {
                 foreach (var vehicle in RoadVehicles) vehicle.AgeOneDay();
-                if (Calendar.Date.Day == 1) StartMonth();
+                if (Calendar.Date.Day == 1)
+                {
+                    StartMonth();
+                    MonthlyManagement();
+                }
             }
 
             GeneratePassengers(StepSeconds);
@@ -73,8 +78,9 @@ namespace UnityTTD.Core
                 if (bus.TileClosed == null) bus.TileClosed = CrossingClosed;
                 acting = companies[bus.Owner];
                 double yearsPerStep = StepSeconds / (Settings.daySeconds * 365.0);
-                Company.Spend(Settings.busRunningCostPerYear * yearsPerStep, FinanceCategory.RunningCosts);
-                Company.Earn(bus.Tick(StepSeconds, Settings, RoadVehicles, breakdownRandom));
+                double cost = Settings.busRunningCostPerYear * yearsPerStep;
+                Company.Spend(cost, FinanceCategory.RunningCosts);
+                Drive(bus, cost);
                 if (bus.WantsService(Settings)) SendForService(bus);
                 if (!bus.InDepot) continue;
                 buses.RemoveAt(i--);
@@ -85,6 +91,19 @@ namespace UnityTTD.Core
             StepCargo();
             acting = companies[0];
             StepTowns();
+            CollectCargoNews();
+        }
+
+        /// <summary>Moves one road vehicle and books what it cost and earned.</summary>
+        private void Drive(RoadVehicle vehicle, double cost)
+        {
+            double earned = vehicle.Tick(StepSeconds, Settings, RoadVehicles, breakdownRandom);
+            // Subsidies can add to what the deliveries earned.
+            foreach (var delivery in vehicle.Delivered) earned += Deliver(delivery) - delivery.Earned;
+            vehicle.Delivered.Clear();
+            Company.Earn(earned);
+            vehicle.ProfitThisYear += earned - cost;
+            if (vehicle.JustServiced) OnServiced(vehicle);
         }
 
         public BusStop StopAt(TileCoord tile) => stops.Find(s => s.Tile.Equals(tile));
@@ -178,7 +197,7 @@ namespace UnityTTD.Core
             var result = Pay(Settings.busCost, FinanceCategory.Vehicles);
             if (result.Ok)
             {
-                var bus = new Bus(lead, StopAt, Settings.busCost) { Id = nextVehicleId++, Owner = acting.Id };
+                var bus = new Bus(lead, StopAt, Settings.busCost) { Id = nextVehicleId++, Owner = acting.Id, Number = NextNumber(VehicleKind.Bus) };
                 bus.Orders.Add(new Order(from.Tile));
                 bus.Orders.Add(new Order(to.Tile));
                 bus.StartFrom(lead);
@@ -290,7 +309,7 @@ namespace UnityTTD.Core
 
         private void TickStations()
         {
-            foreach (var station in Stations) station.Tick(StepSeconds, Settings);
+            foreach (var station in Stations) station.Tick(StepSeconds, Settings, RatingBonus(station.Tile, station.Owner));
         }
 
         /// <summary>As in OpenTTD, a stop or platform built right beside another is the same station.</summary>

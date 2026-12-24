@@ -16,7 +16,7 @@ namespace UnityTTD.Game
         private Vector2 trainScroll;
         private bool addingOrders;
 
-        private bool OverUi(Vector2 point) => Panel.Contains(point)
+        private bool OverUi(Vector2 point) => Panel.Contains(point) || OverWindows(point)
             || (showFinances && FinancePanel.Area.Contains(point))
             || (!showFinances && (tool == Tool.Train || tool == Tool.Orders) && TrainPanel.Contains(point))
             || (!showFinances && HasBuildOptions && BuildOptions.Contains(point));
@@ -46,7 +46,7 @@ namespace UnityTTD.Game
             int selected = -1;
             for (int i = 0; i < trains.Count; i++)
             {
-                names[i] = $"Train {i + 1}";
+                names[i] = $"Train {trains[i].Number}";
                 if (trains[i] == train) selected = i;
             }
             if (trains.Count > 0)
@@ -160,7 +160,12 @@ namespace UnityTTD.Game
             GUILayout.Label($"{train.Engine.name}, {(train.BrokenDown ? "Broken down" : train.State.ToString())}, reliability {train.ReliabilityPercent}%");
             DrawLoads();
 
-            DrawOrders(train, train.Id);
+            DrawOrderList(train, false);
+            if (GUILayout.Button(addingOrders ? "Done adding orders" : "Add orders"))
+            {
+                addingOrders = !addingOrders;
+                message = addingOrders ? "Click stations, rail depots or rail waypoints in order." : "";
+            }
             GUILayout.BeginHorizontal();
             if (GUILayout.Button(train.Started ? "Stop" : "Start")) Do(new StartStopTrainCommand(train.Id), r => message = r.Error ?? "");
             if (GUILayout.Button("Go to depot")) Do(new SendToDepotCommand(train.Id), r => message = r.Error ?? "On its way.");

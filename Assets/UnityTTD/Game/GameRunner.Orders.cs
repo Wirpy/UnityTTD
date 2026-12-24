@@ -4,7 +4,7 @@ using UnityTTD.Core;
 
 namespace UnityTTD.Game
 {
-    /// <summary>Orders, for every kind of vehicle, and the choices that go with the building tools.</summary>
+    /// <summary>The Orders tool for buses and trucks, and the choices that go with the building tools.</summary>
     public partial class GameRunner
     {
         private static readonly Rect BuildOptions = new Rect(320, 10, 340, 80);
@@ -98,7 +98,7 @@ namespace UnityTTD.Game
             string doing = vehicle.BrokenDown ? "Broken down" : vehicle.Parked ? "Stopped in a depot"
                 : vehicle.GoingToDepot ? "Going to be sold" : vehicle.AtStop ? "Waiting" : "Driving";
             GUILayout.Label($"{doing}, reliability {vehicle.ReliabilityPercent}%");
-            DrawOrders(vehicle, vehicle.Id);
+            DrawOrderList(vehicle, false);
 
             if (GUILayout.Button(addingRoadOrders ? "Done adding orders" : "Add orders"))
             {
@@ -124,60 +124,6 @@ namespace UnityTTD.Game
                 other.GetSegment(out var from, out var to, out var fraction);
                 if ((fraction < 0.5f ? from : to).Equals(tile)) vehicle = other;
             }
-        }
-
-        /// <summary>The order list: click a place to head there now, or a choice to change it.</summary>
-        private void DrawOrders(IHasOrders owner, int id)
-        {
-            var orders = owner.Orders.All;
-            Command command = null;
-            for (int i = 0; i < orders.Count; i++)
-            {
-                var order = orders[i];
-                GUILayout.BeginHorizontal();
-                string current = i == owner.Orders.Index ? "> " : "";
-                if (GUILayout.Button($"{current}{i + 1}. {PlaceName(owner, order)}")) command = new SkipToOrderCommand(id, i);
-                if (GUILayout.Button("x", GUILayout.Width(24f))) command = new RemoveOrderCommand(id, i);
-                GUILayout.EndHorizontal();
-
-                if (order.Kind == OrderKind.Waypoint) continue;
-                GUILayout.BeginHorizontal();
-                GUILayout.Space(20f);
-                if (order.IsDepot)
-                {
-                    string depot = order.Depot == DepotChoice.Go ? "Call and carry on"
-                        : order.Depot == DepotChoice.ServiceIfNeeded ? "Only if a service is due" : "Stop there";
-                    if (GUILayout.Button(depot)) command = new SetOrderDepotCommand(id, i, (DepotChoice)(((int)order.Depot + 1) % 3));
-                }
-                else
-                {
-                    string load = order.Load == LoadChoice.IfPossible ? "Load" : order.Load == LoadChoice.Full ? "Full load" : "No loading";
-                    string unload = order.Unload == UnloadChoice.IfAccepted ? "Deliver" : order.Unload == UnloadChoice.Unload ? "Unload all"
-                        : order.Unload == UnloadChoice.Transfer ? "Transfer" : "No unloading";
-                    if (GUILayout.Button(load)) command = new SetOrderLoadCommand(id, i, (LoadChoice)(((int)order.Load + 1) % 3));
-                    if (GUILayout.Button(unload)) command = new SetOrderUnloadCommand(id, i, (UnloadChoice)(((int)order.Unload + 1) % 4));
-                }
-                GUILayout.EndHorizontal();
-            }
-            // Done after the loop, since it can change the list being drawn.
-            if (command != null) Do(command, r => message = r.Error ?? "");
-        }
-
-        private string PlaceName(IHasOrders owner, Order order)
-        {
-            if (order.Kind == OrderKind.Waypoint) return $"Waypoint {order.Tile}";
-            if (order.IsDepot) return $"Depot {order.Tile}";
-            if (owner is Train)
-            {
-                var station = simulation.RailStationAt(order.Tile);
-                return station != null ? $"{station.Town.Name} {order.Tile}" : "(removed)";
-            }
-            if (owner is Bus)
-            {
-                var stop = simulation.StopAt(order.Tile);
-                return stop != null ? $"{stop.Town.Name} {order.Tile}" : "(removed)";
-            }
-            return simulation.TruckStopAt(order.Tile) != null ? $"Truck stop {order.Tile}" : "(removed)";
         }
     }
 }

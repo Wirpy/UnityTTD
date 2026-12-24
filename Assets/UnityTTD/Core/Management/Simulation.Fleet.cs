@@ -1,0 +1,315 @@
+using System;
+using System.Collections.Generic;
+
+namespace UnityTTD.Core
+{
+    /// <summary>Vehicle numbers and groups, cloning, refitting, autoreplace and autorenew.</summary>
+    public partial class Simulation
+    {
+        private readonly List<VehicleGroup> groups = new List<VehicleGroup>();
+        private readonly List<ReplaceRule> replaceRules = new List<ReplaceRule>();
+
+        public IReadOnlyList<VehicleGroup> Groups => groups;
+        public IReadOnlyList<ReplaceRule> ReplaceRules => replaceRules;
+
+        public IEnumerable<IVehicle> Vehicles
+        {
+            get
+            {
+                foreach (var bus in buses) yield return bus;
+                foreach (var truck in trucks) yield return truck;
+                foreach (var train in trains) yield return train;
+            }
+        }
+
+        private int NextNumber(VehicleKind kind)
+        {
+            int highest = 0;
+            foreach (var vehicle in Vehicles)
+            {
+                if (vehicle.Kind == kind && vehicle.Owner == acting.Id) highest = Math.Max(highest, vehicle.Number);
+            }
+            return highest + 1;
+        }
+
+        public VehicleGroup Group(int id) => groups.Find(g => g.Id == id);
+
+        internal IVehicle VehicleNumbered(VehicleKind kind, int number)
+        {
+            foreach (var vehicle in Vehicles)
+            {
+                if (vehicle.Kind == kind && vehicle.Number == number && vehicle.Owner == acting.Id) return vehicle;
+            }
+            return null;
+        }
+
+        public CommandResult CreateGroup(VehicleKind kind, string name = null)
+        {
+            int id = 1;
+            foreach (var group in groups) id = Math.Max(id, group.Id + 1);
+            groups.Add(new VehicleGroup(id, acting.Id, kind, string.IsNullOrWhiteSpace(name) ? $"Group {id}" : name.Trim()));
+            return CommandResult.Success;
+        }
+
+        public CommandResult RenameGroup(int id, string name)
+        {
+            var group = Group(id);
+            if (group == null) return CommandResult.Fail("There is no such group.");
+            if (group.Owner != acting.Id) return NotYours(group.Owner);
+            if (string.IsNullOrWhiteSpace(name)) return CommandResult.Fail("A group needs a name.");
+            group.Name = name.Trim();
+            return CommandResult.Success;
+        }
+
+        /// <summary>Removes a group. Its vehicles stay, in no group.</summary>
+        public CommandResult DeleteGroup(int id)
+        {
+            var group = Group(id);
+            if (group == null) return CommandResult.Fail("There is no such group.");
+            if (group.Owner != acting.Id) return NotYours(group.Owner);
+            foreach (var vehicle in Vehicles)
+            {
+                if (vehicle.GroupId == id && vehicle.Owner == group.Owner) SetGroupId(vehicle, 0);
+            }
+            replaceRules.RemoveAll(r => r.GroupId == id);
+            groups.Remove(group);
+            return CommandResult.Success;
+        }
+
+        /// <summary>Puts a vehicle in a group, or with 0 takes it out of any.</summary>
+        public CommandResult SetGroup(IVehicle vehicle, int id)
+        {
+            if (vehicle.Owner != acting.Id) return NotYours(vehicle.Owner);
+            if (id != 0 && (Group(id)?.Kind != vehicle.Kind || Group(id).Owner != acting.Id))
+            {
+                return CommandResult.Fail("That is not one of your groups for this kind of vehicle.");
+            }
+            SetGroupId(vehicle, id);
+            return CommandResult.Success;
+        }
+
+        private static void SetGroupId(IVehicle vehicle, int id)
+        {
+            if (vehicle is RoadVehicle road) road.GroupId = id;
+            else ((Train)vehicle).GroupId = id;
+        }
+
+        /// <summary>
+        /// Buys another vehicle like this one, in the same group, with a copy of its orders or,
+        /// with <paramref name="share"/>, the very same orders.
+        /// </summary>
+        public CommandResult CloneVehicle(IVehicle vehicle, bool share = false)
+        {
+            if (vehicle.Owner != acting.Id) return NotYours(vehicle.Owner);
+            var source = ((IHasOrders)vehicle).Orders;
+            IVehicle copy;
+            if (vehicle is Train train)
+            {
+                if (!IsDepot(train.Depot)) return CommandResult.Fail("The depot it came from is gone.");
+                var result = BuyTrain(train.Depot, train.Engine, CarsOf(train));
+                if (!result.Ok) return result;
+                copy = trains[trains.Count - 1];
+                TakeOrders((IHasOrders)copy, source, share);
+            }
+            else
+            {
+                TileCoord? first = null;
+                foreach (var order in source.All)
+                {
+                    bool stop = order.Kind == OrderKind.Station
+                        && (vehicle is Bus ? StopAt(order.Tile) != null : TruckStopAt(order.Tile) != null);
+                    if (stop && first == null) first = order.Tile;
+                }
+                if (first == null) return CommandResult.Fail("It needs a stop in its orders.");
+                var lead = PathFromDepot(first.Value);
+                if (lead == null) return CommandResult.Fail("No road depot is connected to its first stop.");
+
+                int price = vehicle is Bus ? Settings.busCost : Settings.truckCost;
+                var result = Pay(price, FinanceCategory.Vehicles);
+                if (!result.Ok) return result;
+                RoadVehicle bought;
+                if (vehicle is Truck truck) bought = new Truck(lead, truck.RefitTo ?? truck.CargoId, Cargo, price);
+                else bought = new Bus(lead, StopAt, price);
+                bought.Id = nextVehicleId++;
+                bought.Owner = acting.Id;
+                bought.Number = NextNumber(vehicle.Kind);
+                TakeOrders(bought, source, share);
+                bought.StartFrom(lead);
+                Connect(bought);
+                if (bought is Bus bus) buses.Add(bus);
+                else trucks.Add((Truck)bought);
+                copy = bought;
+            }
+            SetGroupId(copy, vehicle.GroupId);
+            return CommandResult.Success;
+        }
+
+        private static void TakeOrders(IHasOrders vehicle, OrderList orders, bool share)
+        {
+            if (share) vehicle.Orders.ShareWith(orders);
+            else vehicle.Orders.CopyFrom(orders);
+        }
+
+        /// <summary>The cargo of each of a train's carriages and wagons.</summary>
+        private static List<string> CarsOf(Train train)
+        {
+            var cars = new List<string>();
+            foreach (var wagon in train.Wagons) cars.Add(wagon.CargoId);
+            return cars;
+        }
+
+        /// <summary>Sells a vehicle. One that is out on the road or rails goes to a depot first.</summary>
+        public CommandResult SellVehicle(IVehicle vehicle)
+        {
+            if (vehicle.Owner != acting.Id) return NotYours(vehicle.Owner);
+            if (vehicle is Train train)
+            {
+                if (train.State == TrainState.InDepot) return SellTrain(train);
+                var sent = SendToDepot(train);
+                return sent.Ok ? CommandResult.Fail("It is on its way to a depot. Sell it once it is there.") : sent;
+            }
+            var road = (RoadVehicle)vehicle;
+            if (road.GoingToDepot) return CommandResult.Fail("It is already on its way to be sold.");
+            var home = WayToDepot(road, out var fraction);
+            if (home == null) return CommandResult.Fail("No road depot is connected to it.");
+            road.GoHome(home, fraction);
+            return CommandResult.Success;
+        }
+
+        /// <summary>The cargoes a truck could carry between stops in its orders, other than what it carries now.</summary>
+        public List<string> RefitOptions(Truck truck)
+        {
+            var stops = new List<TruckStop>();
+            foreach (var order in truck.Orders.All)
+            {
+                var stop = order.Kind == OrderKind.Station ? TruckStopAt(order.Tile) : null;
+                if (stop != null) stops.Add(stop);
+            }
+
+            var options = new List<string>();
+            foreach (var from in stops)
+            {
+                foreach (var to in stops)
+                {
+                    if (from == to) continue;
+                    foreach (var cargo in CargoBetween(from, to))
+                    {
+                        if (cargo != (truck.RefitTo ?? truck.CargoId) && !options.Contains(cargo)) options.Add(cargo);
+                    }
+                }
+            }
+            return options;
+        }
+
+        /// <summary>Changes what a truck carries, at its next depot visit. It is sent there at once.</summary>
+        public CommandResult RefitTruck(Truck truck, string cargo)
+        {
+            if (truck.Owner != acting.Id) return NotYours(truck.Owner);
+            if (truck.GoingToDepot) return CommandResult.Fail("It is on its way to be sold.");
+            if (!RefitOptions(truck).Contains(cargo)) return CommandResult.Fail("Its stops cannot handle that cargo.");
+            truck.RefitTo = cargo == truck.CargoId ? null : cargo;
+            if (truck.RefitTo != null) SendForService(truck);
+            return CommandResult.Success;
+        }
+
+        /// <summary>Has trains with one engine replaced by another when they next visit a depot.</summary>
+        public CommandResult SetReplacement(string from, string to, int groupId = 0)
+        {
+            if (Engine(from) == null || Engine(to) == null) return CommandResult.Fail("There is no such engine.");
+            if (!CanBuy(Engine(to))) return CommandResult.Fail("That engine is not available yet.");
+            if (!RailTypes.Runs(Engine(to).railType, Engine(from).railType))
+            {
+                return CommandResult.Fail("The new engine cannot run on the old one's track.");
+            }
+            if (groupId != 0 && (Group(groupId)?.Kind != VehicleKind.Train || Group(groupId).Owner != acting.Id))
+            {
+                return CommandResult.Fail("There is no such train group.");
+            }
+            ClearReplacement(from, groupId);
+            if (from != to) replaceRules.Add(new ReplaceRule(acting.Id, from, to, groupId));
+            return CommandResult.Success;
+        }
+
+        public CommandResult ClearReplacement(string from, int groupId = 0)
+        {
+            replaceRules.RemoveAll(r => r.Owner == acting.Id && r.From == from && r.GroupId == groupId);
+            return CommandResult.Success;
+        }
+
+        private EngineType Engine(string name) => Array.Find(Settings.engines, e => e.name == name);
+
+        /// <summary>The engine a rule wants this train to have; a group's rule wins over the general one.</summary>
+        private EngineType Replacement(Train train)
+        {
+            ReplaceRule For(int group) => replaceRules.Find(r => r.Owner == train.Owner && r.From == train.Engine.name && r.GroupId == group);
+            var rule = For(train.GroupId) ?? For(0);
+            var engine = rule == null ? null : Engine(rule.To);
+            return engine != null && CanBuy(engine) ? engine : null;
+        }
+
+        private bool NearEndOfLife(Company owner, float ageYears, int lifeYears) =>
+            owner.Autorenew && ageYears >= lifeYears - Settings.autorenewMonthsBefore / 12f;
+
+        private float YearSeconds => Settings.daySeconds * 365f;
+
+        private bool WantsReplacing(Train train) =>
+            Replacement(train) != null || NearEndOfLife(companies[train.Owner], train.Age / YearSeconds, Settings.trainLifeYears);
+
+        /// <summary>Whether the company can pay and still keep the money autorenew must leave.</summary>
+        private bool CanAffordRenewal(double cost) => cost <= 0 || Company.Money >= cost + Settings.autorenewMoney;
+
+        /// <summary>Called with a train in a depot.</summary>
+        private void ReplaceInDepot(Train train)
+        {
+            if (!WantsReplacing(train)) return;
+            var engine = Replacement(train) ?? train.Engine;
+            if (!RailTypes.Runs(engine.railType, Map.RailTypeAt(train.Depot))) return;
+            int price = TrainPrice(engine, CarsOf(train));
+            double resale = train.Value;
+            if (!CanAffordRenewal(price - resale))
+            {
+                Post(NewsKind.Advice, $"Train {train.Number} could not be replaced: not enough money.", train.Depot, acting.Id);
+                return;
+            }
+            Company.Earn(resale, FinanceCategory.Vehicles);
+            Company.Spend(price, FinanceCategory.Vehicles);
+            train.Engine = engine;
+            train.Price = price;
+            train.Age = 0f;
+        }
+
+        /// <summary>A road vehicle has just been serviced: change its cargo and renew it if due.</summary>
+        private void OnServiced(RoadVehicle vehicle)
+        {
+            vehicle.JustServiced = false;
+            (vehicle as Truck)?.ApplyRefit();
+            if (!NearEndOfLife(companies[vehicle.Owner], vehicle.AgeDays / 365f, Settings.roadVehicleLifeYears)) return;
+            int price = vehicle is Truck ? Settings.truckCost : Settings.busCost;
+            if (!CanAffordRenewal(price - vehicle.Value)) return;
+            Company.Earn(vehicle.Value, FinanceCategory.Vehicles);
+            Company.Spend(price, FinanceCategory.Vehicles);
+            vehicle.Renew(price);
+        }
+
+        /// <summary>Calls trains that are due a new engine into a depot; they carry on afterwards.</summary>
+        private void CallInForReplacement()
+        {
+            foreach (var train in trains)
+            {
+                acting = companies[train.Owner];
+                if (!train.Started || train.State == TrainState.InDepot || train.HeadingToDepot.HasValue || !WantsReplacing(train)) continue;
+                var engine = Replacement(train) ?? train.Engine;
+                if (!CanAffordRenewal(TrainPrice(engine, CarsOf(train)) - train.Value)) continue;
+                if (SendToDepot(train).Ok) train.Servicing = true;
+            }
+            acting = companies[0];
+        }
+
+        private void StartFleetYear()
+        {
+            foreach (var bus in buses) (bus.ProfitLastYear, bus.ProfitThisYear) = (bus.ProfitThisYear, 0);
+            foreach (var truck in trucks) (truck.ProfitLastYear, truck.ProfitThisYear) = (truck.ProfitThisYear, 0);
+            foreach (var train in trains) (train.ProfitLastYear, train.ProfitThisYear) = (train.ProfitThisYear, 0);
+        }
+    }
+}

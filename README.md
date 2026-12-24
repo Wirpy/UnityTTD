@@ -43,6 +43,22 @@ The game's name is set in one place, `Core/GameInfo.cs`.
 
 When adding something to the game, save it in `Assets/UnityTTD/Core/Save/SaveState.cs`. A test fails if a field is missed. Older saves must keep loading, so read each new name with a fallback.
 
+## Running a big company
+
+The buttons **Vehicles**, **Stations**, **Towns**, **Industries**, **Subsidies**, **Graphs**, **News** and **Map** in the panel open these:
+
+- **Vehicles**: lists with each vehicle's profit, clone and sell, your own groups, and start, stop or send home every train in a group. Trains can have an engine replaced, for all of them or one group; they call at a depot and carry on. Old vehicles can be renewed automatically. A truck can be refitted if its stops can handle another cargo.
+- **Orders** (on any vehicle in that list): what to load and unload at each place; conditional orders that jump to another order by load, reliability, age or service; a timetable, typed in or timed from one round; and orders shared between vehicles or copied from one.
+- **Towns**: advertise, put up a statue, fund new buildings or bribe the council, and found new towns.
+- **Industries**: pay for a new one. One that only produces is prospected for and turns up somewhere.
+- **Subsidies**: the first to carry what is offered is paid extra for a while.
+- **Graphs**: income, profit, deliveries, company value and what each cargo pays.
+- **Map**: a small map; click it to move there.
+
+**Game settings** in the Esc menu changes the rules of the running game, and **Options** sets autosave (every 10 minutes unless changed) and which news to show.
+
+Prices and effects follow OpenTTD, so funding an industry costs hundreds of thousands and founding a town millions; `foundTownCost` in `settings.json` changes the latter.
+
 ## Cargo and industries
 
 Trucks take coal from the coal mine to the power station, wood from the forest to the sawmill, and goods from the sawmill to a town. The sawmill only makes goods from wood you deliver.
@@ -100,10 +116,9 @@ Built to behave like OpenTTD, with our own code:
 Still different:
 
 - The map has hills, one lake, two towns, and a starter road and bus.
-- There are no shared or conditional orders, and no timetables.
 - Road joins its neighbours by itself.
 - Towns lay plain square streets and put up one kind of house on flat ground, with no building stages, large buildings, bridges or tunnels of their own.
-- There is no town window: no bribes, advertising, funding new buildings or exclusive rights, and there is only one company to rate.
+- Towns have no exclusive transport rights or road reconstruction yet.
 - Acceleration is only modelled on climbs. Remove takes a whole station, or all track on a tile.
 - Finances do not split fares and running costs by vehicle type.
 - Only the default low-cost price level exists, with no inflation or recessions.

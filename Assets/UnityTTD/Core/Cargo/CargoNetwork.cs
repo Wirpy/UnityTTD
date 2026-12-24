@@ -27,6 +27,8 @@ namespace UnityTTD.Core
         private readonly List<Industry> closed = new List<Industry>();
 
         public Content Content { get; }
+        /// <summary>Extra liking for a station at this tile, such as from a town's statue.</summary>
+        internal Func<TileCoord, int> RatingBonus;
         public IReadOnlyList<Industry> Industries => industries;
         public IReadOnlyList<CargoStation> Stations => stations;
         /// <summary>Changes in production and closures, newest last.</summary>
@@ -163,7 +165,7 @@ namespace UnityTTD.Core
             if (untilRating <= 0f)
             {
                 untilRating += ratingSeconds;
-                foreach (var station in stations) station.UpdateRatings(random);
+                foreach (var station in stations) station.UpdateRatings(random, RatingBonus?.Invoke(station.Tile) ?? 0);
             }
 
             untilMonth -= seconds;
