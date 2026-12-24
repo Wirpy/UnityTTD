@@ -121,6 +121,8 @@ namespace UnityTTD.Game
                 case TileType.RailDepot:
                 case TileType.RoadDepot: return new Color32(235, 235, 235, 255);
                 case TileType.Industry: return new Color32(160, 80, 170, 255);
+                case TileType.Lighthouse:
+                case TileType.Transmitter: return new Color32(230, 230, 230, 255);
                 case TileType.Statue: return new Color32(255, 255, 255, 255);
                 default:
                     var height = map.TileHeight(tile);

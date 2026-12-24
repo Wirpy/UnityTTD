@@ -31,7 +31,7 @@ namespace UnityTTD.Core
             if (!Map.IsFlat(tile)) return CommandResult.Fail(NeedsFlat);
             var result = !RoadDepotEntrance(tile, out _) ? CommandResult.Fail("A depot has to be next to a road without a stop or level crossing.")
                 : Pay(Settings.roadDepotCost + (founded ? Settings.foundationCost : 0)
-                    + (type == TileType.Trees ? Settings.clearTreesCost : Settings.clearGrassCost));
+                    + (type == TileType.Trees ? Settings.clearTreesCost : GrassCost(tile)));
             if (!result.Ok)
             {
                 if (founded) Map.SetFoundation(tile, false);

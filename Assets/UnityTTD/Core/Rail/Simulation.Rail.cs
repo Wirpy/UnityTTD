@@ -48,7 +48,7 @@ namespace UnityTTD.Core
                 if (Map.HasTram(tile)) return CommandResult.Fail("A tramway crosses there.");
             }
             else if (type == TileType.Trees) cost += Settings.clearTreesCost;
-            else if (OpenForCompany(tile)) cost += Settings.clearGrassCost;
+            else if (OpenForCompany(tile)) cost += GrassCost(tile);
             else return CommandResult.Fail("You can only lay track on open ground.");
 
             if (crossing && !Map.IsFlat(tile)) return CommandResult.Fail(NeedsFlat);
@@ -212,7 +212,7 @@ namespace UnityTTD.Core
                     continue;
                 }
                 if (!OpenForCompany(tile)) return CommandResult.Fail("A station needs open ground, or straight track running the same way.");
-                cost += RailCost(railType) + (type == TileType.Trees ? Settings.clearTreesCost : Settings.clearGrassCost);
+                cost += RailCost(railType) + (type == TileType.Trees ? Settings.clearTreesCost : GrassCost(tile));
             }
 
             RailStation station = null;

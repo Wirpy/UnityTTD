@@ -58,7 +58,7 @@ namespace UnityTTD.Game
                 Command command = tool == Tool.Level ? new LevelLandCommand(from, to, levelHeight)
                     : tool == Tool.Trees ? new PlantTreesCommand(from, to)
                     : (Command)new BuyLandCommand(from, to);
-                int margin = tool == Tool.Level ? GameMap.MaxHeight + 1 : 1;
+                int margin = tool == Tool.Level ? Mathf.Max(levelHeight, simulation.Map.HighestPoint) + 1 : 1;
                 Do(command, result =>
                 {
                     message = result.Error ?? "";

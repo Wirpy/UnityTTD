@@ -60,7 +60,7 @@ namespace UnityTTD.Core
                 fresh++;
                 cost += RailCost(railType);
                 if (type == TileType.Trees) cost += Settings.clearTreesCost;
-                else if (OpenForCompany(leg.Tile)) cost += Settings.clearGrassCost;
+                else if (OpenForCompany(leg.Tile)) cost += GrassCost(leg.Tile);
             }
             if (fresh == 0) return CommandResult.Fail("There is already track there.");
 

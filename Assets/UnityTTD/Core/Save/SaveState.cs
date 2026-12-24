@@ -52,6 +52,7 @@ namespace UnityTTD.Core
                 return road;
             });
             node.Set("growthRandom", unchecked((long)growth.State));
+            node.Set("landscapeRandom", unchecked((long)landscape.State));
 
             node.Set("cargo", Cargo.ToSave());
             node.SetList("truckStops", truckStops, s => (object)(long)cargoStations.IndexOf(s.Cargo));
@@ -357,6 +358,8 @@ namespace UnityTTD.Core
             SubmarinesFromSave(node);
             UpdateHousesInReach();
             RestoreTowns(node);
+            landscape = LandscapeRandom(Settings.seed);
+            if (node.Has("landscapeRandom")) landscape.State = unchecked((ulong)node.GetLong("landscapeRandom"));
             RestoreManagement(node);
         }
 
@@ -424,6 +427,14 @@ namespace UnityTTD.Core
             node.Set("owner", owner);
             node.Set("roadOwner", roadOwner);
             node.Set("tramOwner", tramOwner);
+            node.Set("cover", cover);
+            node.SetNodes("saplings", saplings, pair =>
+            {
+                var saved = new SaveNode();
+                saved.Set("tile", pair.Key);
+                saved.Set("months", pair.Value);
+                return saved;
+            });
             node.Set("track", pieces);
             node.Set("railTypes", (byte[])railTypes.Clone());
             node.SetNodes("bays", bays, pair =>
@@ -519,6 +530,10 @@ namespace UnityTTD.Core
                 if (tramOwners != null) map.tramOwner[i] = tramOwners[i];
             }
 
+            var ground = node.GetBytes("cover");
+            if (ground != null) Array.Copy(ground, map.cover, map.cover.Length);
+            foreach (var saved in node.GetNodes("saplings")) map.saplings[saved.GetTile("tile")] = saved.GetInt("months");
+
             // A save from before there were hills has neither, and is flat.
             var corners = node.GetBytes("heights");
             if (corners != null)
@@ -580,6 +595,8 @@ namespace UnityTTD.Core
             node.Set("name", Name);
             node.Set("centre", Centre);
             node.Set("houses", Houses);
+            node.Set("city", City);
+            node.Set("layout", Layout.ToString());
             node.Set("rating", Rating);
             node.SetList("otherRatings", new ArraySegment<int>(ratings, 1, ratings.Length - 1), r => (object)(long)r);
             node.Set("growing", Growing);
@@ -606,6 +623,8 @@ namespace UnityTTD.Core
             var town = new Town(node.GetString("name"), node.GetTile("centre"))
             {
                 Houses = node.GetInt("houses"),
+                City = node.GetBool("city"),
+                Layout = node.GetEnum("layout", RoadLayout.BetterRoads),
                 Rating = node.GetInt("rating", InitialRating),
                 Growing = node.GetBool("growing"),
                 FundedMonths = node.GetInt("fundedMonths"),

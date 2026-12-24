@@ -10,9 +10,6 @@ namespace UnityTTD.Game
     /// </summary>
     public partial class WorldView
     {
-        private static readonly int[] SmallHouses = { 1446, 1488, 1490, 1492, 1494, 1496, 1500, 1506, 1512, 1518, 1567, 1569, 1575 };
-        private static readonly int[] MiddleHouses = { 1423, 1425, 1460, 1463, 1466, 1469, 1475, 1478, 1523, 1529, 1537, 1539 };
-        private static readonly int[] TallHouses = { 1442, 1535, 1545, 1551 };
         private static readonly int[] TreeKinds = { 1579, 1586, 1593, 1600, 1607, 1614, 1621, 1628, 1635, 1642, 1649, 1656, 1663, 1670, 1677, 1684, 1691, 1698, 1705 };
 
         private const int BusModel = 3284;
@@ -34,27 +31,11 @@ namespace UnityTTD.Game
 
         /// <summary>The first two looks of a building site; after them the building itself stands.</summary>
         private static readonly int[] Sites = { 1421, 1422 };
-        private static readonly Dictionary<BuildingKind, int> SpecialBuildings = new Dictionary<BuildingKind, int>
-        {
-            { BuildingKind.Church, 1436 }, { BuildingKind.Theatre, 1553 }, { BuildingKind.Hotel, 1450 },
-            { BuildingKind.Stadium, 1483 }, { BuildingKind.Mall, 4406 },
-        };
-
         private Models models;
 
         /// <summary>A number that looks random but is always the same for a tile.</summary>
-        private static int Mix(int x, int y, int salt)
-        {
-            unchecked
-            {
-                uint n = (uint)(x * 73856093) ^ (uint)(y * 19349663) ^ (uint)(salt * 83492791);
-                n ^= n >> 13;
-                n *= 1274126177;
-                return (int)((n ^ (n >> 16)) & 0x7fffffff);
-            }
-        }
+        private static int Mix(int x, int y, int salt) => Simulation.TileMix(x, y, salt);
 
-        /// <summary>Taller buildings stand near the middle of a town, cottages further out.</summary>
         private bool DrawHouseModel(TileCoord tile, Vector3 at)
         {
             if (models == null) return false;
@@ -65,30 +46,10 @@ namespace UnityTTD.Game
                 models.Add(Sites[building.Stage], parent, at);
                 return true;
             }
-            if (building != null && SpecialBuildings.TryGetValue(building.Kind, out var special))
-            {
-                if (!models.Has(special)) return false;
-                // One model stands on all of its tiles, and is placed from the first.
-                if (tile.Equals(building.Tile)) models.Add(special, parent, at);
-                return true;
-            }
-
-            int rebuilt = building?.Rebuilt ?? 0;
-            int away = int.MaxValue;
-            foreach (var town in simulation.Towns)
-            {
-                away = Mathf.Min(away, Mathf.Max(Mathf.Abs(town.Centre.X - tile.X), Mathf.Abs(town.Centre.Y - tile.Y)));
-            }
-
-            // What replaces an old house is built like those nearer the middle.
-            if (rebuilt > 0) away = Mathf.Max(0, away - 1);
-            int pick = Mix(tile.X, tile.Y, 1 + rebuilt * 10);
-            int[] kinds = away <= 1
-                ? (pick % 4 == 0 ? TallHouses : MiddleHouses)
-                : away == 2 && pick % 2 == 0 ? MiddleHouses : SmallHouses;
-            int number = kinds[Mix(tile.X, tile.Y, 2 + rebuilt * 10) % kinds.Length];
+            int number = simulation.HouseOn(tile).Model;
             if (!models.Has(number)) return false;
-            models.Add(number, parent, at);
+            // A large building is one model on all of its tiles, and is placed from the first.
+            if (building == null || building.Kind == BuildingKind.House || tile.Equals(building.Tile)) models.Add(number, parent, at);
             return true;
         }
 
@@ -150,7 +111,10 @@ namespace UnityTTD.Game
                 int number = TreeKinds[Mix(tile.X, tile.Y, 3 + i) % TreeKinds.Length];
                 if (!models.Has(number)) return false;
                 var spot = new Vector3(Mix(tile.X, tile.Y, 10 + i) % 100 / 160f - 0.31f, 0f, Mix(tile.X, tile.Y, 20 + i) % 100 / 160f - 0.31f);
-                models.Add(number, parent, at + spot);
+                var tree = models.Add(number, parent, at + spot);
+                // Young trees are small.
+                int young = simulation.Map.TreeMonthsToGrow(tile);
+                if (young > 0) tree.localScale *= 1f - 0.2f * Mathf.Min(young, 3);
             }
             return true;
         }

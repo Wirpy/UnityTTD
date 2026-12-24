@@ -28,6 +28,9 @@ namespace UnityTTD.Core
         Headquarters,
         /// <summary>An end of an aqueduct, on the slope it climbs.</summary>
         Aqueduct,
+        /// <summary>Lighthouses and transmitters stand where the map was made with them, for good.</summary>
+        Lighthouse,
+        Transmitter,
     }
 
     /// <summary>Owns what is on every tile.</summary>
@@ -109,6 +112,7 @@ namespace UnityTTD.Core
             canal = new bool[size];
             buildings = new Building[size];
             tramOwner = new byte[size];
+            cover = new byte[size];
         }
 
         public bool Contains(TileCoord c) => c.X >= 0 && c.Y >= 0 && c.X < Width && c.Y < Height;
@@ -124,6 +128,7 @@ namespace UnityTTD.Core
                 else houseTiles.Remove(index);
                 if (value != TileType.House) PullDown(c);
                 if (IsBare(value)) SetFoundation(c, false);
+                ForgetGround(c, value);
                 changedTiles.Add(c);
             }
         }

@@ -41,7 +41,7 @@ Trains, buses, trucks and trams gather speed from a standstill. A train with a w
 
 ## Menu and sound
 
-The start menu has **New game** (map width and height, how many towns, terrain, how many industries, starting year, vehicle breakdowns and map number), **Load game**, **Options** (sound volume and which sounds play) and **Quit**. During a game, press **Esc** or the **Menu** button; the game waits while the menu is open. What you pick on the new game screen replaces those values in `settings.json`.
+The start menu has **New game** (map width and height, how many towns, terrain, how many industries, starting year (any from 1920 to 2090), town road layout, vehicle breakdowns and map number), **Load game**, **Options** (sound volume and which sounds play) and **Quit**. During a game, press **Esc** or the **Menu** button; the game waits while the menu is open. What you pick on the new game screen replaces those values in `settings.json`.
 
 All sounds are made by the game's own code (`Core/Audio/SoundSynth.cs`), so there are no sound files or extra licences. To use your own, put an audio file in `Assets/Resources/Sounds/` named after the sound, for example `Cash.wav`; the names are in `Core/Audio/SoundId.cs`. The game has four tunes of its own, also made by code (`Core/Audio/MusicSynth.cs`). **Options** turns music on or off, sets its volume and skips to the next tune. Put audio files in `Assets/Resources/Music/` to play those instead.
 
@@ -187,17 +187,24 @@ Still different:
 
 - A random map has hills, a lake, towns, and a starter road and bus between two of them.
 - Road joins its neighbours by itself.
-- Towns lay plain square streets and build on flat ground only, with no bridges or tunnels of their own. All building sites look alike, and houses do not change with the years as in OpenTTD.
+- Towns lay plain square streets and build on flat ground only, and dig no tunnels of their own. All building sites look alike, and houses do not change with the years as in OpenTTD.
 - Remove takes all track on a tile.
 - Finances do not split fares and running costs by vehicle type.
 - Only the default low-cost price level exists.
 - The starter bus is free, so it sells for nothing.
 
+## Towns and countryside
+
+- One town in four is a **city**: it starts with twice the houses and grows twice as fast (`largerTowns`, `initialCitySize`).
+- Each kind of house has its own number of people, mail and share in accepting goods and mail, as in OpenTTD. Tall buildings in the middle send far more passengers than cottages, and a station accepts goods or mail once the houses in reach add up to enough.
+- **Town roads** on the new game screen: original, better roads, 2x2 or 3x3 grid, or a random one for each town. Growing towns bridge rivers and railways.
+- New maps have rough and rocky ground, which costs more to clear, fields round farms, lighthouses by the sea and transmitters on the heights. Trees grow, spread and die. In `settings.json`: `roughAndRocks`, `farmFields`, `landmarks` and `treeGrowth`.
+
 ## Hills
 
 - The **Raise land** and **Lower land** tools move the nearest tile corner one level. As in OpenTTD, the ground beside or under a building, road or station can move while the thing itself stays level at the same height, on a foundation. Land dug down to sea level beside the sea floods, a ring at a time; anything built on it stays dry.
 - Road and track climb only straight up or down a slope. Bus and truck stops need flat ground.
-- `hillHeight` in `settings.json` sets how high the hills get; 0 gives a flat map.
+- `hillHeight` in `settings.json` sets how high the hills get; 0 gives a flat map. Land can be up to 255 levels high, and **Alpine** terrain on the new game screen goes to 24.
 - **Road bridge** and **Rail bridge**: pick a type, then drag from one end to the other. Types appear over the years, and differ in price, speed limit and how far they can go. Each end needs flat ground, or a slope going down under the bridge, at the same height.
 - **Road tunnel** and **Rail tunnel**: click a slope going into a hill. The tunnel comes out on the first slope facing the other way at the same height.
 - **Remove** on either end takes the whole bridge or tunnel away.

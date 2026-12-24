@@ -9,6 +9,12 @@ namespace UnityTTD.Core
         public string Name { get; }
         public TileCoord Centre { get; }
         public int Houses { get; internal set; }
+        /// <summary>The people living in its finished buildings.</summary>
+        public int Population { get; internal set; }
+        /// <summary>A city starts larger and grows twice as fast.</summary>
+        public bool City { get; internal set; }
+        /// <summary>How the town lays out its streets.</summary>
+        public RoadLayout Layout { get; internal set; } = RoadLayout.BetterRoads;
 
         private readonly int[] ratings = NewRatings();
 

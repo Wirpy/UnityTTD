@@ -293,9 +293,9 @@ namespace UnityTTD.Tests
         // there, then name it here. Classes of plain public fields are saved without help.
         private static readonly Dictionary<string, string> Accounted = new Dictionary<string, string>
         {
-            { "Simulation", "Settings Map companies acting nextVehicleId Calendar Towns Cargo stops buses houseStops roadDepots breakdownRandom railStations trains loose depots signals truckStops trucks wantedIndustries builder curves townRoads changedTiles growth signalledSpans railWaypoints roadWaypoints groups replaceRules subsidies news cargoNewsSeen NewsPosted visited management trams tramDepots docks shipDepots buoys ships airports aircraft Economy disasterRandom daysToDisaster goalStates rivalRandom signs routingRandom routes submarines offers passedOver lowLand untilFlood Networked" },
+            { "Simulation", "Settings Map companies acting nextVehicleId Calendar Towns Cargo stops buses houseStops roadDepots breakdownRandom railStations trains loose depots signals truckStops trucks wantedIndustries builder curves townRoads changedTiles growth signalledSpans railWaypoints roadWaypoints groups replaceRules subsidies news cargoNewsSeen NewsPosted visited management trams tramDepots docks shipDepots buoys ships airports aircraft Economy disasterRandom daysToDisaster goalStates rivalRandom signs routingRandom routes submarines townSquares townsIndexed offers passedOver lowLand untilFlood Networked houseWeights landscape" },
             { "ModelOffer", "Model Company DaysLeft Accepted Asked" },
-            { "GameMap", "Width Height houseTiles trackTiles buildingCorners tiles track owner roadOwner changedTiles heights layers spans ends railTypes oneWay tram canal tramOwner foundations roadWorks buildings bays" },
+            { "GameMap", "Width Height houseTiles trackTiles buildingCorners tiles track owner roadOwner changedTiles heights layers spans ends railTypes oneWay tram canal tramOwner foundations roadWorks buildings bays cover saplings" },
             { "Building", "Tile Kind Width Depth Rebuilt Age" },
             { "Submarine", "From To Progress HeadingX HeadingY DaysLeft Big" },
             { "Span", "A B Tunnel Road Water Level Bridge" },
@@ -323,11 +323,11 @@ namespace UnityTTD.Tests
             { "AirportType", "Id Name Width Depth FromYear ToYear Catchment Gates" },
             { "Sign", "Id Owner Tile Text" },
             { "YearlyFinances", "amounts Year fares running" },
-            { "Town", "Name Centre Houses ratings Growing Progress RebuildIn statues unwanted FundedMonths Supplied RoadWorkMonths ExclusiveMonths ExclusiveCompany" },
+            { "Town", "Name Centre Houses ratings Growing Progress RebuildIn statues unwanted FundedMonths Supplied RoadWorkMonths ExclusiveMonths ExclusiveCompany Population City Layout" },
             { "BusStop", "queue Town Tile Owner" },
             { "RailStation", "queue Town Tile Owner platformLength minX minY maxX maxY Cargo" },
             { "Queue", "Waiting SincePickup SinceRating VehicleAgeYears VehicleSpeed Rating Served Transfers Name" },
-            { "CargoNetwork", "RatingBonus industries industryTiles IndustryChanges stations housesNear random untilProduction ratingSeconds untilRating monthSeconds untilMonth months news closed Content InRecession TownSupplied MayReceive MovedIn" },
+            { "CargoNetwork", "RatingBonus industries industryTiles IndustryChanges stations housesNear random untilProduction ratingSeconds untilRating monthSeconds untilMonth months news closed Content InRecession TownSupplied MayReceive MovedIn HouseAccepts HouseSends" },
             { "Industry", "delivered madeThisMonth sentThisMonth monthsIdle Transported Type Tile Cells Width Depth Rate Received wreckedMonths" },
             { "CargoStation", "shared Tile Reach Low High" },
             { "Shared", "Goods Parts PeriodsSinceUnload Name" },
@@ -358,6 +358,8 @@ namespace UnityTTD.Tests
             if (path.EndsWith(".changedTiles")) return;
             // Route maps are drawn afresh each step.
             if (path == "game.routes") return;
+            // Worked out from the towns when first asked for.
+            if (path == "game.townSquares" || path == "game.townsIndexed") return;
             // Only tells the view that industries need drawing again.
             if (path.EndsWith(".IndustryChanges")) return;
             if (a == null || b == null)

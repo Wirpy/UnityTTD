@@ -208,7 +208,7 @@ namespace UnityTTD.Game
                     count++;
                 }
                 string liked = count > 0 ? $", rating {rating * 100 / (count * StationRating.Maximum)}%" : "";
-                GUILayout.Label($"{town.Name}: {town.Houses} houses{(town.Growing ? ", growing" : "")}, {waiting} waiting{liked}");
+                GUILayout.Label($"{town.Name}{(town.City ? " (city)" : "")}: {town.Population:N0} people, {town.Houses} houses{(town.Growing ? ", growing" : "")}, {waiting} waiting{liked}");
                 GUILayout.Label($"   Council: {Town.NameOfRating(town.RatingOf(localCompany))}");
             }
 
@@ -580,7 +580,7 @@ namespace UnityTTD.Game
                 if (!result.Ok) return;
 
                 // Neighbouring corners may have moved too, no further out than the land is high.
-                int reach = GameMap.MaxHeight + 1;
+                int reach = simulation.Map.CornerHeight(x, y) + 2;
                 for (int dy = -reach; dy < reach; dy++)
                 {
                     for (int dx = -reach; dx < reach; dx++)

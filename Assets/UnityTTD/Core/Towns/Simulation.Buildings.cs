@@ -112,7 +112,7 @@ namespace UnityTTD.Core
             foreach (var part in GameMap.TilesOf(building))
             {
                 if (!IsOpenGround(part) || !Map.IsFlat(part) || Map.TileHeight(part) != Map.TileHeight(picked)) return false;
-                if (NearestTown(part) != town) return false;
+                if (NearestTown(part) != town || OnGridStreet(town, part)) return false;
             }
             return true;
         }

@@ -159,6 +159,8 @@ namespace UnityTTD.Core
                         case TileType.RailDepot:
                         case TileType.RoadDepot: return MapColour.Of(0xEBEBEB);
                         case TileType.Industry: return MapColour.Of(0xA050AA);
+                        case TileType.Lighthouse:
+                        case TileType.Transmitter:
                         case TileType.Statue: return MapColour.Of(0xFFFFFF);
                         default: return Height(height);
                     }

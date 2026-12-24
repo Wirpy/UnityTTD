@@ -193,7 +193,7 @@ namespace UnityTTD.Core
             var result = Pay(FoundTownCost(large), FinanceCategory.Other);
             if (!result.Ok) return result;
 
-            var town = new Town(NewTownName(), tile);
+            var town = new Town(NewTownName(), tile) { Layout = LayoutFor(tile) };
             ((List<Town>)Towns).Add(town);
             AddTownRoad(town, tile);
             foreach (var (dx, dy) in Directions)

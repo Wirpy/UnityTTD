@@ -79,6 +79,7 @@ namespace UnityTTD.Game
 
             if (type == TileType.RoadDepot && !DrawRoadDepotModel(tile, at)) DrawRoadDepot(tile, at);
             if (type == TileType.Statue) DrawStatue(at);
+            DrawCountryside(tile, at);
             if (map.HasRoadWorks(tile)) DrawRoadWorks(at);
             DrawTransport(tile, at);
             if (span == null) DrawTrack(tile, at);

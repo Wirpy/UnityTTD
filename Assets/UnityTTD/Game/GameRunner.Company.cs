@@ -499,7 +499,7 @@ namespace UnityTTD.Game
             var town = simulation.Towns[t];
             GUILayout.BeginVertical(GUI.skin.box);
             GUILayout.BeginHorizontal();
-            GUILayout.Label($"{town.Name}: {town.Houses} houses. Council: {Town.NameOfRating(town.RatingOf(localCompany))}{(town.HasStatue(localCompany) ? ". Has your statue" : "")}");
+            GUILayout.Label($"{town.Name}{(town.City ? " (city)" : "")}: {town.Population:N0} people in {town.Houses} houses. Council: {Town.NameOfRating(town.RatingOf(localCompany))}{(town.HasStatue(localCompany) ? ". Has your statue" : "")}");
             if (Small("Show")) Look(town.Centre);
             // With many towns, each one's actions stay folded away until asked for.
             bool few = simulation.Towns.Count <= MostTownsInPanel;

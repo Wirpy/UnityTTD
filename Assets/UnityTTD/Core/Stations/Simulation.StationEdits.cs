@@ -40,7 +40,7 @@ namespace UnityTTD.Core
             {
                 if (!BayFits(tile, side)) continue;
                 var type = Map[tile];
-                var result = Pay(ClearCost(type) + Settings.roadCost + (forTrucks ? Settings.truckStopCost : Settings.stopCost));
+                var result = Pay(ClearCost(tile) + Settings.roadCost + (forTrucks ? Settings.truckStopCost : Settings.stopCost));
                 if (!result.Ok) return result;
                 if (type == TileType.Trees) TreesCleared(tile);
                 Map.SetOwner(tile, Nobody);
