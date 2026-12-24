@@ -10,18 +10,19 @@ the lower left; averages.png has one pixel for each, its average colour, for use
 """
 import math, os, struct
 from PIL import Image
-import buildings, industries, textures, trees, vehicles
+import buildings, industries, textures, transport, trees, vehicles
 from kit import TILE
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../Assets/Resources/Models')
 CELLS = 16
-MODELS = {**buildings.MODELS, **industries.MODELS, **vehicles.MODELS, **trees.MODELS}
+MODELS = {**buildings.MODELS, **industries.MODELS, **vehicles.MODELS, **trees.MODELS,
+          **transport.VEHICLES, **transport.THINGS}
 
 
 def place(number, point):
     """From the kit's axes to a model's place in Unity, where vehicles look along z."""
     x, y, z = (v / TILE for v in point)
-    if number in vehicles.MODELS:
+    if number in vehicles.MODELS or number in transport.VEHICLES:
         return -y, z, x
     if number in trees.MODELS:
         return y, z, -x
