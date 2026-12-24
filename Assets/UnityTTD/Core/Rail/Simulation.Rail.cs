@@ -125,6 +125,7 @@ namespace UnityTTD.Core
             }
             if (station != null)
             {
+                Cargo.Remove(station.Cargo);
                 railStations.Remove(station);
                 UpdateHousesInReach();
             }
@@ -196,6 +197,7 @@ namespace UnityTTD.Core
                 Map.SetTrack(tile, axis);
                 Map[tile] = TileType.Rail;
             }
+            if (joined.Cargo == null) joined.Cargo = Cargo.AddStation(all[0], Settings.stationCatchmentTiles);
             foreach (var platform in platforms) joined.AddPlatform(platform);
             if (station == null)
             {

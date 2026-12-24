@@ -1,5 +1,5 @@
 {
-    "mapSize": 48,
+    "mapSize": 64,
     "hillHeight": 4,
     "terraformCost": 187,
     "bridgeCostPerTile": 300,
