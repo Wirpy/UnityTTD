@@ -10,7 +10,7 @@ namespace UnityTTD.Core
 
         public GameSettings Settings { get; }
         public GameMap Map { get; }
-        public Calendar Calendar { get; }
+        public Calendar Calendar { get; private set; }
         public IReadOnlyList<Town> Towns { get; }
         public IReadOnlyList<BusStop> Stops => stops;
         public IReadOnlyList<Bus> Buses => buses;
@@ -20,7 +20,11 @@ namespace UnityTTD.Core
         /// <summary>For each house, the stops and stations within reach of it.</summary>
         private readonly List<List<Station>> houseStops = new List<List<Station>>();
 
-        public Simulation(GameSettings settings, Content content = null)
+        /// <summary>
+        /// A new game. From a heightmap, the land follows the picture and there is no starting road
+        /// or bus; otherwise the map is made from the settings' map number.
+        /// </summary>
+        public Simulation(GameSettings settings, Content content = null, Heightmap heightmap = null)
         {
             Settings = settings;
             breakdownRandom = new GameRandom(unchecked(settings.seed * 101 + 11));
@@ -29,36 +33,69 @@ namespace UnityTTD.Core
             Calendar = new Calendar(settings.startYear, settings.daySeconds);
             acting = AddCompany("Company 1");
 
-            MapGenerator.AddLake(Map, random);
-            var west = MapGenerator.AddTown(Map, random, "Westby", new TileCoord(Map.Size / 5, Map.Size / 3), settings.housesPerTown);
-            var east = MapGenerator.AddTown(Map, random, "Eastholm", new TileCoord(Map.Size * 4 / 5, Map.Size / 2), settings.housesPerTown);
+            var westCentre = new TileCoord(Map.Size / 5, Map.Size / 3);
+            var eastCentre = new TileCoord(Map.Size * 4 / 5, Map.Size / 2);
+            if (heightmap == null)
+            {
+                MapGenerator.AddSea(Map, settings.seed, settings.seaCoasts, westCentre, eastCentre);
+                MapGenerator.AddLake(Map, random);
+            }
+            else
+            {
+                heightmap.Shape(Map, settings.hillHeight);
+                westCentre = MapGenerator.LevelTownSite(Map, westCentre);
+                eastCentre = MapGenerator.LevelTownSite(Map, eastCentre, westCentre);
+            }
+            var west = MapGenerator.AddTown(Map, random, "Westby", westCentre, settings.housesPerTown);
+            var east = MapGenerator.AddTown(Map, random, "Eastholm", eastCentre, settings.housesPerTown);
             Towns = new List<Town> { west, east };
             management = ManagementRandom(settings.seed);
 
-            var road = PathFinder.Find(Map, west.Centre, east.Centre,
-                t => Map[t] != TileType.Water && Map[t] != TileType.House);
-            if (road == null) throw new InvalidOperationException("No road can be built between the towns.");
-            foreach (var tile in road) Map[tile] = TileType.Road;
-            CreateIndustries(content);
-            AddStartingRoadDepot(road);
-            MapGenerator.AddTrees(Map, random);
-            MapGenerator.AddHills(Map, settings.seed, settings.hillHeight);
+            if (heightmap != null)
+            {
+                CreateIndustries(content);
+                MapGenerator.AddTrees(Map, random);
+                MapGenerator.AddRivers(Map, settings.seed, settings.rivers);
+                CreateZonedIndustries();
+            }
+            else
+            {
+                var road = PathFinder.Find(Map, west.Centre, east.Centre,
+                    t => Map[t] != TileType.Water && Map[t] != TileType.House);
+                if (road == null) throw new InvalidOperationException("No road can be built between the towns.");
+                foreach (var tile in road) Map[tile] = TileType.Road;
+                CreateIndustries(content);
+                if (!settings.editing) AddStartingRoadDepot(road);
+                MapGenerator.AddTrees(Map, random);
+                MapGenerator.AddHills(Map, settings.seed, settings.hillHeight);
+                MapGenerator.AddRivers(Map, settings.seed, settings.rivers);
+                CreateZonedIndustries();
 
-            var westStop = AddStop(road.Find(t => Map.IsStraightRoad(t)));
-            var eastStop = AddStop(road.FindLast(t => Map.IsStraightRoad(t)));
-            var route = PathFinder.FindRoad(Map, westStop.Tile, eastStop.Tile);
-            route.Reverse();
-            var bus = new Bus(route, StopAt) { Id = nextVehicleId++, Number = 1 };
-            bus.Orders.Add(new Order(westStop.Tile));
-            bus.Orders.Add(new Order(eastStop.Tile));
-            bus.StartAtStop(route);
-            Connect(bus);
-            buses.Add(bus);
+                if (!settings.editing)
+                {
+                    var westStop = AddStop(road.Find(t => Map.IsStraightRoad(t)));
+                    var eastStop = AddStop(road.FindLast(t => Map.IsStraightRoad(t)));
+                    var route = PathFinder.FindRoad(Map, westStop.Tile, eastStop.Tile);
+                    route.Reverse();
+                    var bus = new Bus(route, StopAt) { Id = nextVehicleId++, Number = 1 };
+                    bus.Orders.Add(new Order(westStop.Tile));
+                    bus.Orders.Add(new Order(eastStop.Tile));
+                    bus.StartAtStop(route);
+                    Connect(bus);
+                    buses.Add(bus);
+                }
+            }
             StartTowns();
+            StartEconomy();
+            StartDisasters();
+            StartGoals();
+            StartRivals();
         }
 
         public void Step()
         {
+            // Time stands still in the scenario editor.
+            if (Editing) return;
             if (Calendar.Step())
             {
                 foreach (var vehicle in RoadVehicles) vehicle.AgeOneDay();
@@ -69,6 +106,8 @@ namespace UnityTTD.Core
                     StartMonth();
                     MonthlyManagement();
                 }
+                StepDisasterDay();
+                StepRivalDay();
             }
 
             GeneratePassengers(StepSeconds);
@@ -80,7 +119,7 @@ namespace UnityTTD.Core
                 if (bus.TileClosed == null) bus.TileClosed = CrossingClosed;
                 acting = companies[bus.Owner];
                 double yearsPerStep = StepSeconds / (Settings.daySeconds * 365.0);
-                double cost = Settings.busRunningCostPerYear * yearsPerStep;
+                double cost = Settings.busRunningCostPerYear * Economy.PriceFactor * yearsPerStep;
                 Company.Spend(cost, FinanceCategory.RunningCosts);
                 Drive(bus, cost);
                 if (bus.WantsService(Settings)) SendForService(bus);
@@ -106,6 +145,7 @@ namespace UnityTTD.Core
             // Subsidies can add to what the deliveries earned.
             foreach (var delivery in vehicle.Delivered) earned += Deliver(delivery) - delivery.Earned;
             vehicle.Delivered.Clear();
+            earned *= Economy.PaymentFactor;
             Company.Earn(earned);
             vehicle.ProfitThisYear += earned - cost;
             if (vehicle.JustServiced) OnServiced(vehicle);
@@ -209,7 +249,7 @@ namespace UnityTTD.Core
             var result = Pay(Settings.busCost, FinanceCategory.Vehicles);
             if (result.Ok)
             {
-                var bus = new Bus(lead, StopAt, Settings.busCost) { Id = nextVehicleId++, Owner = acting.Id, Number = NextNumber(VehicleKind.Bus) };
+                var bus = new Bus(lead, StopAt, Price(Settings.busCost)) { Id = nextVehicleId++, Owner = acting.Id, Number = NextNumber(VehicleKind.Bus) };
                 bus.Orders.Add(new Order(from.Tile));
                 bus.Orders.Add(new Order(to.Tile));
                 bus.StartFrom(lead);
@@ -225,8 +265,8 @@ namespace UnityTTD.Core
         /// <summary>Borrows one loan step, or with <paramref name="all"/> everything the bank still allows.</summary>
         public CommandResult Borrow(bool all = false)
         {
-            double room = Settings.maxLoan - Company.Loan;
-            if (room <= 0) return CommandResult.Fail($"The most the bank will lend is {Settings.maxLoan}.");
+            double room = MaxLoan - Company.Loan;
+            if (room <= 0) return CommandResult.Fail($"The most the bank will lend is {MaxLoan}.");
             Company.Borrow(all ? room : Math.Min(Settings.loanStep, room));
             return CommandResult.Success;
         }
@@ -251,6 +291,7 @@ namespace UnityTTD.Core
         {
             foreach (var company in companies)
             {
+                if (company.Closed) continue;
                 acting = company;
                 EndCompanyMonth();
             }
@@ -261,6 +302,15 @@ namespace UnityTTD.Core
                 foreach (var company in companies) UpdateTownRating(town, company.Id);
                 DecideGrowth(town);
             }
+
+            EndEconomyMonth();
+            CheckGoals();
+            CheckCompaniesInTrouble();
+            // Last, so that a year's income still counts towards a goal.
+            if (Calendar.Date.Month == 1)
+            {
+                foreach (var company in companies) company.StartYear(Calendar.Date.Year);
+            }
         }
 
         private void EndCompanyMonth()
@@ -268,12 +318,10 @@ namespace UnityTTD.Core
             double owed = Company.Loan + Math.Max(0, -Company.Money);
             double interest = owed * Settings.loanInterestPercentPerYear / 100.0 / 12.0;
             if (interest > 0) Company.Spend(interest, FinanceCategory.LoanInterest);
-            Company.Spend(Settings.companyFeePerMonth, FinanceCategory.Other);
+            Company.Spend(Price(Settings.companyFeePerMonth), FinanceCategory.Other);
 
-            bool inTrouble = Company.Money - Company.Loan < -Settings.maxLoan;
+            bool inTrouble = Company.Money - Company.Loan < -MaxLoan;
             Company.MonthsInTrouble = inTrouble ? Company.MonthsInTrouble + 1 : 0;
-
-            if (Calendar.Date.Month == 1) Company.StartYear(Calendar.Date.Year);
         }
 
         /// <summary>Whether adding or removing this road tile would put any bus or truck stop on a bend.</summary>
@@ -282,8 +330,11 @@ namespace UnityTTD.Core
             truckStops.Exists(s => !Map.IsStraightRoad(s.Tile, added, removed)) ||
             roadWaypoints.Exists(t => !t.Equals(removed) && !Map.IsStraightRoad(t, added, removed));
 
-        private CommandResult Pay(int cost, FinanceCategory category = FinanceCategory.Construction)
+        /// <summary>Charges a price given before inflation.</summary>
+        private CommandResult Pay(int basePrice, FinanceCategory category = FinanceCategory.Construction)
         {
+            if (Editing) return CommandResult.Success;
+            int cost = Price(basePrice);
             if (Company.Money < cost) return CommandResult.Fail($"You need {cost} money for that.");
             Company.Spend(cost, category);
             return CommandResult.Success;

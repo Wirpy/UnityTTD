@@ -100,6 +100,11 @@ namespace UnityTTD.Core
             node.Set("builderRandom", unchecked((long)builder.State));
             node.Set("breakdownRandom", unchecked((long)breakdownRandom.State));
             ManagementToSave(node);
+            node.Set("rivalRandom", unchecked((long)rivalRandom.State));
+            node.Set("economy", Economy.ToSave());
+            node.SetList("goalStates", goalStates, state => (object)(long)state);
+            node.Set("daysToDisaster", daysToDisaster);
+            node.Set("disasterRandom", unchecked((long)disasterRandom.State));
             return node;
         }
 
@@ -178,6 +183,7 @@ namespace UnityTTD.Core
             var content = SaveFields.Read<Content>(node.GetNode("content"));
             Cargo = new CargoNetwork(content, HousesNear, Settings) { RatingBonus = TruckStopBonus };
             Cargo.Restore(node.GetNode("cargo"));
+            ListenForSupplies();
             foreach (var index in node.GetList("truckStops"))
             {
                 truckStops.Add(new TruckStop(Cargo.Stations[Convert.ToInt32(index)]));
@@ -254,6 +260,20 @@ namespace UnityTTD.Core
             wantedIndustries = node.GetFloat("wantedIndustries", Cargo.Industries.Count);
             builder = new GameRandom(0) { State = unchecked((ulong)node.GetLong("builderRandom")) };
             breakdownRandom = new GameRandom(0) { State = unchecked((ulong)node.GetLong("breakdownRandom")) };
+            // A save from before these has neither, and starts them as a new game would.
+            StartEconomy();
+            if (node.Has("economy")) Economy.Restore(node.GetNode("economy"));
+            StartDisasters();
+            StartGoals();
+            // The companies themselves were restored above.
+            rivalRandom = new GameRandom(0) { State = unchecked((ulong)node.GetLong("rivalRandom")) };
+            var states = node.GetList("goalStates");
+            for (int i = 0; i < goalStates.Length && i < states.Count; i++) goalStates[i] = (GoalState)Convert.ToInt32(states[i]);
+            if (node.Has("disasterRandom"))
+            {
+                daysToDisaster = node.GetInt("daysToDisaster");
+                disasterRandom.State = unchecked((ulong)node.GetLong("disasterRandom"));
+            }
             UpdateHousesInReach();
             RestoreTowns(node);
             RestoreManagement(node);
@@ -273,6 +293,27 @@ namespace UnityTTD.Core
                 MarkTownStreets();
                 foreach (var town in Towns) DecideGrowth(town);
             }
+        }
+    }
+
+    public partial class Economy
+    {
+        internal SaveNode ToSave()
+        {
+            var node = new SaveNode();
+            node.Set("prices", PriceFactor);
+            node.Set("payments", PaymentFactor);
+            node.Set("fluct", fluct);
+            node.Set("random", unchecked((long)random.State));
+            return node;
+        }
+
+        internal void Restore(SaveNode node)
+        {
+            PriceFactor = node.GetDouble("prices");
+            PaymentFactor = node.GetDouble("payments");
+            fluct = node.GetInt("fluct");
+            random.State = unchecked((ulong)node.GetLong("random"));
         }
     }
 
@@ -429,6 +470,13 @@ namespace UnityTTD.Core
             node.SetList("unwanted", unwanted, m => (object)(long)m);
             node.Set("fundedMonths", FundedMonths);
             node.Set("progress", Progress);
+            node.SetNodes("supplied", Supplied, pair =>
+            {
+                var saved = new SaveNode();
+                saved.Set("cargo", pair.Key);
+                saved.Set("month", pair.Value);
+                return saved;
+            });
             return node;
         }
 
@@ -444,6 +492,7 @@ namespace UnityTTD.Core
             };
             var others = node.GetList("otherRatings");
             for (int i = 0; i < others.Count && i + 1 < town.ratings.Length; i++) town.ratings[i + 1] = Convert.ToInt32(others[i]);
+            foreach (var saved in node.GetNodes("supplied")) town.Supplied[saved.GetString("cargo")] = saved.GetInt("month");
             return town;
         }
     }
@@ -475,6 +524,8 @@ namespace UnityTTD.Core
             node.Set("loan", Loan);
             node.Set("totalEarned", TotalEarned);
             node.Set("totalSpent", TotalSpent);
+            node.Set("computer", Computer);
+            node.Set("closed", Closed);
             node.Set("monthsInTrouble", MonthsInTrouble);
             node.SetNodes("years", years, y => y.ToSave());
             ManagementToSave(node);
@@ -488,6 +539,8 @@ namespace UnityTTD.Core
             Loan = node.GetDouble("loan");
             TotalEarned = node.GetDouble("totalEarned");
             TotalSpent = node.GetDouble("totalSpent");
+            Computer = node.GetBool("computer");
+            Closed = node.GetBool("closed");
             MonthsInTrouble = node.GetInt("monthsInTrouble");
             years.Clear();
             foreach (var saved in node.GetNodes("years")) years.Add(YearlyFinances.FromSave(saved));
@@ -619,6 +672,7 @@ namespace UnityTTD.Core
             node.Set("sentThisMonth", sentThisMonth);
             node.Set("monthsIdle", monthsIdle);
             node.Set("transported", Transported);
+            node.Set("wreckedMonths", wreckedMonths);
             return node;
         }
 
@@ -639,6 +693,7 @@ namespace UnityTTD.Core
                 sentThisMonth = node.GetInt("sentThisMonth"),
                 monthsIdle = node.GetFloat("monthsIdle"),
                 Transported = node.GetFloat("transported"),
+                wreckedMonths = node.GetInt("wreckedMonths"),
             };
         }
     }

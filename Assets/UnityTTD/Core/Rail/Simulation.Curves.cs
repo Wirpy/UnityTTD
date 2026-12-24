@@ -134,7 +134,7 @@ namespace UnityTTD.Core
                 }
                 lifted++;
             }
-            Company.Spend(-lifted * Settings.railRefund);
+            Company.Spend(Price(-lifted * Settings.railRefund));
             return CommandResult.Success;
         }
 

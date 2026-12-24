@@ -30,6 +30,8 @@ namespace UnityTTD.Core
         public CommandResult Execute(Command command)
         {
             if (command == null || command.Company < 0 || command.Company >= companies.Count) return CommandResult.Fail("There is no such company.");
+            if (Editing && !command.AllowedInEditor) return CommandResult.Fail("That cannot be done in the scenario editor.");
+            if (companies[command.Company].Closed) return CommandResult.Fail("That company has closed.");
             var before = acting;
             acting = companies[command.Company];
             try

@@ -12,26 +12,48 @@ namespace UnityTTD.Core
         public static readonly string[] MapSizeNames = { "48 x 48", "64 x 64", "96 x 96", "128 x 128" };
         public static readonly int[] HillHeights = { 0, 2, 4, 8 };
         public static readonly string[] TerrainNames = { "Flat", "Low", "Hilly", "Mountainous" };
+        public static readonly string[] SeaNames = { "None", "One coast", "Two coasts", "Island" };
+        public static readonly string[] RiverNames = { "None", "Few", "Many" };
+        public static readonly string[] RivalNames = { "None", "1", "2", "3", "5", "7" };
+        public static readonly int[] RivalCounts = { 0, 1, 2, 3, 5, 7 };
+        public static readonly string[] Climates = { "temperate", "arctic", "tropic", "toyland" };
+        public static readonly string[] ClimateNames = { "Temperate", "Arctic", "Tropical", "Toyland" };
         public static readonly float[] IndustryAmounts = { 0f, 0.5f, 1f, 2f };
         public static readonly string[] IndustryNames = { "None", "Few", "Normal", "Many" };
         public static readonly int[] StartYears = { 1930, 1950, 1970, 1990 };
         public static readonly string[] BreakdownNames = { "Off", "Reduced", "Normal" };
 
         public int MapSize;
+        /// <summary>Index into Climates.</summary>
+        public int Climate;
         public int Terrain;
+        public int Sea;
+        public int Rivers;
         public int Industries = 2;
         public int StartYear;
         public int Breakdowns;
         public int Seed;
+        /// <summary>Index into RivalCounts.</summary>
+        public int Rivals;
+        public bool Inflation;
+        public bool Recessions;
+        public bool Disasters;
 
         /// <summary>The choices closest to what the settings file says.</summary>
         public static NewGameChoices From(GameSettings settings) => new NewGameChoices
         {
             MapSize = Closest(MapSizes, settings.mapSize),
             Terrain = Closest(HillHeights, settings.hillHeight),
+            Sea = Math.Max(0, Math.Min(SeaNames.Length - 1, settings.seaCoasts)),
+            Rivers = Math.Max(0, Math.Min(RiverNames.Length - 1, settings.rivers)),
             StartYear = Closest(StartYears, settings.startYear),
             Breakdowns = Math.Max(0, Math.Min(2, settings.vehicleBreakdowns)),
             Seed = settings.seed,
+            Climate = Math.Max(0, Array.IndexOf(Climates, settings.climate)),
+            Rivals = Closest(RivalCounts, settings.rivals),
+            Inflation = settings.inflation,
+            Recessions = settings.recessions,
+            Disasters = settings.disasters,
         };
 
         /// <summary>Puts the choices into the settings and content of the game about to start.</summary>
@@ -39,9 +61,16 @@ namespace UnityTTD.Core
         {
             settings.mapSize = MapSizes[MapSize];
             settings.hillHeight = HillHeights[Terrain];
+            settings.seaCoasts = Sea;
+            settings.rivers = Rivers;
             settings.startYear = StartYears[StartYear];
             settings.vehicleBreakdowns = Breakdowns;
             settings.seed = Seed;
+            settings.climate = Climates[Climate];
+            settings.rivals = RivalCounts[Rivals];
+            settings.inflation = Inflation;
+            settings.recessions = Recessions;
+            settings.disasters = Disasters;
 
             float amount = IndustryAmounts[Industries];
             // A bigger map gets more industries, and more open later to keep it that way.

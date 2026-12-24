@@ -43,6 +43,8 @@ namespace UnityTTD.Core
         }
         /// <summary>How far along the next house or road is, from 0 to 1.</summary>
         internal float Progress;
+        /// <summary>The month each cargo was last delivered to the town.</summary>
+        internal readonly System.Collections.Generic.Dictionary<string, int> Supplied = new System.Collections.Generic.Dictionary<string, int>();
 
         public Town(string name, TileCoord centre)
         {
@@ -63,6 +65,8 @@ namespace UnityTTD.Core
             if (step < 0 && rating > limit) ratings[company] = System.Math.Max(limit, rating + step);
             else if (step > 0 && rating < limit) ratings[company] = System.Math.Min(limit, rating + step);
         }
+
+        internal void ResetRatings() => System.Array.Copy(NewRatings(), ratings, ratings.Length);
 
         private static int[] NewRatings()
         {

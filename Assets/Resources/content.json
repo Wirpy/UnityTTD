@@ -12,7 +12,7 @@
         { "id": "valuables", "name": "Valuables", "basePayment": 7509, "fastPeriods": 1, "slowPeriods": 32, "townHousesNeeded": 0, "wagonCapacity": 20, "wagonCost": 1494 }
     ],
     "industries": [
-        { "id": "coal_mine",     "name": "Coal mine",     "produces": "coal",  "accepts": [],       "unitsPerBatch": 15, "count": 1, "shapes": ["XXX/XXX/.XX", "XX/XX/XX", "XXXX/XXX."], "colour": "#2b2b2b", "height": 0.8, "costShare": 210 },
+        { "id": "coal_mine",     "name": "Coal mine",     "produces": "coal",  "accepts": [],       "unitsPerBatch": 15, "count": 1, "shapes": ["XXX/XXX/.XX", "XX/XX/XX", "XXXX/XXX."], "colour": "#2b2b2b", "height": 0.8, "disaster": "subsidence", "costShare": 210 },
         { "id": "power_station", "name": "Power station", "produces": "",      "accepts": ["coal"], "unitsPerBatch": 0,  "count": 1, "shapes": ["XXXX/XXXX", "XXX/XXX/.XX", "XXX/XXX"], "colour": "#b0b0b8", "height": 1.6, "costShare": 240 },
         { "id": "forest",        "name": "Forest",        "produces": "wood",  "accepts": [],       "unitsPerBatch": 13, "count": 1, "shapes": ["XXXX/XXXX/XXXX/XXXX", "XXXX/XXXXX/XXXXX/.XXX.", ".XX./XXXX/XXXX/XXXX/.XX."], "colour": "#7a4f26", "height": 0.5, "costShare": 200 },
         { "id": "sawmill",       "name": "Sawmill",       "produces": "goods", "accepts": ["wood"], "unitsPerBatch": 0,  "count": 1, "shapes": ["XXX/XXX/XX.", "XXX/X.X/XXX", "XXXX/.XXX"], "colour": "#d08a3e", "height": 0.7, "costShare": 224 },

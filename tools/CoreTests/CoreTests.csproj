@@ -9,7 +9,7 @@
     <Compile Include="../../Assets/UnityTTD/Core/**/*.cs" />
     <Compile Include="../../Assets/UnityTTD/Tests/**/*.cs" />
     <Compile Include="*.cs" />
-    <None Include="../../Assets/Resources/content.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../Assets/Resources/content*.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="saves/*.uttd" LinkBase="saves" CopyToOutputDirectory="PreserveNewest" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
     <PackageReference Include="NUnit" Version="3.14.0" />

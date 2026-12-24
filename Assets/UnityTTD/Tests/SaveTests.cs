@@ -239,21 +239,22 @@ namespace UnityTTD.Tests
         // there, then name it here. Classes of plain public fields are saved without help.
         private static readonly Dictionary<string, string> Accounted = new Dictionary<string, string>
         {
-            { "Simulation", "Settings Map companies acting nextVehicleId Calendar Towns Cargo stops buses houseStops roadDepots breakdownRandom railStations trains depots signals truckStops trucks wantedIndustries builder curves townRoads changedTiles growth signalledSpans railWaypoints roadWaypoints groups replaceRules subsidies news cargoNewsSeen NewsPosted visited management trams tramDepots docks shipDepots buoys ships airports aircraft nextCraftId" },
+            { "Simulation", "Settings Map companies acting nextVehicleId Calendar Towns Cargo stops buses houseStops roadDepots breakdownRandom railStations trains depots signals truckStops trucks wantedIndustries builder curves townRoads changedTiles growth signalledSpans railWaypoints roadWaypoints groups replaceRules subsidies news cargoNewsSeen NewsPosted visited management trams tramDepots docks shipDepots buoys ships airports aircraft nextCraftId Economy disasterRandom daysToDisaster goalStates rivalRandom" },
             { "GameMap", "Size tiles track owner roadOwner changedTiles heights layers spans ends railTypes oneWay tram canal tramOwner" },
             { "Span", "A B Tunnel Road Level" },
             { "TrackCurve", "Legs Size Heading Left Added" },
             { "Calendar", "stepsPerDay stepsToday Date" },
-            { "Company", "Id Name years Money Loan TotalEarned TotalSpent MonthsInTrouble QuarterIncome QuarterRunning QuarterDelivered history Autorenew" },
+            { "Company", "Id Name years Money Loan TotalEarned TotalSpent MonthsInTrouble QuarterIncome QuarterRunning QuarterDelivered history Autorenew Computer Closed" },
             { "YearlyFinances", "amounts Year" },
-            { "Town", "Name Centre Houses ratings Growing Progress statues unwanted FundedMonths" },
+            { "Town", "Name Centre Houses ratings Growing Progress statues unwanted FundedMonths Supplied" },
             { "BusStop", "queue Town Tile Owner" },
             { "RailStation", "queue Town Tile Owner platformLength minX minY maxX maxY Cargo" },
             { "Queue", "Waiting SincePickup SinceRating VehicleAgeYears VehicleSpeed Rating Served Transfers" },
-            { "CargoNetwork", "RatingBonus industries stations housesNear random untilProduction ratingSeconds untilRating monthSeconds untilMonth months news closed Content" },
-            { "Industry", "delivered madeThisMonth sentThisMonth monthsIdle Transported Type Tile Cells Width Depth Rate Received" },
+            { "CargoNetwork", "RatingBonus industries stations housesNear random untilProduction ratingSeconds untilRating monthSeconds untilMonth months news closed Content InRecession TownSupplied" },
+            { "Industry", "delivered madeThisMonth sentThisMonth monthsIdle Transported Type Tile Cells Width Depth Rate Received wreckedMonths" },
             { "CargoStation", "goods Tile Reach Low High periodsSinceUnload" },
             { "Goods", "Waiting Fraction AgeSeconds Rating Served PeriodsSincePickup VehicleAgeYears VehicleSpeed Transfers" },
+            { "Economy", "random fluct PriceFactor PaymentFactor" },
             { "TruckStop", "Tile Cargo Owner" },
             { "Bus", "stopAt aboard untilLoad age transferred path phase calling leaving servicing replan blocked retry upkeep daysOwned Id Owner Value TileClosed Route IsRoadDepot Condition Position Stopped Orders Number GroupId ProfitThisYear ProfitLastYear Delivered JustServiced" },
             { "Tram", "stopAt aboard untilLoad age transferred path phase calling leaving servicing replan blocked retry upkeep daysOwned Id Owner Value TileClosed Route IsRoadDepot Condition Position Stopped Orders Number GroupId ProfitThisYear ProfitLastYear Delivered JustServiced" },
@@ -361,7 +362,7 @@ namespace UnityTTD.Tests
             }
 
             bool plainData = type == typeof(GameSettings) || type == typeof(Content) || type == typeof(CargoType)
-                || type == typeof(IndustryType) || type == typeof(EngineType) || type == typeof(CraftType);
+                || type == typeof(IndustryType) || type == typeof(EngineType) || type == typeof(CraftType) || type == typeof(Goal);
             bool smallValue = type == typeof(TileCoord) || type == typeof(Signal) || type == typeof(RailLeg)
                 || type == typeof(TileLayer) || type == typeof(SubsidyPlace);
             if (plainData)

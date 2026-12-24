@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace UnityTTD.Core
 {
-    internal static class MapGenerator
+    internal static partial class MapGenerator
     {
         public static void AddLake(GameMap map, Random random)
         {
@@ -52,7 +52,8 @@ namespace UnityTTD.Core
         }
 
         /// <summary>Scatters industries on open ground, well away from towns and from each other.</summary>
-        public static void AddIndustries(GameMap map, CargoNetwork cargo, int seed, IReadOnlyList<Town> towns, int year)
+        public static void AddIndustries(GameMap map, CargoNetwork cargo, int seed, IReadOnlyList<Town> towns, int year,
+            Predicate<IndustryType> which = null, Func<IndustryType, TileCoord, bool> suits = null)
         {
             // Its own random numbers, so that editing the industry list does not reshape the rest of the map.
             var random = new Random(unchecked(seed * 31 + 7));
@@ -62,13 +63,21 @@ namespace UnityTTD.Core
             order.AddRange(Array.FindAll(cargo.Content.industries, t => string.IsNullOrEmpty(t.place)));
             foreach (var type in order)
             {
-                if (!type.AvailableIn(year)) continue;
-                for (int n = 0; n < type.count; n++) TryAddIndustry(map, cargo, random, type, towns);
+                if (!type.AvailableIn(year) || (which != null && !which(type))) continue;
+                for (int n = 0; n < type.count; n++)
+                {
+                    // Better out of its zone than missing from the map.
+                    if (!TryAddIndustry(map, cargo, random, type, towns, suits) && suits != null)
+                    {
+                        TryAddIndustry(map, cargo, random, type, towns);
+                    }
+                }
             }
         }
 
         /// <summary>Builds one industry somewhere it fits. False if no place was found.</summary>
-        public static bool TryAddIndustry(GameMap map, CargoNetwork cargo, Random random, IndustryType type, IReadOnlyList<Town> towns)
+        public static bool TryAddIndustry(GameMap map, CargoNetwork cargo, Random random, IndustryType type, IReadOnlyList<Town> towns,
+            Func<IndustryType, TileCoord, bool> suits = null)
         {
             for (int attempt = 0; attempt < 5000; attempt++)
             {
@@ -93,8 +102,11 @@ namespace UnityTTD.Core
 
                 bool sea = type.place == "sea";
                 if (!IsOpen(map, corner, shape, sea ? TileType.Water : TileType.Grass)) continue;
-                if (type.place == "town" ? !BesideRoad(map, corner, shape) : !FarFrom(corner, width, depth, towns, cargo)) continue;
+                // On a crowded map, industries may stand closer than usual.
+                if (type.place == "town" ? !BesideRoad(map, corner, shape)
+                    : !FarFrom(corner, width, depth, towns, cargo, attempt < 3000 ? 6 : 2)) continue;
                 if ((sea || type.place == "edge") && !NearEdge(map, corner, width, depth)) continue;
+                if (suits != null && !suits(type, corner)) continue;
 
                 foreach (var cell in shape) map[corner.Offset(cell.X, cell.Y)] = TileType.Industry;
                 cargo.Add(type, corner, shape);
@@ -122,7 +134,7 @@ namespace UnityTTD.Core
                     inside &= map.Contains(corner.Offset(cell.X, cell.Y));
                 }
                 if (!inside || !IsOpen(map, corner, shape, sea ? TileType.Water : TileType.Grass)) continue;
-                if (type.place == "town" ? !BesideRoad(map, corner, shape) : !FarFrom(corner, width, depth, towns, cargo)) continue;
+                if (type.place == "town" ? !BesideRoad(map, corner, shape) : !FarFrom(corner, width, depth, towns, cargo, 6)) continue;
                 if ((sea || type.place == "edge") && !NearEdge(map, corner, width, depth)) continue;
 
                 foreach (var cell in shape) map[corner.Offset(cell.X, cell.Y)] = TileType.Industry;
@@ -177,7 +189,7 @@ namespace UnityTTD.Core
         }
 
         /// <summary>Clear of the towns, and far enough from other industries that no stop reaches both.</summary>
-        private static bool FarFrom(TileCoord corner, int width, int depth, IReadOnlyList<Town> towns, CargoNetwork cargo)
+        private static bool FarFrom(TileCoord corner, int width, int depth, IReadOnlyList<Town> towns, CargoNetwork cargo, int apart)
         {
             foreach (var town in towns)
             {
@@ -186,7 +198,7 @@ namespace UnityTTD.Core
             foreach (var other in cargo.Industries)
             {
                 if (other.Type.place == "town") continue;
-                if (Gap(corner.X, width, other.Tile.X, other.Width) < 6 && Gap(corner.Y, depth, other.Tile.Y, other.Depth) < 6) return false;
+                if (Gap(corner.X, width, other.Tile.X, other.Width) < apart && Gap(corner.Y, depth, other.Tile.Y, other.Depth) < apart) return false;
             }
             return true;
         }
@@ -237,7 +249,18 @@ namespace UnityTTD.Core
                 }
             }
 
-            // Lower corners until no two that touch differ by more than one level.
+            LowerSteepCorners(height);
+
+            for (int y = 0; y < corners; y++)
+            {
+                for (int x = 0; x < corners; x++) map.SetCornerHeight(x, y, height[x, y]);
+            }
+        }
+
+        /// <summary>Lowers corners until no two that touch differ by more than one level.</summary>
+        internal static void LowerSteepCorners(int[,] height)
+        {
+            int corners = height.GetLength(0);
             bool changed = true;
             while (changed)
             {
@@ -257,11 +280,6 @@ namespace UnityTTD.Core
                         }
                     }
                 }
-            }
-
-            for (int y = 0; y < corners; y++)
-            {
-                for (int x = 0; x < corners; x++) map.SetCornerHeight(x, y, height[x, y]);
             }
         }
 

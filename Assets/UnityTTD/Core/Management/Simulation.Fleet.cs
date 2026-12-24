@@ -23,12 +23,14 @@ namespace UnityTTD.Core
             }
         }
 
-        private int NextNumber(VehicleKind kind)
+        private int NextNumber(VehicleKind kind) => NextNumberFor(kind, acting.Id);
+
+        private int NextNumberFor(VehicleKind kind, int company)
         {
             int highest = 0;
             foreach (var vehicle in Vehicles)
             {
-                if (vehicle.Kind == kind && vehicle.Owner == acting.Id) highest = Math.Max(highest, vehicle.Number);
+                if (vehicle.Kind == kind && vehicle.Owner == company) highest = Math.Max(highest, vehicle.Number);
             }
             return highest + 1;
         }
@@ -126,12 +128,13 @@ namespace UnityTTD.Core
                 if (lead == null) return CommandResult.Fail("No depot is connected to its first stop.");
 
                 int price = PriceOf((RoadVehicle)vehicle);
+                int now = Price(price);
                 var result = Pay(price, FinanceCategory.Vehicles);
                 if (!result.Ok) return result;
                 RoadVehicle bought;
-                if (vehicle is Truck truck) bought = new Truck(lead, truck.RefitTo ?? truck.CargoId, Cargo, price);
-                else if (vehicle is Tram) bought = new Tram(lead, StopAt, price);
-                else bought = new Bus(lead, StopAt, price);
+                if (vehicle is Truck truck) bought = new Truck(lead, truck.RefitTo ?? truck.CargoId, Cargo, now);
+                else if (vehicle is Tram) bought = new Tram(lead, StopAt, now);
+                else bought = new Bus(lead, StopAt, now);
                 bought.Id = nextVehicleId++;
                 bought.Owner = acting.Id;
                 bought.Number = NextNumber(vehicle.Kind);
@@ -290,7 +293,7 @@ namespace UnityTTD.Core
             vehicle.JustServiced = false;
             (vehicle as Truck)?.ApplyRefit();
             if (!NearEndOfLife(companies[vehicle.Owner], vehicle.AgeDays / 365f, Settings.roadVehicleLifeYears)) return;
-            int price = PriceOf(vehicle);
+            int price = Price(PriceOf(vehicle));
             if (!CanAffordRenewal(price - vehicle.Value)) return;
             Company.Earn(vehicle.Value, FinanceCategory.Vehicles);
             Company.Spend(price, FinanceCategory.Vehicles);

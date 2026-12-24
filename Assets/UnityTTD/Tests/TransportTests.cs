@@ -56,6 +56,22 @@ namespace UnityTTD.Tests
         }
 
         [Test]
+        public void BuyingACompanyTakesOverItsTramsAndTramway()
+        {
+            var simulation = Rich(1965);
+            var line = Tramway(simulation, out _);
+            Ok(simulation.BuyTram(simulation.StopAt(line[2]), simulation.StopAt(line[10])));
+            Ok(simulation.Execute(new FoundCompanyCommand("Buyer")));
+            var seller = simulation.Companies[0];
+            seller.Computer = true;
+            seller.MonthsInTrouble = Simulation.MonthsUntilForSale;
+            Ok(simulation.Execute(new BuyCompanyCommand(0) { Company = 1 }));
+            Assert.AreEqual(1, simulation.Trams[0].Owner);
+            Assert.AreEqual(1, simulation.Map.TramOwnerAt(line[5]));
+            Run(simulation, 30f);
+        }
+
+        [Test]
         public void TramsAreListedAndClonedLikeOtherRoadVehicles()
         {
             var simulation = Rich(1965);

@@ -265,7 +265,7 @@ namespace UnityTTD.Core
             var check = CanFit(type, cargoId);
             if (!check.Ok) return check;
             var result = Pay(type.price, FinanceCategory.Vehicles);
-            if (result.Ok) ships.Add(new Ship(type, cargoId, depot, type.price) { Id = nextCraftId++, Owner = acting.Id });
+            if (result.Ok) ships.Add(new Ship(type, cargoId, depot, Price(type.price)) { Id = nextCraftId++, Owner = acting.Id });
             return result;
         }
 
@@ -375,7 +375,7 @@ namespace UnityTTD.Core
             {
                 acting = companies[ship.Owner];
                 ship.Grow(StepSeconds);
-                Company.Spend(ship.Type.runningCostPerYear * (StepSeconds / (Settings.daySeconds * 365.0)), FinanceCategory.RunningCosts);
+                Company.Spend(ship.Type.runningCostPerYear * Economy.PriceFactor * (StepSeconds / (Settings.daySeconds * 365.0)), FinanceCategory.RunningCosts);
                 StepShip(ship);
             }
         }
@@ -392,7 +392,7 @@ namespace UnityTTD.Core
                 else
                 {
                     bool done = ship.Serve(StepSeconds, dock, Cargo, Settings, ref earned);
-                    Company.Earn(earned);
+                    Company.Earn(earned * Economy.PaymentFactor);
                     if (!done) return;
                     ship.Orders.Advance();
                     ship.State = CraftState.Moving;

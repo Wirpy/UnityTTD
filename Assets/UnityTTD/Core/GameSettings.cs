@@ -9,6 +9,24 @@ namespace UnityTTD.Core
         public int mapSize = 48;
         /// <summary>How high hills can get, in levels. 0 is a flat map, which the tests use.</summary>
         public int hillHeight = 0;
+        /// <summary>Sea along the edges of a new map: 0 none, 1 one coast, 2 two coasts, 3 all round.</summary>
+        public int seaCoasts = 0;
+        /// <summary>Rivers on a new map: 0 none, 1 few, 2 many.</summary>
+        public int rivers = 0;
+        /// <summary>Prices and payments creep up from 1920 to 2090.</summary>
+        public bool inflation;
+        /// <summary>Now and then a year of recession halves what industries send out.</summary>
+        public bool recessions;
+        public bool disasters;
+        /// <summary>True in the scenario editor and in saved scenarios.</summary>
+        public bool editing;
+        /// <summary>Computer companies, up to 7.</summary>
+        public int rivals;
+        /// <summary>"temperate", "arctic", "tropic" or "toyland".</summary>
+        public string climate = "temperate";
+        /// <summary>Arctic land this high is under snow. 0 picks half the height of the hills.</summary>
+        public int snowLine;
+        public Goal[] goals = new Goal[0];
         /// <summary>What it costs to move one corner of the ground by one level.</summary>
         public int terraformCost = 187;
         public int bridgeCostPerTile = 300;

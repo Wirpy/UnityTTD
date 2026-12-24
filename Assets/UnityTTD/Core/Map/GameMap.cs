@@ -76,6 +76,12 @@ namespace UnityTTD.Core
         }
 
         /// <summary>
+        /// Water that ships could sail: flat water, at any height. The sloped tiles of a river are
+        /// rapids, which stop them.
+        /// </summary>
+        public bool IsNavigableWater(TileCoord c) => Contains(c) && this[c] == TileType.Water && IsFlat(c);
+
+        /// <summary>
         /// The tiles that the road on this tile leads to, straight or diagonally. Two road tiles
         /// that touch at a corner join only if neither tile beside that corner is road, so an
         /// ordinary bend stays a bend. The other arguments ask "what if": one more road tile,

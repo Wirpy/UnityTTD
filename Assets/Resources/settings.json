@@ -1,6 +1,8 @@
 {
     "mapSize": 64,
     "hillHeight": 4,
+    "seaCoasts": 1,
+    "rivers": 1,
     "terraformCost": 187,
     "bridgeCostPerTile": 300,
     "tunnelCostPerTile": 450,

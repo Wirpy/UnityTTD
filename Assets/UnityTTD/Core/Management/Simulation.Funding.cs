@@ -16,11 +16,11 @@ namespace UnityTTD.Core
 
         public CommandResult FundIndustry(IndustryType type, TileCoord tile = default)
         {
-            int cost = FundingCost(type);
+            int cost = Price(FundingCost(type));
             if (Company.Money < cost) return CommandResult.Fail($"You need {cost} money for that.");
 
             bool built = IsProspected(type)
-                ? MapGenerator.TryAddIndustry(Map, Cargo, builder, type, Towns)
+                ? MapGenerator.TryAddIndustry(Map, Cargo, builder, type, Towns, SuitsZone)
                 : MapGenerator.TryBuildIndustryAt(Map, Cargo, builder, type, tile, Towns);
             if (!built)
             {

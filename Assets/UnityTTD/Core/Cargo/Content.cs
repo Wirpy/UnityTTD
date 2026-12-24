@@ -15,6 +15,8 @@ namespace UnityTTD.Core
         public int fastPeriods;
         public int slowPeriods = 255;
         /// <summary>If above 0, a stop with this many houses in reach accepts this cargo.</summary>
+        /// <summary>Towns in these zones ("snow", "desert") only grow while this is delivered to them.</summary>
+        public string[] neededIn = new string[0];
         public int townHousesNeeded;
         /// <summary>How much one rail wagon of it holds, and what the wagon costs.</summary>
         public int wagonCapacity = 30;
@@ -67,6 +69,10 @@ namespace UnityTTD.Core
                 if (!string.IsNullOrEmpty(producesAlso)) yield return producesAlso;
             }
         }
+        /// <summary>Which disaster can strike it: "subsidence", "airplane", "helicopter" or none.</summary>
+        public string disaster = "";
+        /// <summary>Where the climate puts it: "snow", "belowSnow", "desert", "notDesert" or anywhere.</summary>
+        public string zone = "";
     }
 
     /// <summary>The cargo and industries in the game, read from Assets/Resources/content.json.</summary>
@@ -75,6 +81,27 @@ namespace UnityTTD.Core
     {
         public CargoType[] cargo = new CargoType[0];
         public IndustryType[] industries = new IndustryType[0];
+
+        /// <summary>
+        /// Lays a mod's list over this one: what has the same id is replaced, the rest is added.
+        /// </summary>
+        public void Add(Content mod)
+        {
+            cargo = Merge(cargo, mod.cargo, c => c.id);
+            industries = Merge(industries, mod.industries, i => i.id);
+        }
+
+        private static T[] Merge<T>(T[] under, T[] over, Func<T, string> id)
+        {
+            var result = new List<T>(under ?? new T[0]);
+            foreach (var item in over ?? new T[0])
+            {
+                int at = result.FindIndex(other => id(other) == id(item));
+                if (at < 0) result.Add(item);
+                else result[at] = item;
+            }
+            return result.ToArray();
+        }
 
         public CargoType Cargo(string id) => Array.Find(cargo, c => c.id == id);
 

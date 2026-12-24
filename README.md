@@ -33,7 +33,7 @@ Pick a tool in the panel, then click the map:
 
 The start menu has **New game** (map size, terrain, how many industries, starting year, vehicle breakdowns and map number), **Load game**, **Options** (sound volume and which sounds play) and **Quit**. During a game, press **Esc** or the **Menu** button; the game waits while the menu is open. What you pick on the new game screen replaces those values in `settings.json`.
 
-All sounds are made by the game's own code (`Core/Audio/SoundSynth.cs`), so there are no sound files or extra licences. To use your own, put an audio file in `Assets/Resources/Sounds/` named after the sound, for example `Cash.wav`; the names are in `Core/Audio/SoundId.cs`. There is no music yet.
+All sounds are made by the game's own code (`Core/Audio/SoundSynth.cs`), so there are no sound files or extra licences. To use your own, put an audio file in `Assets/Resources/Sounds/` named after the sound, for example `Cash.wav`; the names are in `Core/Audio/SoundId.cs`. The game has four tunes of its own, also made by code (`Core/Audio/MusicSynth.cs`). **Options** turns music on or off, sets its volume and skips to the next tune. Put audio files in `Assets/Resources/Music/` to play those instead.
 
 The game's name is set in one place, `Core/GameInfo.cs`.
 
@@ -127,13 +127,13 @@ Built to behave like OpenTTD, with our own code:
 
 Still different:
 
-- The map has hills, one lake, two towns, and a starter road and bus.
+- A random map has hills, a lake, two towns, and a starter road and bus.
 - Road joins its neighbours by itself.
 - Towns lay plain square streets and put up one kind of house on flat ground, with no building stages, large buildings, bridges or tunnels of their own.
 - Towns have no exclusive transport rights or road reconstruction yet.
 - Acceleration is only modelled on climbs. Remove takes a whole station, or all track on a tile.
 - Finances do not split fares and running costs by vehicle type.
-- Only the default low-cost price level exists, with no inflation or recessions.
+- Only the default low-cost price level exists.
 - The starter bus is free, so it sells for nothing.
 
 ## Hills
@@ -146,6 +146,40 @@ Still different:
 - **Remove** on either end takes the whole bridge or tunnel away.
 - Unlike OpenTTD, a bridge can cross over another bridge if it is higher up.
 - Not done yet: foundations on awkward slopes, road vehicles slowing on climbs, and different bridge types. Bridge and tunnel prices are placeholders.
+
+## Seas, rivers and heightmaps
+
+The new game screen picks the **Sea** (none, one coast, two coasts or an island) and the **Rivers** (none, few or many). In `settings.json` these are `seaCoasts` (0 to 3) and `rivers` (0 to 2). Rivers run downhill from inland springs to the sea or a lake, with rapids where they drop a level. Cross water with a bridge.
+
+To make land from a picture, put a PNG or JPG in the folder that **Open folder** shows, then pick it at **Land from** on the new game screen. As in OpenTTD, black is sea and brighter is higher; **Terrain** sets how high white is. A game from a heightmap starts with two towns and no road or bus.
+
+Still to come: OpenTTD also widens long rivers and lets them end in lakes and wetlands, and can turn a heightmap to fit the map.
+
+## Hard times
+
+Three switches on the new game screen, all off unless you turn them on, as in OpenTTD:
+
+- **Inflation**: prices and payments rise from 1920 to 2090, prices a little faster.
+- **Recessions**: every few decades, about a year when industries send out half as much and none open.
+- **Disasters**: every two to three years, one that suits the date. A small UFO wrecks a road vehicle (1940-1969), the ground under a coal mine gives way, taking track and houses (1950-1984), and jets and helicopters bomb industries (1960-1999; no industry in the list can be bombed yet). They happen at once, with a news message. OpenTTD's zeppelin, big UFO and submarines are not in.
+
+In `settings.json` they are `inflation`, `recessions` and `disasters`. To let an industry be struck, give it `"disaster": "subsidence"`, `"airplane"` or `"helicopter"` in `content.json`.
+
+## Scenarios
+
+**Scenario editor** on the start menu makes a map as **New game** does, then lets you change it: roads, land height, water, houses, industries, the starting year and up to eight goals. Time stands still and building is free. **Save scenario** keeps it in the `scenarios` folder, and **Play scenario** starts a new game from it. Not yet in the editor: founding towns and planting trees.
+
+## Computer rivals
+
+Pick 1 to 7 **Computer rivals** on the new game screen (`rivals` in `settings.json`). Each starts with the same money as you and every few weeks lays a road route for trucks or buses, or adds a truck where cargo is piling up. They pay the same prices and answer to the same councils. **Companies** in the panel lists everyone by what they are worth. As in OpenTTD, a rival that stays in trouble is offered for sale, and closes if nobody buys it within a year.
+
+Rivals use roads only, and do not build bridges or tunnels, so hills and rivers limit them.
+
+## Climates
+
+The new game screen picks **Temperate**, **Arctic**, **Tropical** or **Toyland**. Each but the temperate one has its own cargo and industries, in `Assets/Resources/content_<climate>.json`. Arctic ground at the snow line and above is white (`snowLine` in `settings.json`; 0 means half the height of the hills), and the tropics have deserts away from water. A town in snow only grows while food is delivered to it, and a desert town food and water. A new random map keeps its towns on low ground, so snow towns come with heightmaps, and a flat map has no snow.
+
+The climates have no 3D models of their own yet: their ground, plants and new industries are drawn as plain shapes and colours.
 
 ## Towns
 
@@ -177,6 +211,26 @@ Edit `Assets/Resources/content.json` to change cargo and industries, or to add y
 - To add an **industry**, copy a line in `industries`. `produces` is a cargo id or `""`; `producesAlso` and `unitsPerBatchAlso` add a second one. `keeps`, `declines`, `firstYear`, `lastYear` and `place` (`town`, `edge` or `sea`) are for industries like the bank, oil wells and oil rig. `accepts` is a list of cargo ids. An industry with both turns deliveries into its product. `unitsPerBatch` is how much it makes about every 7 seconds. `shapes` lists its possible ground plans: rows separated by `/`, with `X` for building and `.` for open ground. `count` is how many appear on the map.
 
 If the file has a mistake, the game says what is wrong in the panel.
+
+## Mods
+
+A mod is a folder inside `mods` in the game's data folder (**Open mods folder** on the Options screen). It can hold:
+
+- `content.json`: cargo and industries, written as the game's own. An entry with an id the game already has replaces it.
+- `settings.json`: only the settings it changes, such as prices, engines or goals.
+- `heightmaps/`: pictures to make maps from.
+
+Every mod there is used by new games, in order of name; put `_` in front of a folder's name to leave it out. A saved game keeps the numbers and content it started with. Mods cannot yet change graphics or sounds, run code, or load OpenTTD's NewGRF add-ons and scripts.
+
+## Goals
+
+A game can have goals, shown in the panel and judged at each month's end. In `settings.json`, or a mod's:
+
+```json
+"goals": [ { "kind": "money", "target": 500000, "beforeYear": 1970 } ]
+```
+
+`kind` is `money` (after the loan), `income` (from deliveries in one year), `houses` or `stations`. `beforeYear` can be left out.
 
 ## Layout
 

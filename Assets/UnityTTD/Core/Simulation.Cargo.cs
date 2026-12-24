@@ -93,7 +93,7 @@ namespace UnityTTD.Core
             var result = Pay(Settings.truckCost, FinanceCategory.Vehicles);
             if (result.Ok)
             {
-                var truck = new Truck(lead, cargoId, Cargo, Settings.truckCost) { Id = nextVehicleId++, Owner = acting.Id, Number = NextNumber(VehicleKind.Truck) };
+                var truck = new Truck(lead, cargoId, Cargo, Price(Settings.truckCost)) { Id = nextVehicleId++, Owner = acting.Id, Number = NextNumber(VehicleKind.Truck) };
                 truck.Orders.Add(new Order(from.Tile) { FullLoad = fullLoad });
                 truck.Orders.Add(new Order(to.Tile));
                 truck.StartFrom(lead);
@@ -133,9 +133,16 @@ namespace UnityTTD.Core
         private void CreateIndustries(Content content)
         {
             Cargo = new CargoNetwork(content ?? new Content(), HousesNear, Settings) { RatingBonus = TruckStopBonus };
-            MapGenerator.AddIndustries(Map, Cargo, Settings.seed, Towns, Settings.startYear);
-            wantedIndustries = Cargo.Industries.Count;
+            ListenForSupplies();
+            // Those the climate places somewhere in particular wait until the land has its shape.
+            MapGenerator.AddIndustries(Map, Cargo, Settings.seed, Towns, Settings.startYear, type => string.IsNullOrEmpty(type.zone));
             builder = new GameRandom(unchecked(Settings.seed * 17 + 3));
+        }
+
+        private void CreateZonedIndustries()
+        {
+            MapGenerator.AddIndustries(Map, Cargo, unchecked(Settings.seed + 1009), Towns, Settings.startYear, type => !string.IsNullOrEmpty(type.zone), SuitsZone);
+            wantedIndustries = Cargo.Industries.Count;
         }
 
         /// <summary>
@@ -164,7 +171,7 @@ namespace UnityTTD.Core
 
             foreach (var kind in kinds)
             {
-                if (!MapGenerator.TryAddIndustry(Map, Cargo, builder, kind.Value, Towns)) continue;
+                if (!MapGenerator.TryAddIndustry(Map, Cargo, builder, kind.Value, Towns, SuitsZone)) continue;
                 Cargo.Announce($"A new {kind.Value.name.ToLowerInvariant()} has opened.");
                 break;
             }
@@ -173,7 +180,11 @@ namespace UnityTTD.Core
         private void StepCargo()
         {
             Cargo.Step(StepSeconds);
-            for (int month = Cargo.TakeMonths(); month > 0; month--) ConsiderNewIndustry();
+            // No new industries open during a recession.
+            for (int month = Cargo.TakeMonths(); month > 0; month--)
+            {
+                if (!Economy.InRecession) ConsiderNewIndustry();
+            }
 
             foreach (var industry in Cargo.TakeClosed())
             {
@@ -185,7 +196,7 @@ namespace UnityTTD.Core
                 var truck = trucks[i];
                 if (truck.TileClosed == null) truck.TileClosed = CrossingClosed;
                 acting = companies[truck.Owner];
-                double cost = Settings.truckRunningCostPerYear * (StepSeconds / (Settings.daySeconds * 365.0));
+                double cost = Settings.truckRunningCostPerYear * Economy.PriceFactor * (StepSeconds / (Settings.daySeconds * 365.0));
                 Company.Spend(cost, FinanceCategory.RunningCosts);
                 Drive(truck, cost);
                 if (truck.WantsService(Settings)) SendForService(truck);

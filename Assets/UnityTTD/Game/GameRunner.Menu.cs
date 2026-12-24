@@ -52,11 +52,13 @@ namespace UnityTTD.Game
         private void DrawMenu()
         {
             // Larger on tall screens, so that it stays readable.
-            float scale = Mathf.Max(1f, Screen.height / 720f);
+            // The new game screen is the tallest.
+            float scale = screen == Screens.NewGame ? Screen.height / 950f : Mathf.Max(1f, Screen.height / 720f);
             var matrix = GUI.matrix;
             GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1f));
             // Pausing has the most buttons.
-            float height = screen == Screens.NewGame ? 620f : screen == Screens.Load || screen == Screens.Save ? 520f : screen == Screens.Pause ? 570f : screen == Screens.Multiplayer || screen == Screens.Rules ? 560f : 540f;
+            float height = screen == Screens.NewGame ? 930f : screen == Screens.Load || screen == Screens.Save ? 520f : screen == Screens.Pause ? 570f
+                : screen == Screens.Options ? 700f : screen == Screens.Multiplayer || screen == Screens.Rules ? 560f : 540f;
             GUILayout.BeginArea(new Rect((Screen.width / scale - MenuWidth) / 2f, Mathf.Max(0f, (Screen.height / scale - height) / 2f), MenuWidth, height), GUI.skin.box);
             var title = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 32, fontStyle = FontStyle.Bold };
             GUILayout.Label(GameInfo.Title, title);
@@ -79,6 +81,8 @@ namespace UnityTTD.Game
         {
             if (MenuButton("New game")) OpenNewGame();
             if (MenuButton("Load game")) OpenSaves(Screens.Load);
+            if (MenuButton("Play scenario")) OpenScenarios(edit: false);
+            if (MenuButton("Scenario editor")) OpenNewGame(editor: true);
             if (MenuButton("Multiplayer"))
             {
                 networkNote = "";
@@ -91,13 +95,21 @@ namespace UnityTTD.Game
         private void DrawPause()
         {
             if (MenuButton("Resume")) Show(Screens.None);
-            if (MenuButton("Save game")) OpenSaves(Screens.Save);
+            if (simulation.Editing)
+            {
+                if (MenuButton("Save scenario")) OpenSaves(Screens.Save);
+            }
+            else if (MenuButton("Save game")) OpenSaves(Screens.Save);
             // Someone who has joined keeps a copy by saving, and leaves before starting another.
             if (!Joined)
             {
-                if (MenuButton("Load game")) OpenSaves(Screens.Load);
+                if (simulation.Editing)
+                {
+                    if (MenuButton("Edit a saved scenario")) OpenScenarios(edit: true);
+                }
+                else if (MenuButton("Load game")) OpenSaves(Screens.Load);
                 if (MenuButton("New game")) OpenNewGame();
-                if (MenuButton("Multiplayer")) Show(Screens.Multiplayer);
+                if (!simulation.Editing && MenuButton("Multiplayer")) Show(Screens.Multiplayer);
             }
             if (MenuButton("Game settings")) Show(Screens.Rules);
             if (MenuButton("Options")) Show(Screens.Options);
@@ -111,21 +123,34 @@ namespace UnityTTD.Game
             if (MenuButton("Quit")) Quit();
         }
 
-        private void OpenNewGame()
+        private void OpenNewGame(bool editor = false)
         {
+            forEditor = editor;
             if (choices == null) choices = NewGameChoices.From(LoadSettings());
             seedText = choices.Seed.ToString();
+            FindHeightmaps();
             Show(Screens.NewGame);
         }
 
         private void DrawNewGame()
         {
+            choices.Climate = Choice("Climate", choices.Climate, NewGameChoices.ClimateNames);
             choices.MapSize = Choice("Map size", choices.MapSize, NewGameChoices.MapSizeNames);
             choices.Terrain = Choice("Terrain", choices.Terrain, NewGameChoices.TerrainNames);
+            choices.Sea = Choice("Sea", choices.Sea, NewGameChoices.SeaNames);
+            choices.Rivers = Choice("Rivers", choices.Rivers, NewGameChoices.RiverNames);
+            DrawHeightmapChoice();
             choices.Industries = Choice("Industries", choices.Industries, NewGameChoices.IndustryNames);
             var years = System.Array.ConvertAll(NewGameChoices.StartYears, y => y.ToString());
             choices.StartYear = Choice("Starting year", choices.StartYear, years);
+            choices.Rivals = Choice("Computer rivals", choices.Rivals, NewGameChoices.RivalNames);
             choices.Breakdowns = Choice("Vehicle breakdowns", choices.Breakdowns, NewGameChoices.BreakdownNames);
+
+            GUILayout.BeginHorizontal();
+            choices.Inflation = GUILayout.Toggle(choices.Inflation, "Inflation");
+            choices.Recessions = GUILayout.Toggle(choices.Recessions, "Recessions");
+            choices.Disasters = GUILayout.Toggle(choices.Disasters, "Disasters");
+            GUILayout.EndHorizontal();
 
             GUILayout.Label("Map number (the same number makes the same map)");
             GUILayout.BeginHorizontal();
@@ -138,8 +163,7 @@ namespace UnityTTD.Game
             {
                 if (int.TryParse(seedText, out var seed)) choices.Seed = seed;
                 LeaveNetworkGame();
-                NewGame(choices);
-                Play();
+                if (TryNewGame(choices)) Play();
             }
             if (MenuButton("Back")) Back();
         }
@@ -174,6 +198,17 @@ namespace UnityTTD.Game
             GUILayout.Space(12f);
             DrawPlayerOptions();
             GUILayout.Space(8f);
+            options.music = GUILayout.Toggle(options.music, $"Music: {music.Name}");
+            options.musicVolume = GUILayout.HorizontalSlider(options.musicVolume, 0f, 1f);
+            GUILayout.Space(8f);
+            if (MenuButton("Next tune")) music.Next();
+            var mods = ModFolders();
+            GUILayout.Label(mods.Count == 0 ? "No mods." : "Mods: " + string.Join(", ", mods.ConvertAll(System.IO.Path.GetFileName)));
+            if (GUILayout.Button("Open mods folder", GUILayout.Height(28f)))
+            {
+                System.IO.Directory.CreateDirectory(ModsFolder);
+                Application.OpenURL(new System.Uri(ModsFolder).AbsoluteUri);
+            }
             if (MenuButton("Back")) Back();
         }
 

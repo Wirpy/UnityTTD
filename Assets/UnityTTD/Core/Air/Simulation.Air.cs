@@ -106,7 +106,7 @@ namespace UnityTTD.Core
             if (!check.Ok) return check;
             var result = Pay(type.price, FinanceCategory.Vehicles);
             if (!result.Ok) return result;
-            var plane = new Aircraft(type, cargoId, airport.Tile, type.price) { Id = nextCraftId++, Owner = acting.Id };
+            var plane = new Aircraft(type, cargoId, airport.Tile, Price(type.price)) { Id = nextCraftId++, Owner = acting.Id };
             Park(plane, airport);
             aircraft.Add(plane);
             return result;
@@ -243,7 +243,7 @@ namespace UnityTTD.Core
             {
                 acting = companies[plane.Owner];
                 plane.Grow(StepSeconds);
-                Company.Spend(plane.Type.runningCostPerYear * (StepSeconds / (Settings.daySeconds * 365.0)), FinanceCategory.RunningCosts);
+                Company.Spend(plane.Type.runningCostPerYear * Economy.PriceFactor * (StepSeconds / (Settings.daySeconds * 365.0)), FinanceCategory.RunningCosts);
                 Fly(plane);
             }
         }
@@ -299,7 +299,7 @@ namespace UnityTTD.Core
                         }
                         double earned = 0;
                         bool done = plane.Serve(StepSeconds, airport, Cargo, Settings, ref earned);
-                        Company.Earn(earned);
+                        Company.Earn(earned * Economy.PaymentFactor);
                         if (done && !plane.HeadingToDepot.HasValue) plane.Orders.Advance();
                         return;
                     }

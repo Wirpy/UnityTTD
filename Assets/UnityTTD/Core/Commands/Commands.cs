@@ -18,6 +18,7 @@ namespace UnityTTD.Core
             Tile = tile;
         }
 
+        protected internal override bool AllowedInEditor => true;
         protected internal override CommandResult Run(Simulation game) => game.BuildRoad(Tile);
     }
 
@@ -34,6 +35,7 @@ namespace UnityTTD.Core
             Tile = tile;
         }
 
+        protected internal override bool AllowedInEditor => true;
         protected internal override CommandResult Run(Simulation game) => game.RemoveRoad(Tile);
     }
 
@@ -256,6 +258,7 @@ namespace UnityTTD.Core
             Rail = rail;
         }
 
+        protected internal override bool AllowedInEditor => true;
         protected internal override CommandResult Run(Simulation game) => game.BuildBridge(From, To, Road, Rail);
     }
 
@@ -276,6 +279,7 @@ namespace UnityTTD.Core
             Rail = rail;
         }
 
+        protected internal override bool AllowedInEditor => true;
         protected internal override CommandResult Run(Simulation game) => game.BuildTunnel(From, Road, Rail);
     }
 
@@ -296,6 +300,7 @@ namespace UnityTTD.Core
             Change = change;
         }
 
+        protected internal override bool AllowedInEditor => true;
         protected internal override CommandResult Run(Simulation game) => game.ChangeHeight(X, Y, Change);
     }
 
@@ -312,6 +317,7 @@ namespace UnityTTD.Core
             Tile = tile;
         }
 
+        protected internal override bool AllowedInEditor => true;
         protected internal override CommandResult Run(Simulation game) => game.DemolishHouse(Tile);
     }
 
@@ -710,6 +716,22 @@ namespace UnityTTD.Core
         }
 
         protected internal override CommandResult Run(Simulation game) => game.FoundCompany(Name);
+    }
+
+    public sealed class BuyCompanyCommand : Command
+    {
+        public int Target;
+
+        public BuyCompanyCommand()
+        {
+        }
+
+        public BuyCompanyCommand(int target)
+        {
+            Target = target;
+        }
+
+        protected internal override CommandResult Run(Simulation game) => game.BuyCompany(Target);
     }
 
     /// <summary>For commands about one train, bus or truck, named by its id.</summary>

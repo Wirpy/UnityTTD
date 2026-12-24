@@ -85,10 +85,14 @@ namespace UnityTTD.Core
 
         public bool CanBuy(EngineType engine) => engine.year <= Calendar.Date.Year;
 
-        public int TrainPrice(EngineType engine, int carriages) => engine.price + carriages * Settings.carriagePrice;
+        public int TrainPrice(EngineType engine, int carriages) => Price(BaseTrainPrice(engine, carriages));
+
+        private int BaseTrainPrice(EngineType engine, int carriages) => engine.price + carriages * Settings.carriagePrice;
 
         /// <summary>The price with each vehicle named by its cargo, an empty name meaning a passenger carriage.</summary>
-        public int TrainPrice(EngineType engine, IReadOnlyList<string> wagons)
+        public int TrainPrice(EngineType engine, IReadOnlyList<string> wagons) => Price(BaseTrainPrice(engine, wagons));
+
+        private int BaseTrainPrice(EngineType engine, IReadOnlyList<string> wagons)
         {
             int price = engine.price;
             foreach (var id in wagons) price += string.IsNullOrEmpty(id) ? Settings.carriagePrice : Cargo.Content.Cargo(id)?.wagonCost ?? 0;
@@ -120,7 +124,7 @@ namespace UnityTTD.Core
             var allowed = MayChange(Map.OwnerAt(depot));
             if (!allowed.Ok) return allowed;
             int price = TrainPrice(engine, wagons);
-            var result = Pay(price, FinanceCategory.Vehicles);
+            var result = Pay(BaseTrainPrice(engine, wagons), FinanceCategory.Vehicles);
             if (result.Ok)
             {
                 trains.Add(new Train(engine, wagons, price, depot)
@@ -376,7 +380,7 @@ namespace UnityTTD.Core
                     continue;
                 }
 
-                double cost = train.Engine.runningCostPerYear / (Settings.daySeconds * 365.0) * StepSeconds;
+                double cost = train.Engine.runningCostPerYear * Economy.PriceFactor / (Settings.daySeconds * 365.0) * StepSeconds;
                 Company.Spend(cost, FinanceCategory.RunningCosts);
                 train.ProfitThisYear -= cost;
                 if (!train.Started) continue;
@@ -694,7 +698,7 @@ namespace UnityTTD.Core
         private void TrainDelivers(Train train, Delivery delivery)
         {
             double earned = Deliver(delivery);
-            Company.Earn(earned);
+            Company.Earn(earned * Economy.PaymentFactor);
             train.ProfitThisYear += earned;
         }
 

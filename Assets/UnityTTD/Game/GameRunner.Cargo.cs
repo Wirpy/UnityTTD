@@ -11,28 +11,6 @@ namespace UnityTTD.Game
         /// <summary>Set while the player chooses which of several cargoes a new truck carries.</summary>
         private TruckStop truckTo;
         private bool fullLoad;
-        private string contentProblem = "";
-
-        /// <summary>Reads content.json. If it has a mistake, the game starts without industries and says why.</summary>
-        private Content LoadContent()
-        {
-            contentProblem = "";
-            var file = Resources.Load<TextAsset>("content");
-            if (file == null) return new Content();
-
-            try
-            {
-                var content = JsonUtility.FromJson<Content>(file.text);
-                var problems = content.Problems();
-                if (problems.Count == 0) return content;
-                contentProblem = "content.json: " + string.Join(" ", problems);
-            }
-            catch (System.ArgumentException error)
-            {
-                contentProblem = "content.json could not be read: " + error.Message;
-            }
-            return new Content();
-        }
 
         private void PickTruckStop(TileCoord tile)
         {

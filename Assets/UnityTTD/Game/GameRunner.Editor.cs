@@ -1,0 +1,87 @@
+using System;
+using UnityEngine;
+using UnityTTD.Core;
+
+namespace UnityTTD.Game
+{
+    /// <summary>The scenario editor's panel.</summary>
+    public partial class GameRunner
+    {
+        private static readonly Tool[] EditorTools =
+        {
+            Tool.Look, Tool.Road, Tool.Remove, Tool.Raise, Tool.Lower, Tool.Water,
+            Tool.House, Tool.Industry, Tool.RoadBridge, Tool.RoadTunnel,
+        };
+
+        private static string[] PlayToolNames
+        {
+            get
+            {
+                var names = new string[PlayTools];
+                Array.Copy(ToolNames, names, PlayTools);
+                return names;
+            }
+        }
+
+        /// <summary>Whether the new game screen is making a scenario.</summary>
+        private bool forEditor;
+        private string editorIndustry = "";
+        private int goalKind;
+        private string goalTarget = "100000";
+        private string goalYear = "";
+
+        private void DrawEditor()
+        {
+            GUILayout.BeginArea(Panel, GUI.skin.box);
+            GUILayout.Label("Scenario editor");
+            var names = Array.ConvertAll(EditorTools, t => ToolNames[(int)t]);
+            int at = Array.IndexOf(EditorTools, tool);
+            int picked = GUILayout.SelectionGrid(at, names, 3);
+            if (picked != at && picked >= 0) PickTool(EditorTools[picked]);
+
+            var industries = simulation.Cargo.Content.industries;
+            if (tool == Tool.Industry && industries.Length > 0)
+            {
+                int current = Math.Max(0, Array.FindIndex(industries, i => i.id == editorIndustry));
+                current = GUILayout.SelectionGrid(current, Array.ConvertAll(industries, i => i.name), 2);
+                editorIndustry = industries[current].id;
+            }
+
+            int year = simulation.Settings.startYear;
+            GUILayout.BeginHorizontal();
+            GUILayout.Label($"Starts in {year}");
+            if (GUILayout.Button("-10")) ChangeStartYear(year - 10);
+            if (GUILayout.Button("-1")) ChangeStartYear(year - 1);
+            if (GUILayout.Button("+1")) ChangeStartYear(year + 1);
+            if (GUILayout.Button("+10")) ChangeStartYear(year + 10);
+            GUILayout.EndHorizontal();
+
+            GUILayout.Label("Goals");
+            foreach (var goal in simulation.Settings.goals) GUILayout.Label("- " + goal.Describe());
+            goalKind = GUILayout.SelectionGrid(goalKind, Goal.Kinds, Goal.Kinds.Length);
+            GUILayout.BeginHorizontal();
+            GUILayout.Label("Reach", GUILayout.Width(45f));
+            goalTarget = GUILayout.TextField(goalTarget, 9);
+            GUILayout.Label("before", GUILayout.Width(45f));
+            goalYear = GUILayout.TextField(goalYear, 4, GUILayout.Width(45f));
+            GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("Add goal"))
+            {
+                int.TryParse(goalTarget, out var target);
+                int.TryParse(goalYear, out var before);
+                Do(new EditAddGoalCommand(Goal.Kinds[goalKind], target, before), r => message = r.Error ?? "Goal added.");
+            }
+            if (GUILayout.Button("Clear goals")) Do(new EditClearGoalsCommand(), r => message = r.Error ?? "");
+            GUILayout.EndHorizontal();
+
+            if (GUILayout.Button("Save scenario")) OpenSaves(Screens.Save);
+            if (GUILayout.Button("Menu (Esc)")) Show(Screens.Pause);
+            GUILayout.Label(message);
+            GUILayout.Label("Right-drag: turn. Scroll: zoom. WASD: move.");
+            GUILayout.EndArea();
+        }
+
+        private void ChangeStartYear(int year) => Do(new EditStartYearCommand(year), r => message = r.Error ?? "");
+    }
+}

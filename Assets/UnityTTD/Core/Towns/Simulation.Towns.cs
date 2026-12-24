@@ -83,8 +83,19 @@ namespace UnityTTD.Core
                 Settings.townGrowthRate > 0 && (served || growth.Next(12) == 0) && MeetsGrowthNeeds(town);
         }
 
-        /// <summary>Where rules such as "a town needs food delivered to grow" belong. There are none yet.</summary>
-        private bool MeetsGrowthNeeds(Town town) => true;
+        /// <summary>As in OpenTTD, a town in snow needs food to grow, and one in the desert food and water.</summary>
+        private bool MeetsGrowthNeeds(Town town)
+        {
+            var zone = ZoneAt(town.Centre);
+            if (zone == Zone.Normal) return true;
+            string name = zone == Zone.Snow ? "snow" : "desert";
+            foreach (var cargo in Cargo.Content.cargo)
+            {
+                if (cargo.neededIn == null || Array.IndexOf(cargo.neededIn, name) < 0) continue;
+                if (!town.Supplied.TryGetValue(cargo.id, out var month) || MonthNumber - month > MonthsSuppliesLast) return false;
+            }
+            return true;
+        }
 
         private void StepTowns()
         {

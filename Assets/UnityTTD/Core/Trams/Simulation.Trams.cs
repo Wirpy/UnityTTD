@@ -140,7 +140,7 @@ namespace UnityTTD.Core
             var result = Pay(Settings.tramVehicleCost, FinanceCategory.Vehicles);
             if (result.Ok)
             {
-                var tram = new Tram(lead, StopAt, Settings.tramVehicleCost) { Id = nextVehicleId++, Owner = acting.Id, Number = NextNumber(VehicleKind.Tram) };
+                var tram = new Tram(lead, StopAt, Price(Settings.tramVehicleCost)) { Id = nextVehicleId++, Owner = acting.Id, Number = NextNumber(VehicleKind.Tram) };
                 tram.Orders.Add(new Order(from.Tile));
                 tram.Orders.Add(new Order(to.Tile));
                 tram.StartFrom(lead);
@@ -189,7 +189,7 @@ namespace UnityTTD.Core
                 var tram = trams[i];
                 acting = companies[tram.Owner];
                 double yearsPerStep = StepSeconds / (Settings.daySeconds * 365.0);
-                double cost = Settings.tramRunningCostPerYear * yearsPerStep;
+                double cost = Settings.tramRunningCostPerYear * Economy.PriceFactor * yearsPerStep;
                 Company.Spend(cost, FinanceCategory.RunningCosts);
                 Drive(tram, cost);
                 if (tram.WantsService(Settings)) SendForService(tram);

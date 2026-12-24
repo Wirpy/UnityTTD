@@ -11,7 +11,7 @@ namespace UnityTTD.Core
         private const int StationRefusedAt = -200;
         private const int Permissive = 3;
 
-        private bool CouncilsObject => Settings.townCouncilTolerance < Permissive;
+        private bool CouncilsObject => !Editing && Settings.townCouncilTolerance < Permissive;
 
         /// <summary>The nearest town, if the tile is close enough for its council to care.</summary>
         private Town AuthorityAt(TileCoord tile)

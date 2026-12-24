@@ -10,6 +10,8 @@ namespace UnityTTD.Core
         private int madeThisMonth;
         private int sentThisMonth;
         private float monthsIdle;
+        /// <summary>Months before a wrecked industry produces again.</summary>
+        private int wreckedMonths;
 
         public IndustryType Type { get; }
         /// <summary>The corner of its ground plan with the lowest coordinates.</summary>
@@ -40,6 +42,10 @@ namespace UnityTTD.Core
             Rate = type.unitsPerBatch;
         }
 
+        public bool Wrecked => wreckedMonths > 0;
+
+        internal void Wreck(int months) => wreckedMonths = months;
+
         public bool Covers(TileCoord at) => Within(at, 0);
 
         /// <summary>Whether any of its tiles is this close, counting diagonals.</summary>
@@ -63,7 +69,7 @@ namespace UnityTTD.Core
         /// <summary>The next batch: what it makes by itself, plus what it made from deliveries.</summary>
         internal int Produce()
         {
-            if (!Makes) return 0;
+            if (!Makes || Wrecked) return 0;
             int batch = Rate + delivered;
             delivered = 0;
             madeThisMonth += batch;
@@ -102,6 +108,11 @@ namespace UnityTTD.Core
         {
             float transported = Transported = madeThisMonth == 0 ? 0f : (float)sentThisMonth / madeThisMonth;
             madeThisMonth = sentThisMonth = 0;
+            if (Wrecked)
+            {
+                wreckedMonths--;
+                return true;
+            }
             // Sinks, and banks, never change.
             if (!Makes || Type.keeps) return true;
 

@@ -75,17 +75,6 @@ namespace UnityTTD.Core
             }
         }
 
-        /// <summary>Cash and vehicles, less the loan.</summary>
-        public double CompanyValue(Company company)
-        {
-            double value = company.Money - company.Loan;
-            foreach (var vehicle in Vehicles)
-            {
-                if (vehicle.Owner == company.Id) value += vehicle.Value;
-            }
-            return value;
-        }
-
         private void RecordQuarter(Company company)
         {
             int quarter = (Calendar.Date.Month - 1) / 3;
