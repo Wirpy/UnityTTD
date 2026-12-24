@@ -11,6 +11,8 @@ namespace UnityTTD.Game
         private Simulation simulation;
         private readonly List<Transform> buses = new List<Transform>();
         private readonly Dictionary<Train, Transform[]> trains = new Dictionary<Train, Transform[]>();
+        /// <summary>What each train's models were made for, to remake them when it is rearranged.</summary>
+        private readonly Dictionary<Train, string> arranged = new Dictionary<Train, string>();
         private readonly Dictionary<TrackCurve, Transform> curves = new Dictionary<TrackCurve, Transform>();
         private readonly Dictionary<TrackCurve, RailType> curveKinds = new Dictionary<TrackCurve, RailType>();
         private Transform[] tiles;
@@ -357,23 +359,27 @@ namespace UnityTTD.Game
             }
             foreach (var train in sold)
             {
-                foreach (var car in trains[train]) Destroy(car.gameObject);
-                trains.Remove(train);
+                RemoveModels(train);
             }
 
             foreach (var train in simulation.Trains)
             {
+                // A train is only rearranged in a depot, where it is not seen.
+                if (train.State == TrainState.InDepot && arranged.TryGetValue(train, out var was) && was != Arrangement(train)) RemoveModels(train);
                 if (!trains.TryGetValue(train, out var cars))
                 {
                     parent = transform;
                     cars = new Transform[train.Cars];
                     for (int i = 0; i < cars.Length; i++)
                     {
-                        var colour = i == 0 ? new Color(0.12f, 0.2f, 0.55f) : new Color(0.85f, 0.85f, 0.8f);
-                        cars[i] = (i == 0 ? VehicleModel(EngineModel(train.Engine.name), 0.17f) : WagonModel(train.Wagons[i - 1].CargoId, 0.17f))
+                        var wagon = i == 0 ? null : train.Wagons[i - 1];
+                        var engine = i == 0 ? train.Engine : wagon.Engine;
+                        var colour = engine != null ? new Color(0.12f, 0.2f, 0.55f) : new Color(0.85f, 0.85f, 0.8f);
+                        cars[i] = (engine != null ? VehicleModel(EngineModel(engine.name), 0.17f) : WagonModel(wagon.CargoId, 0.17f))
                             ?? Shape(PrimitiveType.Cube, Vector3.zero, new Vector3(0.28f, 0.3f, 0.4f), colour);
                     }
                     trains.Add(train, cars);
+                    arranged[train] = Arrangement(train);
                 }
 
                 for (int car = 0; car < cars.Length; car++)
@@ -381,7 +387,7 @@ namespace UnityTTD.Game
                     bool visible = simulation.CarPosition(train, car, out float x, out float y, out float dx, out float dy);
                     cars[car].gameObject.SetActive(visible);
                     if (!visible) continue;
-                    if (car > 0 && !train.Wagons[car - 1].IsCarriage) ShowLoad(cars[car], train.Wagons[car - 1].Load > 0);
+                    if (car > 0 && !train.Wagons[car - 1].IsCarriage && !train.Wagons[car - 1].IsEngine) ShowLoad(cars[car], train.Wagons[car - 1].Load > 0);
                     train.GetCar(car, out var leg, out var fraction);
                     if (leg.Span != null || simulation.Map.SpanAt(leg.Tile) != null)
                     {
@@ -402,6 +408,20 @@ namespace UnityTTD.Game
                     if (train.State == TrainState.Crashed) cars[car].rotation *= Quaternion.Euler(0f, car % 2 == 0 ? 20f : -20f, car % 2 == 0 ? 45f : -45f);
                 }
             }
+        }
+
+        private void RemoveModels(Train train)
+        {
+            foreach (var car in trains[train]) Destroy(car.gameObject);
+            trains.Remove(train);
+            arranged.Remove(train);
+        }
+
+        private static string Arrangement(Train train)
+        {
+            var made = new System.Text.StringBuilder(train.Engine.name);
+            foreach (var wagon in train.Wagons) made.Append('|').Append(wagon.IsEngine ? wagon.Engine.name : wagon.CargoId);
+            return made.ToString();
         }
 
         private void Place(Transform vehicle, TileCoord from, TileCoord to, float fraction, float height)
