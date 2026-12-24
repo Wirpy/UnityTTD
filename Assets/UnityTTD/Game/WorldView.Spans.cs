@@ -10,6 +10,27 @@ namespace UnityTTD.Game
         private static readonly Color Tarmac = new Color(0.3f, 0.3f, 0.32f);
         private static readonly Color Steel = new Color(0.72f, 0.72f, 0.76f);
         private static readonly Color Dark = new Color(0.08f, 0.07f, 0.07f);
+        private static readonly Color Concrete = new Color(0.62f, 0.62f, 0.6f);
+        private static readonly Color Magnet = new Color(0.2f, 0.5f, 0.95f);
+        private static readonly Color Mast = new Color(0.22f, 0.24f, 0.26f);
+
+        /// <summary>Posts along a bridge with signals, and at the mouth of a tunnel with them.</summary>
+        private void DrawSpanSignal(TileCoord tile)
+        {
+            foreach (var span in simulation.Map.Spans)
+            {
+                if (!simulation.IsSignalled(span, out var entrance)) continue;
+                bool here = tile.Equals(entrance);
+                if (!here && !span.Tunnel)
+                {
+                    foreach (var between in span.Between()) here |= between.Equals(tile);
+                    here &= entrance.ManhattanDistance(tile) % simulation.Settings.spanSignalSpacing == 0;
+                }
+                if (!here) continue;
+                var at = Centre(tile) + Vector3.up * (tile.Equals(entrance) ? RoadHeight(tile) : span.Level * LevelHeight);
+                DrawSignal(at, new Signal(Track.Toward(entrance, span.Other(entrance)), true));
+            }
+        }
 
         /// <summary>How high a road vehicle stands at the middle of a tile.</summary>
         private float RoadHeight(TileCoord tile)
@@ -109,10 +130,17 @@ namespace UnityTTD.Game
                 Bar(middle + Vector3.up * 0.01f, along, new Vector3(0.6f, 0.02f, along.magnitude), Tarmac);
                 return;
             }
+            var kind = simulation.Map.RailTypeAt(span.A);
+            if (kind == RailType.Monorail)
+            {
+                Bar(middle + Vector3.up * 0.035f, along, new Vector3(0.12f, 0.08f, along.magnitude), Concrete);
+                return;
+            }
             foreach (float offset in new[] { -RailOffset, RailOffset })
             {
-                Bar(middle + across * offset + Vector3.up * 0.035f, along, new Vector3(0.025f, 0.04f, along.magnitude), Steel);
+                Bar(middle + across * offset + Vector3.up * 0.035f, along, new Vector3(0.025f, 0.04f, along.magnitude), kind == RailType.Maglev ? Magnet : Steel);
             }
+            if (kind == RailType.Electric) Bar(middle + Vector3.up * 0.6f, along, new Vector3(0.012f, 0.012f, along.magnitude), Mast);
         }
     }
 }

@@ -77,7 +77,7 @@ namespace UnityTTD.Game
                 case Window.Subsidies: DrawSubsidies(); break;
                 case Window.Graphs: DrawGraphs(); break;
                 case Window.News: DrawNews(); break;
-                case Window.Orders: DrawOrders(); break;
+                case Window.Orders: DrawOrdersWindow(); break;
             }
             GUILayout.EndScrollView();
             GUILayout.EndArea();

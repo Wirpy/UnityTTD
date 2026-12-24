@@ -1,251 +1,129 @@
-using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityTTD.Core;
 
 namespace UnityTTD.Game
 {
-    /// <summary>One vehicle's orders: what to do at each, conditions, the timetable and sharing.</summary>
+    /// <summary>The Orders tool for buses and trucks, and the choices that go with the building tools.</summary>
     public partial class GameRunner
     {
-        /// <summary>The id of the vehicle whose orders are shown.</summary>
-        private int orderVehicle;
-        /// <summary>Which other vehicle the share and copy buttons take orders from.</summary>
-        private int sourcePick;
-        private bool showTimetable;
+        private static readonly Rect BuildOptions = new Rect(320, 10, 340, 80);
+        private RailType railType;
+        private SignalType signalType;
+        private RoadVehicle vehicle;
+        private bool addingRoadOrders;
+        private Vector2 ordersScroll;
 
-        private static int IdOf(IVehicle vehicle) => vehicle is Train train ? train.Id : ((RoadVehicle)vehicle).Id;
+        private bool UsesRailType => tool == Tool.Rail || tool == Tool.Station || tool == Tool.Curve || tool == Tool.Depot
+            || tool == Tool.RailBridge || tool == Tool.RailTunnel || tool == Tool.Convert;
 
-        private static OrderList OrdersOf(IVehicle vehicle) => ((IHasOrders)vehicle).Orders;
+        private bool HasBuildOptions => UsesRailType || tool == Tool.Signal;
 
-        private void OpenOrders(IVehicle vehicle)
+        private void ResetOrdersPanel()
         {
-            orderVehicle = IdOf(vehicle);
-            window = Window.Orders;
-            windowScroll = Vector2.zero;
+            vehicle = null;
+            addingRoadOrders = false;
         }
 
-        private IVehicle OrderVehicle()
+        /// <summary>Which kind of rail or signal to build.</summary>
+        private void DrawBuildOptions()
         {
-            foreach (var vehicle in simulation.Vehicles)
+            if (!HasBuildOptions || showFinances) return;
+            GUILayout.BeginArea(BuildOptions, GUI.skin.box);
+            if (tool == Tool.Signal)
             {
-                if (IdOf(vehicle) == orderVehicle && vehicle.Owner == localCompany) return vehicle;
+                GUILayout.Label("Kind of signal");
+                signalType = (SignalType)GUILayout.SelectionGrid((int)signalType, new[] { "Path", "Block", "Entry", "Exit", "Combo" }, 5);
             }
-            return null;
-        }
-
-        private string TownNear(TileCoord tile)
-        {
-            var nearest = simulation.Towns[0];
-            foreach (var town in simulation.Towns)
+            else
             {
-                if (town.Centre.ManhattanDistance(tile) < nearest.Centre.ManhattanDistance(tile)) nearest = town;
+                GUILayout.Label("Kind of rail");
+                var kinds = new List<RailType>();
+                foreach (RailType kind in System.Enum.GetValues(typeof(RailType)))
+                {
+                    if (simulation.Available(kind)) kinds.Add(kind);
+                }
+                // A newly loaded game may be from before the chosen kind.
+                if (!kinds.Contains(railType)) railType = RailType.Rail;
+                var names = kinds.ConvertAll(kind => kind.ToString()).ToArray();
+                railType = kinds[GUILayout.SelectionGrid(kinds.IndexOf(railType), names, 4)];
             }
-            return nearest.Name;
+            GUILayout.EndArea();
         }
 
-        /// <summary>The towns a vehicle calls at, in order.</summary>
-        private string Route(IVehicle vehicle)
+        /// <summary>The window for buses and trucks, shown with the Orders tool.</summary>
+        private void DrawOrdersPanel()
         {
+            if (tool != Tool.Orders || showFinances) return;
+            GUILayout.BeginArea(TrainPanel, GUI.skin.box);
+            ordersScroll = GUILayout.BeginScrollView(ordersScroll);
+
+            var mine = new List<RoadVehicle>();
             var names = new List<string>();
-            foreach (var order in OrdersOf(vehicle).All)
+            int buses = 0, trucks = 0;
+            foreach (var bus in simulation.Buses)
             {
-                if (order.Kind != OrderKind.Station) continue;
-                var name = TownNear(order.Tile);
-                if (!names.Contains(name)) names.Add(name);
+                if (bus.Owner != localCompany) continue;
+                mine.Add(bus);
+                names.Add($"Bus {++buses}");
             }
-            return names.Count == 0 ? "no stops" : string.Join(" and ", names);
-        }
-
-        private string PlaceName(Order order)
-        {
-            var kind = order.Kind == OrderKind.Depot ? "Depot" : order.Kind == OrderKind.Waypoint ? "Via" : "Stop at";
-            return $"{kind} {TownNear(order.Tile)} {order.Tile}";
-        }
-
-        private static string Words(ConditionVariable variable)
-        {
-            switch (variable)
+            foreach (var truck in simulation.Trucks)
             {
-                case ConditionVariable.LoadPercentage: return "load %";
-                case ConditionVariable.Reliability: return "reliability";
-                case ConditionVariable.AgeYears: return "age in years";
-                case ConditionVariable.RequiresService: return "service";
-                default: return "always";
+                if (truck.Owner != localCompany) continue;
+                mine.Add(truck);
+                names.Add($"Truck {++trucks}");
             }
-        }
+            // Sold or destroyed.
+            if (vehicle != null && !mine.Contains(vehicle)) vehicle = null;
 
-        private static readonly string[] ComparatorSigns = { "=", "not", "<", "<=", ">", ">=" };
-
-        private static T Next<T>(T value) where T : Enum
-        {
-            var all = (T[])Enum.GetValues(typeof(T));
-            return all[(Array.IndexOf(all, value) + 1) % all.Length];
-        }
-
-        private void DrawOrders()
-        {
-            var vehicle = OrderVehicle();
-            if (vehicle == null)
+            if (mine.Count == 0) GUILayout.Label("You have no buses or trucks.");
+            else
             {
-                GUILayout.Label("That vehicle is gone.");
+                int selected = mine.IndexOf(vehicle);
+                int picked = GUILayout.SelectionGrid(selected, names.ToArray(), 4);
+                if (picked >= 0 && picked != selected)
+                {
+                    vehicle = mine[picked];
+                    addingRoadOrders = false;
+                }
+            }
+            if (vehicle != null) DrawRoadVehicle();
+
+            GUILayout.EndScrollView();
+            GUILayout.EndArea();
+        }
+
+        private void DrawRoadVehicle()
+        {
+            string doing = vehicle.BrokenDown ? "Broken down" : vehicle.Parked ? "Stopped in a depot"
+                : vehicle.GoingToDepot ? "Going to be sold" : vehicle.AtStop ? "Waiting" : "Driving";
+            GUILayout.Label($"{doing}, reliability {vehicle.ReliabilityPercent}%");
+            DrawOrderList(vehicle, false);
+
+            if (GUILayout.Button(addingRoadOrders ? "Done adding orders" : "Add orders"))
+            {
+                addingRoadOrders = !addingRoadOrders;
+                message = addingRoadOrders ? "Click stops, road depots or road waypoints in order." : "";
+            }
+            if (vehicle.Parked && GUILayout.Button("Start")) Do(new StartVehicleCommand(vehicle.Id), r => message = r.Error ?? "");
+        }
+
+        private void ClickWithOrdersTool(TileCoord tile)
+        {
+            if (addingRoadOrders && vehicle != null)
+            {
+                Do(new AddOrderCommand(vehicle.Id, tile), r => message = r.Error ?? "Order added.");
                 return;
             }
-            var follower = (IHasOrders)vehicle;
-            var orders = follower.Orders;
-            int sharing = 0;
-            foreach (var _ in simulation.Sharing(follower)) sharing++;
-
-            GUILayout.Label($"{vehicle.Kind} {vehicle.Number}{(sharing > 1 ? $": {sharing} vehicles share these orders" : "")}");
-            if (orders.LateSeconds != 0f)
+            var all = new List<RoadVehicle>();
+            all.AddRange(simulation.Buses);
+            all.AddRange(simulation.Trucks);
+            foreach (var other in all)
             {
-                float days = orders.LateSeconds / simulation.Settings.daySeconds;
-                GUILayout.Label($"{Mathf.Abs(days):0} days {(days > 0f ? "late" : "early")}");
+                if (other.Owner != localCompany) continue;
+                other.GetSegment(out var from, out var to, out var fraction);
+                if ((fraction < 0.5f ? from : to).Equals(tile)) vehicle = other;
             }
-
-            // Sent after the list is drawn, so that it does not change under the loop.
-            Command act = null;
-            if (orders.All.Count == 0) GUILayout.Label("No orders yet.");
-            for (int i = 0; i < orders.All.Count; i++)
-            {
-                var order = orders.All[i];
-                GUILayout.BeginVertical(GUI.skin.box);
-                GUILayout.BeginHorizontal();
-                var mark = i == orders.Index ? "> " : "";
-                GUILayout.Label($"{mark}{i + 1}. {(order.Kind == OrderKind.Conditional ? $"Jump to {order.JumpTo + 1} if" : PlaceName(order))}");
-                if (Small("Skip to")) act = new SkipToOrderCommand(orderVehicle, i);
-                if (Small("x")) act = new RemoveOrderCommand(orderVehicle, i);
-                GUILayout.EndHorizontal();
-
-                GUILayout.BeginHorizontal();
-                if (order.Kind == OrderKind.Station)
-                {
-                    if (Small($"Load: {order.Load}")) act = new SetOrderLoadCommand(orderVehicle, i, Next(order.Load));
-                    if (Small($"Unload: {order.Unload}")) act = new SetOrderUnloadCommand(orderVehicle, i, Next(order.Unload));
-                }
-                else if (order.IsDepot)
-                {
-                    if (Small($"In the depot: {order.Depot}")) act = new SetOrderDepotCommand(orderVehicle, i, Next(order.Depot));
-                }
-                else if (order.Kind == OrderKind.Conditional) act = DrawCondition(follower, i, order) ?? act;
-                GUILayout.EndHorizontal();
-
-                if (showTimetable && order.Kind != OrderKind.Conditional) act = DrawTimes(follower, i, order) ?? act;
-                GUILayout.EndVertical();
-            }
-
-            bool adding = placing != null && placing(default) is AddOrderCommand;
-            GUILayout.BeginHorizontal();
-            if (Small(adding ? "Done adding" : "Add places"))
-            {
-                int id = orderVehicle;
-                if (adding) placing = null;
-                else placing = tile => new AddOrderCommand(id, tile);
-                message = adding ? "" : "Click stops, stations, depots or waypoints in order.";
-            }
-            if (Small("Add condition")) act = new AddConditionalOrderCommand(follower);
-            if (vehicle is RoadVehicle road && road.Parked && Small("Start")) act = new StartVehicleCommand(road.Id);
-            GUILayout.EndHorizontal();
-
-            GUILayout.BeginHorizontal();
-            showTimetable = GUILayout.Toggle(showTimetable, "Timetable");
-            if (showTimetable)
-            {
-                if (Small(orders.Autofilling ? "Stop timing" : "Time the next round")) act = new AutofillTimetableCommand(follower, !orders.Autofilling);
-                if (Small("Reset lateness")) act = new ResetLatenessCommand(follower);
-            }
-            GUILayout.EndHorizontal();
-
-            act = DrawSharing(vehicle, sharing) ?? act;
-            if (act != null) Do(act, r => message = r.Error ?? "");
-        }
-
-        private Command DrawCondition(IHasOrders follower, int i, Order order)
-        {
-            var variable = order.Variable;
-            var compare = order.Compare;
-            int value = order.Value, jump = order.JumpTo;
-            bool changed = false;
-            if (Small(Words(variable)))
-            {
-                variable = Next(variable);
-                changed = true;
-            }
-            if (variable == ConditionVariable.RequiresService)
-            {
-                if (Small(compare == Comparator.NotEqual ? "not due" : "due"))
-                {
-                    compare = compare == Comparator.NotEqual ? Comparator.Equal : Comparator.NotEqual;
-                    changed = true;
-                }
-            }
-            else if (variable != ConditionVariable.Always)
-            {
-                if (Small(ComparatorSigns[(int)compare]))
-                {
-                    compare = Next(compare);
-                    changed = true;
-                }
-                int step = variable == ConditionVariable.AgeYears ? 1 : 10;
-                if (Small("-"))
-                {
-                    value -= step;
-                    changed = true;
-                }
-                GUILayout.Label(value.ToString(), GUILayout.ExpandWidth(false));
-                if (Small("+"))
-                {
-                    value += step;
-                    changed = true;
-                }
-            }
-            if (Small("Target"))
-            {
-                jump = (jump + 1) % follower.Orders.All.Count;
-                if (jump == i) jump = (jump + 1) % follower.Orders.All.Count;
-                changed = true;
-            }
-            return changed ? new SetOrderConditionCommand(follower, i, variable, compare, value, jump) : null;
-        }
-
-        private Command DrawTimes(IHasOrders follower, int i, Order order)
-        {
-            int wait = order.WaitDays, travel = order.TravelDays;
-            GUILayout.BeginHorizontal();
-            GUILayout.Label($"Travel {travel} d", GUILayout.ExpandWidth(false));
-            if (Small("-")) travel--;
-            if (Small("+")) travel++;
-            if (order.Kind == OrderKind.Station)
-            {
-                GUILayout.Label($"Stay {wait} d", GUILayout.ExpandWidth(false));
-                if (Small("-")) wait--;
-                if (Small("+")) wait++;
-            }
-            GUILayout.EndHorizontal();
-            return wait != order.WaitDays || travel != order.TravelDays ? new SetTimetableCommand(follower, i, wait, travel) : null;
-        }
-
-        private Command DrawSharing(IVehicle vehicle, int sharing)
-        {
-            var follower = (IHasOrders)vehicle;
-            var others = new List<IVehicle>();
-            foreach (var other in simulation.Vehicles)
-            {
-                if (other != vehicle && other.Owner == vehicle.Owner && other.Kind == vehicle.Kind) others.Add(other);
-            }
-
-            Command act = null;
-            GUILayout.BeginHorizontal();
-            if (others.Count > 0)
-            {
-                var source = others[sourcePick % others.Count];
-                if (Small($"From {source.Kind} {source.Number}")) sourcePick++;
-                if (Small("Share its orders")) act = new ShareOrdersCommand(follower, (IHasOrders)source);
-                if (Small("Copy them")) act = new CopyOrdersCommand(follower, (IHasOrders)source);
-            }
-            if (sharing > 1 && Small("Stop sharing")) act = new StopSharingCommand(follower);
-            GUILayout.EndHorizontal();
-            return act;
         }
     }
 }

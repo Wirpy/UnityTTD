@@ -19,8 +19,12 @@ Pick a tool in the panel, then click the map:
 - **Curve**: drag from where the curve starts, ahead and to one side. It builds a quarter circle 2, 3 or 5 tiles wide. **Remove** takes the whole curve. The wider it is, the faster trains take it.
 - **Station**: drag a line for one platform (up to 12 tiles), or a rectangle for several side by side. A stop or platform built right beside another is the same station. A train loads much more slowly at a platform shorter than it is. **Remove** takes a whole station with its track.
 - **Rail depot**: click next to the end of a track.
-- **Signal**: click plain track. Click again to turn it; yellow is one-way, white two-way.
-- **Train**: click a depot, pick an engine, add passenger carriages and cargo wagons, and buy. Press **Add orders** and click stations or depots, then **Start**. Trains cannot turn 90 degrees. Without signals a whole line between stations takes one train at a time.
+- **Signal**: pick a kind (path, block, entry, exit or combo), then click plain track, or the end of a rail bridge or tunnel to signal its whole length. Click again to turn it. Path signals are yellow if one-way and white if two-way; the others are square and coloured by kind.
+- **Waypoint**: click straight road or track, then add it to a vehicle's orders to route it that way.
+- **One-way**: click straight road. Click again to turn the direction, and once more for two-way.
+- **Convert rail**: pick a kind of rail, then drag over your track. Electric rail, monorail and maglev appear when their first engines do.
+- **Orders**: click a bus or truck to see its orders. Press **Add orders** and click stops, road depots or road waypoints.
+- **Train**: click a depot, pick an engine, add passenger carriages and cargo wagons, and buy. Press **Add orders** and click stations, depots or waypoints, then **Start**. Trains cannot turn 90 degrees. Without signals a whole line between stations takes one train at a time.
 - **Truck stop**: click a road within 3 tiles of an industry or houses.
 - **Truck**: click the stop to load at, then the stop to deliver to. If both can trade several cargoes, pick one in the panel.
 - **Road depot**: click open ground next to a road. Buying a bus or truck needs a depot connected by road; one is there from the start.
@@ -100,7 +104,10 @@ Built to behave like OpenTTD, with our own code:
 - Stations have platforms, reach 4 tiles and share ratings with bus stops.
 - Trains turn round with the engine leading, and are slowed by short platforms.
 - Unlike OpenTTD, there are also wide curve pieces, and short bends are drawn as smooth curves.
-- Path signals, one-way and two-way. Without signals a second train waits until the line is free.
+- Path, block, entry, exit and combo signals. Without signals a second train waits until the line is free.
+- Orders for every vehicle: full load, no loading, unload, transfer, no unloading, depot calls and waypoints.
+- Rail, electric rail, monorail and maglev. Trains slow on climbs, break down, and crash if you send them past a signal into another train.
+- Unlike OpenTTD, bridges and tunnels can have signals along them.
 - Trains are bought in depots and follow orders, with full load. Engines appear in their year.
 - Adjacent stops and platforms make one station.
 - Track, station, train and running costs use OpenTTD's low setting.
@@ -109,11 +116,10 @@ Built to behave like OpenTTD, with our own code:
 Still different:
 
 - The map has hills, one lake, two towns, and a starter road and bus.
-- Buses need no depot or orders, and can be sold anywhere for their current value.
 - Road joins its neighbours by itself.
 - Towns lay plain square streets and put up one kind of house on flat ground, with no building stages, large buildings, bridges or tunnels of their own.
 - Towns have no exclusive transport rights or road reconstruction yet.
-- Trains have no acceleration, breakdowns or crashes, and only path signals. Remove takes a whole station, or all track on a tile.
+- Acceleration is only modelled on climbs. Remove takes a whole station, or all track on a tile.
 - Finances do not split fares and running costs by vehicle type.
 - Only the default low-cost price level exists, with no inflation or recessions.
 - The starter bus is free, so it sells for nothing.
@@ -127,7 +133,7 @@ Still different:
 - **Road tunnel** and **Rail tunnel**: click a slope going into a hill. The tunnel comes out on the first slope facing the other way at the same height.
 - **Remove** on either end takes the whole bridge or tunnel away.
 - Unlike OpenTTD, a bridge can cross over another bridge if it is higher up.
-- Not done yet: foundations on awkward slopes, vehicles slowing on climbs, signals on bridges and in tunnels (so only one train at a time gets through), and different bridge types. Bridge and tunnel prices are placeholders.
+- Not done yet: foundations on awkward slopes, road vehicles slowing on climbs, and different bridge types. Bridge and tunnel prices are placeholders.
 
 ## Towns
 

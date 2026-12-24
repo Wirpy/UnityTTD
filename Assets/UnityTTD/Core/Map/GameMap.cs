@@ -127,7 +127,11 @@ namespace UnityTTD.Core
         /// <summary>The kind of rail on a tile with track or a depot.</summary>
         public RailType RailTypeAt(TileCoord c) => (RailType)railTypes[c.Y * Size + c.X];
 
-        internal void SetRailType(TileCoord c, RailType type) => railTypes[c.Y * Size + c.X] = (byte)type;
+        internal void SetRailType(TileCoord c, RailType type)
+        {
+            railTypes[c.Y * Size + c.X] = (byte)type;
+            changedTiles.Add(c);
+        }
 
         private readonly Dictionary<TileCoord, Side> oneWay = new Dictionary<TileCoord, Side>();
 
@@ -138,6 +142,7 @@ namespace UnityTTD.Core
         {
             if (way.HasValue) oneWay[c] = way.Value;
             else oneWay.Remove(c);
+            changedTiles.Add(c);
         }
 
         /// <summary>Whether a vehicle may drive from one tile of road to the next.</summary>
