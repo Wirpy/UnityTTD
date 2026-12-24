@@ -12,6 +12,8 @@ namespace UnityTTD.Core
         public static readonly string[] MapSizeNames = { "48 x 48", "64 x 64", "96 x 96", "128 x 128" };
         public static readonly int[] HillHeights = { 0, 2, 4, 8 };
         public static readonly string[] TerrainNames = { "Flat", "Low", "Hilly", "Mountainous" };
+        public static readonly string[] SeaNames = { "None", "One coast", "Two coasts", "Island" };
+        public static readonly string[] RiverNames = { "None", "Few", "Many" };
         public static readonly float[] IndustryAmounts = { 0f, 0.5f, 1f, 2f };
         public static readonly string[] IndustryNames = { "None", "Few", "Normal", "Many" };
         public static readonly int[] StartYears = { 1930, 1950, 1970, 1990 };
@@ -19,6 +21,8 @@ namespace UnityTTD.Core
 
         public int MapSize;
         public int Terrain;
+        public int Sea;
+        public int Rivers;
         public int Industries = 2;
         public int StartYear;
         public int Breakdowns;
@@ -29,6 +33,8 @@ namespace UnityTTD.Core
         {
             MapSize = Closest(MapSizes, settings.mapSize),
             Terrain = Closest(HillHeights, settings.hillHeight),
+            Sea = Math.Max(0, Math.Min(SeaNames.Length - 1, settings.seaCoasts)),
+            Rivers = Math.Max(0, Math.Min(RiverNames.Length - 1, settings.rivers)),
             StartYear = Closest(StartYears, settings.startYear),
             Breakdowns = Math.Max(0, Math.Min(2, settings.vehicleBreakdowns)),
             Seed = settings.seed,
@@ -39,6 +45,8 @@ namespace UnityTTD.Core
         {
             settings.mapSize = MapSizes[MapSize];
             settings.hillHeight = HillHeights[Terrain];
+            settings.seaCoasts = Sea;
+            settings.rivers = Rivers;
             settings.startYear = StartYears[StartYear];
             settings.vehicleBreakdowns = Breakdowns;
             settings.seed = Seed;

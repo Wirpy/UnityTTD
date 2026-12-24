@@ -81,7 +81,7 @@ Built to behave like OpenTTD, with our own code:
 
 Still different:
 
-- The map has hills, one lake, two towns, and a starter road and bus.
+- A random map has hills, a lake, two towns, and a starter road and bus.
 - Buses need no depot or orders, and can be sold anywhere for their current value.
 - Road joins its neighbours by itself.
 - Towns lay plain square streets and put up one kind of house on flat ground, with no building stages, large buildings, bridges or tunnels of their own.
@@ -101,6 +101,14 @@ Still different:
 - **Remove** on either end takes the whole bridge or tunnel away.
 - Unlike OpenTTD, a bridge can cross over another bridge if it is higher up.
 - Not done yet: foundations on awkward slopes, vehicles slowing on climbs, signals on bridges and in tunnels (so only one train at a time gets through), and different bridge types. Bridge and tunnel prices are placeholders.
+
+## Seas, rivers and heightmaps
+
+The new game screen picks the **Sea** (none, one coast, two coasts or an island) and the **Rivers** (none, few or many). In `settings.json` these are `seaCoasts` (0 to 3) and `rivers` (0 to 2). Rivers run downhill from inland springs to the sea or a lake, with rapids where they drop a level. Cross water with a bridge.
+
+To make land from a picture, put a PNG or JPG in the folder that **Open folder** shows, then pick it at **Land from** on the new game screen. As in OpenTTD, black is sea and brighter is higher; **Terrain** sets how high white is. A game from a heightmap starts with two towns and no road or bus.
+
+Still to come: OpenTTD also widens long rivers and lets them end in lakes and wetlands, and can turn a heightmap to fit the map.
 
 ## Towns
 

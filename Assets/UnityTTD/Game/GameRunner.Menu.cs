@@ -46,11 +46,12 @@ namespace UnityTTD.Game
         private void DrawMenu()
         {
             // Larger on tall screens, so that it stays readable.
-            float scale = Mathf.Max(1f, Screen.height / 720f);
+            // The new game screen is the tallest.
+            float scale = screen == Screens.NewGame ? Screen.height / 820f : Mathf.Max(1f, Screen.height / 720f);
             var matrix = GUI.matrix;
             GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1f));
             // Pausing has the most buttons.
-            float height = screen == Screens.NewGame ? 620f : screen == Screens.Load || screen == Screens.Save ? 520f : screen == Screens.Pause ? 480f : 420f;
+            float height = screen == Screens.NewGame ? 800f : screen == Screens.Load || screen == Screens.Save ? 520f : screen == Screens.Pause ? 480f : 420f;
             GUILayout.BeginArea(new Rect((Screen.width / scale - MenuWidth) / 2f, Mathf.Max(0f, (Screen.height / scale - height) / 2f), MenuWidth, height), GUI.skin.box);
             var title = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 32, fontStyle = FontStyle.Bold };
             GUILayout.Label(GameInfo.Title, title);
@@ -95,6 +96,7 @@ namespace UnityTTD.Game
         {
             if (choices == null) choices = NewGameChoices.From(LoadSettings());
             seedText = choices.Seed.ToString();
+            FindHeightmaps();
             Show(Screens.NewGame);
         }
 
@@ -102,6 +104,9 @@ namespace UnityTTD.Game
         {
             choices.MapSize = Choice("Map size", choices.MapSize, NewGameChoices.MapSizeNames);
             choices.Terrain = Choice("Terrain", choices.Terrain, NewGameChoices.TerrainNames);
+            choices.Sea = Choice("Sea", choices.Sea, NewGameChoices.SeaNames);
+            choices.Rivers = Choice("Rivers", choices.Rivers, NewGameChoices.RiverNames);
+            DrawHeightmapChoice();
             choices.Industries = Choice("Industries", choices.Industries, NewGameChoices.IndustryNames);
             var years = System.Array.ConvertAll(NewGameChoices.StartYears, y => y.ToString());
             choices.StartYear = Choice("Starting year", choices.StartYear, years);
@@ -117,8 +122,7 @@ namespace UnityTTD.Game
             if (MenuButton("Start"))
             {
                 if (int.TryParse(seedText, out var seed)) choices.Seed = seed;
-                NewGame(choices);
-                Play();
+                if (TryNewGame(choices)) Play();
             }
             if (MenuButton("Back")) Back();
         }

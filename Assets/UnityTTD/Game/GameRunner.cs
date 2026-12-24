@@ -46,13 +46,13 @@ namespace UnityTTD.Game
         }
 
         /// <summary>Starts a game from the settings file, changed by what was picked on the new game screen.</summary>
-        private void NewGame(NewGameChoices picked = null)
+        private void NewGame(NewGameChoices picked = null, Heightmap heightmap = null)
         {
             var settings = LoadSettings();
             var content = LoadContent();
             picked?.Apply(settings, content);
 
-            Begin(new Simulation(settings, content));
+            Begin(new Simulation(settings, content, heightmap));
             message = contentProblem;
         }
 

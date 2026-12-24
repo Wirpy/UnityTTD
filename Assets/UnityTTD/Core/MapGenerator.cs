@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace UnityTTD.Core
 {
-    internal static class MapGenerator
+    internal static partial class MapGenerator
     {
         public static void AddLake(GameMap map, Random random)
         {
@@ -156,7 +156,18 @@ namespace UnityTTD.Core
                 }
             }
 
-            // Lower corners until no two that touch differ by more than one level.
+            LowerSteepCorners(height);
+
+            for (int y = 0; y < corners; y++)
+            {
+                for (int x = 0; x < corners; x++) map.SetCornerHeight(x, y, height[x, y]);
+            }
+        }
+
+        /// <summary>Lowers corners until no two that touch differ by more than one level.</summary>
+        internal static void LowerSteepCorners(int[,] height)
+        {
+            int corners = height.GetLength(0);
             bool changed = true;
             while (changed)
             {
@@ -176,11 +187,6 @@ namespace UnityTTD.Core
                         }
                     }
                 }
-            }
-
-            for (int y = 0; y < corners; y++)
-            {
-                for (int x = 0; x < corners; x++) map.SetCornerHeight(x, y, height[x, y]);
             }
         }
 

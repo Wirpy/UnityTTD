@@ -21,7 +21,11 @@ namespace UnityTTD.Core
         /// <summary>For each house, the stops and stations within reach of it.</summary>
         private readonly List<List<Station>> houseStops = new List<List<Station>>();
 
-        public Simulation(GameSettings settings, Content content = null)
+        /// <summary>
+        /// A new game. From a heightmap, the land follows the picture and there is no starting road
+        /// or bus; otherwise the map is made from the settings' map number.
+        /// </summary>
+        public Simulation(GameSettings settings, Content content = null, Heightmap heightmap = null)
         {
             Settings = settings;
             breakdownRandom = new GameRandom(unchecked(settings.seed * 101 + 11));
@@ -30,24 +34,46 @@ namespace UnityTTD.Core
             Calendar = new Calendar(settings.startYear, settings.daySeconds);
             Company = new Company(settings.startMoney, settings.startLoan, Calendar.Date.Year);
 
-            MapGenerator.AddLake(Map, random);
-            var west = MapGenerator.AddTown(Map, random, "Westby", new TileCoord(Map.Size / 5, Map.Size / 3), settings.housesPerTown);
-            var east = MapGenerator.AddTown(Map, random, "Eastholm", new TileCoord(Map.Size * 4 / 5, Map.Size / 2), settings.housesPerTown);
+            var westCentre = new TileCoord(Map.Size / 5, Map.Size / 3);
+            var eastCentre = new TileCoord(Map.Size * 4 / 5, Map.Size / 2);
+            if (heightmap == null)
+            {
+                MapGenerator.AddSea(Map, settings.seed, settings.seaCoasts, westCentre, eastCentre);
+                MapGenerator.AddLake(Map, random);
+            }
+            else
+            {
+                heightmap.Shape(Map, settings.hillHeight);
+                westCentre = MapGenerator.LevelTownSite(Map, westCentre);
+                eastCentre = MapGenerator.LevelTownSite(Map, eastCentre, westCentre);
+            }
+            var west = MapGenerator.AddTown(Map, random, "Westby", westCentre, settings.housesPerTown);
+            var east = MapGenerator.AddTown(Map, random, "Eastholm", eastCentre, settings.housesPerTown);
             Towns = new[] { west, east };
 
-            var road = PathFinder.Find(Map, west.Centre, east.Centre,
-                t => Map[t] != TileType.Water && Map[t] != TileType.House);
-            if (road == null) throw new InvalidOperationException("No road can be built between the towns.");
-            foreach (var tile in road) Map[tile] = TileType.Road;
-            CreateIndustries(content);
-            AddStartingRoadDepot(road);
-            MapGenerator.AddTrees(Map, random);
-            MapGenerator.AddHills(Map, settings.seed, settings.hillHeight);
+            if (heightmap != null)
+            {
+                CreateIndustries(content);
+                MapGenerator.AddTrees(Map, random);
+                MapGenerator.AddRivers(Map, settings.seed, settings.rivers);
+            }
+            else
+            {
+                var road = PathFinder.Find(Map, west.Centre, east.Centre,
+                    t => Map[t] != TileType.Water && Map[t] != TileType.House);
+                if (road == null) throw new InvalidOperationException("No road can be built between the towns.");
+                foreach (var tile in road) Map[tile] = TileType.Road;
+                CreateIndustries(content);
+                AddStartingRoadDepot(road);
+                MapGenerator.AddTrees(Map, random);
+                MapGenerator.AddHills(Map, settings.seed, settings.hillHeight);
+                MapGenerator.AddRivers(Map, settings.seed, settings.rivers);
 
-            var westStop = AddStop(road.Find(t => Map.IsStraightRoad(t)));
-            var eastStop = AddStop(road.FindLast(t => Map.IsStraightRoad(t)));
-            var route = PathFinder.FindRoad(Map, westStop.Tile, eastStop.Tile);
-            buses.Add(new Bus(route, westStop, eastStop));
+                var westStop = AddStop(road.Find(t => Map.IsStraightRoad(t)));
+                var eastStop = AddStop(road.FindLast(t => Map.IsStraightRoad(t)));
+                var route = PathFinder.FindRoad(Map, westStop.Tile, eastStop.Tile);
+                buses.Add(new Bus(route, westStop, eastStop));
+            }
             StartTowns();
         }
 

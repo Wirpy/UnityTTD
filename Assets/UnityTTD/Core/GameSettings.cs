@@ -9,6 +9,10 @@ namespace UnityTTD.Core
         public int mapSize = 48;
         /// <summary>How high hills can get, in levels. 0 is a flat map, which the tests use.</summary>
         public int hillHeight = 0;
+        /// <summary>Sea along the edges of a new map: 0 none, 1 one coast, 2 two coasts, 3 all round.</summary>
+        public int seaCoasts = 0;
+        /// <summary>Rivers on a new map: 0 none, 1 few, 2 many.</summary>
+        public int rivers = 0;
         /// <summary>What it costs to move one corner of the ground by one level.</summary>
         public int terraformCost = 187;
         public int bridgeCostPerTile = 300;
