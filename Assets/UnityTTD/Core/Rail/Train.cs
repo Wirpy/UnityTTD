@@ -13,6 +13,8 @@ namespace UnityTTD.Core
         Waiting,
         /// <summary>Stopped by the player, or with nowhere it can go.</summary>
         Stopped,
+        /// <summary>Wrecked. It blocks the line until it has been cleared away.</summary>
+        Crashed,
     }
 
     /// <summary>One vehicle behind the engine: a passenger carriage, or a wagon for one cargo.</summary>
@@ -20,12 +22,13 @@ namespace UnityTTD.Core
     {
         /// <summary>The cargo it carries. Empty for a passenger carriage.</summary>
         public string CargoId { get; }
-        /// <summary>Units of cargo aboard. A passenger carriage's people are counted by its train.</summary>
-        public int Load { get; internal set; }
-        /// <summary>The station the cargo was loaded at, and how long ago on average.</summary>
-        internal TileCoord From;
-        internal float Seconds;
+        /// <summary>What is aboard. A passenger carriage's people are counted by its train.</summary>
+        internal readonly List<CargoPacket> Aboard = new List<CargoPacket>();
+        /// <summary>Units of cargo aboard.</summary>
+        public int Load => (int)CargoPacket.Total(Aboard);
         internal bool Unloading;
+        /// <summary>Set when cargo was put off to wait on this call, so it is not taken straight back.</summary>
+        internal bool Transferred;
 
         public bool IsCarriage => CargoId.Length == 0;
 
@@ -46,9 +49,21 @@ namespace UnityTTD.Core
         /// <summary>Where the front of the engine is, in tiles along the path.</summary>
         internal float Head;
         internal float Age;
-        internal float Aboard;
         internal float UntilLoad;
-        internal TileCoord LoadedAt;
+        internal readonly List<CargoPacket> Riding = new List<CargoPacket>();
+        /// <summary>Set when people were put off to wait on this call.</summary>
+        internal bool Transferred;
+        internal readonly Upkeep Upkeep = new Upkeep();
+        /// <summary>How fast it is going while it runs, in tiles a second. Climbs take it down.</summary>
+        internal float Pace;
+        /// <summary>Set when the player has told it to pass the next signal whatever it shows.</summary>
+        internal bool Forced;
+        /// <summary>Set while it may be on track that another train has too.</summary>
+        internal bool Reckless;
+        /// <summary>Set while off to a depot only to be serviced.</summary>
+        internal bool Servicing;
+        /// <summary>How much longer a wreck stays.</summary>
+        internal float Wreck;
         /// <summary>Set when the player has sent the train to a depot to stop there.</summary>
         internal TileCoord? HeadingToDepot;
 
@@ -66,7 +81,10 @@ namespace UnityTTD.Core
         public bool Started { get; internal set; }
         /// <summary>The depot the train is in, while <see cref="State"/> says it is in one.</summary>
         public TileCoord Depot { get; internal set; }
-        public int Passengers { get; internal set; }
+        public int Passengers => (int)CargoPacket.Total(Riding);
+        public bool BrokenDown => Upkeep.BrokenDown;
+        /// <summary>0 to 100. Falls with use; a visit to a depot restores it.</summary>
+        public int ReliabilityPercent => Upkeep.ReliabilityPercent;
         public int Cars => 1 + Carriages;
         public float Length => Cars * CarLength;
         /// <summary>Price when new.</summary>

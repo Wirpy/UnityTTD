@@ -78,7 +78,5 @@ namespace UnityTTD.Core
         {
             if (vehicle is RoadVehicle road) road.OrdersChanged();
         }
-
-        public bool IsRoadWaypoint(TileCoord tile) => false;
     }
 }

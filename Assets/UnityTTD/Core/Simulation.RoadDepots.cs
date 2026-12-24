@@ -46,7 +46,7 @@ namespace UnityTTD.Core
         {
             foreach (var next in Map.Neighbours(depot))
             {
-                if (Map[next] != TileType.Road || Map.TrackAt(next) != TrackPieces.None || StopAt(next) != null || TruckStopAt(next) != null || Map.SpanAt(next) != null) continue;
+                if (Map[next] != TileType.Road || Map.TrackAt(next) != TrackPieces.None || StopAt(next) != null || TruckStopAt(next) != null || Map.SpanAt(next) != null || IsRoadWaypoint(next)) continue;
                 road = next;
                 return true;
             }

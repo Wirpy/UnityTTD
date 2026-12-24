@@ -239,8 +239,8 @@ namespace UnityTTD.Tests
         // there, then name it here. Classes of plain public fields are saved without help.
         private static readonly Dictionary<string, string> Accounted = new Dictionary<string, string>
         {
-            { "Simulation", "Settings Map Company Calendar Towns Cargo stops buses houseStops roadDepots breakdownRandom railStations trains depots signals truckStops trucks wantedIndustries builder curves townRoads changedTiles growth" },
-            { "GameMap", "Size tiles track heights layers spans ends" },
+            { "Simulation", "Settings Map Company Calendar Towns Cargo stops buses houseStops roadDepots breakdownRandom railStations trains depots signals truckStops trucks wantedIndustries builder curves townRoads changedTiles growth signalledSpans railWaypoints roadWaypoints" },
+            { "GameMap", "Size tiles track heights layers spans ends railTypes oneWay" },
             { "Span", "A B Tunnel Road Level" },
             { "TrackCurve", "Legs Size Heading Left Added" },
             { "Calendar", "stepsPerDay stepsToday Date" },
@@ -259,8 +259,8 @@ namespace UnityTTD.Tests
             { "Truck", "cargo aboard untilSlice ageSeconds unloading transferred daySeconds CargoId path phase calling leaving servicing replan blocked retry upkeep daysOwned Value TileClosed Route IsRoadDepot Position Stopped Orders" },
             { "Upkeep", "reliability daysSinceService breakdownRisk dayTimer untilBreakdown repairTime brokenFor" },
             { "CargoPacket", "Units Origin Seconds" },
-            { "Train", "Path Head Age Aboard UntilLoad LoadedAt HeadingToDepot Engine wagons Orders State Started Depot Passengers Price" },
-            { "Wagon", "CargoId Load From Seconds Unloading" },
+            { "Train", "Path Head Age UntilLoad Riding Transferred Upkeep Pace Forced Reckless Servicing Wreck HeadingToDepot Engine wagons Orders State Started Depot Price" },
+            { "Wagon", "CargoId Aboard Unloading Transferred" },
             { "OrderList", "orders Index" },
             { "Order", "Tile Kind Load Unload Depot" },
             { "GameRandom", "State" },
@@ -320,7 +320,7 @@ namespace UnityTTD.Tests
                 var left = items.Cast<object>().ToList();
                 var right = ((IEnumerable)b).Cast<object>().ToList();
                 // Looked up by tile only; their order depends on what has been removed.
-                if (path.EndsWith(".ends") || path.EndsWith(".layers") || path.EndsWith(".townRoads"))
+                if (path.EndsWith(".ends") || path.EndsWith(".layers") || path.EndsWith(".townRoads") || path.EndsWith(".oneWay"))
                 {
                     left = left.OrderBy(Key).ToList();
                     right = right.OrderBy(Key).ToList();

@@ -112,11 +112,11 @@ namespace UnityTTD.Core
         /// A vehicle collects up to this many units into its packets: first what another vehicle
         /// put off here, then what was made nearby. Returns how many it got.
         /// </summary>
-        internal int Load(string cargoId, List<CargoPacket> aboard, int most, float vehicleAgeYears, bool transfersToo)
+        internal int Load(string cargoId, List<CargoPacket> aboard, int most, float vehicleAgeYears, bool transfersToo, int vehicleSpeed = 0)
         {
             var g = Entry(cargoId);
             int moved = transfersToo ? (int)CargoPacket.Move(g.Transfers, aboard, Math.Max(0, most)) : 0;
-            int fresh = Load(cargoId, most - moved, vehicleAgeYears, out float age);
+            int fresh = Load(cargoId, most - moved, vehicleAgeYears, out float age, vehicleSpeed);
             CargoPacket.Add(aboard, fresh, Tile, age);
             return moved + fresh;
         }
@@ -127,6 +127,12 @@ namespace UnityTTD.Core
             var g = Entry(cargoId);
             g.Served = true;
             CargoPacket.Add(g.Transfers, packet.Units, packet.Origin, packet.Seconds);
+        }
+
+        /// <summary>Lowers every rating, as after an accident nearby.</summary>
+        internal void Punish(int points)
+        {
+            foreach (var g in goods.Values) g.Rating = Math.Max(0, g.Rating - points);
         }
 
         internal void Unloaded() => periodsSinceUnload = 0;

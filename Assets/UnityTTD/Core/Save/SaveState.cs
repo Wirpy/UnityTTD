@@ -67,9 +67,13 @@ namespace UnityTTD.Core
                 signal.Set("tile", pair.Key);
                 signal.Set("facing", pair.Value.Facing.ToString());
                 signal.Set("oneWay", pair.Value.OneWay);
+                signal.Set("type", pair.Value.Type.ToString());
                 return signal;
             });
 
+            node.SetTiles("signalledSpans", signalledSpans);
+            node.SetTiles("railWaypoints", railWaypoints);
+            node.SetTiles("roadWaypoints", roadWaypoints);
             node.SetNodes("buses", buses, bus =>
             {
                 var saved = new SaveNode();
@@ -95,12 +99,30 @@ namespace UnityTTD.Core
 
         internal static Simulation FromSave(SaveNode node) => new Simulation(node);
 
+        private static EngineType[] WithNewEngines(EngineType[] saved)
+        {
+            var engines = new List<EngineType>(saved);
+            foreach (var current in EngineType.Defaults())
+            {
+                var old = engines.Find(e => e.name == current.name);
+                if (old != null)
+                {
+                    old.power = current.power;
+                    old.weight = current.weight;
+                }
+                else if (current.railType != RailType.Rail) engines.Add(current);
+            }
+            return engines.ToArray();
+        }
+
         /// <summary>A way to start a vehicle from, which its own restore then replaces.</summary>
         private static List<TileCoord> Path(SaveNode saved) => saved.GetTiles(saved.Has("path") ? "path" : "route");
 
         private Simulation(SaveNode node)
         {
             Settings = SaveFields.Read<GameSettings>(node.GetNode("settings"));
+            // A save from before there were kinds of rail lists the engines without their weight or power.
+            if (!node.GetNode("map").Has("railTypes")) Settings.engines = WithNewEngines(Settings.engines);
             Map = GameMap.FromSave(node.GetNode("map"));
             Calendar = new Calendar(Settings.startYear, Settings.daySeconds);
             Calendar.Restore(node.GetNode("calendar"));
@@ -162,9 +184,13 @@ namespace UnityTTD.Core
             foreach (var saved in node.GetNodes("railDepots")) depots.Add(saved.GetTile("tile"), saved.GetEnum<Side>("door"));
             foreach (var saved in node.GetNodes("signals"))
             {
-                signals.Add(saved.GetTile("tile"), new Signal(saved.GetEnum<Side>("facing"), saved.GetBool("oneWay")));
+                signals.Add(saved.GetTile("tile"), new Signal(saved.GetEnum<Side>("facing"), saved.GetBool("oneWay"),
+                    saved.GetEnum("type", SignalType.Path)));
             }
 
+            if (node.Has("signalledSpans")) signalledSpans.AddRange(node.GetTiles("signalledSpans"));
+            if (node.Has("railWaypoints")) railWaypoints.AddRange(node.GetTiles("railWaypoints"));
+            if (node.Has("roadWaypoints")) roadWaypoints.AddRange(node.GetTiles("roadWaypoints"));
             foreach (var saved in node.GetNodes("curves")) curves.Add(TrackCurve.FromSave(saved));
 
             foreach (var saved in node.GetNodes("buses"))
@@ -240,6 +266,14 @@ namespace UnityTTD.Core
             }
             node.Set("tiles", types);
             node.Set("track", pieces);
+            node.Set("railTypes", (byte[])railTypes.Clone());
+            node.SetNodes("oneWay", oneWay, pair =>
+            {
+                var saved = new SaveNode();
+                saved.Set("tile", pair.Key);
+                saved.Set("way", pair.Value.ToString());
+                return saved;
+            });
 
             // One byte for each corner.
             var corners = new byte[heights.Length];
@@ -270,6 +304,17 @@ namespace UnityTTD.Core
             {
                 map.tiles[i] = (TileType)Enum.Parse(typeof(TileType), (string)names[types[i]]);
                 map.track[i] = (TrackPieces)pieces[i];
+            }
+
+            var kindsOfRail = node.GetBytes("railTypes");
+            if (kindsOfRail != null)
+            {
+                if (kindsOfRail.Length != map.railTypes.Length) throw new FormatException("The map is incomplete.");
+                Array.Copy(kindsOfRail, map.railTypes, kindsOfRail.Length);
+            }
+            if (node.Has("oneWay"))
+            {
+                foreach (var saved in node.GetNodes("oneWay")) map.SetOneWay(saved.GetTile("tile"), saved.GetEnum<Side>("way"));
             }
 
             // A save from before there were hills has neither, and is flat.
@@ -792,22 +837,26 @@ namespace UnityTTD.Core
             {
                 var saved = new SaveNode();
                 saved.Set("cargo", w.CargoId);
-                saved.Set("load", w.Load);
-                saved.Set("from", w.From);
-                saved.Set("seconds", w.Seconds);
+                saved.SetPackets("aboard", w.Aboard);
                 saved.Set("unloading", w.Unloading);
+                saved.Set("transferred", w.Transferred);
                 return saved;
             });
             node.Set("price", Price);
             node.Set("depot", Depot);
             node.Set("state", State.ToString());
             node.Set("started", Started);
-            node.Set("passengers", Passengers);
+            node.SetPackets("riding", Riding);
             node.Set("head", Head);
             node.Set("age", Age);
-            node.Set("aboard", Aboard);
             node.Set("untilLoad", UntilLoad);
-            node.Set("loadedAt", LoadedAt);
+            node.Set("transferred", Transferred);
+            node.Set("pace", Pace);
+            node.Set("forced", Forced);
+            node.Set("reckless", Reckless);
+            node.Set("servicing", Servicing);
+            node.Set("wreck", Wreck);
+            Upkeep.ToSave(node);
             if (HeadingToDepot.HasValue) node.Set("headingToDepot", HeadingToDepot.Value);
             node.Set("orders", Orders.ToSave());
             node.SetNodes("path", Path, leg =>
@@ -835,22 +884,28 @@ namespace UnityTTD.Core
             {
                 State = node.GetEnum("state", TrainState.InDepot),
                 Started = node.GetBool("started"),
-                Passengers = node.GetInt("passengers"),
                 Head = node.GetFloat("head"),
                 Age = node.GetFloat("age"),
-                Aboard = node.GetFloat("aboard"),
                 UntilLoad = node.GetFloat("untilLoad"),
-                LoadedAt = node.GetTile("loadedAt"),
+                Transferred = node.GetBool("transferred"),
+                Pace = node.GetFloat("pace", engine.tilesPerSecond),
+                Forced = node.GetBool("forced"),
+                Reckless = node.GetBool("reckless"),
+                Servicing = node.GetBool("servicing"),
+                Wreck = node.GetFloat("wreck"),
                 HeadingToDepot = node.Has("headingToDepot") ? node.GetTile("headingToDepot") : (TileCoord?)null,
             };
             train.Orders.Restore(node.GetNode("orders"));
+            train.Upkeep.Restore(node);
+            if (node.Has("riding")) node.GetPackets("riding", train.Riding);
+            else CargoPacket.Add(train.Riding, node.GetInt("passengers"), node.GetTile("loadedAt"), node.GetFloat("aboard"));
             for (int i = 0; i < wagons.Count; i++)
             {
                 var wagon = train.wagons[i];
-                wagon.Load = wagons[i].GetInt("load");
-                wagon.From = wagons[i].GetTile("from");
-                wagon.Seconds = wagons[i].GetFloat("seconds");
                 wagon.Unloading = wagons[i].GetBool("unloading");
+                wagon.Transferred = wagons[i].GetBool("transferred");
+                if (wagons[i].Has("aboard")) wagons[i].GetPackets("aboard", wagon.Aboard);
+                else CargoPacket.Add(wagon.Aboard, wagons[i].GetInt("load"), wagons[i].GetTile("from"), wagons[i].GetFloat("seconds"));
             }
             foreach (var leg in node.GetNodes("path"))
             {

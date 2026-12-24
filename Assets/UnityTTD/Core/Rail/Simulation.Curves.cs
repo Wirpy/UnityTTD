@@ -28,8 +28,9 @@ namespace UnityTTD.Core
         /// Lays a wide curve that starts on a tile, heading one way, and turns a quarter circle to
         /// the left or right. All of it is built, or none.
         /// </summary>
-        public CommandResult BuildCurve(TileCoord start, Side heading, bool left, int size)
+        public CommandResult BuildCurve(TileCoord start, Side heading, bool left, int size, RailType railType = RailType.Rail)
         {
+            if (!Available(railType)) return NotYet();
             if (Array.IndexOf(TrackCurve.Sizes, size) < 0) return CommandResult.Fail("There is no curve of that size.");
             var curve = TrackCurve.Plan(start, heading, left, size);
 
@@ -46,10 +47,15 @@ namespace UnityTTD.Core
                 if (Map.SpanAt(leg.Tile) != null) return CommandResult.Fail("A bridge or tunnel ends there.");
                 if (RailStationAt(leg.Tile) != null) return CommandResult.Fail("A station is in the way.");
                 if (signals.ContainsKey(leg.Tile)) return CommandResult.Fail("Remove the signal first.");
+                if (IsRailWaypoint(leg.Tile)) return CommandResult.Fail("A waypoint is in the way.");
+                if (Map.TrackAt(leg.Tile) != TrackPieces.None && Map.RailTypeAt(leg.Tile) != railType)
+                {
+                    return CommandResult.Fail("That tile has another kind of rail. Convert it first.");
+                }
                 if ((Map.TrackAt(leg.Tile) & leg.Piece) != 0) continue;
 
                 fresh++;
-                cost += Settings.railCost;
+                cost += RailCost(railType);
                 if (type == TileType.Trees) cost += Settings.clearTreesCost;
                 else if (type == TileType.Grass) cost += Settings.clearGrassCost;
             }
@@ -62,6 +68,7 @@ namespace UnityTTD.Core
                 if ((Map.TrackAt(leg.Tile) & leg.Piece) != 0) continue;
                 if (Map[leg.Tile] == TileType.Trees) TreesCleared(leg.Tile);
                 Map.SetTrack(leg.Tile, Map.TrackAt(leg.Tile) | leg.Piece);
+                Map.SetRailType(leg.Tile, railType);
                 Map[leg.Tile] = TileType.Rail;
                 curve.Added.Add((leg.Tile, leg.Piece));
             }
@@ -74,7 +81,7 @@ namespace UnityTTD.Core
         /// goes on from track already leading there or else the way the drag first moved, and
         /// turns towards where the drag ends. The further the drag, the wider the curve.
         /// </summary>
-        public CommandResult BuildCurveByDrag(IReadOnlyList<TileCoord> drag)
+        public CommandResult BuildCurveByDrag(IReadOnlyList<TileCoord> drag, RailType railType = RailType.Rail)
         {
             if (drag.Count < 2) return CommandResult.Fail("Drag from the start of the curve towards its end.");
             var start = drag[0];
@@ -93,7 +100,7 @@ namespace UnityTTD.Core
 
             int reach = Math.Max(ahead, Math.Abs(aside)) + 1;
             int size = reach <= 2 ? 2 : reach <= 3 ? 3 : 5;
-            return BuildCurve(start, heading, aside > 0, size);
+            return BuildCurve(start, heading, aside > 0, size, railType);
         }
 
         /// <summary>Lifts a whole curve. Track another curve shares stays.</summary>
@@ -116,7 +123,11 @@ namespace UnityTTD.Core
                     continue;
                 }
                 Map.SetTrack(tile, Map.TrackAt(tile) & ~piece);
-                if (Map.TrackAt(tile) == TrackPieces.None) Map[tile] = TileType.Grass;
+                if (Map.TrackAt(tile) == TrackPieces.None)
+                {
+                    Map[tile] = TileType.Grass;
+                    Map.SetRailType(tile, RailType.Rail);
+                }
                 lifted++;
             }
             Company.Spend(-lifted * Settings.railRefund);

@@ -91,6 +91,9 @@ namespace UnityTTD.Core
             return moved + fresh;
         }
 
+        /// <summary>Lowers the rating, as after an accident nearby.</summary>
+        internal void Punish(int points) => queue.Rating = Math.Max(0, queue.Rating - points);
+
         /// <summary>A vehicle has called, whether or not it takes anyone on.</summary>
         internal void Visit(int vehicleAge, int speed)
         {
