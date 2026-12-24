@@ -473,11 +473,29 @@ namespace UnityTTD.Tests
         }
 
         [Test]
+        public void APassengerAircraftTakesMailAsWell()
+        {
+            var content = CargoTests.TestContent();
+            content.cargo = content.cargo.Append(new CargoType { id = "mail", name = "Mail", basePayment = 4550, fastPeriods = 20, slowPeriods = 90, townHousesNeeded = 4 }).ToArray();
+            var simulation = new Simulation(new GameSettings { startMoney = 2000000, startYear = 1955, vehicleBreakdowns = 0, mapSize = 96 },
+                content);
+            simulation.Settings.neverExpireVehicles = true;
+            var (a, b) = TwoAirports(simulation);
+            var plane = Fly(simulation, 0, a.Tile, b.Tile);
+            var waiting = new System.Collections.Generic.List<CargoPacket>();
+            CargoPacket.Add(waiting, 40, a.Tile, 0f);
+            a.Cargo.Receive("mail", waiting[0]);
+            for (int i = 0; i < 60000 && plane.MailLoad == 0; i++) simulation.Step();
+            Assert.Greater(plane.MailLoad, 0);
+            SaveTests.AssertSame(simulation, SaveGame.Read(SaveGame.Write(simulation)));
+        }
+
+        [Test]
         public void JetsCrashOnShortRunways()
         {
             var simulation = new Simulation(new GameSettings
             {
-                startMoney = 20000000, startYear = 1990, vehicleBreakdowns = 0, planeCrashes = 0, mapSize = 96,
+                startMoney = 20000000, startYear = 1990, vehicleBreakdowns = 0, planeCrashes = 0, mapSize = 96, neverExpireVehicles = true,
             }, CargoTests.TestContent());
             var (a, b) = TwoAirports(simulation, "commuter");
             var jet = simulation.Settings.planes.ToList().FindIndex(p => p.jet);
@@ -552,6 +570,7 @@ namespace UnityTTD.Tests
         public void OnlyHelicoptersUseAHeliport()
         {
             var simulation = Rich(1965);
+            simulation.Settings.neverExpireVehicles = true;
             var (a, _) = TwoAirports(simulation, "city");
             var pad = Open(simulation, 1, 1, 20);
             Ok(simulation.BuildAirport(pad, AirportType.Get("heliport")));

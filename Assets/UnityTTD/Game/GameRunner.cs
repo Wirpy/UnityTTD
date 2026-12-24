@@ -231,6 +231,7 @@ namespace UnityTTD.Game
                 SavePlayerOptions();
             }
             if (GUILayout.Toggle(seeThrough, T("See-through buildings")) != seeThrough) SetSeeThrough(!seeThrough);
+            DrawOffer();
             DrawBusChoice();
             DrawCargoChoice();
             if (GUILayout.Button(T("Sell newest tram (via depot)"))) Do(new SellTramCommand(), r => message = r.Error ?? "Tram heading to a depot to be sold.");

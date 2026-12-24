@@ -23,17 +23,40 @@ namespace UnityTTD.Core
         private float repairTime;
         private float brokenFor;
 
+        /// <summary>The name the player gave the vehicle, or null.</summary>
+        internal string Name;
+        /// <summary>Days between services for this vehicle alone; 0 follows the game's setting.</summary>
+        internal int Interval;
+        /// <summary>What a service restores it to: how reliable its model is just now.</summary>
+        private int best = NewReliability;
+        /// <summary>Set while it has yet to be given its model's reliability, as when new.</summary>
+        private bool fresh = true;
+
         public bool BrokenDown => brokenFor > 0f;
         /// <summary>0 to 100.</summary>
         public int ReliabilityPercent => reliability * 100 / FullReliability;
 
         /// <summary>Whether the vehicle should go and be serviced.</summary>
-        internal bool Due(GameSettings settings) =>
-            settings.serviceIntervalDays > 0 && daysSinceService > settings.serviceIntervalDays;
+        internal bool Due(GameSettings settings)
+        {
+            int days = Interval > 0 ? Interval : settings.serviceIntervalDays;
+            return days > 0 && daysSinceService > days;
+        }
+
+        /// <summary>Notes how reliable the model is, as a share of 65535. A new vehicle takes it on at once.</summary>
+        internal void Model(int reliabilityOfModel)
+        {
+            best = reliabilityOfModel;
+            if (fresh) reliability = best;
+            fresh = false;
+        }
+
+        /// <summary>It has been exchanged for a new one.</summary>
+        internal void Exchanged() => fresh = true;
 
         internal void Service(GameSettings settings)
         {
-            reliability = NewReliability;
+            reliability = best;
             daysSinceService = 0;
             breakdownRisk = settings.vehicleBreakdowns == 1 ? 0 : breakdownRisk / 4;
         }

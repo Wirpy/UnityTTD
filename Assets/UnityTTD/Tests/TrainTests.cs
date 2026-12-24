@@ -155,6 +155,8 @@ namespace UnityTTD.Tests
         public void EnginesAppearWithTheirYear()
         {
             var simulation = Rich();
+            // Without the shifted dates and the year on offer to one company.
+            simulation.Settings.modelVariation = false;
             var engines = simulation.Settings.engines;
             Assert.AreEqual(1950, simulation.Calendar.Date.Year);
             Assert.IsTrue(simulation.CanBuy(engines[2]));

@@ -111,8 +111,63 @@ namespace UnityTTD.Core
         public bool BrokenDown => Upkeep.BrokenDown;
         /// <summary>0 to 100. Falls with use; a visit to a depot restores it.</summary>
         public int ReliabilityPercent => Upkeep.ReliabilityPercent;
+        /// <summary>How many vehicles it is made of, a two-headed engine counting once.</summary>
         public int Cars => 1 + Carriages;
-        public float Length => Cars * CarLength;
+        /// <summary>How many pieces stand on the track: the vehicles, and the far end of each two-headed engine.</summary>
+        public int Units
+        {
+            get
+            {
+                int units = Cars;
+                foreach (var engine in Engines)
+                {
+                    if (engine.dualHeaded) units++;
+                }
+                return units;
+            }
+        }
+        public float Length => Units * CarLength;
+
+        /// <summary>The far ends of the two-headed engines, which stand last in the train, the leading engine's at the very back.</summary>
+        public IEnumerable<EngineType> RearHeads
+        {
+            get
+            {
+                for (int i = wagons.Count - 1; i >= 0; i--)
+                {
+                    if (wagons[i].IsEngine && wagons[i].Engine.dualHeaded) yield return wagons[i].Engine;
+                }
+                if (Engine.dualHeaded) yield return Engine;
+            }
+        }
+
+        /// <summary>Mail carried by the engines themselves, as an SH '125' does.</summary>
+        internal readonly Wagon EngineMail = new Wagon("mail");
+
+        /// <summary>Seats in the engines.</summary>
+        public int EngineSeats
+        {
+            get
+            {
+                int seats = 0;
+                foreach (var engine in Engines) seats += engine.passengers;
+                return seats;
+            }
+        }
+
+        /// <summary>Bags of mail its engines have room for.</summary>
+        public int EngineMailRoom
+        {
+            get
+            {
+                int room = 0;
+                foreach (var engine in Engines) room += engine.mail;
+                return room;
+            }
+        }
+
+        /// <summary>Bags of mail its engines have aboard.</summary>
+        public int EngineMailLoad => EngineMail.Load;
         /// <summary>Price when new of all its vehicles together.</summary>
         public int Price
         {
@@ -207,13 +262,15 @@ namespace UnityTTD.Core
         internal void Add(Wagon wagon) => wagons.Add(wagon);
 
         /// <summary>Those who no longer have a seat leave.</summary>
-        internal void TrimRiders(int carriageCapacity)
+        internal void TrimRiders(int seats)
         {
-            float standing = CargoPacket.Total(Riding) - PassengerCarriages * carriageCapacity;
+            float standing = CargoPacket.Total(Riding) - seats;
             if (standing > 0f) CargoPacket.Move(Riding, null, standing);
+            float spare = CargoPacket.Total(EngineMail.Aboard) - EngineMailRoom;
+            if (spare > 0f) CargoPacket.Move(EngineMail.Aboard, null, spare);
         }
 
-        internal void Refit(IReadOnlyList<string> cargo, int carriageCapacity)
+        internal void Refit(IReadOnlyList<string> cargo)
         {
             for (int i = 0; i < wagons.Count; i++)
             {
@@ -223,7 +280,6 @@ namespace UnityTTD.Core
                 wagon.Aboard.Clear();
                 wagon.Unloading = wagon.Transferred = false;
             }
-            TrimRiders(carriageCapacity);
         }
 
         public int AgeYears(GameSettings settings) => (int)(Age / (settings.daySeconds * 365f));

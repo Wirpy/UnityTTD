@@ -6,9 +6,6 @@ namespace UnityTTD.Core
     /// <summary>Which buses and trucks there are, and which can be bought.</summary>
     public partial class Simulation
     {
-        public bool CanBuy(RoadVehicleType type) =>
-            type != null && Calendar.Date.Year >= type.year && (type.lastYear == 0 || Calendar.Date.Year < type.lastYear);
-
         public RoadVehicleType RoadType(string name) => Array.Find(Settings.roadVehicles, t => t.name == name);
 
         /// <summary>
@@ -22,22 +19,26 @@ namespace UnityTTD.Core
         }
 
         /// <summary>The buses (no cargo) or the trucks for one cargo that can be bought now, oldest first.</summary>
-        public List<RoadVehicleType> RoadTypesOnSale(string cargoId = null)
+        public List<RoadVehicleType> RoadTypesOnSale(string cargoId = null) => RoadTypesOnSale(cargoId, acting.Id);
+
+        public List<RoadVehicleType> RoadTypesOnSale(string cargoId, int company)
         {
             var line = Line(cargoId);
             var types = new List<RoadVehicleType>();
             foreach (var type in Settings.roadVehicles)
             {
-                if ((type.cargo ?? "") == line && CanBuy(type)) types.Add(type);
+                if ((type.cargo ?? "") == line && CanBuy(type, company)) types.Add(type);
             }
             return types;
         }
 
         /// <summary>The newest bus or truck on sale, or null if there is none.</summary>
-        public RoadVehicleType NewestRoadType(string cargoId = null)
+        public RoadVehicleType NewestRoadType(string cargoId = null) => NewestRoadType(cargoId, acting.Id);
+
+        public RoadVehicleType NewestRoadType(string cargoId, int company)
         {
             RoadVehicleType newest = null;
-            foreach (var type in RoadTypesOnSale(cargoId))
+            foreach (var type in RoadTypesOnSale(cargoId, company))
             {
                 if (newest == null || type.year > newest.year) newest = type;
             }

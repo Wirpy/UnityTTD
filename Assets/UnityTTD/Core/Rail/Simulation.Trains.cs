@@ -90,8 +90,6 @@ namespace UnityTTD.Core
             return result;
         }
 
-        public bool CanBuy(EngineType engine) => Settings.allVehicles || engine.year <= Calendar.Date.Year;
-
         public int TrainPrice(EngineType engine, int carriages) => Price(BaseTrainPrice(engine, carriages));
 
         private int BaseTrainPrice(EngineType engine, int carriages) => engine.price + carriages * Settings.carriagePrice;
@@ -106,8 +104,14 @@ namespace UnityTTD.Core
             return price;
         }
 
-        public int WagonCapacity(Wagon wagon) =>
-            wagon.IsEngine ? 0 : wagon.IsCarriage ? Settings.carriageCapacity : Cargo.Content.Cargo(wagon.CargoId).wagonCapacity;
+        public int WagonCapacity(Wagon wagon, RailType rail = RailType.Rail) =>
+            wagon.IsEngine ? 0 : (wagon.IsCarriage ? Settings.carriageCapacity : Cargo.Content.Cargo(wagon.CargoId).wagonCapacity)
+                // Monorail and maglev vehicles hold more, as in OpenTTD.
+                + (rail == RailType.Monorail ? 5 : rail == RailType.Maglev ? 7 : 0);
+
+        /// <summary>How many people a train has room for, in its engines and carriages.</summary>
+        public int Seats(Train train) =>
+            train.EngineSeats + train.PassengerCarriages * WagonCapacity(new Wagon(""), train.RailType);
 
         /// <summary>Buys a passenger train. It stays in the depot until it has orders and is started.</summary>
         public CommandResult BuyTrain(TileCoord depot, EngineType engine, int carriages)
@@ -133,7 +137,9 @@ namespace UnityTTD.Core
         private CommandResult BuyConsist(TileCoord depot, List<Wagon> wanted)
         {
             if (!IsDepot(depot)) return CommandResult.Fail("Trains are bought in a depot.");
-            if (wanted.Count > MaxVehicles) return TooLong();
+            int pieces = 0;
+            foreach (var like in wanted) pieces += Pieces(like);
+            if (pieces > MaxVehicles) return TooLong();
             var vehicles = new List<Wagon>();
             int basePrice = 0;
             foreach (var like in wanted)
@@ -389,6 +395,7 @@ namespace UnityTTD.Core
                 acting = companies[train.Owner];
                 train.Age += StepSeconds;
                 CargoPacket.Age(train.Riding, StepSeconds);
+                CargoPacket.Age(train.EngineMail.Aboard, StepSeconds);
                 foreach (var wagon in train.Wagons)
                 {
                     wagon.Age += StepSeconds;
@@ -574,7 +581,7 @@ namespace UnityTTD.Core
             var unload = ChoiceAt(train, station, out _);
             if (IsCurrentStop(train, station)) train.Orders.Arrived(Settings.daySeconds);
             // Cargo comes off a few units at a time. Otherwise it stays aboard.
-            foreach (var wagon in train.Wagons)
+            foreach (var wagon in CargoCarriers(train))
             {
                 wagon.Unloading = wagon.Load > 0 && unload != UnloadChoice.None;
                 wagon.Transferred = false;
@@ -666,9 +673,13 @@ namespace UnityTTD.Core
         /// <summary>Takes people aboard the passenger carriages. True once there is no reason to wait.</summary>
         private bool LoadPassengers(Train train, RailStation station, bool fullLoad)
         {
+            int capacity = Seats(train);
+            if (capacity == 0) return true;
             int carriages = train.PassengerCarriages;
-            if (carriages == 0) return true;
-            int capacity = carriages * Settings.carriageCapacity;
+            foreach (var engine in train.Engines)
+            {
+                if (engine.passengers > 0) carriages++;
+            }
             int space = Math.Min(carriages * Settings.trainLoadAmount, capacity - train.Passengers);
             var plan = PassengerCall(train, train.Orders, station);
             bool transfersToo = plan.Routed ? train.Orders.Current?.Unload != UnloadChoice.Transfer : !train.Transferred;
@@ -680,10 +691,9 @@ namespace UnityTTD.Core
         private bool LoadCargo(Train train, RailStation station, LoadChoice load, UnloadChoice unload)
         {
             bool done = true;
-            foreach (var wagon in train.Wagons)
+            foreach (var wagon in CargoCarriers(train))
             {
-                if (wagon.IsCarriage || wagon.IsEngine) continue;
-                int capacity = WagonCapacity(wagon);
+                int capacity = wagon == train.EngineMail ? train.EngineMailRoom : WagonCapacity(wagon, train.RailType);
                 if (wagon.Unloading)
                 {
                     Unload(train, wagon, station, unload);
@@ -701,6 +711,16 @@ namespace UnityTTD.Core
                 if (wagon.Load < capacity && (load == LoadChoice.Full || more)) done = false;
             }
             return done;
+        }
+
+        /// <summary>The wagons, and the engines' mail room if they have one.</summary>
+        private static IEnumerable<Wagon> CargoCarriers(Train train)
+        {
+            if (train.EngineMailRoom > 0) yield return train.EngineMail;
+            foreach (var wagon in train.Wagons)
+            {
+                if (!wagon.IsCarriage && !wagon.IsEngine) yield return wagon;
+            }
         }
 
         private void Unload(Train train, Wagon wagon, RailStation station, UnloadChoice choice)

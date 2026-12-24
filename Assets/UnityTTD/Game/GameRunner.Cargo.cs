@@ -18,11 +18,11 @@ namespace UnityTTD.Game
         private void DrawBusChoice()
         {
             if (tool != Tool.Bus) return;
-            var buses = simulation.RoadTypesOnSale();
+            var buses = simulation.RoadTypesOnSale(null, localCompany);
             if (buses.Count == 0) GUILayout.Label("No bus is on sale yet.");
             // One that has gone off sale is forgotten.
             if (busModel != null && !buses.Exists(t => t.name == busModel)) busModel = null;
-            var picked = busModel ?? simulation.NewestRoadType()?.name;
+            var picked = busModel ?? simulation.NewestRoadType(null, localCompany)?.name;
             foreach (var type in buses)
             {
                 string mark = type.name == picked ? "> " : "";
@@ -45,7 +45,7 @@ namespace UnityTTD.Game
             else
             {
                 var cargoes = simulation.CargoBetween(truckFrom, stop);
-                if (cargoes.Count > 1 || (cargoes.Count == 1 && simulation.RoadTypesOnSale(cargoes[0]).Count > 1))
+                if (cargoes.Count > 1 || (cargoes.Count == 1 && simulation.RoadTypesOnSale(cargoes[0], localCompany).Count > 1))
                 {
                     truckTo = stop;
                     message = "Pick a truck.";
@@ -73,7 +73,7 @@ namespace UnityTTD.Game
             foreach (var cargoId in simulation.CargoBetween(truckFrom, truckTo))
             {
                 var name = simulation.Cargo.Content.Cargo(cargoId).name;
-                foreach (var type in simulation.RoadTypesOnSale(cargoId))
+                foreach (var type in simulation.RoadTypesOnSale(cargoId, localCompany))
                 {
                     if (!GUILayout.Button($"{name}: {type.name}, {Offer(type)}")) continue;
                     BuyTruckFor(truckTo, cargoId, type.name);

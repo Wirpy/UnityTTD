@@ -14,6 +14,10 @@ namespace UnityTTD.Core
         int Number { get; }
         /// <summary>The group it is in, or 0 for none.</summary>
         int GroupId { get; }
+        /// <summary>The name the player gave it, or null.</summary>
+        string Name { get; }
+        /// <summary>Days between services for this vehicle alone; 0 follows the game's setting.</summary>
+        int ServiceIntervalDays { get; }
         double ProfitThisYear { get; }
         double ProfitLastYear { get; }
         /// <summary>What it could be sold for now.</summary>
@@ -90,6 +94,9 @@ namespace UnityTTD.Core
 
         /// <summary>Deliveries made during a step, taken by the simulation straight after.</summary>
         internal readonly List<Delivery> Delivered = new List<Delivery>();
+        public string Name => upkeep.Name;
+        public int ServiceIntervalDays => upkeep.Interval;
+        internal Upkeep Wear => upkeep;
         /// <summary>Set by a visit to a depot for service, and taken by the simulation straight after.</summary>
         internal bool JustServiced;
 
@@ -98,6 +105,7 @@ namespace UnityTTD.Core
         {
             Value = price;
             daysOwned = 0;
+            upkeep.Exchanged();
             Renewed();
         }
 
@@ -130,6 +138,8 @@ namespace UnityTTD.Core
     public partial class Train : IVehicle
     {
         public VehicleKind Kind => VehicleKind.Train;
+        public string Name => Upkeep.Name;
+        public int ServiceIntervalDays => Upkeep.Interval;
         public int Number { get; internal set; }
         public int GroupId { get; internal set; }
         public double ProfitThisYear { get; internal set; }

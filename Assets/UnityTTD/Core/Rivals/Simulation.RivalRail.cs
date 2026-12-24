@@ -63,7 +63,7 @@ namespace UnityTTD.Core
         /// </summary>
         private bool BuildRailway(Predicate<TileCoord> atStart, Predicate<TileCoord> atEnd, string cargo, int wagonCost)
         {
-            var engine = RivalEngine();
+            var engine = RivalEngine(cargo);
             if (engine == null) return false;
             var type = engine.railType;
             // Do not plan what could not be paid for.
@@ -278,8 +278,6 @@ namespace UnityTTD.Core
         /// <summary>Buys another train for a two-track line where cargo or people are piling up.</summary>
         private bool AddTrainWhereNeeded()
         {
-            var engine = RivalEngine();
-            if (engine == null) return false;
             foreach (var first in trains)
             {
                 if (first.Owner != acting.Id || first.Orders.All.Count < 2 || first.Wagons.Count == 0) continue;
@@ -288,7 +286,8 @@ namespace UnityTTD.Core
                 var junction = Track.Next(first.Depot, door);
                 if (!Map.Contains(junction) || Track.Count(Map.TrackAt(junction)) < 3) continue;
                 var station = RailStationAt(first.Orders.All[0].Tile);
-                if (station == null || !RailTypes.Runs(engine.railType, Map.RailTypeAt(first.Depot))) continue;
+                var engine = RivalEngine(first.Wagons[0].IsCarriage ? null : first.Wagons[0].CargoId);
+                if (engine == null || station == null || !RailTypes.Runs(engine.railType, Map.RailTypeAt(first.Depot))) continue;
                 int running = 0;
                 foreach (var train in trains)
                 {
@@ -311,14 +310,15 @@ namespace UnityTTD.Core
 
         /// <summary>
         /// The engine that costs least to run among those on sale for plain or electric rail that
-        /// keep up a fair speed, or else the fastest there is.
+        /// keep up a fair speed, or else the fastest there is. Multiple units, which have seats of
+        /// their own, are left out for cargo.
         /// </summary>
-        private EngineType RivalEngine()
+        private EngineType RivalEngine(string cargo)
         {
             EngineType choice = null;
             foreach (var engine in Settings.engines)
             {
-                if (!CanBuy(engine) || engine.railType != RailType.Rail && engine.railType != RailType.Electric) continue;
+                if (!CanBuy(engine) || cargo != null && engine.passengers > 0 || engine.railType != RailType.Rail && engine.railType != RailType.Electric) continue;
                 bool fair = engine.tilesPerSecond >= FairTrainSpeed;
                 if (choice == null || (choice.tilesPerSecond >= FairTrainSpeed
                     ? fair && engine.runningCostPerYear < choice.runningCostPerYear

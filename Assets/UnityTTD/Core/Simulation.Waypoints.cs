@@ -140,7 +140,7 @@ namespace UnityTTD.Core
             if (type == RailType.Rail) return true;
             foreach (var engine in Settings.engines)
             {
-                if (engine.railType == type && CanBuy(engine)) return true;
+                if (engine.railType == type && Introduced(engine)) return true;
             }
             return false;
         }

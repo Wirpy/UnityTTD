@@ -226,20 +226,20 @@ namespace UnityTTD.Game
 
             var types = ship ? simulation.Settings.ships : simulation.Settings.planes;
             // The kind picked may not be on sale, or may be left over from the other list.
-            if (craftType >= types.Length || !simulation.CanBuy(types[craftType]))
+            if (craftType >= types.Length || !simulation.CanBuy(types[craftType], localCompany))
             {
-                craftType = Mathf.Max(0, System.Array.FindIndex(types, simulation.CanBuy));
+                craftType = Mathf.Max(0, System.Array.FindIndex(types, t => simulation.CanBuy(t, localCompany)));
             }
             shopScroll = GUILayout.BeginScrollView(shopScroll, GUILayout.Height(200));
             for (int i = 0; i < types.Length; i++)
             {
-                if (!simulation.CanBuy(types[i])) continue;
+                if (!simulation.CanBuy(types[i], localCompany)) continue;
                 string mark = i == craftType ? "> " : "";
                 if (GUILayout.Button($"{mark}{types[i].name}: {Money(types[i].price)}")) craftType = i;
             }
             GUILayout.EndScrollView();
             var type = types[craftType];
-            if (!simulation.CanBuy(type))
+            if (!simulation.CanBuy(type, localCompany))
             {
                 GUILayout.Label("Nothing is on sale yet.");
                 return;

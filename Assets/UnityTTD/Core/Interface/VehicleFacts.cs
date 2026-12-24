@@ -29,7 +29,7 @@ namespace UnityTTD.Core
                 facts.AgeYears = train.AgeYears(Settings);
                 facts.Reliability = train.ReliabilityPercent;
                 facts.TopSpeedKmh = train.TopSpeed * Units.KmhPerTilePerSecond;
-                facts.Load = train.Passengers;
+                facts.Load = train.Passengers + train.EngineMailLoad;
                 foreach (var wagon in train.Wagons) facts.Load += wagon.Load;
                 running = 0;
                 foreach (var engine in train.Engines)

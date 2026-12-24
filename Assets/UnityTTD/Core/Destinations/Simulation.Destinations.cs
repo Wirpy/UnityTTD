@@ -179,10 +179,10 @@ namespace UnityTTD.Core
             foreach (var train in trains)
             {
                 if (!train.Started) continue;
-                int capacity = 0;
+                int capacity = people ? train.EngineSeats : cargoId == "mail" ? train.EngineMailRoom : 0;
                 foreach (var wagon in train.Wagons)
                 {
-                    if (people ? wagon.IsCarriage : !wagon.IsCarriage && wagon.CargoId == cargoId) capacity += WagonCapacity(wagon);
+                    if (people ? wagon.IsCarriage : !wagon.IsCarriage && wagon.CargoId == cargoId) capacity += WagonCapacity(wagon, train.RailType);
                 }
                 if (capacity > 0) Follow(train, train.Orders, capacity, train.TopSpeed);
             }
@@ -194,6 +194,7 @@ namespace UnityTTD.Core
             foreach (var plane in aircraft)
             {
                 if (plane.Started && plane.CargoId == held) Follow(plane, plane.Orders, plane.Capacity, plane.Type.tilesPerSecond);
+                else if (plane.Started && cargoId == "mail" && plane.MailCapacity > 0) Follow(plane, plane.Orders, plane.MailCapacity, plane.Type.tilesPerSecond);
             }
             return map;
         }

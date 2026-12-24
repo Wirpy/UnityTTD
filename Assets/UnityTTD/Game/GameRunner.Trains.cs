@@ -88,14 +88,17 @@ namespace UnityTTD.Game
             GUILayout.Label($"Depot, year {simulation.Calendar.Date.Year}");
             var engines = simulation.Settings.engines;
             var rail = simulation.Map.RailTypeAt(depot.Value);
-            bool Fits(int i) => simulation.CanBuy(engines[i]) && RailTypes.Runs(engines[i].railType, rail);
+            bool Fits(int i) => simulation.CanBuy(engines[i], localCompany) && RailTypes.Runs(engines[i].railType, rail);
             // The engine picked before may not run on this depot's rail.
             if (engine >= engines.Length || !Fits(engine))
             {
                 engine = 0;
                 while (engine < engines.Length - 1 && !Fits(engine)) engine++;
             }
-            for (int i = 0; i < engines.Length; i++)
+            var order = new List<int>();
+            for (int i = 0; i < engines.Length; i++) order.Add(i);
+            order.Sort((a, b) => engines[a].year != engines[b].year ? engines[a].year - engines[b].year : a - b);
+            foreach (int i in order)
             {
                 if (!Fits(i)) continue;
                 string mark = i == engine ? "> " : "";
@@ -229,18 +232,16 @@ namespace UnityTTD.Game
         /// <summary>What a train has aboard, one line for each kind of carriage or wagon.</summary>
         private void DrawLoads(Train train)
         {
-            if (train.PassengerCarriages > 0)
-            {
-                GUILayout.Label($"Passengers: {train.Passengers} of {train.PassengerCarriages * simulation.Settings.carriageCapacity}");
-            }
+            int seats = simulation.Seats(train);
+            if (seats > 0) GUILayout.Label($"Passengers: {train.Passengers} of {seats}");
             foreach (var type in simulation.Cargo.Content.cargo)
             {
-                int load = 0, room = 0;
+                int load = type.id == "mail" ? train.EngineMailLoad : 0, room = type.id == "mail" ? train.EngineMailRoom : 0;
                 foreach (var wagon in train.Wagons)
                 {
                     if (wagon.CargoId != type.id) continue;
                     load += wagon.Load;
-                    room += simulation.WagonCapacity(wagon);
+                    room += simulation.WagonCapacity(wagon, train.RailType);
                 }
                 if (room > 0) GUILayout.Label($"{type.name}: {load} of {room}");
             }

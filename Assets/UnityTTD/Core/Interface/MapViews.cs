@@ -234,10 +234,10 @@ namespace UnityTTD.Core
             if (vehicle is Craft craft) return craft.Capacity;
             if (vehicle is Train train)
             {
-                int room = train.PassengerCarriages * Settings.carriageCapacity;
+                int room = Seats(train) + train.EngineMailRoom;
                 foreach (var wagon in train.Wagons)
                 {
-                    if (!wagon.IsCarriage) room += WagonCapacity(wagon);
+                    if (!wagon.IsCarriage) room += WagonCapacity(wagon, train.RailType);
                 }
                 return room;
             }

@@ -161,6 +161,7 @@ namespace UnityTTD.Core
                 copy = bought;
             }
             SetGroupId(copy, vehicle.GroupId);
+            UpkeepOf(copy).Interval = vehicle.ServiceIntervalDays;
             return CommandResult.Success;
         }
 
@@ -284,7 +285,11 @@ namespace UnityTTD.Core
             }
             if (!changes) return CommandResult.Fail("It is fitted like that already.");
             var result = Pay(TrainRefitPrice(train, wagons), FinanceCategory.Vehicles);
-            if (result.Ok) train.Refit(wagons, Settings.carriageCapacity);
+            if (result.Ok)
+            {
+                train.Refit(wagons);
+                train.TrimRiders(Seats(train));
+            }
             return result;
         }
 
@@ -366,8 +371,8 @@ namespace UnityTTD.Core
             return type != null && CanBuy(type) && type.Carries(craft.CargoId) ? type : null;
         }
 
-        private bool WantsReplacing(Craft craft) => Replacement(craft) != null || NearEndOfLife(companies[craft.Owner],
-            craft.AgeDays / 365f, craft is Ship ? Settings.shipLifeYears : Settings.aircraftLifeYears);
+        private bool WantsReplacing(Craft craft) => Replacement(craft) != null || (CanBuy(craft.Type) && NearEndOfLife(companies[craft.Owner],
+            craft.AgeDays / 365f, craft is Ship ? Settings.shipLifeYears : Settings.aircraftLifeYears));
 
         /// <summary>Called with a ship or aircraft that has just reached a depot or hangar.</summary>
         private void CraftInDepot(Craft craft)
@@ -376,6 +381,7 @@ namespace UnityTTD.Core
             craft.Upkeep.Service(Settings);
             if (!WantsReplacing(craft)) return;
             var type = Replacement(craft) ?? craft.Type;
+            if (!CanBuy(type)) return;
             int price = Price(type.price);
             if (!CanAffordRenewal(price - craft.Value))
             {
@@ -385,12 +391,14 @@ namespace UnityTTD.Core
             Company.Earn(craft.Value, FinanceCategory.Vehicles);
             Company.Spend(price, FinanceCategory.Vehicles);
             craft.Type = type;
+            craft.Upkeep.Exchanged();
             craft.Price = price;
             craft.Value = price;
             craft.DaysOwned = 0;
             craft.Age = 0f;
             // What a smaller one has no room for is lost.
             CargoPacket.Move(craft.Hold, null, craft.Load - craft.Capacity);
+            CargoPacket.Move(craft.MailHold, null, craft.MailLoad - craft.MailCapacity);
         }
 
         private CommandResult SendToHome(Craft craft) =>
@@ -431,12 +439,14 @@ namespace UnityTTD.Core
 
         private bool WantsReplacing(Train train)
         {
-            if (NearEndOfLife(companies[train.Owner], train.Age / YearSeconds, Settings.trainLifeYears)) return true;
+            // One with a withdrawn engine and nothing to put in its place cannot be renewed.
+            bool renewable = true;
             foreach (var engine in train.Engines)
             {
                 if (Replacement(train, engine) != null) return true;
+                renewable &= CanBuy(engine);
             }
-            return false;
+            return renewable && NearEndOfLife(companies[train.Owner], train.Age / YearSeconds, Settings.trainLifeYears);
         }
 
         /// <summary>Whether the company can pay and still keep the money autorenew must leave.</summary>
@@ -482,6 +492,7 @@ namespace UnityTTD.Core
             Company.Earn(resale, FinanceCategory.Vehicles);
             Company.Spend(price, FinanceCategory.Vehicles);
             train.Arrange(vehicles);
+            train.Upkeep.Exchanged();
         }
 
         private void RefitInDepot(Truck truck)

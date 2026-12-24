@@ -56,6 +56,12 @@ Above 128 by 128, only the land around the camera is drawn in detail, with a rou
 
 When adding something to the game, save it in `Assets/UnityTTD/Core/Save/SaveState.cs`. A test fails if a field is missed. Older saves must keep loading, so read each new name with a fallback.
 
+## Vehicle models come and go
+
+As in OpenTTD, each game shifts when new models appear and how reliable they are. A new one is offered to one company for a year first, and old ones are withdrawn from sale; those you own keep running. `modelVariation` and `neverExpireVehicles` in `settings.json` switch these off.
+
+Each vehicle can be given a name and its own service interval in the **Vehicles** window, where buses, trucks and trams also have **Stop**, **Turn round** and **Go to depot**. Passenger aircraft carry mail besides their people. Monorail and maglev wagons hold more.
+
 ## Running a big company
 
 The buttons **Vehicles**, **Stations**, **Towns**, **Industries**, **Subsidies**, **Graphs**, **News**, **Map**, **Chain** and **Keys** in the panel open these. Several windows can be open at once: drag one by its title, and close it with **x**, or all of them with Delete. The vehicle, station, town and industry lists can be filtered by text and sorted.
@@ -131,7 +137,7 @@ It works the way OpenTTD does, in our own code:
 - Tramway, tram and ship depots, canals, locks, docks and airports can also go on land you have bought.
 - An oil rig has passengers, its crew going ashore, once something calls at its dock.
 - A town takes two airports at most. Set `airportNoise` to `true` in `settings.json` to limit noise instead, as OpenTTD can: bigger towns put up with more, airports further from the centre are quieter, and a harsher council allows less.
-- There are OpenTTD's 7 temperate ships and 35 aircraft and helicopters, with their names, years, prices, running costs, speeds and passenger space. Models are never withdrawn from sale. Trams have no OpenTTD original; they cost and carry about half as much again as a bus.
+- There are OpenTTD's 7 temperate ships and 35 aircraft and helicopters, with their names, years, prices, running costs, speeds and passenger space. Trams have no OpenTTD original; they cost and carry about half as much again as a bus.
 
 ## Destinations
 

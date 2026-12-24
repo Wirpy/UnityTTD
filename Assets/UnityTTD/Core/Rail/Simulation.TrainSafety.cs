@@ -36,7 +36,7 @@ namespace UnityTTD.Core
         public float ClimbLimit(Train train)
         {
             int climbing = 0;
-            for (int car = 0; car < train.Cars; car++)
+            for (int car = 0; car < train.Units; car++)
             {
                 if (train.GetCar(car, out var leg, out _) && leg.Span == null && Map.SpanAt(leg.Tile) == null && Rise(leg.Tile, leg.Out) == 1) climbing++;
             }
@@ -46,9 +46,9 @@ namespace UnityTTD.Core
             int power = train.PowerOn(Map.RailTypeAt(front.Span != null ? front.Span.A : front.Tile));
             if (power <= 0) return float.MaxValue;
 
-            float weight = train.Engine.weight + train.Passengers * PassengerTonnes;
+            float weight = train.Engine.weight + train.Passengers * PassengerTonnes + train.EngineMailLoad * CargoTonnes;
             foreach (var wagon in train.Wagons) weight += wagon.IsEngine ? wagon.Engine.weight : CarTonnes + wagon.Load * CargoTonnes;
-            float holding = weight * 1000f * 9.81f * (Rolling + Climbing * climbing / train.Cars);
+            float holding = weight * 1000f * 9.81f * (Rolling + Climbing * climbing / train.Units);
             float speed = power * 746f / holding / MetresPerTile;
             return Math.Max(SlowestClimb, speed);
         }

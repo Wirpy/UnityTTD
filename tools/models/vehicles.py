@@ -523,9 +523,79 @@ def diesel(nose):
     return m
 
 
+def railcar(band, lower, stripe):
+    """2949 and 2957: one end of a multiple unit. A coach with a cab at the front, in yellow,
+    and a gangway at the back, under a dark roof. The other end is the same, turned round."""
+    m = Model()
+    e, half = 10.2, 3.6
+    yellow = '#e8b820'
+    dark = paint('speckle', '#303030', '#303030', '#404040', '#383838', '#282828')
+    m.box(-e + .3, e - .3, -half + .4, half - .4, 1.5, 2.6, IRON)
+    for middle in (-6.4, 6.4):
+        for x in (middle - 1.6, middle + 1.6):
+            pair(m, x, 2.9, 1.1, STEEL, 10)
+        for s in (1, -1):
+            m.box(middle - 2.8, middle + 2.8, s * 2.9, s * 3.25, .9, 1.8, SOOT)
+    m.box(-e, e, -half, half, 2.4, 7.8, lower, lower)
+
+    def section(x):
+        return (x, [(-half, 7.8), (-half * .8, 8.9), (-half * .35, 9.5), (half * .35, 9.5), (half * .8, 8.9), (half, 7.8)])
+    m.loft([section(-e), section(e)], [dark] * 5, front=dark, back=dark)
+    for side in (1, -1):
+        m.side(side, half + .05, -e + .3, e - .3, 4.7, 7.3, band)
+        for i in range(6):
+            x = -8 + i * 2.8
+            m.side(side, half + .09, x, x + 1.9, 5.3, 6.9, PANE)
+        m.side(side, half + .06, -e, e, 3.5, 4.4, stripe)
+    m.end(1, e + .05, -half, half, 2.6, 5.2, yellow)
+    for y0, y1 in ((-3, -.3), (.3, 3)):
+        m.end(1, e + .08, y0, y1, 5.4, 7.2, PANE)
+    for y in (-2.4, 2.4):
+        m.end(1, e + .1, y - .4, y + .4, 3.1, 3.8, LAMP)
+    m.end(-1, -e - .05, -1.3, 1.3, 2.8, 7.4, SOOT)
+    buffers(m, e, -e, 2.1)
+    return m
+
+
+def power_car(roof, nose, top=9.4):
+    """2941 and 3001: a streamlined power car, blue with a yellow sloping nose at the front
+    and a flat back. nose is how long the slope is."""
+    m = Model()
+    e, half = 10.2, 3.6
+    yellow = '#e8b820'
+    m.box(-e + .3, e - 1, -half + .4, half - .4, 1.5, 2.6, IRON)
+    for middle in (-6.2, 6.2):
+        for x in (middle - 1.8, middle + 1.8):
+            pair(m, x, 2.9, 1.1, STEEL, 10)
+        for s in (1, -1):
+            m.box(middle - 3, middle + 3, s * 2.9, s * 3.25, .9, 1.8, SOOT)
+
+    def section(x, half_wide, high):
+        eaves = 2.4 + (high - 2.4) * .72
+        return (x, [(-half_wide, 2.4), (-half_wide, eaves), (-half_wide * .75, high - .5), (-half_wide * .35, high),
+                    (half_wide * .35, high), (half_wide * .75, high - .5), (half_wide, eaves), (half_wide, 2.4)])
+    body = [section(-e, half, top), section(e - nose, half, top)]
+    m.loft(body, [LOW, roof, roof, roof, roof, roof, LOW], back=LOW)
+    middle = section(e - nose * .5, half - .2, top - 2)
+    m.loft([body[-1], middle], [yellow, yellow, PANE, PANE, PANE, yellow, yellow])
+    m.loft([middle, section(e, half - .9, 4.6)], [yellow] * 7, front=yellow)
+    for side in (1, -1):
+        m.side(side, half + .05, -e, e - nose, 2.6, 3.6, yellow)
+        m.side(side, half + .05, -e + 1.4, -e + 3.4, 4.2, top * .68, PALE)
+        m.side(side, half + .06, -e + 4, e - nose - .4, 5.2, 5.6, HIGH)
+    for y in (-1.8, 1.8):
+        m.end(1, e + .05, y - .4, y + .4, 3, 3.7, LAMP)
+    m.end(-1, -e - .05, -1.3, 1.3, 2.8, 7.4, SOOT)
+    buffers(m, e, -e, 2.1)
+    return m
+
+
 TRUCK_BED, WAGON_BED = (-10.3, 3.8, 3.6), (-10, 10, 3.7)
 MODELS = {3284: bus, 3092: lambda: bus(2), 3476: lambda: bus(3), 2733: carriage, 2905: jubilee, 2913: streamliner, 2921: tank_engine,
-          2929: lambda: diesel(False), 2933: lambda: diesel(True)}
+          2929: lambda: diesel(False), 2933: lambda: diesel(True),
+          2949: lambda: railcar('#c8ccd0', MID, LOW), 2957: lambda: railcar(MID, PALE, STEEL),
+          2941: lambda: power_car(paint('speckle', '#303030', '#303030', '#404040', '#383838', '#282828'), 4.6),
+          3001: lambda: power_car('#e8e8ec', 8)}
 for _truck, _wagon, _cargo in ((3292, 2737, 'coal'), (3348, 2765, 'wood'), (3300, 2741, 'mail'), (3308, 2745, 'oil'),
                               (3316, 2749, 'livestock'), (3324, 2753, 'goods'), (3340, 2761, 'grain'),
                               (3364, 2773, 'iron_ore'), (3356, 2769, 'steel'), (3372, 2777, 'valuables')):

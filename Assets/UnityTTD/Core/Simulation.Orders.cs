@@ -85,6 +85,43 @@ namespace UnityTTD.Core
             return CommandResult.Success;
         }
 
+        /// <summary>The start and stop button of a bus, truck or tram.</summary>
+        public CommandResult StartStopVehicle(RoadVehicle vehicle)
+        {
+            if (vehicle.Parked) return StartVehicle(vehicle);
+            if (vehicle.GoingToDepot) return CommandResult.Fail("It is on its way to be sold.");
+            vehicle.ToggleHalt();
+            return CommandResult.Success;
+        }
+
+        /// <summary>Has a bus, truck or tram turn back the way it came.</summary>
+        public CommandResult TurnVehicleRound(RoadVehicle vehicle)
+        {
+            if (vehicle.Parked || vehicle.GoingToDepot) return CommandResult.Fail("It cannot turn round now.");
+            vehicle.GetSegment(out var from, out var to, out _);
+            if (Map.OneWayRoads.ContainsKey(from) || Map.OneWayRoads.ContainsKey(to)) return CommandResult.Fail("It cannot turn round on a one-way road.");
+            return vehicle.TurnRound() ? CommandResult.Success : CommandResult.Fail("It cannot turn round here.");
+        }
+
+        /// <summary>
+        /// Sends a bus, truck or tram to a depot to stop there. Asked again on the way, it carries
+        /// on with its orders instead.
+        /// </summary>
+        public CommandResult SendVehicleToDepot(RoadVehicle vehicle)
+        {
+            if (vehicle.Parked) return CommandResult.Fail("It is already stopped in a depot.");
+            if (vehicle.GoingToDepot) return CommandResult.Fail("It is on its way to be sold.");
+            if (vehicle.StoppingAtDepot)
+            {
+                vehicle.CarryOn();
+                return CommandResult.Success;
+            }
+            var way = WayToDepot(vehicle, out var fraction);
+            if (way == null) return CommandResult.Fail("No road depot is connected to it.");
+            vehicle.StopInDepot(way, fraction);
+            return CommandResult.Success;
+        }
+
         private static bool HasOrder(IHasOrders vehicle, int index) =>
             vehicle != null && index >= 0 && index < vehicle.Orders.All.Count;
 
@@ -219,7 +256,7 @@ namespace UnityTTD.Core
                 (load, capacity) = (train.Passengers, 0);
                 foreach (var wagon in train.Wagons)
                 {
-                    capacity += WagonCapacity(wagon);
+                    capacity += WagonCapacity(wagon, train.RailType);
                     if (!wagon.IsCarriage) load += wagon.Load;
                 }
             }
