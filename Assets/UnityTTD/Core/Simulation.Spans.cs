@@ -18,6 +18,15 @@ namespace UnityTTD.Core
         public CommandResult BuildBridge(TileCoord from, TileCoord to, bool road, RailType railType = RailType.Rail, BridgeKind kind = BridgeKind.Wooden)
         {
             if (!road && !Available(railType)) return NotYet();
+            var allowed = CheckBridge(from, to, road, kind, out var span);
+            if (!allowed.Ok) return allowed;
+            return Build(span, BridgePrice(BridgeType.Of(kind), span.Length + 1, road, railType), railType);
+        }
+
+        /// <summary>Whether a bridge may be built there now, and if so what it would be.</summary>
+        private CommandResult CheckBridge(TileCoord from, TileCoord to, bool road, BridgeKind kind, out Span span)
+        {
+            span = null;
             if (!Map.Contains(from) || !Map.Contains(to)) return CommandResult.Fail("That is outside the map.");
             if (from.X != to.X && from.Y != to.Y) return CommandResult.Fail("A bridge has to run straight.");
             int length = from.ManhattanDistance(to);
@@ -40,14 +49,14 @@ namespace UnityTTD.Core
             int deck = Map.TileHeight(from) + 1;
             if (Map.TileHeight(to) + 1 != deck) return CommandResult.Fail("Both ends of a bridge have to be at the same height.");
 
-            var span = new Span(from, to, false, road, deck, kind);
+            span = new Span(from, to, false, road, deck, kind);
             foreach (var tile in span.Between())
             {
                 if (Map.SpanAt(tile) != null || !FitsUnderBridge(tile)) return CommandResult.Fail("Something there is too tall to bridge.");
                 if (Highest(tile) >= deck) return CommandResult.Fail("The ground is too high for the bridge.");
                 if (Overlaps(tile, span.Layer)) return CommandResult.Fail("Another bridge or tunnel is at that height.");
             }
-            return Build(span, BridgePrice(type, length + 1, road, railType), railType);
+            return CommandResult.Success;
         }
 
         public bool CanBuild(BridgeType type) => Calendar.Date.Year >= type.Year;
@@ -78,6 +87,15 @@ namespace UnityTTD.Core
         public CommandResult BuildTunnel(TileCoord from, bool road, RailType railType = RailType.Rail)
         {
             if (!road && !Available(railType)) return NotYet();
+            var allowed = CheckTunnel(from, road, out var span);
+            if (!allowed.Ok) return allowed;
+            return Build(span, Settings.tunnelCostPerTile * (span.Length + 1), railType);
+        }
+
+        /// <summary>Whether a tunnel may be bored from there, and if so where it would come out.</summary>
+        private CommandResult CheckTunnel(TileCoord from, bool road, out Span span)
+        {
+            span = null;
             if (!Map.Contains(from)) return CommandResult.Fail("That is outside the map.");
             if (!ClearForEnd(from)) return CommandResult.Fail("A tunnel starts on open ground.");
             var sides = new List<Side>();
@@ -103,12 +121,12 @@ namespace UnityTTD.Core
             }
             if (!ClearForEnd(tile)) return CommandResult.Fail("The far end of the tunnel is not clear.");
 
-            var span = new Span(from, tile, true, road, floor);
+            span = new Span(from, tile, true, road, floor);
             foreach (var t in between)
             {
                 if (Overlaps(t, span.Layer)) return CommandResult.Fail("Another bridge or tunnel is at that height.");
             }
-            return Build(span, Settings.tunnelCostPerTile * (span.Length + 1), railType);
+            return CommandResult.Success;
         }
 
         private CommandResult Build(Span span, int cost, RailType railType)
