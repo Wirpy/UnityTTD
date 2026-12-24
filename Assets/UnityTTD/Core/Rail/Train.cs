@@ -19,7 +19,7 @@ namespace UnityTTD.Core
     /// An engine and its carriages. It works through its orders, holding the track it stands on
     /// and the path it has reserved ahead, so that no other train can use them.
     /// </summary>
-    public partial class Train
+    public partial class Train : IHasOrders
     {
         /// <summary>Each vehicle is half a tile long, as in OpenTTD.</summary>
         public const float CarLength = 0.5f;

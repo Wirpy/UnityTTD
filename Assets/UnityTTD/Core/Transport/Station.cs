@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace UnityTTD.Core
 {
@@ -15,6 +16,8 @@ namespace UnityTTD.Core
             public int VehicleSpeed;
             public int Rating = StationRating.Initial;
             public bool Served;
+            /// <summary>People put off here to wait for another vehicle, on top of those above.</summary>
+            public List<CargoPacket> Transfers = new List<CargoPacket>();
         }
 
         private Queue queue = new Queue();
@@ -22,7 +25,7 @@ namespace UnityTTD.Core
         /// <summary>The nearest town, which the station is named after.</summary>
         public Town Town { get; }
         public TileCoord Tile { get; }
-        public int Waiting => (int)queue.Waiting;
+        public int Waiting => (int)queue.Waiting + (int)CargoPacket.Total(queue.Transfers);
         /// <summary>0 to 255. A better rated station gets more passengers.</summary>
         public int Rating => queue.Rating;
         /// <summary>Nobody queues at a station until a vehicle has called there.</summary>
@@ -52,25 +55,53 @@ namespace UnityTTD.Core
         internal void Tick(float seconds, GameSettings settings)
         {
             if (!Served) return;
+            CargoPacket.Age(queue.Transfers, seconds);
             queue.SincePickup += seconds;
             queue.SinceRating += seconds;
             if (queue.SinceRating < settings.periodSeconds) return;
             queue.SinceRating -= settings.periodSeconds;
             queue.Rating = StationRating.Next(queue.Rating, (int)(queue.SincePickup / settings.periodSeconds), Waiting,
                 queue.VehicleAgeYears, queue.VehicleSpeed);
+            float leaving = StationRating.GivingUp(queue.Rating, Waiting);
+            leaving -= Math.Min(leaving, queue.Waiting);
             queue.Waiting = Math.Max(0f, queue.Waiting - StationRating.GivingUp(queue.Rating, Waiting));
+            // Those who came on another vehicle give up once nobody else is left.
+            CargoPacket.Move(queue.Transfers, null, leaving);
         }
 
         /// <summary>A vehicle is here and takes on up to this many people.</summary>
         internal int Board(int space, int vehicleAge, int speed = 0)
         {
+            Visit(vehicleAge, speed);
+            int boarding = Math.Max(0, Math.Min(space, (int)queue.Waiting));
+            queue.Waiting -= boarding;
+            return boarding;
+        }
+
+        /// <summary>
+        /// Takes people on into a vehicle's packets. Those put off here go first, unless the
+        /// vehicle put them off itself on this call. Returns how many boarded.
+        /// </summary>
+        internal int Board(List<CargoPacket> aboard, int space, int vehicleAge, int speed, bool transfersToo)
+        {
+            int moved = transfersToo ? (int)CargoPacket.Move(queue.Transfers, aboard, Math.Max(0, space)) : 0;
+            if (!transfersToo) Visit(vehicleAge, speed);
+            int fresh = Board(space - moved, vehicleAge, speed);
+            CargoPacket.Add(aboard, fresh, Tile, 0f);
+            return moved + fresh;
+        }
+
+        /// <summary>A vehicle has called, whether or not it takes anyone on.</summary>
+        internal void Visit(int vehicleAge, int speed)
+        {
             queue.Served = true;
             queue.SincePickup = 0f;
             queue.VehicleAgeYears = vehicleAge;
             queue.VehicleSpeed = speed;
-            int boarding = Math.Min(space, Waiting);
-            queue.Waiting -= boarding;
-            return boarding;
         }
+
+        /// <summary>People put off by a vehicle, to wait here for another.</summary>
+        internal void Receive(CargoPacket packet) =>
+            CargoPacket.Add(queue.Transfers, packet.Units, packet.Origin, packet.Seconds);
     }
 }

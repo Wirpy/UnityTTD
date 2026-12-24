@@ -2,19 +2,70 @@ using System.Collections.Generic;
 
 namespace UnityTTD.Core
 {
-    /// <summary>One line in a vehicle's timetable, as in OpenTTD: a place to call at.</summary>
+    public enum OrderKind
+    {
+        /// <summary>A stop or station, where the vehicle loads and unloads.</summary>
+        Station,
+        Depot,
+        /// <summary>A place to pass through without stopping.</summary>
+        Waypoint,
+    }
+
+    /// <summary>What to take on at a stop.</summary>
+    public enum LoadChoice
+    {
+        IfPossible,
+        /// <summary>Wait until the vehicle is full.</summary>
+        Full,
+        None,
+    }
+
+    /// <summary>What to put off at a stop.</summary>
+    public enum UnloadChoice
+    {
+        /// <summary>Deliver what the stop accepts and keep the rest.</summary>
+        IfAccepted,
+        /// <summary>Put everything off; what is not accepted waits there for another vehicle.</summary>
+        Unload,
+        /// <summary>Put everything off to wait for another vehicle, even if the stop accepts it.</summary>
+        Transfer,
+        None,
+    }
+
+    /// <summary>What an order for a depot asks of the vehicle.</summary>
+    public enum DepotChoice
+    {
+        /// <summary>Call, be serviced and carry on.</summary>
+        Go,
+        /// <summary>Call only if a service is due.</summary>
+        ServiceIfNeeded,
+        /// <summary>Stop in the depot until the player starts the vehicle again.</summary>
+        Stop,
+    }
+
+    /// <summary>One line in a vehicle's orders, as in OpenTTD: a place to call at, and what to do there.</summary>
     public class Order
     {
-        /// <summary>A tile of the station, stop or depot to go to.</summary>
+        /// <summary>A tile of the station, stop, depot or waypoint to go to.</summary>
         public TileCoord Tile { get; }
-        public bool IsDepot { get; }
-        /// <summary>Wait at the station until the vehicle is full.</summary>
-        public bool FullLoad { get; set; }
+        public OrderKind Kind { get; }
+        public LoadChoice Load { get; set; }
+        public UnloadChoice Unload { get; set; }
+        public DepotChoice Depot { get; set; }
 
-        public Order(TileCoord tile, bool isDepot = false)
+        public bool IsDepot => Kind == OrderKind.Depot;
+
+        /// <summary>Shorthand for <see cref="Load"/> being a full load.</summary>
+        public bool FullLoad
+        {
+            get => Load == LoadChoice.Full;
+            set => Load = value ? LoadChoice.Full : LoadChoice.IfPossible;
+        }
+
+        public Order(TileCoord tile, OrderKind kind = OrderKind.Station)
         {
             Tile = tile;
-            IsDepot = isDepot;
+            Kind = kind;
         }
     }
 
@@ -42,5 +93,17 @@ namespace UnityTTD.Core
         {
             if (orders.Count > 0) Index = (Index + 1) % orders.Count;
         }
+
+        /// <summary>Makes this order the one being followed.</summary>
+        public void SkipTo(int index)
+        {
+            if (index >= 0 && index < orders.Count) Index = index;
+        }
+    }
+
+    /// <summary>Anything that follows orders: a bus, a truck or a train.</summary>
+    public interface IHasOrders
+    {
+        OrderList Orders { get; }
     }
 }

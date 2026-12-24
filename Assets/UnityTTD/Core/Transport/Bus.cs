@@ -3,63 +3,77 @@ using System.Collections.Generic;
 
 namespace UnityTTD.Core
 {
-    /// <summary>Carries passengers back and forth between two bus stops.</summary>
+    /// <summary>Carries passengers between the bus stops in its orders.</summary>
     public partial class Bus : RoadVehicle
     {
-        private readonly BusStop first;
-        private readonly BusStop last;
-        private bool atStop = true;
-        private bool atFar;
+        private readonly Func<TileCoord, BusStop> stopAt;
+        private readonly List<CargoPacket> aboard = new List<CargoPacket>();
         private float untilLoad;
         private float age;
-        private float aboard;
+        /// <summary>Set when passengers were put off on this call, so they are not taken straight back.</summary>
+        private bool transferred;
 
-        public BusStop From => first;
-        public BusStop To => last;
-        public int Passengers { get; private set; }
+        public int Passengers => (int)CargoPacket.Total(aboard);
 
-        public Bus(List<TileCoord> route, BusStop first, BusStop last, double value = 0) : base(route, value)
+        public Bus(List<TileCoord> way, Func<TileCoord, BusStop> stopAt, double value = 0) : base(way, value)
         {
-            this.first = first;
-            this.last = last;
+            this.stopAt = stopAt;
         }
-
 
         protected override float TilesPerSecond(GameSettings settings) => settings.busTilesPerSecond;
 
         protected override void Age(float seconds)
         {
             age += seconds;
-            aboard += seconds;
+            CargoPacket.Age(aboard, seconds);
         }
 
+        private int Years(GameSettings settings) => (int)(age / (settings.daySeconds * 365f));
+
+        private static int Speed(GameSettings settings) =>
+            (int)Math.Min(255f, settings.busTilesPerSecond * settings.speedPerTilePerSecond);
+
         /// <summary>Takes people on a few at a time, and leaves when full or nobody is left.</summary>
-        protected override bool HeldAtStop(float seconds, bool atFirstEnd, GameSettings settings, ref double earned)
+        protected override bool Busy(float seconds, Order order, GameSettings settings, ref double earned)
         {
-            if (!atStop) return false;
+            var stop = stopAt(order.Tile);
+            if (stop == null || order.Load == LoadChoice.None) return false;
+            bool full = order.Load == LoadChoice.Full;
+            if (untilLoad < 0f) return false;
 
             untilLoad -= seconds;
             if (untilLoad > 0f) return true;
             untilLoad += settings.busLoadStepSeconds;
 
-            var stop = atFar ? last : first;
-            int years = (int)(age / (settings.daySeconds * 365f));
-            int boarded = stop.Board(Math.Min(settings.busLoadAmount, settings.busCapacity - Passengers), years,
-                (int)Math.Min(255f, settings.busTilesPerSecond * settings.speedPerTilePerSecond));
-            if (Passengers == 0) aboard = 0f;
-            Passengers += boarded;
+            int space = Math.Min(settings.busLoadAmount, settings.busCapacity - Passengers);
+            stop.Board(aboard, space, Years(settings), Speed(settings), !transferred);
 
-            if (Passengers >= settings.busCapacity || stop.Waiting == 0) atStop = false;
+            // A negative time marks that loading is over, to leave on the next step.
+            if (Passengers >= settings.busCapacity || (!full && stop.Waiting == 0)) untilLoad = -1f;
             return true;
         }
 
-        protected override double Arrive(bool atFarEnd, GameSettings settings)
+        protected override double Arrive(Order order, GameSettings settings)
         {
-            double fare = Fares.ForPassengers(Passengers, first.Tile.ManhattanDistance(last.Tile), aboard, settings);
-            Passengers = 0;
-            atFar = atFarEnd;
-            atStop = true;
             untilLoad = settings.busLoadStepSeconds;
+            transferred = false;
+            var stop = stopAt(order.Tile);
+            if (stop == null || order.Unload == UnloadChoice.None) return 0;
+
+            double fare = 0;
+            for (int i = 0; i < aboard.Count; i++)
+            {
+                var packet = aboard[i];
+                if (packet.Origin.Equals(stop.Tile)) continue;
+                stop.Visit(Years(settings), Speed(settings));
+                if (order.Unload == UnloadChoice.Transfer)
+                {
+                    stop.Receive(packet);
+                    transferred = true;
+                }
+                else fare += Fares.ForPassengers((int)packet.Units, packet.Origin.ManhattanDistance(stop.Tile), packet.Seconds, settings);
+                aboard.RemoveAt(i--);
+            }
             return fare;
         }
     }

@@ -61,8 +61,11 @@ namespace UnityTTD.Core
             var result = Pay(Settings.truckCost, FinanceCategory.Vehicles);
             if (result.Ok)
             {
-                var truck = new Truck(route, from, to, cargoId, fullLoad, Cargo, Settings.truckCost);
+                var truck = new Truck(lead, cargoId, Cargo, Settings.truckCost);
+                truck.Orders.Add(new Order(from.Tile) { FullLoad = fullLoad });
+                truck.Orders.Add(new Order(to.Tile));
                 truck.StartFrom(lead);
+                Connect(truck);
                 trucks.Add(truck);
             }
             return result;
@@ -151,7 +154,6 @@ namespace UnityTTD.Core
             for (int i = 0; i < trucks.Count; i++)
             {
                 var truck = trucks[i];
-                if (truck.TileClosed == null) truck.TileClosed = CrossingClosed;
                 Company.Spend(Settings.truckRunningCostPerYear * (StepSeconds / (Settings.daySeconds * 365.0)), FinanceCategory.RunningCosts);
                 Company.Earn(truck.Tick(StepSeconds, Settings, RoadVehicles, breakdownRandom));
                 if (truck.WantsService(Settings)) SendForService(truck);

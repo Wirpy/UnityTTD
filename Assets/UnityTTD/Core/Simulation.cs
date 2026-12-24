@@ -47,7 +47,13 @@ namespace UnityTTD.Core
             var westStop = AddStop(road.Find(t => Map.IsStraightRoad(t)));
             var eastStop = AddStop(road.FindLast(t => Map.IsStraightRoad(t)));
             var route = PathFinder.FindRoad(Map, westStop.Tile, eastStop.Tile);
-            buses.Add(new Bus(route, westStop, eastStop));
+            route.Reverse();
+            var bus = new Bus(route, StopAt);
+            bus.Orders.Add(new Order(westStop.Tile));
+            bus.Orders.Add(new Order(eastStop.Tile));
+            bus.StartAtStop(route);
+            Connect(bus);
+            buses.Add(bus);
             StartTowns();
         }
 
@@ -65,7 +71,6 @@ namespace UnityTTD.Core
             for (int i = 0; i < buses.Count; i++)
             {
                 var bus = buses[i];
-                if (bus.TileClosed == null) bus.TileClosed = CrossingClosed;
                 double yearsPerStep = StepSeconds / (Settings.daySeconds * 365.0);
                 Company.Spend(Settings.busRunningCostPerYear * yearsPerStep, FinanceCategory.RunningCosts);
                 Company.Earn(bus.Tick(StepSeconds, Settings, RoadVehicles, breakdownRandom));
@@ -113,8 +118,8 @@ namespace UnityTTD.Core
             if (!Map.Contains(tile) || Map[tile] != TileType.Road) return CommandResult.Fail("There is no road there.");
             if (Map.SpanAt(tile) != null) return RemoveSpan(Map.SpanAt(tile));
             if (StopAt(tile) != null || TruckStopAt(tile) != null) return CommandResult.Fail("A stop is in the way.");
-            if (buses.Exists(b => b.Uses(tile))) return CommandResult.Fail("A bus uses that road.");
-            if (trucks.Exists(t => t.Uses(tile))) return CommandResult.Fail("A truck uses that road.");
+            if (buses.Exists(b => Needs(b, tile))) return CommandResult.Fail("A bus uses that road.");
+            if (trucks.Exists(t => Needs(t, tile))) return CommandResult.Fail("A truck uses that road.");
             if (StopBends(removed: tile)) return CommandResult.Fail("That would leave a stop on a bend.");
             if (BendsIntoCrossing(tile, removed: tile)) return CommandResult.Fail("That would bend the road into a level crossing.");
             if (!RoadFitsSlopes(tile, removed: tile)) return CommandResult.Fail(WrongSlope);
@@ -156,8 +161,11 @@ namespace UnityTTD.Core
             var result = Pay(Settings.busCost, FinanceCategory.Vehicles);
             if (result.Ok)
             {
-                var bus = new Bus(route, from, to, Settings.busCost);
+                var bus = new Bus(lead, StopAt, Settings.busCost);
+                bus.Orders.Add(new Order(from.Tile));
+                bus.Orders.Add(new Order(to.Tile));
                 bus.StartFrom(lead);
+                Connect(bus);
                 buses.Add(bus);
             }
             return result;

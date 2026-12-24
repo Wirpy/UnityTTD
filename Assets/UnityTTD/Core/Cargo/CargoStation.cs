@@ -22,6 +22,8 @@ namespace UnityTTD.Core
             public bool Served;
             public int PeriodsSincePickup;
             public float VehicleAgeYears;
+            /// <summary>Cargo put off here to wait for another vehicle, on top of Waiting.</summary>
+            public List<CargoPacket> Transfers = new List<CargoPacket>();
         }
 
         private readonly Dictionary<string, Goods> goods = new Dictionary<string, Goods>();
@@ -36,7 +38,8 @@ namespace UnityTTD.Core
             Reach = reach;
         }
 
-        public int Waiting(string cargoId) => goods.TryGetValue(cargoId, out var g) ? g.Waiting : 0;
+        public int Waiting(string cargoId) =>
+            goods.TryGetValue(cargoId, out var g) ? g.Waiting + (int)CargoPacket.Total(g.Transfers) : 0;
 
         /// <summary>0 to 255, as for bus stops. Better rated stations are sent more of what is produced nearby.</summary>
         public int Rating(string cargoId) => goods.TryGetValue(cargoId, out var g) ? g.Rating : StationRating.Initial;
@@ -71,6 +74,27 @@ namespace UnityTTD.Core
             return taken;
         }
 
+        /// <summary>
+        /// A vehicle collects up to this many units into its packets: first what another vehicle
+        /// put off here, then what was made nearby. Returns how many it got.
+        /// </summary>
+        internal int Load(string cargoId, List<CargoPacket> aboard, int most, float vehicleAgeYears, bool transfersToo)
+        {
+            var g = Entry(cargoId);
+            int moved = transfersToo ? (int)CargoPacket.Move(g.Transfers, aboard, Math.Max(0, most)) : 0;
+            int fresh = Load(cargoId, most - moved, vehicleAgeYears, out float age);
+            CargoPacket.Add(aboard, fresh, Tile, age);
+            return moved + fresh;
+        }
+
+        /// <summary>Cargo put off by a vehicle, to wait here for another.</summary>
+        internal void Receive(string cargoId, CargoPacket packet)
+        {
+            var g = Entry(cargoId);
+            g.Served = true;
+            CargoPacket.Add(g.Transfers, packet.Units, packet.Origin, packet.Seconds);
+        }
+
         internal void Unloaded() => periodsSinceUnload = 0;
 
         /// <summary>Whether a vehicle has loaded or unloaded here in the last so many rating periods.</summary>
@@ -102,6 +126,7 @@ namespace UnityTTD.Core
             foreach (var g in goods.Values)
             {
                 if (g.Waiting > 0) g.AgeSeconds += seconds;
+                CargoPacket.Age(g.Transfers, seconds);
             }
         }
 
@@ -117,6 +142,7 @@ namespace UnityTTD.Core
                 {
                     g.Served = false;
                     g.Waiting = 0;
+                    g.Transfers.Clear();
                     continue;
                 }
 

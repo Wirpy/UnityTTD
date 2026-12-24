@@ -63,6 +63,18 @@ namespace UnityTTD.Core
             return station;
         }
 
+        public CargoStation StationAt(TileCoord tile) => stations.Find(s => s.Tile.Equals(tile));
+
+        /// <summary>Whether anything in reach of the station makes this cargo.</summary>
+        public bool Supplies(CargoStation station, string cargoId)
+        {
+            foreach (var industry in Near(station.Tile, station.Reach))
+            {
+                if (industry.Type.produces == cargoId) return true;
+            }
+            return false;
+        }
+
         public Industry At(TileCoord tile) => industries.Find(i => i.Covers(tile));
 
         /// <summary>The industries within this many tiles, counting diagonals.</summary>

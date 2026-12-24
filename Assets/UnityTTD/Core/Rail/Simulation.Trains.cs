@@ -136,7 +136,7 @@ namespace UnityTTD.Core
         public CommandResult AddOrder(Train train, TileCoord tile)
         {
             if (RailStationAt(tile) == null && !IsDepot(tile)) return CommandResult.Fail("Pick a train station or a rail depot.");
-            train.Orders.Add(new Order(tile, IsDepot(tile)));
+            train.Orders.Add(new Order(tile, IsDepot(tile) ? OrderKind.Depot : OrderKind.Station));
             return CommandResult.Success;
         }
 
