@@ -338,19 +338,23 @@ namespace UnityTTD.Core
         public TileCoord From;
         public TileCoord To;
         public bool FullLoad;
+        /// <summary>Which cargo to carry. Left out, the first one the two stops can trade.</summary>
+        public string Cargo;
 
         public BuyTruckCommand()
         {
         }
 
-        public BuyTruckCommand(TileCoord from, TileCoord to, bool fullLoad)
+        public BuyTruckCommand(TileCoord from, TileCoord to, bool fullLoad, string cargo = null)
         {
+            Cargo = cargo;
             From = from;
             To = to;
             FullLoad = fullLoad;
         }
 
-        protected internal override CommandResult Run(Simulation game) => game.BuyTruck(game.TruckStopAt(From), game.TruckStopAt(To), FullLoad);
+        protected internal override CommandResult Run(Simulation game) => game.BuyTruck(game.TruckStopAt(From), game.TruckStopAt(To), FullLoad,
+            string.IsNullOrEmpty(Cargo) ? null : Cargo);
     }
 
     public sealed class SellBusCommand : Command
@@ -382,11 +386,11 @@ namespace UnityTTD.Core
             Carriages = carriages;
         }
 
-        public BuyTrainCommand(TileCoord depot, string engine, List<string> wagons)
+        public BuyTrainCommand(TileCoord depot, string engine, IEnumerable<string> wagons)
         {
             Depot = depot;
             Engine = engine;
-            Wagons = wagons;
+            Wagons = new List<string>(wagons);
         }
 
         protected internal override CommandResult Run(Simulation game)
