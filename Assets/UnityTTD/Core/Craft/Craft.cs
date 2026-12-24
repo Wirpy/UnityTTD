@@ -142,10 +142,10 @@ namespace UnityTTD.Core
             bool accepted = cargo.Accepts(station.Cargo, CargoId);
             var slice = new List<CargoPacket>();
             float taken = CargoPacket.Move(Hold, slice, Math.Min(UnitsPerSlice, Load),
-                p => plan.Unloading(p, station.Tile, choice, accepted) != PacketMove.Keep);
+                p => plan.Unloading(p, station.Cargo.Place, choice, accepted) != PacketMove.Keep);
             foreach (var packet in slice)
             {
-                if (plan.Unloading(packet, station.Tile, choice, accepted) == PacketMove.Transfer)
+                if (plan.Unloading(packet, station.Cargo.Place, choice, accepted) == PacketMove.Transfer)
                 {
                     station.Cargo.Receive(CargoId, packet);
                     transferred = true;
@@ -159,7 +159,7 @@ namespace UnityTTD.Core
             }
             if (taken > 0f) return false;
             // Without destinations, nothing is loaded on top of what could not be delivered.
-            if (!loads || (!plan.Routed && Hold.Exists(p => !p.Origin.Equals(station.Tile)))) return true;
+            if (!loads || (!plan.Routed && Hold.Exists(p => !p.Origin.Equals(CargoId == null ? station.Tile : station.Cargo.Place)))) return true;
 
             int wanted = Math.Min(UnitsPerSlice, Capacity - Load);
             int got = station.Cargo.Load(CargoId, Hold, wanted, years, transfersToo, boards: plan.Boards);

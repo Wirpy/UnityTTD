@@ -31,6 +31,7 @@ namespace UnityTTD.Core
         }
 
         protected override float TilesPerSecond(GameSettings settings) => settings.truckTilesPerSecond;
+        protected override float LoadShare(GameSettings settings) => Math.Min(1f, Load / (float)settings.truckCapacity);
 
         protected override void Age(float seconds)
         {
@@ -76,7 +77,7 @@ namespace UnityTTD.Core
             bool accepted = cargo.Accepts(station, CargoId);
             var slice = new List<CargoPacket>();
             float taken = CargoPacket.Move(aboard, slice, Math.Min(UnitsPerSlice, Load),
-                p => plan.Unloading(p, station.Tile, order.Unload, accepted) != PacketMove.Keep);
+                p => plan.Unloading(p, station.Place, order.Unload, accepted) != PacketMove.Keep);
             unloading = taken > 0f && Load > 0;
             if (taken <= 0f) return 0;
 
@@ -84,7 +85,7 @@ namespace UnityTTD.Core
             double income = 0;
             foreach (var packet in slice)
             {
-                if (plan.Unloading(packet, station.Tile, order.Unload, accepted) == PacketMove.Transfer)
+                if (plan.Unloading(packet, station.Place, order.Unload, accepted) == PacketMove.Transfer)
                 {
                     station.Receive(CargoId, packet);
                     transferred = true;

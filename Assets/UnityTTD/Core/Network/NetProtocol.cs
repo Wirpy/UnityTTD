@@ -1,3 +1,6 @@
+using System;
+using System.Collections.Generic;
+
 namespace UnityTTD.Core
 {
     // Playing over a network works in lockstep. The host runs the game. It sends each player a
@@ -28,8 +31,42 @@ namespace UnityTTD.Core
 
     public static class NetProtocol
     {
-        /// <summary>Players can only join a host with the same number.</summary>
-        public const int Version = 1;
+        /// <summary>Raise when messages change.</summary>
+        public const int Version = 2;
+
+        private static int fingerprint;
+
+        /// <summary>
+        /// Players can only join a host with the same number. It follows from Version and from what
+        /// commands there are, so that an older or newer copy of the game is turned away rather
+        /// than falling out of step.
+        /// </summary>
+        internal static int Fingerprint
+        {
+            get
+            {
+                if (fingerprint != 0) return fingerprint;
+                var parts = new List<string>();
+                foreach (var pair in Command.Types)
+                {
+                    parts.Add(pair.Key);
+                    foreach (var field in pair.Value.GetFields()) parts.Add($"{pair.Key}.{field.Name}:{field.FieldType.Name}");
+                }
+                parts.Sort(StringComparer.Ordinal);
+
+                uint hash = 2166136261;
+                unchecked
+                {
+                    hash = (hash ^ (uint)Version) * 16777619;
+                    foreach (var part in parts)
+                    {
+                        foreach (var c in part) hash = (hash ^ c) * 16777619;
+                        hash = (hash ^ ';') * 16777619;
+                    }
+                    return fingerprint = (int)hash;
+                }
+            }
+        }
         public const int DefaultPort = 3990;
         /// <summary>A player sends nothing big; a host sends whole games.</summary>
         internal const int LargestFromPlayer = 64 * 1024, LargestFromHost = 32 * 1024 * 1024;

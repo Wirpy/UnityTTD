@@ -72,6 +72,29 @@ namespace UnityTTD.Core
         /// <summary>The fastest it may go from one tile of its path to the next, such as over a bridge.</summary>
         public Func<TileCoord, TileCoord, float> SpeedLimit { get; set; }
 
+        /// <summary>Says whether the way from one tile of its path to the next goes uphill.</summary>
+        internal Func<TileCoord, TileCoord, bool> Uphill { get; set; }
+        /// <summary>The share of its speed it is making: less than 1 on and just after a climb.</summary>
+        private float pace = 1f;
+        /// <summary>Speed lost going uphill empty, and the more a full load costs.</summary>
+        private const float ClimbLoss = 0.25f, LoadedClimbLoss = 0.25f;
+        /// <summary>How fast speed goes on a climb and comes back after it, in shares of top speed a second.</summary>
+        private const float Losing = 1f, Gaining = 0.5f;
+
+        /// <summary>How full it is, from 0 to 1.</summary>
+        protected abstract float LoadShare(GameSettings settings);
+
+        /// <summary>
+        /// As in OpenTTD, a road vehicle slows on a climb, the more so the heavier it is, and picks
+        /// speed up again afterwards.
+        /// </summary>
+        private float Climb(TileCoord from, TileCoord to, float seconds, GameSettings settings)
+        {
+            float wanted = Uphill != null && Uphill(from, to) ? 1f - ClimbLoss - LoadedClimbLoss * LoadShare(settings) : 1f;
+            pace = pace > wanted ? Math.Max(wanted, pace - Losing * seconds) : Math.Min(wanted, pace + Gaining * seconds);
+            return pace;
+        }
+
         /// <summary>Distance travelled along the current path, in tiles.</summary>
         public float Position { get; private set; }
         /// <summary>Standing still, loading or queueing.</summary>
@@ -194,6 +217,7 @@ namespace UnityTTD.Core
         }
 
         protected abstract float TilesPerSecond(GameSettings settings);
+        internal float CruiseSpeed(GameSettings settings) => TilesPerSecond(settings);
 
         /// <summary>Has just driven up to the stop of this order. Returns the money earned.</summary>
         protected abstract double Arrive(Order order, GameSettings settings);
@@ -228,6 +252,8 @@ namespace UnityTTD.Core
 
             if (phase == Phase.AtStop)
             {
+                // Setting off again starts fresh.
+                pace = 1f;
                 Stopped = true;
                 if (calling)
                 {
@@ -254,7 +280,7 @@ namespace UnityTTD.Core
             GetSegment(out var here, out var next, out var fraction);
             float speed = TilesPerSecond(settings);
             if (SpeedLimit != null) speed = Math.Min(speed, SpeedLimit(here, next));
-            float step = speed * seconds;
+            float step = speed * Climb(here, next, seconds, settings) * seconds;
             float room = blocked < GiveUpSeconds ? RoomAhead(others) : step;
             // Never give up on a closed tile: wait at its edge. A vehicle already on it drives off.
             if (TileClosed != null && fraction <= 0.5f && TileClosed(next))

@@ -99,7 +99,7 @@ namespace UnityTTD.Core
         /// <summary>Tells a vehicle how to ask the game about the road.</summary>
         private void Connect(RoadVehicle vehicle)
         {
-            vehicle.TileClosed = CrossingClosed;
+            Watch(vehicle);
             if (vehicle is Truck truck) vehicle.PlanCall = o => CargoCall(truck, truck.Orders, Cargo.StationAt(o.Tile), truck.CargoId);
             else vehicle.PlanCall = o => PassengerCall(vehicle, vehicle.Orders, StopAt(o.Tile));
             vehicle.Condition = o => Holds(o, vehicle);

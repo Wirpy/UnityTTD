@@ -32,7 +32,12 @@ namespace UnityTTD.Core
             allowed = AllowsNewStation(tile);
             if (!allowed.Ok) return allowed;
             var result = Pay(Settings.truckStopCost);
-            if (result.Ok) truckStops.Add(new TruckStop(Cargo.AddStation(tile, Settings.stopCatchmentTiles)) { Owner = acting.Id });
+            if (result.Ok)
+            {
+                var stop = new TruckStop(Cargo.AddStation(tile, Settings.stopCatchmentTiles)) { Owner = acting.Id };
+                truckStops.Add(stop);
+                JoinCargo(stop.Cargo, stop.Owner, new[] { tile });
+            }
             return result;
         }
 

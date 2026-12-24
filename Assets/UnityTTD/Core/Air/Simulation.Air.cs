@@ -32,6 +32,38 @@ namespace UnityTTD.Core
 
         public int AirportPrice(AirportType type) => type.Width * type.Depth * Settings.airportTileCost;
 
+        /// <summary>The noise a town puts up with: more the bigger it is, less the harsher its council.</summary>
+        public int AllowedNoise(Town town)
+        {
+            int housesPerStep = Settings.townCouncilTolerance <= 0 ? 40 : Settings.townCouncilTolerance == 1 ? 100 : 200;
+            // Any town with people in it lets a small airfield be built.
+            return town.Houses == 0 ? 0 : town.Houses / housesPerStep + 3;
+        }
+
+        /// <summary>The noise the town hears from the airports it has now.</summary>
+        public int TownNoise(Town town)
+        {
+            int noise = 0;
+            foreach (var airport in airports)
+            {
+                if (airport.Town == town) noise += NoiseAt(airport.Type, airport.Corner, town);
+            }
+            return noise;
+        }
+
+        /// <summary>
+        /// What an airport adds to a town's noise. As in OpenTTD, distance takes some away, and a
+        /// harsher council needs more distance for it.
+        /// </summary>
+        public int NoiseAt(AirportType type, TileCoord corner, Town town)
+        {
+            if (type.Noise < 2) return type.Noise;
+            int x = Math.Max(corner.X, Math.Min(town.Centre.X, corner.X + type.Width - 1));
+            int y = Math.Max(corner.Y, Math.Min(town.Centre.Y, corner.Y + type.Depth - 1));
+            int quieter = town.Centre.ManhattanDistance(new TileCoord(x, y)) / (8 + 4 * Math.Max(0, Settings.townCouncilTolerance));
+            return Math.Max(1, type.Noise - quieter);
+        }
+
         /// <summary>Builds an airport with this tile as its corner of lowest x and y.</summary>
         public CommandResult BuildAirport(TileCoord corner, AirportType type)
         {
@@ -43,7 +75,7 @@ namespace UnityTTD.Core
                 {
                     var tile = corner.Offset(x, y);
                     if (!Map.Contains(tile)) return CommandResult.Fail("That is outside the map.");
-                    if (Map[tile] != TileType.Grass && Map[tile] != TileType.Trees) return CommandResult.Fail("An airport needs open ground.");
+                    if (!OpenForCompany(tile)) return CommandResult.Fail("An airport needs open ground.");
                     if (x == 0 && y == 0) height = Map.TileHeight(tile);
                     if (!Map.IsFlat(tile) || Map.TileHeight(tile) != height) return CommandResult.Fail(NeedsFlat);
                     if (Map.UnderBridge(tile)) return CommandResult.Fail("A bridge is in the way.");
@@ -53,7 +85,14 @@ namespace UnityTTD.Core
             var town = NearestTown(corner);
             var allowed = AllowsNewStation(corner);
             if (!allowed.Ok) return allowed;
-            if (CouncilsObject && airports.FindAll(a => a.Town == town).Count >= Settings.airportsPerTown)
+            if (Settings.airportNoise)
+            {
+                if (TownNoise(town) + NoiseAt(type, corner, town) > AllowedNoise(town))
+                {
+                    return CommandResult.Fail($"{town.Name}'s council says that would be too noisy. Build further out, or something smaller.");
+                }
+            }
+            else if (CouncilsObject && airports.FindAll(a => a.Town == town).Count >= Settings.airportsPerTown)
             {
                 return CommandResult.Fail($"{town.Name}'s council will not allow another airport.");
             }
@@ -66,10 +105,12 @@ namespace UnityTTD.Core
             foreach (var tile in airport.Tiles)
             {
                 if (Map[tile] == TileType.Trees) TreesCleared(tile);
+                Map.SetOwner(tile, Nobody);
                 Map[tile] = TileType.Airport;
             }
             airports.Add(airport);
             JoinNeighbours(airport, airport.Tiles);
+            JoinCargo(airport.Cargo, airport.Owner, airport.Tiles);
             UpdateHousesInReach();
             return result;
         }
@@ -451,8 +492,8 @@ namespace UnityTTD.Core
                         return;
                     }
                     plane.Circle += speed * 0.5f * StepSeconds / HoldingRadius;
-                    Move(plane, x + HoldingRadius * (float)Math.Sin(plane.Circle),
-                        y + HoldingRadius * (1f - (float)Math.Cos(plane.Circle)), altitude, speed);
+                    Move(plane, x + HoldingRadius * (float)DeterministicMath.Sin(plane.Circle),
+                        y + HoldingRadius * (1f - (float)DeterministicMath.Cos(plane.Circle)), altitude, speed);
                     return;
 
                 case FlightPhase.Landing:
