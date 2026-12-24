@@ -74,9 +74,9 @@ namespace UnityTTD.Game
             reachShown.SetParent(transform, false);
             var was = parent;
             parent = reachShown;
-            int size = simulation.Map.Size;
-            int left = Mathf.Max(0, low.X), right = Mathf.Min(size, high.X + 1);
-            int bottom = Mathf.Max(0, low.Y), top = Mathf.Min(size, high.Y + 1);
+            var map = simulation.Map;
+            int left = Mathf.Max(0, low.X), right = Mathf.Min(map.Width, high.X + 1);
+            int bottom = Mathf.Max(0, low.Y), top = Mathf.Min(map.Height, high.Y + 1);
             for (int x = left; x < right; x++)
             {
                 ReachEdge(new Vector3(x, 0f, bottom), new Vector3(x + 1, 0f, bottom));

@@ -24,12 +24,16 @@ namespace UnityTTD.Game
         public float Speed = 1f;
         public bool InvertZoom;
 
-        public void Frame(Vector3 centre, float size)
+        /// <summary>The point being looked at.</summary>
+        public Vector3 Target => target;
+        public float Distance => distance;
+
+        public void Frame(Vector3 centre, float size, float limit = 0f)
         {
             following = null;
             target = centre;
             distance = size * 0.9f;
-            farthest = Mathf.Max(100f, size * 1.8f);
+            farthest = limit > 0f ? limit : Mathf.Max(100f, size * 1.8f);
             // At once, as this is also called while a menu has the camera switched off.
             Place();
         }
@@ -79,7 +83,9 @@ namespace UnityTTD.Game
             if (move != Vector3.zero) following = null;
             var place = following?.Invoke();
             if (place.HasValue) target = place.Value;
-            target += Quaternion.Euler(0f, yaw, 0f) * move * (distance * 0.5f * Speed * Time.unscaledDeltaTime);
+            // Shift goes faster, for crossing a large map.
+            float pace = held.Contains(KeyCode.LeftShift) || held.Contains(KeyCode.RightShift) ? 2f : 0.5f;
+            target += Quaternion.Euler(0f, yaw, 0f) * move * (distance * pace * Speed * Time.unscaledDeltaTime);
 
             Place();
         }

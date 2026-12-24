@@ -12,9 +12,9 @@ namespace UnityTTD.Tests
         private static TileCoord Open(Simulation simulation, int width = 10, int height = 10)
         {
             var map = simulation.Map;
-            for (int y = 2; y + height + 2 < map.Size; y++)
+            for (int y = 2; y + height + 2 < map.Height; y++)
             {
-                for (int x = 2; x + width + 2 < map.Size; x++)
+                for (int x = 2; x + width + 2 < map.Width; x++)
                 {
                     bool open;
                     var around = new List<TileCoord>();

@@ -6,7 +6,10 @@ namespace UnityTTD.Core
     [Serializable]
     public class GameSettings
     {
+        /// <summary>Tiles from west to east.</summary>
         public int mapSize = 48;
+        /// <summary>Tiles from south to north, or 0 for a square map.</summary>
+        public int mapHeight = 0;
         /// <summary>How high hills can get, in levels. 0 is a flat map, which the tests use.</summary>
         public int hillHeight = 0;
         /// <summary>Sea along the edges of a new map: 0 none, 1 one coast, 2 two coasts, 3 all round.</summary>

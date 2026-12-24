@@ -25,6 +25,8 @@ namespace UnityTTD.Core
         private readonly string password;
         private readonly List<Player> players = new List<Player>();
         private int stepsSinceCheck;
+        /// <summary>Fingerprinting a large map takes a while, so it is done less often.</summary>
+        private int CheckInterval => NetProtocol.StepsBetweenChecks * Math.Max(1, Game.Map.Area / (512 * 512));
 
         /// <summary>The port players connect to.</summary>
         public int Port { get; }
@@ -73,12 +75,12 @@ namespace UnityTTD.Core
         {
             while (steps > 0)
             {
-                int now = Math.Min(steps, NetProtocol.StepsBetweenChecks - stepsSinceCheck);
+                int now = Math.Min(steps, CheckInterval - stepsSinceCheck);
                 for (int i = 0; i < now; i++) Game.Step();
                 Broadcast(NetMessage.Steps, w => w.Write(now));
                 steps -= now;
                 stepsSinceCheck += now;
-                if (stepsSinceCheck < NetProtocol.StepsBetweenChecks) continue;
+                if (stepsSinceCheck < CheckInterval) continue;
                 stepsSinceCheck = 0;
                 if (!players.Exists(p => p.Joined)) continue;
                 long hash = StateHash.Of(Game);

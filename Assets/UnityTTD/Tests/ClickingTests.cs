@@ -12,9 +12,9 @@ namespace UnityTTD.Tests
 
         private static TileCoord? Find(Simulation simulation, ClickKind kind)
         {
-            for (int y = 0; y < simulation.Map.Size; y++)
+            for (int y = 0; y < simulation.Map.Height; y++)
             {
-                for (int x = 0; x < simulation.Map.Size; x++)
+                for (int x = 0; x < simulation.Map.Width; x++)
                 {
                     var tile = new TileCoord(x, y);
                     if (simulation.ClickKindAt(tile) == kind) return tile;
@@ -43,9 +43,9 @@ namespace UnityTTD.Tests
             foreach (var type in new[] { TileType.Grass, TileType.Road, TileType.House })
             {
                 bool seen = false;
-                for (int y = 0; y < simulation.Map.Size && !seen; y++)
+                for (int y = 0; y < simulation.Map.Height && !seen; y++)
                 {
-                    for (int x = 0; x < simulation.Map.Size && !seen; x++)
+                    for (int x = 0; x < simulation.Map.Width && !seen; x++)
                     {
                         var tile = new TileCoord(x, y);
                         if (simulation.Map[tile] != type || simulation.StopAt(tile) != null) continue;

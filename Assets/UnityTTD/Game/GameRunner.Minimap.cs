@@ -17,19 +17,37 @@ namespace UnityTTD.Game
         private float mapDrawn;
         private List<FlowLink> flows = new List<FlowLink>();
 
+        /// <summary>The most points along a side of the picture; larger maps show every few tiles.</summary>
+        private const int MapPoints = 256;
+        private const float NarrowestMap = 60f;
+
+        private int TilesPerPoint => (Mathf.Max(simulation.Map.Width, simulation.Map.Height) + MapPoints - 1) / MapPoints;
+
+        /// <summary>The size of the picture on screen, in the shape of the map.</summary>
+        private Vector2 PictureSize
+        {
+            get
+            {
+                var tiles = simulation.Map;
+                float longest = Mathf.Max(tiles.Width, tiles.Height);
+                return new Vector2(Mathf.Max(NarrowestMap, MapPixels * tiles.Width / longest), Mathf.Max(NarrowestMap, MapPixels * tiles.Height / longest));
+            }
+        }
+
         /// <summary>The whole map window: the views, the picture and its legend.</summary>
-        private Rect MapArea => new Rect(Screen.width - MapPixels - 20f, Screen.height - MapPixels - MapHead - LegendHeight - 16f,
-            MapPixels + 10f, MapPixels + MapHead + LegendHeight + 6f);
+        private Rect MapArea => new Rect(Screen.width - MapPixels - 20f, Screen.height - PictureSize.y - MapHead - LegendHeight - 16f,
+            MapPixels + 10f, PictureSize.y + MapHead + LegendHeight + 6f);
 
         private float LegendHeight => Mathf.Ceil(Legend().Count / 2f) * 18f;
 
         private void DrawMap()
         {
             var tiles = simulation.Map;
-            if (map == null || map.width != tiles.Size)
+            int step = TilesPerPoint, width = (tiles.Width + step - 1) / step, height = (tiles.Height + step - 1) / step;
+            if (map == null || map.width != width || map.height != height)
             {
                 if (map != null) Destroy(map);
-                map = new Texture2D(tiles.Size, tiles.Size, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point };
+                map = new Texture2D(width, height, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point };
                 mapDrawn = 0f;
             }
             if (Event.current.type == EventType.Repaint && Time.unscaledTime - mapDrawn > 0.5f)
@@ -48,14 +66,15 @@ namespace UnityTTD.Game
                 mapDrawn = 0f;
             }
 
-            var area = new Rect(whole.x + 5f, whole.y + MapHead, MapPixels, MapPixels);
+            var size = PictureSize;
+            var area = new Rect(whole.x + 5f + (MapPixels - size.x) / 2f, whole.y + MapHead, size.x, size.y);
             GUI.DrawTexture(area, map);
             if (mapView == MapView.CargoFlow && Event.current.type == EventType.Repaint) DrawFlows(area);
 
             var was = GUI.color;
             for (int i = 0; i < legend.Count; i++)
             {
-                float x = area.x + (i % 2) * MapPixels / 2f, y = area.yMax + 2f + (i / 2) * 18f;
+                float x = whole.x + 5f + (i % 2) * MapPixels / 2f, y = area.yMax + 2f + (i / 2) * 18f;
                 GUI.color = Shade(legend[i].colour);
                 GUI.DrawTexture(new Rect(x, y + 5f, 9f, 9f), Texture2D.whiteTexture);
                 GUI.color = was;
@@ -66,7 +85,7 @@ namespace UnityTTD.Game
             if ((e.type != EventType.MouseDown && e.type != EventType.MouseDrag) || e.button != 0 || !area.Contains(e.mousePosition)) return;
             // North is at the top of the picture, so screen height counts downwards.
             var at = e.mousePosition - area.position;
-            Look(new TileCoord((int)(at.x / area.width * tiles.Size), (int)((1f - at.y / area.height) * tiles.Size)));
+            Look(new TileCoord((int)(at.x / area.width * tiles.Width), (int)((1f - at.y / area.height) * tiles.Height)));
             e.Use();
         }
 
@@ -121,7 +140,7 @@ namespace UnityTTD.Game
 
         private void PaintMap()
         {
-            var picture = simulation.MapPicture(mapView);
+            var picture = simulation.MapPicture(mapView, TilesPerPoint);
             var colours = new Color32[picture.Length];
             for (int i = 0; i < picture.Length; i++) colours[i] = new Color32(picture[i].R, picture[i].G, picture[i].B, 255);
             map.SetPixels32(colours);
@@ -134,7 +153,7 @@ namespace UnityTTD.Game
         {
             int most = 1;
             foreach (var link in flows) most = Mathf.Max(most, link.Capacity);
-            float scale = area.width / simulation.Map.Size;
+            float scale = area.width / simulation.Map.Width;
             Vector2 Point(TileCoord tile) => new Vector2(area.x + (tile.X + 0.5f) * scale, area.yMax - (tile.Y + 0.5f) * scale);
 
             var was = GUI.color;

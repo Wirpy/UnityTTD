@@ -11,28 +11,28 @@ namespace UnityTTD.Core
         private byte[] tramOwner;
 
         /// <summary>The company that laid the tramway on a tile, or Simulation.Nobody.</summary>
-        public int TramOwnerAt(TileCoord c) => tramOwner[c.Y * Size + c.X] - 1;
+        public int TramOwnerAt(TileCoord c) => tramOwner[c.Y * Width + c.X] - 1;
 
-        internal void SetTramOwner(TileCoord c, int company) => tramOwner[c.Y * Size + c.X] = (byte)(company + 1);
+        internal void SetTramOwner(TileCoord c, int company) => tramOwner[c.Y * Width + c.X] = (byte)(company + 1);
 
         /// <summary>Tram rails, on a road or on their own.</summary>
-        public bool HasTram(TileCoord c) => Contains(c) && tram[c.Y * Size + c.X];
+        public bool HasTram(TileCoord c) => Contains(c) && tram[c.Y * Width + c.X];
 
         internal void SetTram(TileCoord c, bool there)
         {
-            tram[c.Y * Size + c.X] = there;
+            tram[c.Y * Width + c.X] = there;
             changedTiles.Add(c);
         }
 
         /// <summary>Water that was dug by the company, and can be filled in again.</summary>
-        public bool IsCanal(TileCoord c) => Contains(c) && canal[c.Y * Size + c.X];
+        public bool IsCanal(TileCoord c) => Contains(c) && canal[c.Y * Width + c.X];
 
         /// <summary>Has a tile drawn again, such as one under a bridge whose deck has changed.</summary>
         internal void Redraw(TileCoord c) => changedTiles.Add(c);
 
         internal void SetCanal(TileCoord c, bool there)
         {
-            canal[c.Y * Size + c.X] = there;
+            canal[c.Y * Width + c.X] = there;
             changedTiles.Add(c);
         }
 

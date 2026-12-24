@@ -14,6 +14,25 @@ namespace UnityTTD.Core
         public const float ProductionSeconds = 256 * TickSeconds;
 
         private readonly List<Industry> industries = new List<Industry>();
+        /// <summary>Which industry stands on each tile, so that finding it does not mean searching them all.</summary>
+        private readonly Dictionary<TileCoord, Industry> industryTiles = new Dictionary<TileCoord, Industry>();
+
+        /// <summary>Goes up whenever an industry opens or closes, so that whoever draws them can tell.</summary>
+        public int IndustryChanges { get; private set; }
+
+        private void Stand(Industry industry)
+        {
+            IndustryChanges++;
+            industries.Add(industry);
+            foreach (var cell in industry.Cells) industryTiles[cell] = industry;
+        }
+
+        private void TakeAway(Industry industry)
+        {
+            IndustryChanges++;
+            industries.Remove(industry);
+            foreach (var cell in industry.Cells) industryTiles.Remove(cell);
+        }
         private readonly List<CargoStation> stations = new List<CargoStation>();
         private readonly Func<TileCoord, int, int> housesNear;
         private readonly GameRandom random;
@@ -55,7 +74,7 @@ namespace UnityTTD.Core
         {
             var industry = new Industry(type, tile, shape);
             industry.RandomiseRate(random);
-            industries.Add(industry);
+            Stand(industry);
         }
 
         /// <summary>Industries that have closed since this was last called.</summary>
@@ -133,9 +152,9 @@ namespace UnityTTD.Core
             if (amount > 0) TownSupplied(station.Tile, cargoId);
             return amount;
         }
-        internal void Remove(Industry industry) => industries.Remove(industry);
+        internal void Remove(Industry industry) => TakeAway(industry);
 
-        public Industry At(TileCoord tile) => industries.Find(i => i.Covers(tile));
+        public Industry At(TileCoord tile) => industryTiles.TryGetValue(tile, out var industry) ? industry : null;
 
         /// <summary>The industries within this many tiles, counting diagonals.</summary>
         public IEnumerable<Industry> Near(TileCoord tile, int reach)
@@ -149,9 +168,23 @@ namespace UnityTTD.Core
         /// <summary>Whether cargo can be delivered at this tile, to an industry or to a town.</summary>
         public bool Accepts(TileCoord tile, int reach, string cargoId)
         {
-            foreach (var industry in Near(tile, reach))
+            // Where there are more industries than tiles in reach, look at the tiles instead.
+            if (industries.Count > (reach * 2 + 1) * (reach * 2 + 1))
             {
-                if (industry.Accepts(cargoId)) return true;
+                for (int y = -reach; y <= reach; y++)
+                {
+                    for (int x = -reach; x <= reach; x++)
+                    {
+                        if (At(tile.Offset(x, y))?.Accepts(cargoId) == true) return true;
+                    }
+                }
+            }
+            else
+            {
+                foreach (var industry in Near(tile, reach))
+                {
+                    if (industry.Accepts(cargoId)) return true;
+                }
             }
             return TownAccepts(tile, reach, cargoId);
         }
@@ -309,7 +342,7 @@ namespace UnityTTD.Core
                 int before = industry.Rate;
                 if (!industry.EndMonth(random))
                 {
-                    industries.Remove(industry);
+                    TakeAway(industry);
                     closed.Add(industry);
                     news.Add($"The {industry.Type.name.ToLowerInvariant()} has closed.");
                 }

@@ -11,9 +11,9 @@ namespace UnityTTD.Tests
 
         private static TileCoord First(Simulation game, System.Func<TileCoord, bool> wanted)
         {
-            for (int y = 0; y < game.Map.Size; y++)
+            for (int y = 0; y < game.Map.Height; y++)
             {
-                for (int x = 0; x < game.Map.Size; x++)
+                for (int x = 0; x < game.Map.Width; x++)
                 {
                     var tile = new TileCoord(x, y);
                     if (wanted(tile)) return tile;
@@ -118,7 +118,7 @@ namespace UnityTTD.Tests
             var game = Game();
             foreach (MapView view in System.Enum.GetValues(typeof(MapView)))
             {
-                Assert.AreEqual(game.Map.Size * game.Map.Size, game.MapPicture(view).Length, view.ToString());
+                Assert.AreEqual(game.Map.Area, game.MapPicture(view).Length, view.ToString());
             }
         }
 

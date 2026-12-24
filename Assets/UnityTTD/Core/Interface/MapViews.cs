@@ -35,18 +35,22 @@ namespace UnityTTD.Core
         private static readonly MapColour SeaColour = MapColour.Of(0x3273BE), Land = MapColour.Of(0x5A7A4A),
             PaleLand = MapColour.Of(0x6B7C62);
 
-        /// <summary>The colour of each tile, row by row, for one view of the small map.</summary>
-        public MapColour[] MapPicture(MapView view)
+        /// <summary>
+        /// The colour of every <paramref name="step"/>th tile, row by row, for one view of the small
+        /// map. Large maps need a step above 1 to fit on screen.
+        /// </summary>
+        public MapColour[] MapPicture(MapView view, int step = 1)
         {
-            var picture = new MapColour[Map.Size * Map.Size];
-            for (int y = 0; y < Map.Size; y++)
+            int width = (Map.Width + step - 1) / step, height = (Map.Height + step - 1) / step;
+            var picture = new MapColour[width * height];
+            for (int y = 0; y < height; y++)
             {
-                for (int x = 0; x < Map.Size; x++) picture[y * Map.Size + x] = MapColourAt(view, new TileCoord(x, y));
+                for (int x = 0; x < width; x++) picture[y * width + x] = MapColourAt(view, new TileCoord(x * step, y * step));
             }
 
             void Dot(TileCoord tile, MapColour colour)
             {
-                if (Map.Contains(tile)) picture[tile.Y * Map.Size + tile.X] = colour;
+                if (Map.Contains(tile)) picture[tile.Y / step * width + tile.X / step] = colour;
             }
             if (view == MapView.Terrain || view == MapView.Vehicles || view == MapView.Routes)
             {

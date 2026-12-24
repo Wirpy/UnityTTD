@@ -13,23 +13,25 @@ namespace UnityTTD.Game
         private readonly Dictionary<Train, Transform[]> trains = new Dictionary<Train, Transform[]>();
         private readonly Dictionary<TrackCurve, Transform> curves = new Dictionary<TrackCurve, Transform>();
         private readonly Dictionary<TrackCurve, RailType> curveKinds = new Dictionary<TrackCurve, RailType>();
-        private Transform[] tiles;
         private Transform parent;
 
         public void Build(Simulation source)
         {
             simulation = source;
             var map = simulation.Map;
-            tiles = new Transform[map.Size * map.Size];
+            Streamed = map.Area > DrawWholeMapUpTo;
             models = Models.Load();
             // Everything is about to be drawn.
             simulation.TakeChangedTiles();
 
-            for (int y = 0; y < map.Size; y++)
+            if (Streamed) BuildBackdrop();
+            else
             {
-                for (int x = 0; x < map.Size; x++) DrawTile(new TileCoord(x, y));
+                for (int y = 0; y < map.Height; y++)
+                {
+                    for (int x = 0; x < map.Width; x++) DrawTile(new TileCoord(x, y));
+                }
             }
-            BuildIndustries();
             Refresh();
         }
 
@@ -37,11 +39,13 @@ namespace UnityTTD.Game
         public void DrawTile(TileCoord tile)
         {
             var map = simulation.Map;
-            int x = tile.X, y = tile.Y, index = y * map.Size + x;
-            if (tiles[index] != null) Destroy(tiles[index].gameObject);
-            tiles[index] = new GameObject("Tile").transform;
-            tiles[index].SetParent(transform, false);
-            parent = tiles[index];
+            if (!IsDrawn(tile)) return;
+            int x = tile.X, y = tile.Y, index = y * map.Width + x;
+            if (tiles.TryGetValue(index, out var old)) Destroy(old.gameObject);
+            var holder = new GameObject("Tile").transform;
+            holder.SetParent(transform, false);
+            tiles[index] = holder;
+            parent = holder;
             lamps.Remove(tile);
 
             var at = Centre(tile);
@@ -99,13 +103,13 @@ namespace UnityTTD.Game
 
             // Ends of bridges and tunnels and whatever passes overhead are placed at their true
             // height, so they are drawn after the rest has been settled on the ground.
-            if (span == null) Settle(tile, tiles[index]);
+            if (span == null) Settle(tile, holder);
             if (span != null && span.Tunnel)
             {
                 Shape(PrimitiveType.Cube, at + Vector3.up * (span.Level * LevelHeight - 0.1f), new Vector3(1f, 0.1f, 1f), ground);
             }
             else if (type == TileType.Lock) DrawLock(tile);
-            else DrawGround(tile, ground, sea || type == TileType.Water, tiles[index]);
+            else DrawGround(tile, ground, sea || type == TileType.Water, holder);
             if (span != null) DrawSpanEnd(tile, span);
             DrawSpansOver(tile);
             DrawSpanSignal(tile);
@@ -489,6 +493,7 @@ namespace UnityTTD.Game
         {
             foreach (var material in materials.Values) Destroy(material);
             foreach (var mesh in groundMeshes.Values) Destroy(mesh);
+            DestroyBackdrop();
             models?.Destroy();
         }
     }

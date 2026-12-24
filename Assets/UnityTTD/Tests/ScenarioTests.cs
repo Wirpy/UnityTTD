@@ -13,9 +13,9 @@ namespace UnityTTD.Tests
 
         private static TileCoord Open(Simulation simulation, int size)
         {
-            for (int y = 1; y < simulation.Map.Size - size; y++)
+            for (int y = 1; y < simulation.Map.Height - size; y++)
             {
-                for (int x = 1; x < simulation.Map.Size - size; x++)
+                for (int x = 1; x < simulation.Map.Width - size; x++)
                 {
                     bool open = true;
                     for (int dy = 0; dy < size; dy++)

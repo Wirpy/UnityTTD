@@ -48,7 +48,7 @@ namespace UnityTTD.Core
             if (owner.TotalEarned <= 0) return null;
             return new HighScore
             {
-                Game = $"{game.Settings.seed}-{game.Settings.startYear}-{game.Map.Size}-{game.Settings.rivals}",
+                Game = $"{game.Settings.seed}-{game.Settings.startYear}-{game.Map.Width}x{game.Map.Height}-{game.Settings.rivals}",
                 Company = owner.Name,
                 Value = game.CompanyValue(owner),
                 StartYear = game.Settings.startYear,

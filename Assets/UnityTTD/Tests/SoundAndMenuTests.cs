@@ -61,18 +61,19 @@ namespace UnityTTD.Tests
         [Test]
         public void EveryMapSizeAndTerrainMakesAPlayableGame()
         {
-            for (int size = 0; size < NewGameChoices.MapSizes.Length; size++)
+            // Larger ones are slow to make; MapSizeTests covers them.
+            for (int size = 0; size < 2; size++)
             {
                 for (int terrain = 0; terrain < NewGameChoices.HillHeights.Length; terrain++)
                 {
                     for (int seed = 1; seed <= 3; seed++)
                     {
                         var settings = new GameSettings();
-                        var choices = new NewGameChoices { MapSize = size, Terrain = terrain, StartYear = 1, Seed = seed, Industries = 3 };
+                        var choices = new NewGameChoices { MapSize = size, MapHeight = size, Terrain = terrain, StartYear = 1, Seed = seed, Industries = 3 };
                         var content = new Content();
                         choices.Apply(settings, content);
                         var simulation = new Simulation(settings, content);
-                        Assert.AreEqual(NewGameChoices.MapSizes[size], simulation.Map.Size);
+                        Assert.AreEqual(NewGameChoices.MapSizes[size], simulation.Map.Width);
                         Assert.AreEqual(1, simulation.Buses.Count);
                     }
                 }
@@ -82,8 +83,9 @@ namespace UnityTTD.Tests
         [Test]
         public void ChoicesStartFromTheSettingsFile()
         {
-            var choices = NewGameChoices.From(new GameSettings { mapSize = 96, hillHeight = 4, startYear = 1950, seed = 7 });
-            Assert.AreEqual(96, NewGameChoices.MapSizes[choices.MapSize]);
+            var choices = NewGameChoices.From(new GameSettings { mapSize = 128, hillHeight = 4, startYear = 1950, seed = 7 });
+            Assert.AreEqual(128, NewGameChoices.MapSizes[choices.MapSize]);
+            Assert.AreEqual(128, NewGameChoices.MapSizes[choices.MapHeight]);
             Assert.AreEqual(4, NewGameChoices.HillHeights[choices.Terrain]);
             Assert.AreEqual(1950, NewGameChoices.StartYears[choices.StartYear]);
             Assert.AreEqual(7, choices.Seed);

@@ -143,21 +143,17 @@ namespace UnityTTD.Core
                 if (dock.Owner == Nobody && near(dock.Tile)) sites.Add(new DockSite(dock.Tile, dock.Berth));
             }
             if (sites.Count > 0) return sites;
-            for (int y = 0; y < Map.Size; y++)
+            foreach (var tile in SiteSearchTiles(near))
             {
-                for (int x = 0; x < Map.Size; x++)
+                if (Map[tile] != TileType.Grass && Map[tile] != TileType.Trees) continue;
+                if (Map.SlopeAt(tile) == Slope.Other || Map.UnderBridge(tile)) continue;
+                // The first water beside it is where the berth would be.
+                foreach (var next in Map.Neighbours(tile))
                 {
-                    var tile = new TileCoord(x, y);
-                    if (Map[tile] != TileType.Grass && Map[tile] != TileType.Trees) continue;
-                    if (Map.SlopeAt(tile) == Slope.Other || Map.UnderBridge(tile)) continue;
-                    // The first water beside it is where the berth would be.
-                    foreach (var next in Map.Neighbours(tile))
-                    {
-                        if (Map[next] != TileType.Water || !Map.IsFlat(next) || Map.TileHeight(next) != Map.TileHeight(tile)) continue;
-                        if (DockAt(next) != null || buoys.Contains(next)) continue;
-                        if (near(tile) && AllowsNewStation(tile).Ok) sites.Add(new DockSite(tile, next));
-                        break;
-                    }
+                    if (Map[next] != TileType.Water || !Map.IsFlat(next) || Map.TileHeight(next) != Map.TileHeight(tile)) continue;
+                    if (DockAt(next) != null || buoys.Contains(next)) continue;
+                    if (near(tile) && AllowsNewStation(tile).Ok) sites.Add(new DockSite(tile, next));
+                    break;
                 }
             }
             return sites;

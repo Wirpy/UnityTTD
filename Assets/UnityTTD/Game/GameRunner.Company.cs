@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using UnityTTD.Core;
 
@@ -394,6 +395,9 @@ namespace UnityTTD.Game
             }
         }
 
+        /// <summary>A large map has thousands of industries, too many to list.</summary>
+        private const int MostListed = 100;
+
         private void DrawTown(int t)
         {
             var town = simulation.Towns[t];
@@ -436,8 +440,17 @@ namespace UnityTTD.Game
                 foreach (var id in industry.Type.accepts ?? new string[0]) words += " " + simulation.Cargo.Content.Cargo(id).name;
                 return words;
             }
-            foreach (var industry in Listing.Apply(simulation.Cargo.Industries, Words, current.Filter,
-                i => sort == 1 ? i.Rate : sort == 2 ? i.Transported : (IComparable)i.Type.name, current.Descending))
+            List<Industry> Shown(IEnumerable<Industry> from) => Listing.Apply(from, Words, current.Filter,
+                i => sort == 1 ? i.Rate : sort == 2 ? i.Transported : (IComparable)i.Type.name, current.Descending).ToList();
+            var listed = Shown(simulation.Cargo.Industries);
+            var orbit = Camera.main != null ? Camera.main.GetComponent<OrbitCamera>() : null;
+            if (listed.Count > MostListed && orbit != null)
+            {
+                var here = new TileCoord((int)orbit.Target.x, (int)orbit.Target.z);
+                GUILayout.Label($"The {MostListed} nearest to where you are looking, of {listed.Count}:");
+                listed = Shown(listed.OrderBy(i => i.Tile.ManhattanDistance(here)).Take(MostListed).ToList());
+            }
+            foreach (var industry in listed)
             {
                 GUILayout.BeginHorizontal();
                 GUILayout.Label(industry.Rate > 0 ? $"{industry.Type.name}: makes {industry.Rate}, {industry.Transported:P0} carried" : industry.Type.name);

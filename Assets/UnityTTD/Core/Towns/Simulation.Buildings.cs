@@ -167,15 +167,11 @@ namespace UnityTTD.Core
         internal void Rebuild(Town town)
         {
             var houses = new List<TileCoord>();
-            for (int y = 0; y < Map.Size; y++)
+            foreach (var tile in Map.HouseTiles)
             {
-                for (int x = 0; x < Map.Size; x++)
-                {
-                    var tile = new TileCoord(x, y);
-                    if (!Map.IsFinishedHouse(tile)) continue;
-                    var building = Map.BuildingAt(tile);
-                    if ((building == null || building.Kind == BuildingKind.House) && NearestTown(tile) == town) houses.Add(tile);
-                }
+                if (!Map.IsFinishedHouse(tile)) continue;
+                var building = Map.BuildingAt(tile);
+                if ((building == null || building.Kind == BuildingKind.House) && NearestTown(tile) == town) houses.Add(tile);
             }
             if (houses.Count == 0) return;
 

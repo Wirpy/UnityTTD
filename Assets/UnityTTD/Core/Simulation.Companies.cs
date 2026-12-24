@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace UnityTTD.Core
@@ -89,6 +90,6 @@ namespace UnityTTD.Core
 
         /// <summary>Whether tiles from a command are on the map and no longer than a drag can be.</summary>
         internal bool TilesOk(List<TileCoord> tiles) =>
-            tiles != null && tiles.Count > 0 && tiles.Count <= Map.Size * 4 && tiles.TrueForAll(Map.Contains);
+            tiles != null && tiles.Count > 0 && tiles.Count <= Math.Max(Map.Width, Map.Height) * 4 && tiles.TrueForAll(Map.Contains);
     }
 }

@@ -27,6 +27,9 @@ namespace UnityTTD.Core
                 return false;
             }
 
+            // Past this many towns every name below is spoken for, and large maps have thousands.
+            if (towns.Count >= Whole.Length + Starts.Length * Ends.Length + 2) return $"Town {towns.Count + 1}";
+
             int first = next(Whole.Length);
             for (int i = 0; i < Whole.Length; i++)
             {

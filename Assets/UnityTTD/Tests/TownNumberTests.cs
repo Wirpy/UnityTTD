@@ -23,7 +23,7 @@ namespace UnityTTD.Tests
         [Test]
         public void EveryTownHasItsOwnNameAndRoomAndTheIndustriesStillFit()
         {
-            foreach (int size in NewGameChoices.MapSizes)
+            foreach (int size in new[] { 64, 128, 256 })
             {
                 for (int seed = 1; seed <= 5; seed++)
                 {

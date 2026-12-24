@@ -61,6 +61,7 @@ namespace UnityTTD.Game
         {
             foreach (var industry in simulation.Cargo.Industries)
             {
+                if (!world.IsDrawn(industry.Tile)) continue;
                 var at = new Vector3(industry.Tile.X + industry.Width / 2f, industry.Type.height + 0.6f, industry.Tile.Y + industry.Depth / 2f);
                 var text = industry.Rate > 0 ? $"{industry.Type.name} ({industry.Rate})" : industry.Type.name;
                 Label(at, text);

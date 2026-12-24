@@ -146,7 +146,8 @@ namespace UnityTTD.Game
         private void DrawNewGame()
         {
             choices.Climate = Choice("Climate", choices.Climate, NewGameChoices.ClimateNames);
-            choices.MapSize = Choice("Map size", choices.MapSize, NewGameChoices.MapSizeNames);
+            choices.MapSize = Choice("Map width (tiles, west to east)", choices.MapSize, NewGameChoices.MapSizeNames);
+            choices.MapHeight = Choice("Map height (south to north)", choices.MapHeight, NewGameChoices.MapSizeNames);
             choices.Towns = Choice("Towns", choices.Towns, NewGameChoices.TownNumberNames);
             choices.Terrain = Choice("Terrain", choices.Terrain, NewGameChoices.TerrainNames);
             choices.Sea = Choice("Sea", choices.Sea, NewGameChoices.SeaNames);
@@ -175,13 +176,27 @@ namespace UnityTTD.Game
             GUILayout.EndHorizontal();
 
             GUILayout.Space(12f);
-            if (MenuButton("Start"))
+            if (mapAwaited > 0) GUILayout.Label("Making the map. A very large one can take a minute or more.");
+            else if (MenuButton("Start"))
             {
                 if (int.TryParse(seedText, out var seed)) choices.Seed = seed;
                 LeaveNetworkGame();
-                if (TryNewGame(choices)) Play();
+                // Making a large map holds everything up, so say so on screen first.
+                if ((long)NewGameChoices.MapSizes[choices.MapSize] * NewGameChoices.MapSizes[choices.MapHeight] > 256 * 256) mapAwaited = 1;
+                else if (TryNewGame(choices)) Play();
             }
             if (MenuButton("Back")) Back();
+        }
+
+        /// <summary>Frames left until the large map that was asked for is made, or 0.</summary>
+        private int mapAwaited;
+
+        private void MakeAwaitedMap()
+        {
+            if (mapAwaited == 0 || ++mapAwaited < 4) return;
+            mapAwaited = 0;
+            // Leaving the screen in the meantime calls it off.
+            if (screen == Screens.NewGame && TryNewGame(choices)) Play();
         }
 
         /// <summary>Closes the menus on a game that has just been started or loaded.</summary>

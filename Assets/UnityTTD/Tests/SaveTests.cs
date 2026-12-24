@@ -40,9 +40,9 @@ namespace UnityTTD.Tests
             var host = Busy();
             var depot = host.Depots.Keys.First();
             var spare = new List<TileCoord>();
-            for (int y = 1; y < host.Map.Size - 1 && spare.Count < 3; y++)
+            for (int y = 1; y < host.Map.Height - 1 && spare.Count < 3; y++)
             {
-                for (int x = 1; x < host.Map.Size - 1 && spare.Count < 3; x++)
+                for (int x = 1; x < host.Map.Width - 1 && spare.Count < 3; x++)
                 {
                     var tile = new TileCoord(x, y);
                     if (host.Map[tile] == TileType.Grass && host.Map.IsFlat(tile) && tile.ManhattanDistance(depot) > 3) spare.Add(tile);
@@ -190,9 +190,9 @@ namespace UnityTTD.Tests
         {
             var map = simulation.Map;
             var offsets = Enumerable.Range(0, size * size).Select(i => new TileCoord(i % size, i / size)).ToList();
-            for (int y = 0; y + size < map.Size; y++)
+            for (int y = 0; y + size < map.Height; y++)
             {
-                for (int x = 0; x + size < map.Size; x++)
+                for (int x = 0; x + size < map.Width; x++)
                 {
                     var corner = new TileCoord(x, y);
                     if (offsets.All(o => map[corner.Offset(o.X, o.Y)] == TileType.Grass && map.IsFlat(corner.Offset(o.X, o.Y)))) return corner;
@@ -206,9 +206,9 @@ namespace UnityTTD.Tests
         private static List<TileCoord> FlatLine(Simulation simulation, int length)
         {
             var map = simulation.Map;
-            for (int y = 0; y < map.Size; y++)
+            for (int y = 0; y < map.Height; y++)
             {
-                for (int x = 0; x + length < map.Size; x++)
+                for (int x = 0; x + length < map.Width; x++)
                 {
                     var row = Enumerable.Range(x, length + 1).Select(at => new TileCoord(at, y)).ToList();
                     if (row.All(t => map[t] == TileType.Grass && map.IsFlat(t) && map.TileHeight(t) == map.TileHeight(row[0])))
@@ -294,7 +294,7 @@ namespace UnityTTD.Tests
         private static readonly Dictionary<string, string> Accounted = new Dictionary<string, string>
         {
             { "Simulation", "Settings Map companies acting nextVehicleId Calendar Towns Cargo stops buses houseStops roadDepots breakdownRandom railStations trains depots signals truckStops trucks wantedIndustries builder curves townRoads changedTiles growth signalledSpans railWaypoints roadWaypoints groups replaceRules subsidies news cargoNewsSeen NewsPosted visited management trams tramDepots docks shipDepots buoys ships airports aircraft Economy disasterRandom daysToDisaster goalStates rivalRandom signs routingRandom routes submarines" },
-            { "GameMap", "Size tiles track owner roadOwner changedTiles heights layers spans ends railTypes oneWay tram canal tramOwner foundations roadWorks buildings" },
+            { "GameMap", "Width Height houseTiles trackTiles buildingCorners tiles track owner roadOwner changedTiles heights layers spans ends railTypes oneWay tram canal tramOwner foundations roadWorks buildings" },
             { "Building", "Tile Kind Width Depth Rebuilt Age" },
             { "Submarine", "From To Progress HeadingX HeadingY DaysLeft Big" },
             { "Span", "A B Tunnel Road Level Bridge" },
@@ -326,7 +326,7 @@ namespace UnityTTD.Tests
             { "BusStop", "queue Town Tile Owner" },
             { "RailStation", "queue Town Tile Owner platformLength minX minY maxX maxY Cargo" },
             { "Queue", "Waiting SincePickup SinceRating VehicleAgeYears VehicleSpeed Rating Served Transfers" },
-            { "CargoNetwork", "RatingBonus industries stations housesNear random untilProduction ratingSeconds untilRating monthSeconds untilMonth months news closed Content InRecession TownSupplied MayReceive MovedIn" },
+            { "CargoNetwork", "RatingBonus industries industryTiles IndustryChanges stations housesNear random untilProduction ratingSeconds untilRating monthSeconds untilMonth months news closed Content InRecession TownSupplied MayReceive MovedIn" },
             { "Industry", "delivered madeThisMonth sentThisMonth monthsIdle Transported Type Tile Cells Width Depth Rate Received wreckedMonths" },
             { "CargoStation", "shared Tile Reach Low High" },
             { "Shared", "Goods Parts PeriodsSinceUnload" },

@@ -12,11 +12,6 @@ namespace UnityTTD.Game
 
         private readonly Dictionary<Industry, Transform> industryShapes = new Dictionary<Industry, Transform>();
 
-        private void BuildIndustries()
-        {
-            foreach (var industry in simulation.Cargo.Industries) BuildIndustry(industry);
-        }
-
         private void BuildIndustry(Industry industry)
         {
             if (!ColorUtility.TryParseHtmlString(industry.Type.colour, out var colour)) colour = Color.grey;
@@ -39,13 +34,21 @@ namespace UnityTTD.Game
             MarkScenery(holder, 0);
         }
 
-        /// <summary>Takes away industries that have closed and builds ones that have opened.</summary>
+        /// <summary>Set when what is drawn of the map has changed.</summary>
+        private bool industriesStale = true;
+        private int industriesSeen = -1;
+
+        /// <summary>Takes away industries that have closed or are out of sight, and builds the others.</summary>
         private void UpdateIndustries()
         {
+            if (!industriesStale && industriesSeen == simulation.Cargo.IndustryChanges) return;
+            industriesStale = false;
+            industriesSeen = simulation.Cargo.IndustryChanges;
+
             var open = new HashSet<Industry>(simulation.Cargo.Industries);
             foreach (var industry in new List<Industry>(industryShapes.Keys))
             {
-                if (open.Contains(industry)) continue;
+                if (open.Contains(industry) && IsDrawn(industry.Tile)) continue;
                 Destroy(industryShapes[industry].gameObject);
                 industryShapes.Remove(industry);
                 // A closed oil rig leaves open sea behind.
@@ -53,7 +56,7 @@ namespace UnityTTD.Game
             }
             foreach (var industry in simulation.Cargo.Industries)
             {
-                if (industryShapes.ContainsKey(industry)) continue;
+                if (industryShapes.ContainsKey(industry) || !IsDrawn(industry.Tile)) continue;
                 foreach (var cell in industry.Cells) DrawTile(cell);
                 BuildIndustry(industry);
             }

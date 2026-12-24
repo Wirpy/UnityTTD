@@ -15,11 +15,11 @@ namespace UnityTTD.Core
         private static readonly int[] ExtraTowns = { 0, 1, 2, 4 };
 
         /// <summary>How many towns to aim for. It grows with the map's area and varies a little with the map number.</summary>
-        public static int TownCount(int mapSize, int townNumber, Random random)
+        public static int TownCount(int mapArea, int townNumber, Random random)
         {
             if (townNumber < 0) return 2;
             int number = Math.Min(TownsPerStandardMap.Length - 1, townNumber);
-            int scaled = (int)(((long)TownsPerStandardMap[number] * mapSize * mapSize + 65535) / 65536);
+            int scaled = (int)(((long)TownsPerStandardMap[number] * mapArea + 65535) / 65536);
             return Math.Max(2, scaled + ExtraTowns[number] + random.Next(3));
         }
 
@@ -31,7 +31,7 @@ namespace UnityTTD.Core
         {
             // Its own random numbers, so that the first two towns and the trees stay as they were.
             var random = new Random(unchecked(settings.seed * 97 + 29));
-            int count = TownCount(map.Size, settings.townNumber, random);
+            int count = TownCount(map.Area, settings.townNumber, random);
             // Room for the streets and a tile to spare at the edge of the map.
             int margin = TownReach + 2;
             while (towns.Count < count)
@@ -39,7 +39,7 @@ namespace UnityTTD.Core
                 TileCoord? site = null;
                 for (int attempt = 0; attempt < 2000 && site == null; attempt++)
                 {
-                    var centre = new TileCoord(random.Next(margin, map.Size - margin), random.Next(margin, map.Size - margin));
+                    var centre = new TileCoord(random.Next(margin, map.Width - margin), random.Next(margin, map.Height - margin));
                     if (towns.Exists(t => t.Centre.ManhattanDistance(centre) < TownSpacing) || !IsDry(map, centre)) continue;
                     if (level && !TryLevelBeside(map, centre, towns)) continue;
                     site = centre;

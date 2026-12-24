@@ -78,15 +78,11 @@ namespace UnityTTD.Core
         {
             if (simulation.Trains.Count == 0 && closed.Count == 0) return;
             var map = simulation.Map;
-            for (int y = 0; y < map.Size; y++)
+            foreach (var tile in map.TrackTiles)
             {
-                for (int x = 0; x < map.Size; x++)
-                {
-                    var tile = new TileCoord(x, y);
-                    if (!map.IsCrossing(tile)) continue;
-                    if (!simulation.CrossingClosed(tile)) closed.Remove(tile);
-                    else if (closed.Add(tile)) heard.Add(SoundId.Crossing);
-                }
+                if (!map.IsCrossing(tile)) continue;
+                if (!simulation.CrossingClosed(tile)) closed.Remove(tile);
+                else if (closed.Add(tile)) heard.Add(SoundId.Crossing);
             }
         }
 
