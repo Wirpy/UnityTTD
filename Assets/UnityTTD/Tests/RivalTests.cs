@@ -31,12 +31,35 @@ namespace UnityTTD.Tests
                 var simulation = new Simulation(new GameSettings { seed = seed, rivals = 1, vehicleBreakdowns = 0 }, CoalAndPower());
                 var rival = simulation.Companies[1];
                 Run(simulation, 365 * 3);
-                built += simulation.Trucks.Count(t => t.Owner == rival.Id) > 0 ? 1 : 0;
+                built += simulation.Trucks.Any(t => t.Owner == rival.Id) || simulation.Trains.Any(t => t.Owner == rival.Id) ? 1 : 0;
                 earned += rival.Years.Sum(y => y[FinanceCategory.TransportIncome]) > 5000 ? 1 : 0;
                 Assert.IsFalse(rival.Closed);
             }
-            Assert.That(built, Is.GreaterThanOrEqualTo(6), "Rivals should manage to run trucks on most maps.");
+            Assert.That(built, Is.GreaterThanOrEqualTo(6), "Rivals should manage to run trucks or trains on most maps.");
             Assert.That(earned, Is.GreaterThanOrEqualTo(6));
+        }
+
+        [Test]
+        public void ARivalHaulsFarByRailWithBridgesAndTunnels()
+        {
+            int lines = 0, paying = 0, bridges = 0, tunnels = 0;
+            for (int seed = 1; seed <= 8; seed++)
+            {
+                var settings = new GameSettings { seed = seed, rivals = 1, mapSize = 64, hillHeight = 4, seaCoasts = 1, rivers = 2, vehicleBreakdowns = 0 };
+                var simulation = new Simulation(settings, CoalAndPower());
+                var rival = simulation.Companies[1];
+                Run(simulation, 365 * 3);
+                bridges += simulation.Map.Spans.Count(s => !s.Tunnel);
+                tunnels += simulation.Map.Spans.Count(s => s.Tunnel);
+                if (!simulation.Trains.Any(t => t.Owner == rival.Id)) continue;
+                lines++;
+                paying += rival.Years.Sum(y => y[FinanceCategory.TransportIncome]) > 10000 ? 1 : 0;
+                Assert.AreEqual(2, simulation.RailStations.Count(s => s.Owner == rival.Id), "A line has two stations and nothing is left over.");
+            }
+            Assert.That(lines, Is.GreaterThanOrEqualTo(5), "Rivals should lay railways on most maps with a long haul.");
+            Assert.That(paying, Is.GreaterThanOrEqualTo(4), "Their trains should reach the other end and be paid.");
+            Assert.That(bridges, Is.GreaterThan(0));
+            Assert.That(tunnels + bridges, Is.GreaterThan(1));
         }
 
         [Test]
