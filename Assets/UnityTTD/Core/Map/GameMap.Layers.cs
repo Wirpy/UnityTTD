@@ -27,21 +27,40 @@ namespace UnityTTD.Core
         /// <summary>Water that was dug by the company, and can be filled in again.</summary>
         public bool IsCanal(TileCoord c) => Contains(c) && canal[c.Y * Size + c.X];
 
+        /// <summary>Has a tile drawn again, such as one under a bridge whose deck has changed.</summary>
+        internal void Redraw(TileCoord c) => changedTiles.Add(c);
+
         internal void SetCanal(TileCoord c, bool there)
         {
             canal[c.Y * Size + c.X] = there;
             changedTiles.Add(c);
         }
 
+        /// <summary>Road or tramway that crosses a railway on the level.</summary>
+        public bool IsCrossing(TileCoord c) =>
+            Contains(c) && TrackAt(c) != TrackPieces.None && (this[c] == TileType.Road || HasTram(c));
+
         /// <summary>
-        /// The tiles trams can run to from this one: the four beside it that have tram rails. The
-        /// other arguments ask "what if": one more tile of rails, or one fewer.
+        /// The tiles trams can run to from this one: the four beside it that have tram rails, or
+        /// the far end of a bridge or tunnel. The other arguments ask "what if": one more tile
+        /// of rails, or one fewer.
         /// </summary>
         public IEnumerable<TileCoord> TramLinks(TileCoord c, TileCoord? added = null, TileCoord? removed = null)
         {
+            bool Has(TileCoord t) => Contains(t) && !t.Equals(removed) && (HasTram(t) || t.Equals(added));
+
+            var span = SpanAt(c);
+            if (span != null)
+            {
+                if (Has(span.Other(c))) yield return span.Other(c);
+                var back = Track.Next(c, Track.Opposite(span.Inward(c)));
+                if (Has(back) && LetsIn(back, c) && Joins(c, back)) yield return back;
+                yield break;
+            }
+
             foreach (var next in Neighbours(c))
             {
-                if (!next.Equals(removed) && (HasTram(next) || next.Equals(added))) yield return next;
+                if (Has(next) && LetsIn(next, c)) yield return next;
             }
         }
 

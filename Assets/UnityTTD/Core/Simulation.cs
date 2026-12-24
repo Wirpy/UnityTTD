@@ -109,9 +109,11 @@ namespace UnityTTD.Core
                     MonthlyManagement();
                 }
                 StepDisasterDay();
+                StepRoadWorksDay();
                 StepRivalDay();
             }
 
+            StepSubmarines();
             GeneratePassengers(StepSeconds);
             TickStations();
 
@@ -170,7 +172,6 @@ namespace UnityTTD.Core
                 }
             }
             else if (!OpenForCompany(tile) && type != TileType.Tramway) return CommandResult.Fail("You can only build road on open ground.");
-            if (crossing && Map.HasTram(tile)) return CommandResult.Fail("Tramway cannot cross a railway.");
             if (crossing && !Map.IsFlat(tile)) return CommandResult.Fail(NeedsFlat);
             if (JoinsCrossingAlongTrack(tile)) return CommandResult.Fail("Road cannot run along the track at a level crossing.");
             if (BendsIntoCrossing(tile, added: tile)) return CommandResult.Fail("Road can only cross track straight, not diagonally.");
@@ -203,6 +204,7 @@ namespace UnityTTD.Core
             if (Map.SpanAt(tile) != null) return RemoveSpan(Map.SpanAt(tile));
             if (IsRoadWaypoint(tile)) return RemoveRoadWaypoint(tile);
             if (StopAt(tile) != null || TruckStopAt(tile) != null) return CommandResult.Fail("A stop is in the way.");
+            if (Map.HasRoadWorks(tile)) return CommandResult.Fail("Road works are in progress there.");
             if (buses.Exists(b => Needs(b, tile))) return CommandResult.Fail("A bus uses that road.");
             if (trucks.Exists(t => Needs(t, tile))) return CommandResult.Fail("A truck uses that road.");
             if (StopBends(removed: tile)) return CommandResult.Fail("That would leave a stop on a bend.");
@@ -219,8 +221,8 @@ namespace UnityTTD.Core
             townRoads.Remove(tile);
             Map.SetOneWay(tile, null);
             Map.SetRoadOwner(tile, Nobody);
-            Map[tile] = Map.HasTram(tile) ? TileType.Tramway
-                : Map.TrackAt(tile) == TrackPieces.None ? TileType.Grass : TileType.Rail;
+            Map[tile] = Map.TrackAt(tile) != TrackPieces.None ? TileType.Rail
+                : Map.HasTram(tile) ? TileType.Tramway : TileType.Grass;
             return result;
         }
 
@@ -424,7 +426,7 @@ namespace UnityTTD.Core
             {
                 for (int x = 0; x < Map.Size; x++)
                 {
-                    if (Map[new TileCoord(x, y)] != TileType.House) continue;
+                    if (!Map.IsFinishedHouse(new TileCoord(x, y))) continue;
 
                     var house = new TileCoord(x, y);
                     var inReach = new List<Station>();
@@ -448,7 +450,7 @@ namespace UnityTTD.Core
                 int best = 0, total = 0;
                 foreach (var stop in inReach)
                 {
-                    if (!stop.Served) continue;
+                    if (!stop.Served || !stop.Town.MaySendTo(stop.Owner)) continue;
                     best = Math.Max(best, stop.Rating);
                     total += stop.Rating;
                 }
@@ -457,7 +459,7 @@ namespace UnityTTD.Core
                 float travelling = Settings.passengersPerHousePerSecond * seconds * best / StationRating.Maximum;
                 foreach (var stop in inReach)
                 {
-                    if (stop.Served) stop.Generate(travelling * stop.Rating / total, Settings.maxWaitingPassengers);
+                    if (stop.Served && stop.Town.MaySendTo(stop.Owner)) stop.Generate(travelling * stop.Rating / total, Settings.maxWaitingPassengers);
                 }
             }
         }

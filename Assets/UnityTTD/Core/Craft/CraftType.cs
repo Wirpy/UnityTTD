@@ -21,13 +21,17 @@ namespace UnityTTD.Core
         /// <summary>The number of the model drawn for it.</summary>
         public int model;
 
+        /// <summary>A fast jet, which needs a long runway.</summary>
+        public bool jet;
+
         public CraftType()
         {
         }
 
         public CraftType(string name, int year, int price, int runningCostPerYear, float tilesPerSecond,
-            int passengers, int cargo, int model, bool helicopter = false)
+            int passengers, int cargo, int model, bool helicopter = false, bool jet = false)
         {
+            this.jet = jet;
             this.name = name;
             this.year = year;
             this.price = price;
@@ -52,7 +56,7 @@ namespace UnityTTD.Core
             new CraftType("Twin-prop", 1930, 24000, 2600, 2.6f, 25, 18, 3733),
             new CraftType("Prop airliner", 1950, 33000, 3800, 3.2f, 70, 40, 3741),
             new CraftType("Helicopter", 1958, 14000, 2200, 2.2f, 20, 12, 3805, true),
-            new CraftType("Jet airliner", 1962, 52000, 6500, 4.8f, 130, 80, 3749),
+            new CraftType("Jet airliner", 1962, 52000, 6500, 4.8f, 130, 80, 3749, jet: true),
         };
     }
 }

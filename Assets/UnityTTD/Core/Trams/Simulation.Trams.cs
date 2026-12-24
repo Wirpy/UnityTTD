@@ -17,15 +17,27 @@ namespace UnityTTD.Core
             if (!Map.Contains(tile)) return CommandResult.Fail("That is outside the map.");
             var type = Map[tile];
             if (Map.HasTram(tile)) return CommandResult.Fail("There is already tramway there.");
-            if (type != TileType.Road && type != TileType.Grass && type != TileType.Trees)
+            if (type != TileType.Road && type != TileType.Grass && type != TileType.Trees && type != TileType.Rail)
             {
-                return CommandResult.Fail("Tramway goes on roads or open ground.");
+                return CommandResult.Fail("Tramway goes on roads, open ground, bridges or straight across track.");
             }
-            if (Map.TrackAt(tile) != TrackPieces.None) return CommandResult.Fail("Tramway cannot cross a railway.");
-            if (Map.SpanAt(tile) != null) return CommandResult.Fail("Tramway cannot use bridges or tunnels yet.");
             // Another company's road may not be dug up for rails; a town's streets may.
             var allowed = MayChange(Map.RoadOwnerAt(tile));
             if (!allowed.Ok) return allowed;
+            var span = Map.SpanAt(tile);
+            if (span != null) return BuildTramOnSpan(span);
+            if (Map.TrackAt(tile) != TrackPieces.None)
+            {
+                var owns = MayChange(Map.OwnerAt(tile));
+                if (!owns.Ok) return owns;
+                if (!Map.IsFlat(tile)) return CommandResult.Fail(NeedsFlat);
+                if (RailStationAt(tile) != null || IsRailWaypoint(tile) || signals.ContainsKey(tile) || OnCurve(tile)
+                    || !TramCanCross(tile, Map.TrackAt(tile), added: tile))
+                {
+                    return CommandResult.Fail("Tramway can only cross straight track at a right angle.");
+                }
+            }
+            if (RunsAlongCrossing(tile)) return CommandResult.Fail("Tramway cannot run along the track at a level crossing.");
             if (!TramFitsSlopes(tile, added: tile)) return CommandResult.Fail(WrongSlope);
             if (stops.Exists(s => Map.HasTram(s.Tile) && !Map.IsStraightTram(s.Tile, added: tile)))
             {
@@ -37,16 +49,75 @@ namespace UnityTTD.Core
             var result = Pay(cost);
             if (!result.Ok) return result;
             if (type == TileType.Trees) TreesCleared(tile);
-            if (type != TileType.Road) Map[tile] = TileType.Tramway;
+            if (type != TileType.Road && type != TileType.Rail) Map[tile] = TileType.Tramway;
             Map.SetTram(tile, true);
             Map.SetTramOwner(tile, acting.Id);
             return result;
+        }
+
+        /// <summary>Lays tramway over a road bridge or through a road tunnel, from end to end.</summary>
+        private CommandResult BuildTramOnSpan(Span span)
+        {
+            if (!span.Road) return CommandResult.Fail("That is a railway bridge or tunnel.");
+            var result = Pay(Settings.tramCost * (span.Length + 1));
+            if (!result.Ok) return result;
+            foreach (var end in new[] { span.A, span.B })
+            {
+                Map.SetTram(end, true);
+                Map.SetTramOwner(end, acting.Id);
+            }
+            foreach (var tile in span.Between()) Map.Redraw(tile);
+            return result;
+        }
+
+        private CommandResult RemoveTramFromSpan(Span span)
+        {
+            var allowed = MayChange(Map.TramOwnerAt(span.A));
+            if (!allowed.Ok) return allowed;
+            if (trams.Exists(t => t.Uses(span.A) || t.Uses(span.B))) return CommandResult.Fail("A tram uses that tramway.");
+            var result = Pay(Settings.removeTramCost * (span.Length + 1));
+            if (!result.Ok) return result;
+            ClearTramFromSpan(span);
+            return result;
+        }
+
+        private void ClearTramFromSpan(Span span)
+        {
+            foreach (var end in new[] { span.A, span.B })
+            {
+                Map.SetTram(end, false);
+                Map.SetTramOwner(end, Nobody);
+            }
+            foreach (var tile in span.Between()) Map.Redraw(tile);
+        }
+
+        /// <summary>Whether tramway with this track could cross it: no rails leading off along the track.</summary>
+        private bool TramCanCross(TileCoord tile, TrackPieces piece, TileCoord? added = null)
+        {
+            if (piece != TrackPieces.WestEast && piece != TrackPieces.SouthNorth) return false;
+            foreach (var next in Map.TramLinks(tile, added))
+            {
+                if (Track.Touches(piece, Track.Toward(tile, next))) return false;
+            }
+            return true;
+        }
+
+        /// <summary>Whether new tramway would lead along the track of a crossing beside it.</summary>
+        private bool RunsAlongCrossing(TileCoord tile)
+        {
+            foreach (var next in Map.Neighbours(tile))
+            {
+                if (Map.HasTram(next) && Map.TrackAt(next) != TrackPieces.None
+                    && Track.Touches(Map.TrackAt(next), Track.Toward(next, tile))) return true;
+            }
+            return false;
         }
 
         public CommandResult RemoveTram(TileCoord tile)
         {
             if (Map.Contains(tile) && Map[tile] == TileType.TramDepot) return RemoveTramDepot(tile);
             if (!Map.HasTram(tile)) return CommandResult.Fail("There is no tramway there.");
+            if (Map.SpanAt(tile) != null) return RemoveTramFromSpan(Map.SpanAt(tile));
             var allowed = MayChange(Map.TramOwnerAt(tile));
             if (!allowed.Ok) return allowed;
             if (trams.Exists(t => t.Uses(tile))) return CommandResult.Fail("A tram uses that tramway.");
@@ -70,7 +141,7 @@ namespace UnityTTD.Core
             var near = new List<TileCoord>(Map.Neighbours(changed)) { changed };
             foreach (var tile in near)
             {
-                if (tile.Equals(removed) || (!Map.HasTram(tile) && !tile.Equals(added))) continue;
+                if (tile.Equals(removed) || (!Map.HasTram(tile) && !tile.Equals(added)) || Map.SpanAt(tile) != null) continue;
                 if (Map.IsFlat(tile)) continue;
                 if (Map.SlopeAt(tile) == Slope.Other) return false;
                 foreach (var next in Map.TramLinks(tile, added, removed))
@@ -104,6 +175,10 @@ namespace UnityTTD.Core
             foreach (var next in Map.Neighbours(depot))
             {
                 if (!Map.HasTram(next) || Map.TramOwnerAt(next) != Map.OwnerAt(depot) && Map[depot] == TileType.TramDepot || StopAt(next) != null || TruckStopAt(next) != null) continue;
+                // Not onto a level crossing, nor into the side of a bridge or tunnel.
+                if (Map.TrackAt(next) != TrackPieces.None) continue;
+                var span = Map.SpanAt(next);
+                if (span != null && Track.Toward(next, depot) != Track.Opposite(span.Inward(next))) continue;
                 rails = next;
                 return true;
             }

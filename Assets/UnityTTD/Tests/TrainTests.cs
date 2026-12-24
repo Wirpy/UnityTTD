@@ -65,6 +65,33 @@ namespace UnityTTD.Tests
             return train;
         }
 
+        [Test]
+        public void ATrainIsRefittedOnlyInItsDepot()
+        {
+            var simulation = new Simulation(new GameSettings { startMoney = 1000000, vehicleBreakdowns = 0 }, CargoTests.TestContent());
+            var line = Line(simulation);
+            var train = Buy(simulation, line[0].Offset(-1, 0), 3);
+            var wanted = new[] { "coal", "", "coal" };
+            int price = simulation.TrainRefitPrice(train, wanted);
+            double money = simulation.Company.Money;
+
+            Assert.IsFalse(simulation.RefitTrain(train, new[] { "coal" }).Ok, "Same number of cars.");
+            Assert.IsFalse(simulation.RefitTrain(train, new[] { "", "", "" }).Ok, "Nothing to change.");
+            var refit = simulation.Execute(new RefitTrainCommand(train, wanted));
+            Assert.IsTrue(refit.Ok, refit.Error);
+            Assert.AreEqual(1, train.PassengerCarriages);
+            Assert.AreEqual("coal", train.Wagons[2].CargoId);
+            Assert.Greater(price, 0);
+            Assert.Less(simulation.Company.Money, money);
+            SaveTests.AssertSame(simulation, SaveGame.Read(SaveGame.Write(simulation)));
+
+            Assert.IsTrue(simulation.AddOrder(train, line[0]).Ok);
+            Assert.IsTrue(simulation.AddOrder(train, line[line.Count - 1]).Ok);
+            Assert.IsTrue(simulation.StartStopTrain(train).Ok);
+            for (int i = 0; i < 200; i++) simulation.Step();
+            Assert.IsFalse(simulation.RefitTrain(train, new[] { "", "", "" }).Ok);
+        }
+
         private static TileCoord Front(Train train)
         {
             Assert.IsTrue(train.GetCar(0, out var leg, out _));

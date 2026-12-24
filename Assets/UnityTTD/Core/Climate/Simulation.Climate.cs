@@ -72,6 +72,15 @@ namespace UnityTTD.Core
             }
         }
 
-        private void ListenForSupplies() => Cargo.TownSupplied = (tile, cargo) => NearestTown(tile).Supplied[cargo] = MonthNumber;
+        private void ListenForSupplies()
+        {
+            Cargo.TownSupplied = (tile, cargo) => NearestTown(tile).Supplied[cargo] = MonthNumber;
+            Cargo.MayReceive = station => NearestTown(station.Tile).MaySendTo(OwnerOf(station));
+            Cargo.MovedIn = Map.IsFinishedHouse;
+        }
+
+        private int OwnerOf(CargoStation station) =>
+            truckStops.Find(s => s.Cargo == station)?.Owner ?? railStations.Find(s => s.Cargo == station)?.Owner
+            ?? docks.Find(s => s.Cargo == station)?.Owner ?? airports.Find(s => s.Cargo == station)?.Owner ?? Nobody;
     }
 }

@@ -445,7 +445,8 @@ namespace UnityTTD.Core
             Tile = tile;
         }
 
-        protected internal override CommandResult Run(Simulation game) => VehicleCommand.OnVehicle(game, Vehicle, v => v is Train train ? game.AddOrder(train, Tile) : game.AddOrder((RoadVehicle)v, Tile));
+        protected internal override CommandResult Run(Simulation game) => VehicleCommand.OnVehicle(game, Vehicle, v => v is Train train ? game.AddOrder(train, Tile)
+            : v is Ship ship ? game.AddShipOrder(ship, Tile) : v is Aircraft plane ? game.AddAircraftOrder(plane, Tile) : game.AddOrder((RoadVehicle)v, Tile));
     }
 
     public sealed class RemoveOrderCommand : Command
@@ -748,10 +749,10 @@ namespace UnityTTD.Core
         {
             var train = game.TrainWithId(id);
             if (train != null) return TrainCommand.OnTrain(game, id, t => act(t));
-            var vehicle = game.RoadVehicleWithId(id);
+            var vehicle = game.RoadVehicleWithId(id) ?? (IVehicle)game.ShipWithId(id) ?? game.AircraftWithId(id);
             if (vehicle == null) return CommandResult.Fail("That vehicle is gone.");
             if (vehicle.Owner != game.Company.Id) return game.NotYours(vehicle.Owner);
-            return act(vehicle);
+            return act((IHasOrders)vehicle);
         }
     }
 

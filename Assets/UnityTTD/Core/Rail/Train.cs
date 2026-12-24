@@ -103,6 +103,17 @@ namespace UnityTTD.Core
             Depot = depot;
         }
 
+        internal void Refit(IReadOnlyList<string> cargo, int carriageCapacity)
+        {
+            for (int i = 0; i < wagons.Count; i++)
+            {
+                if ((cargo[i] ?? "") != wagons[i].CargoId) wagons[i] = new Wagon(cargo[i]);
+            }
+            // Those who no longer have a seat leave.
+            float standing = CargoPacket.Total(Riding) - PassengerCarriages * carriageCapacity;
+            if (standing > 0f) CargoPacket.Move(Riding, null, standing);
+        }
+
         public int AgeYears(GameSettings settings) => (int)(Age / (settings.daySeconds * 365f));
 
         /// <summary>Whether the train stands on this tile or has reserved it.</summary>

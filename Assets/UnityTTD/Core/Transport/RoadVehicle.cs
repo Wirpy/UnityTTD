@@ -134,6 +134,19 @@ namespace UnityTTD.Core
             Orders.RestartClock();
         }
 
+        /// <summary>Finds the way again if the one being driven goes over this tile, further on.</summary>
+        internal void Reroute(TileCoord tile)
+        {
+            int at = path.IndexOf(tile);
+            if (at > Position + 1f) replan = true;
+        }
+
+        /// <summary>Breaks down, unless it is inside a depot.</summary>
+        internal void Break(float seconds)
+        {
+            if (!Indoors) upkeep.Break(seconds);
+        }
+
         /// <summary>Notes that the orders have changed.</summary>
         internal void OrdersChanged()
         {

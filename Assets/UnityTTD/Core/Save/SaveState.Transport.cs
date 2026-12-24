@@ -25,9 +25,9 @@ namespace UnityTTD.Core
                 saved.Set("cargo", cargoStations.IndexOf(airport.Cargo));
                 saved.Set("type", airport.Type.Id);
                 saved.Set("corner", airport.Corner);
+                saved.Set("closedDays", airport.ClosedDays);
                 return saved;
             });
-            node.Set("nextCraftId", nextCraftId);
             node.SetTiles("shipDepots", shipDepots);
             node.SetTiles("buoys", buoys);
             node.SetTiles("tramDepots", tramDepots);
@@ -49,6 +49,7 @@ namespace UnityTTD.Core
             {
                 var saved = plane.ToSave();
                 saved.Set("phase", plane.Phase.ToString());
+                saved.Set("wreck", plane.Wreck);
                 saved.Set("x", plane.X);
                 saved.Set("y", plane.Y);
                 saved.Set("altitude", plane.Altitude);
@@ -78,10 +79,10 @@ namespace UnityTTD.Core
                 var airport = new Airport(towns[saved.GetInt("town")], Cargo.Stations[saved.GetInt("cargo")],
                     AirportType.Get(saved.GetString("type")), saved.GetTile("corner"));
                 airport.Owner = saved.GetInt("owner");
+                airport.ClosedDays = saved.GetInt("closedDays");
                 join(airport, saved);
                 airports.Add(airport);
             }
-            nextCraftId = node.GetInt("nextCraftId", 1);
             shipDepots.AddRange(node.GetTiles("shipDepots"));
             buoys.AddRange(node.GetTiles("buoys"));
             tramDepots.AddRange(node.GetTiles("tramDepots"));
@@ -107,6 +108,7 @@ namespace UnityTTD.Core
                 var plane = new Aircraft(Listed(Settings.planes, saved), saved.GetString("cargo"), saved.GetTile("depot"), saved.GetInt("price"));
                 plane.Restore(saved);
                 plane.Phase = saved.GetEnum("phase", FlightPhase.Hangar);
+                plane.Wreck = saved.GetFloat("wreck");
                 plane.X = saved.GetFloat("x");
                 plane.Y = saved.GetFloat("y");
                 plane.Altitude = saved.GetFloat("altitude");
@@ -144,10 +146,17 @@ namespace UnityTTD.Core
             node.Set("started", Started);
             node.Set("age", Age);
             node.SetPackets("hold", Hold);
+            node.Set("transferred", transferred);
             node.Set("untilSlice", UntilSlice);
             node.Set("daysOwned", DaysOwned);
             if (HeadingToDepot.HasValue) node.Set("headingToDepot", HeadingToDepot.Value);
             node.Set("orders", Orders.ToSave());
+            node.Set("number", Number);
+            node.Set("group", GroupId);
+            node.Set("profit", ProfitThisYear);
+            node.Set("lastProfit", ProfitLastYear);
+            node.Set("servicing", Servicing);
+            Upkeep.ToSave(node);
             return node;
         }
 
@@ -156,12 +165,19 @@ namespace UnityTTD.Core
             Id = node.GetInt("id");
             Owner = node.GetInt("owner");
             Value = node.GetDouble("value");
+            Number = node.GetInt("number");
+            GroupId = node.GetInt("group");
+            ProfitThisYear = node.GetDouble("profit");
+            ProfitLastYear = node.GetDouble("lastProfit");
+            Servicing = node.GetBool("servicing");
+            Upkeep.Restore(node);
             State = node.GetEnum("state", CraftState.InDepot);
             Started = node.GetBool("started");
             Age = node.GetFloat("age");
             if (node.Has("hold")) node.GetPackets("hold", Hold);
             // Saves from before destinations kept only one origin.
             else CargoPacket.Add(Hold, node.GetInt("load"), node.GetTile("loadedAt"), node.GetFloat("aboard"));
+            transferred = node.GetBool("transferred");
             UntilSlice = node.GetFloat("untilSlice");
             DaysOwned = node.GetInt("daysOwned");
             HeadingToDepot = node.Has("headingToDepot") ? node.GetTile("headingToDepot") : (TileCoord?)null;

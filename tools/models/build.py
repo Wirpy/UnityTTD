@@ -11,13 +11,13 @@ company colour in both, 0 is see-through and everything else is 255.
 """
 import math, os, struct
 from PIL import Image
-import bridges, buildings, craft, headquarters, industries, textures, transport, trees, vehicles
+import bridges, buildings, craft, headquarters, industries, landmarks, textures, transport, trees, vehicles
 from kit import TILE
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../Assets/Resources/Models')
 CELLS = 32
 MODELS = {**buildings.MODELS, **industries.MODELS, **vehicles.MODELS, **transport.MODELS, **bridges.MODELS,
-          **headquarters.MODELS, **trees.MODELS, **craft.VEHICLES, **craft.THINGS}
+          **headquarters.MODELS, **landmarks.MODELS, **trees.MODELS, **craft.VEHICLES, **craft.THINGS}
 
 
 def place(number, point):

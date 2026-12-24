@@ -14,10 +14,17 @@ namespace UnityTTD.Core
         Landing,
         Rolling,
         ToHangar,
+        /// <summary>Wrecked on the runway, which it blocks until it has been cleared away.</summary>
+        Crashed,
     }
 
     public class Aircraft : Craft
     {
+        public override VehicleKind Kind => VehicleKind.Aircraft;
+        public bool Crashed => Phase == FlightPhase.Crashed;
+        /// <summary>How much longer a wreck stays.</summary>
+        internal float Wreck;
+
         public FlightPhase Phase { get; internal set; } = FlightPhase.Hangar;
         /// <summary>Where it is over the ground plan, and how high in levels above sea level.</summary>
         public float X { get; internal set; }

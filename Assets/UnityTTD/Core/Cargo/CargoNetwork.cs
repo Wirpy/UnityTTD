@@ -31,8 +31,12 @@ namespace UnityTTD.Core
         internal Func<TileCoord, int> RatingBonus;
         /// <summary>Set by the game. Industries send out half as much during a recession.</summary>
         internal Func<bool> InRecession = () => false;
+        /// <summary>Set by the game: false for a station shut out by another company's exclusive rights.</summary>
+        internal Func<CargoStation, bool> MayReceive = station => true;
         /// <summary>Set by the game, to hear of cargo handed to a town.</summary>
         internal Action<TileCoord, string> TownSupplied = (tile, cargo) => { };
+        /// <summary>Whether the people of a house tile have moved in, and so send cargo.</summary>
+        internal Func<TileCoord, bool> MovedIn = tile => true;
         public IReadOnlyList<Industry> Industries => industries;
         public IReadOnlyList<CargoStation> Stations => stations;
         /// <summary>Changes in production and closures, newest last.</summary>
@@ -234,7 +238,7 @@ namespace UnityTTD.Core
             foreach (var type in Content.cargo)
             {
                 if (type.perHouse <= 0) continue;
-                var serving = stations.FindAll(s => s.Serves(type.id) && s.Rating(type.id) > 0);
+                var serving = stations.FindAll(s => s.Serves(type.id) && s.Rating(type.id) > 0 && MayReceive(s));
                 if (serving.Count == 0) continue;
 
                 // A house within reach of several stations is counted once, and split between them.
@@ -244,7 +248,7 @@ namespace UnityTTD.Core
                 {
                     foreach (var house in station.Catchment)
                     {
-                        if (housesNear(house, 0) == 0) continue;
+                        if (housesNear(house, 0) == 0 || !MovedIn(house)) continue;
                         if (!reaching.TryGetValue(house, out var list))
                         {
                             reaching.Add(house, list = new List<CargoStation>());
@@ -306,8 +310,8 @@ namespace UnityTTD.Core
             }
         }
 
-        private static bool Takes(CargoStation station, Industry industry, string cargoId) =>
-            station.Serves(cargoId) && station.Rating(cargoId) > 0 && station.Reaches(industry);
+        private bool Takes(CargoStation station, Industry industry, string cargoId) =>
+            MayReceive(station) && station.Serves(cargoId) && station.Rating(cargoId) > 0 && station.Reaches(industry);
 
         private bool TownAccepts(CargoStation station, string cargoId)
         {

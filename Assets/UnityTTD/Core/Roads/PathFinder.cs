@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace UnityTTD.Core
 {
@@ -46,10 +47,21 @@ namespace UnityTTD.Core
 
         /// <summary>Shortest way by tramway, or null if there is none.</summary>
         public static List<TileCoord> FindTram(GameMap map, TileCoord from, TileCoord to) =>
-            map.HasTram(from) && map.HasTram(to) ? Find(map, from, to, map.HasTram) : null;
+            map.HasTram(from) && map.HasTram(to) ? Shortest(from, to, tile => map.TramLinks(tile)) : null;
 
-        /// <summary>Shortest way by road, including diagonal stretches, or null if there is none.</summary>
-        public static List<TileCoord> FindRoad(GameMap map, TileCoord from, TileCoord to)
+        /// <summary>
+        /// Shortest way by road, including diagonal stretches, or null if there is none. It goes
+        /// round road works, and through them only when there is no other way.
+        /// </summary>
+        public static List<TileCoord> FindRoad(GameMap map, TileCoord from, TileCoord to) =>
+            map.roadWorks.Count == 0 ? Road(map, from, to, false)
+            : Road(map, from, to, true) ?? Road(map, from, to, false);
+
+        private static List<TileCoord> Road(GameMap map, TileCoord from, TileCoord to, bool avoidWorks) =>
+            Shortest(from, to, tile => map.RoadLinks(tile).Where(next =>
+                map.MayDrive(tile, next) && (!avoidWorks || next.Equals(to) || !map.HasRoadWorks(next))));
+
+        private static List<TileCoord> Shortest(TileCoord from, TileCoord to, Func<TileCoord, IEnumerable<TileCoord>> links)
         {
             var distance = new Dictionary<TileCoord, float> { { from, 0f } };
             var cameFrom = new Dictionary<TileCoord, TileCoord>();
@@ -77,9 +89,8 @@ namespace UnityTTD.Core
                     return path;
                 }
 
-                foreach (var next in map.RoadLinks(current))
+                foreach (var next in links(current))
                 {
-                    if (!map.MayDrive(current, next)) continue;
                     float total = distance[current] + StepLength(current, next);
                     if (distance.TryGetValue(next, out var known) && known <= total) continue;
                     distance[next] = total;

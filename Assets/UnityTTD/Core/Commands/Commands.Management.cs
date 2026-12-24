@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System;
 
 namespace UnityTTD.Core
@@ -18,7 +19,7 @@ namespace UnityTTD.Core
             Vehicle = IdOf(vehicle);
         }
 
-        internal static int IdOf(IHasOrders vehicle) => vehicle is Train train ? train.Id : ((RoadVehicle)vehicle).Id;
+        internal static int IdOf(IHasOrders vehicle) => Simulation.IdOf((IVehicle)vehicle);
 
         protected internal override CommandResult Run(Simulation game) =>
             VehicleCommand.OnVehicle(game, Vehicle, v => Run(game, (IVehicle)v));
@@ -86,6 +87,24 @@ namespace UnityTTD.Core
 
         private protected override CommandResult Run(Simulation game, IVehicle vehicle) =>
             vehicle is Truck truck ? game.RefitTruck(truck, Cargo) : CommandResult.Fail("Only trucks can be refitted.");
+    }
+
+    public sealed class RefitTrainCommand : FleetCommand
+    {
+        /// <summary>The cargo of each car, an empty name for passengers.</summary>
+        public List<string> Wagons;
+
+        public RefitTrainCommand()
+        {
+        }
+
+        public RefitTrainCommand(Train train, IEnumerable<string> wagons) : base(train)
+        {
+            Wagons = new List<string>(wagons);
+        }
+
+        private protected override CommandResult Run(Simulation game, IVehicle vehicle) =>
+            vehicle is Train train ? game.RefitTrain(train, Wagons) : CommandResult.Fail("Only trains are refitted car by car.");
     }
 
     public sealed class CreateGroupCommand : Command
@@ -200,6 +219,7 @@ namespace UnityTTD.Core
             Large = large;
         }
 
+        protected internal override bool AllowedInEditor => true;
         protected internal override CommandResult Run(Simulation game) => game.FoundTown(Tile, Large);
     }
 

@@ -11,7 +11,7 @@ namespace UnityTTD.Core
     {
         /// <summary>OpenTTD's price for town actions, and each action's share of it in 256ths.</summary>
         private const int TownActionPrice = 750000;
-        private static readonly int[] TownActionShares = { 2, 4, 9, 48, 53, 175 };
+        private static readonly int[] TownActionShares = { 2, 4, 9, 48, 53, 175, 35, 117 };
         private const int StatueRatingBonus = 26;
         private const int FundedMonths = 3;
         private const int BribeStep = 200;
@@ -19,6 +19,10 @@ namespace UnityTTD.Core
         private const int RatingAfterFailedBribe = -50;
         private const int UnwantedMonths = 6;
         private const int TownsApart = 16;
+        private const int RoadWorkMonths = 6;
+        private const int ExclusiveMonths = 12;
+        private const int ExclusiveBoost = 130;
+        private const int ExclusiveBoostRadius = 17;
 
         private static readonly string[] TownNames =
             { "Norby", "Suthwick", "Aldham", "Birchford", "Coldbrook", "Dunmere", "Elmstead", "Fairholm", "Grimsby Edge", "Hartwell", "Ivybridge", "Kettleby" };
@@ -31,6 +35,12 @@ namespace UnityTTD.Core
             int months = town.UnwantedMonths(company);
             if (months > 0) return CommandResult.Fail($"{town.Name} will not deal with you for {months} more months.");
             if (action == TownAction.Statue && town.HasStatue(company)) return CommandResult.Fail($"{town.Name} already has your statue.");
+            if (action == TownAction.RoadReconstruction && !Settings.fundRoads) return CommandResult.Fail("Road reconstruction is turned off in the settings.");
+            if (action == TownAction.ExclusiveRights)
+            {
+                if (!Settings.exclusiveRights) return CommandResult.Fail("Exclusive transport rights are turned off in the settings.");
+                if (town.ExclusiveMonths > 0) return CommandResult.Fail($"{companies[town.ExclusiveCompany].Name} holds the transport rights of {town.Name}.");
+            }
             return CommandResult.Success;
         }
 
@@ -56,6 +66,15 @@ namespace UnityTTD.Core
                     Post(NewsKind.Town, $"{Company.Name} has funded new buildings in {town.Name}.", town.Centre);
                     break;
                 case TownAction.Bribe: return Bribe(town);
+                case TownAction.RoadReconstruction:
+                    town.RoadWorkMonths = RoadWorkMonths;
+                    Post(NewsKind.Town, $"{Company.Name} has paid for {RoadWorkMonths} months of road works in {town.Name}.", town.Centre);
+                    break;
+                case TownAction.ExclusiveRights:
+                    town.GrantExclusive(acting.Id, ExclusiveMonths);
+                    Advertise(town, ExclusiveBoostRadius, ExclusiveBoost);
+                    Post(NewsKind.Town, $"{Company.Name} has the only right to carry from {town.Name} for {ExclusiveMonths} months.", town.Centre);
+                    break;
             }
             return result;
         }
@@ -91,7 +110,7 @@ namespace UnityTTD.Core
                             site = tile;
                             return true;
                         }
-                        if (house == null && Map[tile] == TileType.House) house = tile;
+                        if (house == null && Map[tile] == TileType.House && (Map.BuildingAt(tile)?.Width ?? 1) == 1) house = tile;
                     }
                 }
             }
@@ -127,6 +146,8 @@ namespace UnityTTD.Core
             if (management.Next(14) != 0)
             {
                 town.ChangeRating(acting.Id, BribeStep, BribeHighest);
+                // A bribe that works also ends another company's exclusive rights.
+                if (town.ExclusiveMonths > 0 && town.ExclusiveCompany != acting.Id) town.EndExclusive();
                 return CommandResult.Success;
             }
 
@@ -149,6 +170,8 @@ namespace UnityTTD.Core
             {
                 if (town.FundedMonths > 0) town.FundedMonths--;
                 town.ForgiveOneMonth();
+                if (town.RoadWorkMonths > 0) town.RoadWorkMonths--;
+                town.PassExclusiveMonth();
             }
         }
 
@@ -157,7 +180,7 @@ namespace UnityTTD.Core
         /// <summary>Founds a town around this tile, well away from the others.</summary>
         public CommandResult FoundTown(TileCoord tile, bool large = false)
         {
-            if (!Settings.foundingTowns) return CommandResult.Fail("Founding towns is turned off in the settings.");
+            if (!Editing && !Settings.foundingTowns) return CommandResult.Fail("Founding towns is turned off in the settings.");
             const int edge = 4;
             if (tile.X < edge || tile.Y < edge || tile.X >= Map.Size - edge || tile.Y >= Map.Size - edge)
             {
@@ -187,7 +210,7 @@ namespace UnityTTD.Core
                 }
             }
             int houses = large ? 20 : 8;
-            for (int attempt = 0; attempt < houses * 20 && town.Houses < houses; attempt++) Grow(town);
+            for (int attempt = 0; attempt < houses * 20 && town.Houses < houses; attempt++) Grow(town, atOnce: true);
             DecideGrowth(town);
             Post(NewsKind.Town, $"A new town, {town.Name}, has been founded.", tile);
             return result;

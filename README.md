@@ -51,9 +51,9 @@ When adding something to the game, save it in `Assets/UnityTTD/Core/Save/SaveSta
 
 The buttons **Vehicles**, **Stations**, **Towns**, **Industries**, **Subsidies**, **Graphs**, **News** and **Map** in the panel open these:
 
-- **Vehicles**: lists with each vehicle's profit, clone and sell, your own groups, and start, stop or send home every train in a group. Trains can have an engine replaced, for all of them or one group; they call at a depot and carry on. Old vehicles can be renewed automatically. A truck can be refitted if its stops can handle another cargo.
+- **Vehicles**: lists with each vehicle's profit, clone and sell, your own groups, and start, stop or send home every train, ship or aircraft in a group. Buses, trucks, trains, trams, ships and aircraft are all listed. Trains can have an engine replaced, and ships and aircraft their type, for all of them or one group; they call at a depot or hangar and carry on. Old vehicles can be renewed automatically. A truck can be refitted if its stops can handle another cargo.
 - **Orders** (on any vehicle in that list): what to load and unload at each place; conditional orders that jump to another order by load, reliability, age or service; a timetable, typed in or timed from one round; and orders shared between vehicles or copied from one.
-- **Towns**: advertise, put up a statue, fund new buildings or bribe the council, and found new towns.
+- **Towns**: advertise, put up a statue, fund new buildings or bribe the council, and found new towns. **Road reconstruction** digs up streets near the centre for six months; vehicles go round, or wait if there is no other way. **Exclusive transport rights** last a year, during which only your stations are sent the town's passengers and cargo, unless a rival bribes the council. `fundRoads` and `exclusiveRights` in `settings.json` turn these two off.
 - **Industries**: pay for a new one. One that only produces is prospected for and turns up somewhere.
 - **Subsidies**: the first to carry what is offered is paid extra for a while.
 - **Graphs**: income, profit, deliveries, company value and what each cargo pays.
@@ -95,7 +95,7 @@ It works the way OpenTTD does, in our own code:
 
 ## Trams, ships and aircraft
 
-- **Tramway**: click or drag, on roads or open ground. **Tram depot** beside it, a **Bus stop** on a straight piece, then **Tram** and click two stops. Trams carry 45 and are faster than buses.
+- **Tramway**: click or drag, on roads or open ground. Click the end of a road bridge or tunnel to carry it over or through, or lay it straight across a railway for a level crossing. **Tram depot** beside it, a **Bus stop** on a straight piece, then **Tram** and click two stops. Trams carry 45 and are faster than buses.
 - **Canal**: dig water on flat ground, at any height. **Lock**: click a slope that rises one way, to take ships up or down a level.
 - **Dock**: click land beside water. **Ship depot** and **Buoy**: click water.
 - **Ship**: click a ship depot and buy a ferry or freighter, fitted for passengers or one cargo. **Add orders**, click docks, buoys or depots, then **Start**.
@@ -103,7 +103,11 @@ It works the way OpenTTD does, in our own code:
 - **Aircraft**: click an airport to buy one, give it orders and start it. Planes share one runway and circle while it or the gates are busy. Only helicopters use a heliport.
 - An industry with the id `oil_rig` gets a dock of its own in the water beside it.
 
-Not done yet: trams on bridges, tunnels or level crossings, ship and aircraft breakdowns, plane crashes, and airport noise limits.
+- Ships and aircraft lose reliability like other vehicles. A broken down ship lies still until it is repaired. An aircraft with a fault flies at half speed to the next airport and into its hangar. Ships go to a depot for servicing when they can reach one.
+- Planes can crash on landing, which destroys the plane and whatever was waiting at the airport. `planeCrashes` in `settings.json` is 0 (never), 1 (reduced) or 2 (normal). Jets landing at a small airfield or commuter airport are in far greater danger, whatever the setting.
+- A train in a depot can have its carriages and wagons refitted to another cargo, for an eighth of the price of each new car.
+
+Not done yet: airport noise limits.
 
 ## Destinations
 
@@ -141,8 +145,7 @@ Still different:
 
 - A random map has hills, a lake, two towns, and a starter road and bus.
 - Road joins its neighbours by itself.
-- Towns lay plain square streets and put up one kind of house on flat ground, with no building stages, large buildings, bridges or tunnels of their own.
-- Towns have no exclusive transport rights or road reconstruction yet.
+- Towns lay plain square streets and build on flat ground only, with no bridges or tunnels of their own. All building sites look alike, and houses do not change with the years as in OpenTTD.
 - Acceleration is only modelled on climbs. Remove takes a whole station, or all track on a tile.
 - Finances do not split fares and running costs by vehicle type.
 - Only the default low-cost price level exists.
@@ -162,11 +165,11 @@ Still different:
 
 ## Seas, rivers and heightmaps
 
-The new game screen picks the **Sea** (none, one coast, two coasts or an island) and the **Rivers** (none, few or many). In `settings.json` these are `seaCoasts` (0 to 3) and `rivers` (0 to 2). Rivers run downhill from inland springs to the sea or a lake, with rapids where they drop a level. Cross water with a bridge.
+The new game screen picks the **Sea** (none, one coast, two coasts or an island) and the **Rivers** (none, few or many). In `settings.json` these are `seaCoasts` (0 to 3) and `rivers` (0 to 2). Rivers run downhill from inland springs to the sea or a lake, with rapids where they drop a level. Some end inland in a lake or wetland of their own, and a long river that reaches sea level grows two and then three tiles wide. Cross water with a bridge.
 
 To make land from a picture, put a PNG or JPG in the folder that **Open folder** shows, then pick it at **Land from** on the new game screen. As in OpenTTD, black is sea and brighter is higher; **Terrain** sets how high white is. A game from a heightmap starts with two towns and no road or bus.
 
-Still to come: OpenTTD also widens long rivers and lets them end in lakes and wetlands, and can turn a heightmap to fit the map.
+Still to come: OpenTTD can also turn a heightmap to fit the map.
 
 ## Hard times
 
@@ -174,13 +177,13 @@ Three switches on the new game screen, all off unless you turn them on, as in Op
 
 - **Inflation**: prices and payments rise from 1920 to 2090, prices a little faster.
 - **Recessions**: every few decades, about a year when industries send out half as much and none open.
-- **Disasters**: every two to three years, one that suits the date. A small UFO wrecks a road vehicle (1940-1969), the ground under a coal mine gives way, taking track and houses (1950-1984), and jets and helicopters bomb industries (1960-1999; no industry in the list can be bombed yet). They happen at once, with a news message. OpenTTD's zeppelin, big UFO and submarines are not in.
+- **Disasters**: every two to three years, one that suits the date. A zeppelin crashes on a small airfield or city airport and blocks its runway for half a year (1930-1954), a small UFO wrecks a road vehicle (1940-1969), submarines cruise the sea and do no harm (1940-1964 and 1975-2009), the ground under a coal mine gives way, taking track and houses (1950-1984), jets and helicopters bomb industries (1960-1999; no industry in the list can be bombed yet), and a large UFO lands by one of your trains, breaking down vehicles around it before the air force blows it up along with the track and houses there (2000-2099). Apart from the zeppelin wreck and the submarines, drawn as plain shapes, they happen at once with a news message.
 
 In `settings.json` they are `inflation`, `recessions` and `disasters`. To let an industry be struck, give it `"disaster": "subsidence"`, `"airplane"` or `"helicopter"` in `content.json`.
 
 ## Scenarios
 
-**Scenario editor** on the start menu makes a map as **New game** does, then lets you change it: roads, land height, water, houses, industries, the starting year and up to eight goals. Time stands still and building is free. **Save scenario** keeps it in the `scenarios` folder, and **Play scenario** starts a new game from it. Not yet in the editor: founding towns and planting trees.
+**Scenario editor** on the start menu makes a map as **New game** does, then lets you change it: roads, land height, water, houses, trees, towns, industries, the starting year and up to eight goals. Time stands still and building is free. **Save scenario** keeps it in the `scenarios` folder, and **Play scenario** starts a new game from it.
 
 ## Computer rivals
 
@@ -199,6 +202,10 @@ The climates have no 3D models of their own yet: their ground, plants and new in
 ## Towns
 
 Towns grow by a house or a tile of road at a time, faster with more stops and stations in use. A town with none grows only now and then. They level small slopes to make room.
+
+- A new house takes about three months to build, and nobody there travels or posts anything until it is done.
+- A growing town now and then pulls an old house down and builds a grander one in its place.
+- A town big enough gets a church, a theatre and a stadium, from 1959 hotels and from 1983 shopping malls. The hotel covers two tiles, and the stadium and mall four. A town has one church and one stadium at most. Pulling down any part of a large building takes the whole of it.
 
 Each council rates you. Busy stations please it; neglected stations, felling trees, pulling down houses (use **Remove**) and taking up town streets upset it. A council that thinks badly of you refuses new stops and stations, and stops you removing its houses and streets.
 

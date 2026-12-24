@@ -14,6 +14,8 @@ namespace UnityTTD.Core
         public readonly int Catchment;
         /// <summary>How many aircraft can be at it at once.</summary>
         public readonly int Gates;
+        /// <summary>Too short a runway for jets, which are likely to crash landing on it.</summary>
+        public bool ShortRunway => Id == "small" || Id == "commuter";
         /// <summary>Only helicopters can use it.</summary>
         public bool HelicoptersOnly => Width == 1;
 
@@ -50,6 +52,9 @@ namespace UnityTTD.Core
     public class Airport : HubStation
     {
         public AirportType Type { get; }
+
+        /// <summary>Days a wreck still blocks the runway. No aeroplane lands or takes off meanwhile.</summary>
+        public int ClosedDays { get; internal set; }
 
         internal Airport(Town town, CargoStation cargo, AirportType type, TileCoord corner)
             : base(town, cargo, corner, type.Width, type.Depth, type.Catchment)

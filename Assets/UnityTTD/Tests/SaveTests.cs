@@ -30,6 +30,34 @@ namespace UnityTTD.Tests
             Assert.AreEqual(4, loaded.UnwantedMonths(0));
         }
 
+        /// <summary>
+        /// Computers in a network game compare saves, so one that joined from a save has to list
+        /// things in the same order as the host, also after more has been built and removed.
+        /// </summary>
+        [Test]
+        public void AJoinedGameStaysTheSameAfterRemovingAndBuilding()
+        {
+            var host = Busy();
+            var depot = host.Depots.Keys.First();
+            var spare = new List<TileCoord>();
+            for (int y = 1; y < host.Map.Size - 1 && spare.Count < 3; y++)
+            {
+                for (int x = 1; x < host.Map.Size - 1 && spare.Count < 3; x++)
+                {
+                    var tile = new TileCoord(x, y);
+                    if (host.Map[tile] == TileType.Grass && host.Map.IsFlat(tile) && tile.ManhattanDistance(depot) > 3) spare.Add(tile);
+                }
+            }
+            Assert.IsTrue(host.BuildDepot(spare[0]).Ok);
+            Assert.IsTrue(host.BuildDepot(spare[1]).Ok);
+            Assert.IsTrue(host.Execute(new RemoveRailCommand(spare[0])).Ok);
+
+            var joined = SaveGame.Read(SaveGame.Write(host));
+            Assert.IsTrue(host.BuildDepot(spare[2]).Ok);
+            Assert.IsTrue(joined.BuildDepot(spare[2]).Ok);
+            Assert.AreEqual(StateHash.Of(host), StateHash.Of(joined));
+        }
+
         /// <summary>A game with a bit of everything going on: buses, trucks, trains, signals and breakdowns.</summary>
         internal static Simulation Busy(string destinations = "off")
         {
@@ -265,8 +293,10 @@ namespace UnityTTD.Tests
         // there, then name it here. Classes of plain public fields are saved without help.
         private static readonly Dictionary<string, string> Accounted = new Dictionary<string, string>
         {
-            { "Simulation", "Settings Map companies acting nextVehicleId Calendar Towns Cargo stops buses houseStops roadDepots breakdownRandom railStations trains depots signals truckStops trucks wantedIndustries builder curves townRoads changedTiles growth signalledSpans railWaypoints roadWaypoints groups replaceRules subsidies news cargoNewsSeen NewsPosted visited management trams tramDepots docks shipDepots buoys ships airports aircraft nextCraftId Economy disasterRandom daysToDisaster goalStates rivalRandom signs routingRandom routes" },
-            { "GameMap", "Size tiles track owner roadOwner changedTiles heights layers spans ends railTypes oneWay tram canal tramOwner foundations" },
+            { "Simulation", "Settings Map companies acting nextVehicleId Calendar Towns Cargo stops buses houseStops roadDepots breakdownRandom railStations trains depots signals truckStops trucks wantedIndustries builder curves townRoads changedTiles growth signalledSpans railWaypoints roadWaypoints groups replaceRules subsidies news cargoNewsSeen NewsPosted visited management trams tramDepots docks shipDepots buoys ships airports aircraft Economy disasterRandom daysToDisaster goalStates rivalRandom signs routingRandom routes submarines" },
+            { "GameMap", "Size tiles track owner roadOwner changedTiles heights layers spans ends railTypes oneWay tram canal tramOwner foundations roadWorks buildings" },
+            { "Building", "Tile Kind Width Depth Rebuilt Age" },
+            { "Submarine", "From To Progress HeadingX HeadingY DaysLeft Big" },
             { "Span", "A B Tunnel Road Level Bridge" },
             { "TrackCurve", "Legs Size Heading Left Added" },
             { "Calendar", "stepsPerDay stepsToday Date" },
@@ -285,18 +315,18 @@ namespace UnityTTD.Tests
             { "QuarterStats", "Year Quarter Income OperatingProfit Delivered CompanyValue" },
             { "OrderList", "orders Index LateSeconds elapsed autofill" },
             { "Order", "Tile Kind Load Unload Depot Variable Compare Value JumpTo WaitDays TravelDays" },
-            { "Ship", "Id Owner Path Position Retry Type CargoId Orders State Started HeadingToDepot Depot Price Value Hold Age UntilSlice DaysOwned" },
-            { "Aircraft", "Phase X Y Altitude HeadingX HeadingY At Gate OnRunway Circle Id Owner Type CargoId Orders State Started HeadingToDepot Depot Price Value Hold Age UntilSlice DaysOwned" },
+            { "Ship", "Upkeep Id Owner Path Position Retry Type CargoId Orders State Started HeadingToDepot Depot Price Value Hold Age UntilSlice DaysOwned Number GroupId ProfitThisYear ProfitLastYear Servicing Delivered transferred" },
+            { "Aircraft", "Wreck Upkeep Phase X Y Altitude HeadingX HeadingY At Gate OnRunway Circle Id Owner Type CargoId Orders State Started HeadingToDepot Depot Price Value Hold Age UntilSlice DaysOwned Number GroupId ProfitThisYear ProfitLastYear Servicing Delivered transferred" },
             { "Dock", "queue Town Tile Owner Cargo Corner Width Depth catchment Berth" },
-            { "Airport", "queue Town Tile Owner Cargo Corner Width Depth catchment Type" },
+            { "Airport", "queue Town Tile Owner Cargo Corner Width Depth catchment Type ClosedDays" },
             { "AirportType", "Id Name Width Depth FromYear ToYear Catchment Gates" },
             { "Sign", "Id Owner Tile Text" },
             { "YearlyFinances", "amounts Year" },
-            { "Town", "Name Centre Houses ratings Growing Progress statues unwanted FundedMonths Supplied" },
+            { "Town", "Name Centre Houses ratings Growing Progress RebuildIn statues unwanted FundedMonths Supplied RoadWorkMonths ExclusiveMonths ExclusiveCompany" },
             { "BusStop", "queue Town Tile Owner" },
             { "RailStation", "queue Town Tile Owner platformLength minX minY maxX maxY Cargo" },
             { "Queue", "Waiting SincePickup SinceRating VehicleAgeYears VehicleSpeed Rating Served Transfers" },
-            { "CargoNetwork", "RatingBonus industries stations housesNear random untilProduction ratingSeconds untilRating monthSeconds untilMonth months news closed Content InRecession TownSupplied" },
+            { "CargoNetwork", "RatingBonus industries stations housesNear random untilProduction ratingSeconds untilRating monthSeconds untilMonth months news closed Content InRecession TownSupplied MayReceive MovedIn" },
             { "Industry", "delivered madeThisMonth sentThisMonth monthsIdle Transported Type Tile Cells Width Depth Rate Received wreckedMonths" },
             { "CargoStation", "goods Tile Reach Low High periodsSinceUnload" },
             { "Goods", "Waiting Fraction AgeSeconds Rating Served PeriodsSincePickup VehicleAgeYears VehicleSpeed Transfers" },

@@ -20,6 +20,8 @@ namespace UnityTTD.Core
                 foreach (var truck in trucks) yield return truck;
                 foreach (var train in trains) yield return train;
                 foreach (var tram in trams) yield return tram;
+                foreach (var ship in ships) yield return ship;
+                foreach (var plane in aircraft) yield return plane;
             }
         }
 
@@ -94,6 +96,7 @@ namespace UnityTTD.Core
         private static void SetGroupId(IVehicle vehicle, int id)
         {
             if (vehicle is RoadVehicle road) road.GroupId = id;
+            else if (vehicle is Craft craft) craft.GroupId = id;
             else ((Train)vehicle).GroupId = id;
         }
 
@@ -106,7 +109,14 @@ namespace UnityTTD.Core
             if (vehicle.Owner != acting.Id) return NotYours(vehicle.Owner);
             var source = ((IHasOrders)vehicle).Orders;
             IVehicle copy;
-            if (vehicle is Train train)
+            if (vehicle is Craft craft)
+            {
+                var result = vehicle is Ship ? BuyShip(craft.Depot, craft.Type, craft.CargoId) : BuyAircraft(craft.Depot, craft.Type, craft.CargoId);
+                if (!result.Ok) return result;
+                copy = vehicle is Ship ? (Craft)ships[ships.Count - 1] : aircraft[aircraft.Count - 1];
+                TakeOrders((IHasOrders)copy, source, share);
+            }
+            else if (vehicle is Train train)
             {
                 if (!IsDepot(train.Depot)) return CommandResult.Fail("The depot it came from is gone.");
                 var result = BuyTrain(train.Depot, train.Engine, CarsOf(train));
@@ -174,6 +184,12 @@ namespace UnityTTD.Core
                 var sent = SendToDepot(train);
                 return sent.Ok ? CommandResult.Fail("It is on its way to a depot. Sell it once it is there.") : sent;
             }
+            if (vehicle is Craft craft)
+            {
+                if (craft.State == CraftState.InDepot) return craft is Ship ship ? SellShip(ship) : SellAircraft((Aircraft)craft);
+                var sent = SendToHome(craft);
+                return sent.Ok ? CommandResult.Fail("It is on its way to a depot. Sell it once it is there.") : sent;
+            }
             var road = (RoadVehicle)vehicle;
             if (road.GoingToDepot) return CommandResult.Fail("It is already on its way to be sold.");
             var home = WayToDepot(road, out var fraction);
@@ -219,8 +235,47 @@ namespace UnityTTD.Core
         }
 
         /// <summary>Has trains with one engine replaced by another when they next visit a depot.</summary>
+        /// <summary>
+        /// What it costs to turn a train's cars into these: an eighth of the new price of each
+        /// car that changes.
+        /// </summary>
+        public int TrainRefitPrice(Train train, IReadOnlyList<string> wagons)
+        {
+            int price = 0;
+            for (int i = 0; i < Math.Min(wagons.Count, train.Carriages); i++)
+            {
+                if ((wagons[i] ?? "") == train.Wagons[i].CargoId) continue;
+                price += string.IsNullOrEmpty(wagons[i]) ? Settings.carriagePrice : Cargo.Content.Cargo(wagons[i])?.wagonCost ?? 0;
+            }
+            return price / 8;
+        }
+
+        /// <summary>
+        /// Changes what the carriages and wagons of a train in a depot carry, naming each from
+        /// the engine backwards as when buying. Whatever a changed car had aboard is lost.
+        /// </summary>
+        public CommandResult RefitTrain(Train train, IReadOnlyList<string> wagons)
+        {
+            if (train.State != TrainState.InDepot) return CommandResult.Fail("A train is refitted in a depot.");
+            if (wagons == null || wagons.Count != train.Carriages) return CommandResult.Fail("Refitting keeps the number of cars.");
+            bool changes = false;
+            for (int i = 0; i < wagons.Count; i++)
+            {
+                if (!string.IsNullOrEmpty(wagons[i]) && Cargo.Content.Cargo(wagons[i]) == null) return CommandResult.Fail("There is no wagon for that cargo.");
+                changes |= (wagons[i] ?? "") != train.Wagons[i].CargoId;
+            }
+            if (!changes) return CommandResult.Fail("It is fitted like that already.");
+            var result = Pay(TrainRefitPrice(train, wagons), FinanceCategory.Vehicles);
+            if (result.Ok) train.Refit(wagons, Settings.carriageCapacity);
+            return result;
+        }
+
         public CommandResult SetReplacement(string from, string to, int groupId = 0)
         {
+            var oldShip = Array.Find(Settings.ships, t => t.name == from);
+            if (oldShip != null) return SetCraftReplacement(oldShip, to, groupId, Settings.ships, VehicleKind.Ship);
+            var oldPlane = Array.Find(Settings.planes, t => t.name == from);
+            if (oldPlane != null) return SetCraftReplacement(oldPlane, to, groupId, Settings.planes, VehicleKind.Aircraft);
             if (Engine(from) == null || Engine(to) == null) return CommandResult.Fail("There is no such engine.");
             if (!CanBuy(Engine(to))) return CommandResult.Fail("That engine is not available yet.");
             if (!RailTypes.Runs(Engine(to).railType, Engine(from).railType))
@@ -234,6 +289,71 @@ namespace UnityTTD.Core
             ClearReplacement(from, groupId);
             if (from != to) replaceRules.Add(new ReplaceRule(acting.Id, from, to, groupId));
             return CommandResult.Success;
+        }
+
+        private CommandResult SetCraftReplacement(CraftType from, string to, int groupId, CraftType[] types, VehicleKind kind)
+        {
+            var next = Array.Find(types, t => t.name == to);
+            if (next == null) return CommandResult.Fail("There is no such type.");
+            if (!CanBuy(next)) return CommandResult.Fail($"The {next.name.ToLowerInvariant()} is not available yet.");
+            if (from.helicopter && !next.helicopter) return CommandResult.Fail("A helicopter can only be replaced by a helicopter.");
+            if (groupId != 0 && (Group(groupId)?.Kind != kind || Group(groupId).Owner != acting.Id))
+            {
+                return CommandResult.Fail("There is no such group.");
+            }
+            ClearReplacement(from.name, groupId);
+            if (next != from) replaceRules.Add(new ReplaceRule(acting.Id, from.name, to, groupId));
+            return CommandResult.Success;
+        }
+
+        /// <summary>The type a rule wants this ship or aircraft to be, if it can carry what that one does.</summary>
+        private CraftType Replacement(Craft craft)
+        {
+            ReplaceRule For(int group) => replaceRules.Find(r => r.Owner == craft.Owner && r.From == craft.Type.name && r.GroupId == group);
+            var rule = For(craft.GroupId) ?? For(0);
+            var type = rule == null ? null : Array.Find(craft is Ship ? Settings.ships : Settings.planes, t => t.name == rule.To);
+            return type != null && CanBuy(type) && (craft.CargoId == null ? type.passengers : type.cargo) > 0 ? type : null;
+        }
+
+        private bool WantsReplacing(Craft craft) => Replacement(craft) != null || NearEndOfLife(companies[craft.Owner],
+            craft.AgeDays / 365f, craft is Ship ? Settings.shipLifeYears : Settings.aircraftLifeYears);
+
+        /// <summary>Called with a ship or aircraft that has just reached a depot or hangar.</summary>
+        private void CraftInDepot(Craft craft)
+        {
+            craft.Upkeep.Repair();
+            craft.Upkeep.Service(Settings);
+            if (!WantsReplacing(craft)) return;
+            var type = Replacement(craft) ?? craft.Type;
+            int price = Price(type.price);
+            if (!CanAffordRenewal(price - craft.Value))
+            {
+                Post(NewsKind.Advice, $"{craft.Kind} {craft.Number} could not be replaced: not enough money.", craft.Depot, acting.Id);
+                return;
+            }
+            Company.Earn(craft.Value, FinanceCategory.Vehicles);
+            Company.Spend(price, FinanceCategory.Vehicles);
+            craft.Type = type;
+            craft.Price = price;
+            craft.Value = price;
+            craft.DaysOwned = 0;
+            craft.Age = 0f;
+            // What a smaller one has no room for is lost.
+            CargoPacket.Move(craft.Hold, null, craft.Load - craft.Capacity);
+        }
+
+        private CommandResult SendToHome(Craft craft) =>
+            craft is Ship ship ? SendShipToDepot(ship) : SendAircraftToHangar((Aircraft)craft);
+
+        /// <summary>Books what a ship or aircraft has just earned.</summary>
+        private void CraftEarns(Craft craft, double earned)
+        {
+            // Subsidies can add to what the deliveries earned.
+            foreach (var delivery in craft.Delivered) earned += Deliver(delivery) - delivery.Earned;
+            craft.Delivered.Clear();
+            earned *= Economy.PaymentFactor;
+            Company.Earn(earned);
+            craft.ProfitThisYear += earned;
         }
 
         public CommandResult ClearReplacement(string from, int groupId = 0)
@@ -311,6 +431,16 @@ namespace UnityTTD.Core
                 if (!CanAffordRenewal(TrainPrice(engine, CarsOf(train)) - train.Value)) continue;
                 if (SendToDepot(train).Ok) train.Servicing = true;
             }
+            var craft = new List<Craft>(ships);
+            craft.AddRange(aircraft);
+            foreach (var one in craft)
+            {
+                acting = companies[one.Owner];
+                if (!one.Started || one.State == CraftState.InDepot || one.HeadingToDepot.HasValue || !WantsReplacing(one)) continue;
+                var type = Replacement(one) ?? one.Type;
+                if (!CanAffordRenewal(Price(type.price) - one.Value)) continue;
+                if (SendToHome(one).Ok) one.Servicing = true;
+            }
             acting = companies[0];
         }
 
@@ -320,6 +450,8 @@ namespace UnityTTD.Core
             foreach (var tram in trams) (tram.ProfitLastYear, tram.ProfitThisYear) = (tram.ProfitThisYear, 0);
             foreach (var truck in trucks) (truck.ProfitLastYear, truck.ProfitThisYear) = (truck.ProfitThisYear, 0);
             foreach (var train in trains) (train.ProfitLastYear, train.ProfitThisYear) = (train.ProfitThisYear, 0);
+            foreach (var ship in ships) (ship.ProfitLastYear, ship.ProfitThisYear) = (ship.ProfitThisYear, 0);
+            foreach (var plane in aircraft) (plane.ProfitLastYear, plane.ProfitThisYear) = (plane.ProfitThisYear, 0);
         }
     }
 }

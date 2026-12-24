@@ -41,7 +41,7 @@ namespace UnityTTD.Core
             if (!Enum.IsDefined(typeof(SignalType), type)) return CommandResult.Fail("There is no such signal.");
             var span = Map.Contains(tile) ? Map.SpanAt(tile) : null;
             if (span != null && !span.Road) return SignalSpan(span, tile);
-            if (!Map.Contains(tile) || Map[tile] != TileType.Rail || RailStationAt(tile) != null || IsRailWaypoint(tile)
+            if (!Map.Contains(tile) || Map[tile] != TileType.Rail || Map.HasTram(tile) || RailStationAt(tile) != null || IsRailWaypoint(tile)
                 || Track.Count(Map.TrackAt(tile)) != 1 || OnCurve(tile))
             {
                 return CommandResult.Fail("A signal goes on a plain piece of track.");

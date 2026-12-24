@@ -8,18 +8,18 @@ namespace UnityTTD.Tests
     /// <summary>Trams, ships and aircraft.</summary>
     public class TransportTests
     {
-        private static void Run(Simulation simulation, float seconds)
+        internal static void Run(Simulation simulation, float seconds)
         {
             for (int i = 0; i < (int)(seconds / Simulation.StepSeconds); i++) simulation.Step();
         }
 
         private static void Ok(CommandResult result) => Assert.IsTrue(result.Ok, result.Error);
 
-        private static Simulation Rich(int year = 1960) =>
+        internal static Simulation Rich(int year = 1960) =>
             new Simulation(new GameSettings { startMoney = 2000000, startYear = year, vehicleBreakdowns = 0, mapSize = 96 }, CargoTests.TestContent());
 
         /// <summary>The corner of a rectangle of flat grass, with a free tile all round it.</summary>
-        private static TileCoord Open(Simulation simulation, int width, int depth, int fromX = 1)
+        internal static TileCoord Open(Simulation simulation, int width, int depth, int fromX = 1)
         {
             var map = simulation.Map;
             for (int y = 1; y + depth < map.Size - 1; y++)
@@ -53,6 +53,84 @@ namespace UnityTTD.Tests
             Ok(simulation.BuildStop(line[2]));
             Ok(simulation.BuildStop(line[10]));
             return line;
+        }
+
+        [Test]
+        public void ATramRunsOverABridge()
+        {
+            var simulation = Rich(1965);
+            var corner = Open(simulation, 12, 2);
+            var line = new List<TileCoord>();
+            for (int x = 0; x < 12; x++) line.Add(corner.Offset(x, 0));
+            Ok(simulation.BuildBridge(line[4], line[7], true, BridgeKind.Wooden));
+            foreach (var tile in new[] { 0, 1, 2, 3, 8, 9, 10, 11 }) Ok(simulation.BuildTram(line[tile]));
+            Assert.IsNull(PathFinder.FindTram(simulation.Map, line[2], line[10]));
+            Ok(simulation.BuildTram(line[7]));
+            Assert.IsTrue(simulation.Map.HasTram(line[4]));
+            Ok(simulation.BuildTramDepot(corner.Offset(0, 1)));
+            Ok(simulation.BuildStop(line[2]));
+            Ok(simulation.BuildStop(line[10]));
+            Ok(simulation.BuyTram(simulation.StopAt(line[2]), simulation.StopAt(line[10])));
+            var tram = simulation.Trams[0];
+            bool arrived = false;
+            for (int i = 0; i < 60 && !arrived; i++)
+            {
+                Run(simulation, 1f);
+                tram.GetSegment(out _, out var to, out _);
+                arrived = to.X > line[8].X;
+            }
+            Assert.IsTrue(arrived);
+            Assert.IsFalse(simulation.RemoveTram(line[4]).Ok, "The tram uses the bridge.");
+            Assert.IsFalse(simulation.RemoveRoad(line[4]).Ok);
+            SaveTests.AssertSame(simulation, SaveGame.Read(SaveGame.Write(simulation)));
+        }
+
+        [Test]
+        public void TramwayComesAwayWithItsBridge()
+        {
+            var simulation = Rich(1965);
+            var corner = Open(simulation, 8, 1);
+            Ok(simulation.BuildBridge(corner.Offset(2, 0), corner.Offset(5, 0), true, BridgeKind.Wooden));
+            Ok(simulation.BuildTram(corner.Offset(2, 0)));
+            Ok(simulation.RemoveTram(corner.Offset(5, 0)));
+            Assert.IsFalse(simulation.Map.HasTram(corner.Offset(2, 0)));
+            Ok(simulation.BuildTram(corner.Offset(2, 0)));
+            Ok(simulation.RemoveRoad(corner.Offset(2, 0)));
+            Assert.IsFalse(simulation.Map.HasTram(corner.Offset(5, 0)));
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void TramwayCrossesARailway(bool road)
+        {
+            var simulation = Rich(1965);
+            var corner = Open(simulation, 7, 5);
+            var crossing = corner.Offset(3, 2);
+            var line = new List<TileCoord>();
+            for (int x = 0; x < 7; x++) line.Add(corner.Offset(x, 2));
+            if (road) foreach (var tile in line) Ok(simulation.BuildRoad(tile));
+            foreach (var tile in line) if (!tile.Equals(crossing)) Ok(simulation.BuildTram(tile));
+            Ok(simulation.BuildRail(corner.Offset(3, 1), TrackPieces.SouthNorth));
+            Ok(simulation.BuildRail(corner.Offset(3, 3), TrackPieces.SouthNorth));
+            Ok(simulation.BuildRail(crossing, TrackPieces.SouthNorth));
+            Ok(simulation.BuildTram(crossing));
+            Assert.IsTrue(simulation.Map.IsCrossing(crossing));
+            Assert.IsNotNull(PathFinder.FindTram(simulation.Map, line[0], line[6]));
+            Assert.IsFalse(simulation.BuildTram(corner.Offset(3, 1)).Ok, "Not along the track.");
+            Assert.IsFalse(simulation.BuildStop(crossing).Ok);
+
+            // Either can go first and leaves the other behind.
+            Ok(simulation.RemoveTram(crossing));
+            Assert.AreEqual(road ? TileType.Road : TileType.Rail, simulation.Map[crossing]);
+            Ok(simulation.BuildTram(crossing));
+            Ok(simulation.RemoveRail(crossing));
+            Assert.AreEqual(road ? TileType.Road : TileType.Tramway, simulation.Map[crossing]);
+            Assert.IsTrue(simulation.Map.HasTram(crossing));
+
+            // And track can be laid across tramway that is already there.
+            Ok(simulation.BuildRail(crossing, TrackPieces.SouthNorth));
+            Assert.IsTrue(simulation.Map.IsCrossing(crossing));
+            Assert.IsFalse(simulation.BuildRail(crossing, TrackPieces.WestEast).Ok);
         }
 
         [Test]
@@ -128,7 +206,7 @@ namespace UnityTTD.Tests
         }
 
         /// <summary>A canal with a dock at each end and a ship depot.</summary>
-        private static (Dock, Dock, TileCoord) Canal(Simulation simulation, int length = 14)
+        internal static (Dock, Dock, TileCoord) Canal(Simulation simulation, int length = 14)
         {
             var corner = Open(simulation, length, 3);
             for (int x = 0; x < length; x++) Ok(simulation.BuildCanal(corner.Offset(x, 1)));
@@ -139,7 +217,7 @@ namespace UnityTTD.Tests
             return (simulation.Docks[0], simulation.Docks[1], depot);
         }
 
-        private static Ship Sail(Simulation simulation, TileCoord depot, string cargo, params TileCoord[] orders)
+        internal static Ship Sail(Simulation simulation, TileCoord depot, string cargo, params TileCoord[] orders)
         {
             var type = simulation.Settings.ships[cargo == null ? 0 : 1];
             Ok(simulation.BuyShip(depot, type, cargo));
@@ -230,7 +308,95 @@ namespace UnityTTD.Tests
             Assert.IsFalse(simulation.RemoveWaterWork(simulation.Docks[0].Tile).Ok);
         }
 
-        private static (Airport, Airport) TwoAirports(Simulation simulation, string kind = "small")
+        private static Simulation Breaking(int year = 1960) =>
+            new Simulation(new GameSettings { startMoney = 2000000, startYear = year, vehicleBreakdowns = 2, serviceIntervalDays = 0, mapSize = 96 }, CargoTests.TestContent());
+
+        [Test]
+        public void AShipBreaksDownAndIsPutRightInItsDepot()
+        {
+            var simulation = Breaking();
+            var (a, b, depot) = Canal(simulation);
+            var ship = Sail(simulation, depot, null, a.Tile, b.Tile);
+            ship.Orders.All[0].FullLoad = ship.Orders.All[1].FullLoad = false;
+            bool broke = false;
+            for (int i = 0; i < 200000 && !broke; i++)
+            {
+                simulation.Step();
+                broke = ship.BrokenDown;
+            }
+            Assert.IsTrue(broke);
+            float held = ship.Position;
+            simulation.Step();
+            Assert.AreEqual(held, ship.Position);
+            SaveTests.AssertSame(simulation, SaveGame.Read(SaveGame.Write(simulation)));
+
+            int worn = ship.ReliabilityPercent;
+            Run(simulation, 60f);
+            Ok(simulation.SendShipToDepot(ship));
+            for (int i = 0; i < 200000 && ship.State != CraftState.InDepot; i++) simulation.Step();
+            Assert.AreEqual(CraftState.InDepot, ship.State);
+            Assert.Greater(ship.ReliabilityPercent, worn);
+        }
+
+        [Test]
+        public void AFaultyPlaneFliesSlowlyToAHangar()
+        {
+            var simulation = Breaking(1955);
+            var (a, b) = TwoAirports(simulation);
+            var plane = Fly(simulation, 0, a.Tile, b.Tile);
+            bool broke = false;
+            for (int i = 0; i < 400000 && !broke; i++)
+            {
+                simulation.Step();
+                broke = plane.BrokenDown;
+            }
+            Assert.IsTrue(broke);
+            var phases = new HashSet<FlightPhase>();
+            for (int i = 0; i < 20000 && plane.BrokenDown; i++)
+            {
+                simulation.Step();
+                phases.Add(plane.Phase);
+            }
+            Assert.IsFalse(plane.BrokenDown);
+            Assert.AreEqual(FlightPhase.Hangar, plane.Phase);
+            // It goes back to work by itself.
+            Run(simulation, 30f);
+            Assert.AreNotEqual(FlightPhase.Hangar, plane.Phase);
+        }
+
+        [Test]
+        public void ACrashLosesThePlaneAndWhatWasWaiting()
+        {
+            var simulation = Rich(1955);
+            var (a, b) = TwoAirports(simulation);
+            var plane = Fly(simulation, 0, a.Tile, b.Tile);
+            Run(simulation, 5f);
+            a.Generate(50, 100);
+            simulation.Crash(plane, a);
+            Assert.IsTrue(plane.Crashed);
+            Assert.AreEqual(0, a.Waiting);
+            Assert.IsFalse(simulation.StartStopAircraft(plane).Ok);
+            Assert.IsFalse(simulation.SellAircraft(plane).Ok);
+            SaveTests.AssertSame(simulation, SaveGame.Read(SaveGame.Write(simulation)));
+            Run(simulation, 60f);
+            Assert.AreEqual(0, simulation.Aircraft.Count);
+        }
+
+        [Test]
+        public void JetsCrashOnShortRunways()
+        {
+            var simulation = new Simulation(new GameSettings
+            {
+                startMoney = 20000000, startYear = 1990, vehicleBreakdowns = 0, planeCrashes = 0, mapSize = 96,
+            }, CargoTests.TestContent());
+            var (a, b) = TwoAirports(simulation, "commuter");
+            var jet = simulation.Settings.planes.ToList().FindIndex(p => p.jet);
+            var planes = new[] { Fly(simulation, jet, a.Tile, b.Tile), Fly(simulation, jet, b.Tile, a.Tile), Fly(simulation, jet, a.Tile, b.Tile) };
+            for (int i = 0; i < 3000000 && !planes.Any(p => p.Crashed); i++) simulation.Step();
+            Assert.IsTrue(planes.Any(p => p.Crashed));
+        }
+
+        internal static (Airport, Airport) TwoAirports(Simulation simulation, string kind = "small")
         {
             var type = AirportType.Get(kind);
             var first = Open(simulation, type.Width, type.Depth);
@@ -240,7 +406,7 @@ namespace UnityTTD.Tests
             return (simulation.Airports[0], simulation.Airports[1]);
         }
 
-        private static Aircraft Fly(Simulation simulation, int type, params TileCoord[] orders)
+        internal static Aircraft Fly(Simulation simulation, int type, params TileCoord[] orders)
         {
             Ok(simulation.BuyAircraft(orders[0], simulation.Settings.planes[type]));
             var plane = simulation.Aircraft[simulation.Aircraft.Count - 1];

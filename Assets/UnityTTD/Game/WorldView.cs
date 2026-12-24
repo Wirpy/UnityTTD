@@ -56,7 +56,9 @@ namespace UnityTTD.Game
 
             if (type == TileType.House && !DrawHouseModel(tile, at))
             {
-                float height = 0.4f + (x * 7 + y * 13) % 4 * 0.15f;
+                var building = map.BuildingAt(tile);
+                float height = building != null && !building.IsFinished ? 0.1f + building.Stage * 0.15f
+                    : 0.4f + (x * 7 + y * 13) % 4 * 0.15f;
                 Shape(PrimitiveType.Cube, at + Vector3.up * (height / 2f), new Vector3(0.7f, height, 0.7f), new Color(0.85f, 0.75f, 0.6f));
                 Shape(PrimitiveType.Cube, at + Vector3.up * (height + 0.06f), new Vector3(0.78f, 0.12f, 0.78f), new Color(0.65f, 0.25f, 0.2f));
             }
@@ -67,6 +69,7 @@ namespace UnityTTD.Game
 
             if (type == TileType.RoadDepot && !DrawRoadDepotModel(tile, at)) DrawRoadDepot(tile, at);
             if (type == TileType.Statue) DrawStatue(at);
+            if (map.HasRoadWorks(tile)) DrawRoadWorks(at);
             DrawTransport(tile, at);
             if (span == null) DrawTrack(tile, at);
 
@@ -103,6 +106,18 @@ namespace UnityTTD.Game
             DrawSpansOver(tile);
             DrawSpanSignal(tile);
             DrawLand(tile);
+        }
+
+        /// <summary>A heap of earth behind two striped barriers.</summary>
+        private void DrawRoadWorks(Vector3 at)
+        {
+            Shape(PrimitiveType.Sphere, at + new Vector3(0.05f, 0.03f, 0f), new Vector3(0.45f, 0.18f, 0.3f), new Color(0.45f, 0.32f, 0.2f));
+            foreach (float z in new[] { -0.28f, 0.28f })
+            {
+                Shape(PrimitiveType.Cube, at + new Vector3(0f, 0.13f, z), new Vector3(0.5f, 0.07f, 0.04f), new Color(0.95f, 0.75f, 0.1f));
+                foreach (float x in new[] { -0.2f, 0.2f })
+                    Shape(PrimitiveType.Cube, at + new Vector3(x, 0.07f, z), new Vector3(0.04f, 0.14f, 0.04f), new Color(0.9f, 0.3f, 0.1f));
+            }
         }
 
         /// <summary>A figure on a plinth.</summary>
@@ -413,6 +428,7 @@ namespace UnityTTD.Game
                 foreach (var between in span.Between()) DrawTile(between);
             }
 
+            RefreshSubmarines();
             while (buses.Count < simulation.Buses.Count)
             {
                 parent = transform;

@@ -63,7 +63,8 @@ namespace UnityTTD.Tests
                 int before = town.Houses;
                 for (int i = 0; i < 20000; i++) simulation.Step();
                 Assert.AreEqual(before, town.Houses, "It grew unsupplied.");
-                for (int i = 0; i < 100000 && town.Houses == before; i++)
+                // A rebuilt house can leave the town one short for a while.
+                for (int i = 0; i < 100000 && town.Houses <= before; i++)
                 {
                     if (i % 100 == 0)
                     {

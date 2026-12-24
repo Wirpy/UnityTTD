@@ -20,8 +20,6 @@ namespace UnityTTD.Core
         {
             double value = company.Money - company.Loan;
             foreach (var vehicle in Vehicles) value += vehicle.Owner == company.Id ? vehicle.Value : 0;
-            foreach (var ship in ships) value += ship.Owner == company.Id ? ship.Value : 0;
-            foreach (var plane in aircraft) value += plane.Owner == company.Id ? plane.Value : 0;
             foreach (var station in Stations) value += station.Owner == company.Id ? Price(StationWorth) : 0;
             foreach (var stop in truckStops) value += stop.Owner == company.Id ? Price(StationWorth) : 0;
             return value;
@@ -107,6 +105,12 @@ namespace UnityTTD.Core
                     }
                 }
             }
+            foreach (var town in Towns)
+            {
+                if (town.ExclusiveMonths == 0 || town.ExclusiveCompany != from) continue;
+                if (to == Nobody) town.EndExclusive();
+                else town.GrantExclusive(to, town.ExclusiveMonths);
+            }
             replaceRules.RemoveAll(r => r.Owner == from);
             foreach (var subsidy in subsidies)
             {
@@ -135,8 +139,14 @@ namespace UnityTTD.Core
                 train.Number = NextNumberFor(VehicleKind.Train, to);
                 train.Owner = to;
             }
-            foreach (var ship in ships) ship.Owner = ship.Owner == from ? to : ship.Owner;
-            foreach (var plane in aircraft) plane.Owner = plane.Owner == from ? to : plane.Owner;
+            var craft = new List<Craft>(ships);
+            craft.AddRange(aircraft);
+            foreach (var one in craft)
+            {
+                if (one.Owner != from) continue;
+                one.Number = NextNumberFor(one.Kind, to);
+                one.Owner = to;
+            }
         }
 
         private void CheckCompaniesInTrouble()

@@ -156,15 +156,22 @@ namespace UnityTTD.Core
             {
                 if (buses.Exists(b => b.Uses(end)) || trucks.Exists(t => t.Uses(end))) return CommandResult.Fail("A vehicle uses it.");
                 if (trains.Exists(t => t.Uses(end))) return CommandResult.Fail("A train uses it.");
+                if (trams.Exists(t => t.Uses(end))) return CommandResult.Fail("A tram uses it.");
                 if (span.Road && BendsIntoCrossing(end, removed: end)) return CommandResult.Fail("That would bend the road into a level crossing.");
             }
             if (trains.Exists(t => t.Path.Exists(leg => leg.Span == span))) return CommandResult.Fail("A train uses it.");
             var allowed = MayChange(span.Road ? Map.RoadOwnerAt(span.A) : Map.OwnerAt(span.A));
             if (!allowed.Ok) return allowed;
+            if (Map.HasTram(span.A))
+            {
+                allowed = MayChange(Map.TramOwnerAt(span.A));
+                if (!allowed.Ok) return allowed;
+            }
 
             var result = Pay(Settings.removeRoadCost * (span.Length + 1));
             if (!result.Ok) return result;
             signalledSpans.RemoveAll(end => Map.SpanAt(end) == span);
+            if (Map.HasTram(span.A)) ClearTramFromSpan(span);
             Map.RemoveSpan(span);
             foreach (var end in new[] { span.A, span.B })
             {
@@ -185,7 +192,7 @@ namespace UnityTTD.Core
         {
             var type = Map[tile];
             bool low = type == TileType.Grass || type == TileType.Water || type == TileType.Trees
-                || type == TileType.Road || type == TileType.Rail || type == TileType.OwnedLand;
+                || type == TileType.Road || type == TileType.Rail || type == TileType.OwnedLand || type == TileType.Tramway;
             return low && StopAt(tile) == null && TruckStopAt(tile) == null && RailStationAt(tile) == null;
         }
 

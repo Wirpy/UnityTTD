@@ -157,10 +157,39 @@ namespace UnityTTD.Game
             }
         }
 
+        /// <summary>The cargo that refitted cars will carry; an empty name is passengers.</summary>
+        private string refitInto = "";
+
+        private void DrawRefit()
+        {
+            var kinds = new List<string> { "" };
+            foreach (var type in simulation.Cargo.Content.cargo) kinds.Add(type.id);
+            var names = new string[kinds.Count];
+            for (int i = 0; i < kinds.Count; i++) names[i] = WagonName(kinds[i]);
+            GUILayout.Label("Refit into:");
+            refitInto = kinds[GUILayout.SelectionGrid(Mathf.Max(0, kinds.IndexOf(refitInto)), names, 3)];
+
+            var aboard = new List<string>();
+            foreach (var wagon in train.Wagons)
+            {
+                if (wagon.CargoId != refitInto && !aboard.Contains(wagon.CargoId)) aboard.Add(wagon.CargoId);
+            }
+            foreach (var from in aboard)
+            {
+                var wanted = new List<string>();
+                foreach (var wagon in train.Wagons) wanted.Add(wagon.CargoId == from ? refitInto : wagon.CargoId);
+                if (GUILayout.Button($"Refit {WagonName(from)} cars for {simulation.TrainRefitPrice(train, wanted):N0}"))
+                {
+                    Do(new RefitTrainCommand(train, wanted), r => message = r.Error ?? "Refitted.");
+                }
+            }
+        }
+
         private void DrawTrain()
         {
             GUILayout.Label($"{train.Engine.name}, {(train.BrokenDown ? "Broken down" : train.State.ToString())}, reliability {train.ReliabilityPercent}%");
             DrawLoads();
+            if (train.State == TrainState.InDepot) DrawRefit();
 
             DrawOrderList(train, false);
             if (GUILayout.Button(addingOrders ? "Done adding orders" : "Add orders"))

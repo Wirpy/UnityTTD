@@ -41,6 +41,14 @@ namespace UnityTTD.Core
         /// <summary>Tiles changed since the view last asked. It is not part of the game and is not saved.</summary>
         internal readonly HashSet<TileCoord> changedTiles = new HashSet<TileCoord>();
 
+        /// <summary>
+        /// Road tiles closed for reconstruction, with the days each has left. They are kept in
+        /// order, so that a loaded game lists them as the one that was saved does.
+        /// </summary>
+        internal readonly SortedDictionary<TileCoord, int> roadWorks = new SortedDictionary<TileCoord, int>(TileOrder.ByRow);
+
+        public bool HasRoadWorks(TileCoord c) => roadWorks.ContainsKey(c);
+
         public int Size { get; }
 
         /// <summary>The company that owns the track or depot on a tile, or Simulation.Nobody.</summary>
@@ -63,6 +71,7 @@ namespace UnityTTD.Core
             heights = new int[(size + 1) * (size + 1)];
             tram = new bool[size * size];
             canal = new bool[size * size];
+            buildings = new Building[size * size];
             tramOwner = new byte[size * size];
         }
 
@@ -74,6 +83,7 @@ namespace UnityTTD.Core
             set
             {
                 tiles[c.Y * Size + c.X] = value;
+                if (value != TileType.House) PullDown(c);
                 if (IsBare(value)) SetFoundation(c, false);
                 changedTiles.Add(c);
             }
@@ -158,7 +168,7 @@ namespace UnityTTD.Core
             changedTiles.Add(c);
         }
 
-        private readonly Dictionary<TileCoord, Side> oneWay = new Dictionary<TileCoord, Side>();
+        private readonly SortedDictionary<TileCoord, Side> oneWay = new SortedDictionary<TileCoord, Side>(TileOrder.ByRow);
 
         /// <summary>Road tiles that may only be driven one way, and which way.</summary>
         public IReadOnlyDictionary<TileCoord, Side> OneWayRoads => oneWay;

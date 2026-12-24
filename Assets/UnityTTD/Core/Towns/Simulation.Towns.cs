@@ -15,7 +15,7 @@ namespace UnityTTD.Core
         private const float TicksPerDay = 74f;
         private const float TicksPerTownTick = 70f;
 
-        private readonly Dictionary<TileCoord, Town> townRoads = new Dictionary<TileCoord, Town>();
+        private readonly SortedDictionary<TileCoord, Town> townRoads = new SortedDictionary<TileCoord, Town>(TileOrder.ByRow);
         private readonly List<TileCoord> changedTiles = new List<TileCoord>();
         private GameRandom growth;
 
@@ -99,9 +99,11 @@ namespace UnityTTD.Core
 
         private void StepTowns()
         {
+            StepBuildings();
             foreach (var town in Towns)
             {
                 if (!town.Growing) continue;
+                ConsiderRebuilding(town);
                 town.Progress += StepSeconds / SecondsPerGrowth(town);
                 if (town.Progress < 1f) continue;
                 // After a failed try the town has another go soon rather than waiting a whole turn.
@@ -109,8 +111,8 @@ namespace UnityTTD.Core
             }
         }
 
-        /// <summary>Adds one house or one road tile to the town. False if the walk found no room.</summary>
-        internal bool Grow(Town town)
+        /// <summary>Adds one building or one road tile to the town. False if the walk found no room.</summary>
+        internal bool Grow(Town town, bool atOnce = false)
         {
             if (!FindStreet(town, out var at)) return false;
 
@@ -138,7 +140,7 @@ namespace UnityTTD.Core
                 {
                     // Fill in behind the street where houses already stand on most sides.
                     var behind = next.Offset(dx, dy);
-                    if (HouseNeighbours(behind) >= 3 && TryBuildHouse(town, behind)) return true;
+                    if (HouseNeighbours(behind) >= 3 && TryBuildHouse(town, behind, atOnce)) return true;
                     continue;
                 }
 
@@ -161,7 +163,7 @@ namespace UnityTTD.Core
 
                 if (growth.Next(10) < 6)
                 {
-                    if (TryBuildHouse(town, next)) return true;
+                    if (TryBuildHouse(town, next, atOnce)) return true;
                 }
                 else if (TryLayTownRoad(town, at, dx, dy)) return true;
             }
@@ -216,14 +218,11 @@ namespace UnityTTD.Core
             return count;
         }
 
-        private bool TryBuildHouse(Town town, TileCoord tile)
+        private bool TryBuildHouse(Town town, TileCoord tile, bool atOnce)
         {
             if (!IsOpenGround(tile) || NearestTown(tile) != town) return false;
             if (!Map.IsFlat(tile) && !LevelTownLand(tile)) return false;
-            Map[tile] = TileType.House;
-            town.Houses++;
-            changedTiles.Add(tile);
-            UpdateHousesInReach();
+            RaiseBuilding(town, tile, 0, atOnce);
             return true;
         }
 

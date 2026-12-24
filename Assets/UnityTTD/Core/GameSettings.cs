@@ -71,6 +71,10 @@ namespace UnityTTD.Core
         /// <summary>How long a won subsidy lasts. 0 turns subsidies off.</summary>
         public int subsidyYears = 1;
         public bool foundingTowns = true;
+        /// <summary>Whether a company can buy a town's exclusive transport rights.</summary>
+        public bool exclusiveRights = true;
+        /// <summary>Whether a company can pay for road works in a town.</summary>
+        public bool fundRoads = true;
         /// <summary>A small town; a large one costs two thirds more. OpenTTD's price.</summary>
         public int foundTownCost = 11250000;
         /// <summary>Replace vehicles that are getting old when they visit a depot.</summary>
@@ -80,6 +84,8 @@ namespace UnityTTD.Core
         public int autorenewMoney = 10000;
         public int trainLifeYears = 20;
         public int roadVehicleLifeYears = 12;
+        public int shipLifeYears = 30;
+        public int aircraftLifeYears = 20;
         public int stopCatchmentTiles = 3;
         public int roadCost = 142;
         public int clearGrassCost = 15;
@@ -98,6 +104,8 @@ namespace UnityTTD.Core
         public int roadDepotCost = 375;
         /// <summary>0 off, 1 reduced, 2 normal.</summary>
         public int vehicleBreakdowns = 1;
+        /// <summary>How often aircraft crash landing: 0 never, 1 reduced, 2 normal. Jets on short runways always risk it.</summary>
+        public int planeCrashes = 1;
         /// <summary>Days between visits to a depot for servicing. 0 turns servicing off.</summary>
         public int serviceIntervalDays = 90;
         public float newIndustriesPerDecade = 3.5f;

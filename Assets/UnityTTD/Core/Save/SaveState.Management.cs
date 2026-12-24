@@ -57,9 +57,10 @@ namespace UnityTTD.Core
             node.Set("managementRandom", unchecked((long)management.State));
         }
 
-        private static int IdOf(IVehicle vehicle) => vehicle is RoadVehicle road ? road.Id : ((Train)vehicle).Id;
+        internal static int IdOf(IVehicle vehicle) => vehicle is RoadVehicle road ? road.Id : vehicle is Craft craft ? craft.Id : ((Train)vehicle).Id;
 
-        private IHasOrders WithOrders(int id) => TrainWithId(id) ?? (IHasOrders)RoadVehicleWithId(id);
+        private IHasOrders WithOrders(int id) =>
+            TrainWithId(id) ?? (IHasOrders)RoadVehicleWithId(id) ?? (IHasOrders)ShipWithId(id) ?? AircraftWithId(id);
 
         /// <summary>Which vehicles share orders, each named with the first one that has them.</summary>
         private void SharedOrdersToSave(SaveNode node)
@@ -79,6 +80,23 @@ namespace UnityTTD.Core
                 saved.Set("with", pair.With);
                 return saved;
             });
+        }
+
+        /// <summary>Ships and aircraft once had ids of their own, which now must not repeat any other vehicle's.</summary>
+        private void NumberCraftApart()
+        {
+            var taken = new HashSet<int>();
+            var craft = new List<Craft>();
+            foreach (var vehicle in Vehicles)
+            {
+                if (vehicle is Craft one) craft.Add(one);
+                else taken.Add(IdOf(vehicle));
+            }
+            foreach (var one in craft) nextVehicleId = Math.Max(nextVehicleId, one.Id + 1);
+            foreach (var one in craft)
+            {
+                if (!taken.Add(one.Id)) one.Id = nextVehicleId++;
+            }
         }
 
         private void RestoreManagement(SaveNode node)
@@ -120,10 +138,12 @@ namespace UnityTTD.Core
                 if (vehicle.Number != 0) continue;
                 acting = companies[vehicle.Owner];
                 if (vehicle is RoadVehicle road) road.Number = NextNumber(road.Kind);
+                else if (vehicle is Craft craft) craft.Number = NextNumber(craft.Kind);
                 else ((Train)vehicle).Number = NextNumber(VehicleKind.Train);
             }
             acting = actor;
             foreach (var train in trains) train.yearSeconds = YearSeconds;
+            NumberCraftApart();
             foreach (var saved in node.GetNodes("sharedOrders"))
             {
                 var sharer = WithOrders(saved.GetInt("vehicle"));

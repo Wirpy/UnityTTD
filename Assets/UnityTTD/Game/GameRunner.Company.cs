@@ -96,7 +96,7 @@ namespace UnityTTD.Game
 
         private void DrawVehicles()
         {
-            var kind = (VehicleKind)GUILayout.Toolbar((int)listKind, new[] { "Buses", "Trucks", "Trains", "Trams" });
+            var kind = (VehicleKind)GUILayout.Toolbar((int)listKind, new[] { "Buses", "Trucks", "Trains", "Trams", "Ships", "Aircraft" });
             if (kind != listKind)
             {
                 listKind = kind;
@@ -111,7 +111,8 @@ namespace UnityTTD.Game
             }
             if (listed.Count == 0) GUILayout.Label("None yet.");
 
-            if (listKind == VehicleKind.Train && listed.Count > 0)
+            bool craftListed = listKind == VehicleKind.Ship || listKind == VehicleKind.Aircraft;
+            if ((listKind == VehicleKind.Train || craftListed) && listed.Count > 0)
             {
                 GUILayout.BeginHorizontal();
                 if (Small("Start all")) SetRunning(listed, true);
@@ -120,15 +121,15 @@ namespace UnityTTD.Game
                 {
                     foreach (var vehicle in listed)
                     {
-                        var train = (Train)vehicle;
-                        if (train.State != TrainState.InDepot) Do(new SendToDepotCommand(train.Id), r => Report(r, "On their way."));
+                        if (vehicle is Train train && train.State != TrainState.InDepot) Do(new SendToDepotCommand(train.Id), r => Report(r, "On their way."));
+                        if (vehicle is Craft craft && craft.State != CraftState.InDepot) Do(new SendCraftToDepotCommand(craft.Id), r => Report(r, "On their way."));
                     }
                 }
                 GUILayout.EndHorizontal();
             }
 
             foreach (var vehicle in listed) DrawVehicle(vehicle);
-            if (listKind == VehicleKind.Train) DrawReplacements();
+            if (listKind == VehicleKind.Train || craftListed) DrawReplacements();
             var autorenew = GUILayout.Toggle(MyCompany.Autorenew, "Renew old vehicles when they visit a depot");
             if (autorenew != MyCompany.Autorenew) Do(new SetRuleCommand(GameRule.Autorenew, autorenew ? 1 : 0));
         }
@@ -137,8 +138,8 @@ namespace UnityTTD.Game
         {
             foreach (var vehicle in listed)
             {
-                var train = (Train)vehicle;
-                if (train.Started != running) Do(new StartStopTrainCommand(train.Id), r => Report(r, running ? "Started." : "Stopped."));
+                if (vehicle is Train train && train.Started != running) Do(new StartStopTrainCommand(train.Id), r => Report(r, running ? "Started." : "Stopped."));
+                if (vehicle is Craft craft && craft.Started != running) Do(new StartStopCraftCommand(craft.Id), r => Report(r, running ? "Started." : "Stopped."));
             }
         }
 
@@ -176,9 +177,19 @@ namespace UnityTTD.Game
                 var cargo = simulation.Cargo.Content.Cargo(truck.CargoId).name.ToLowerInvariant();
                 return truck.BrokenDown ? "broken down" : $"{truck.Load} {cargo}{(truck.RefitTo != null ? ", refitting" : "")}";
             }
+            if (vehicle is Craft craft)
+            {
+                var carried = craft.CargoId == null ? "people" : simulation.Cargo.Content.Cargo(craft.CargoId).name.ToLowerInvariant();
+                return $"{craft.Type.name}, {Doing(craft)}, {craft.Load} {carried}";
+            }
             var train = (Train)vehicle;
             return $"{train.Engine.name}, {train.State}";
         }
+
+        private static string Doing(Craft craft) => craft is Aircraft plane && plane.Crashed ? "crashed"
+            : craft.State == CraftState.InDepot ? "in depot"
+            : craft.BrokenDown ? "broken down"
+            : craft.State == CraftState.Lost ? "lost" : craft.State == CraftState.AtStation ? "loading" : "on the way";
 
         private void DrawVehicle(IVehicle vehicle)
         {
@@ -192,6 +203,7 @@ namespace UnityTTD.Game
             if (Small("Clone")) Do(new CloneVehicleCommand(vehicle), r => Report(r, "Cloned."));
             if (Small("Clone sharing orders")) Do(new CloneVehicleCommand(vehicle, true), r => Report(r, "Cloned."));
             if (Small("Sell")) Do(new SellVehicleCommand(vehicle), r => Report(r, "Sold, or on its way to be."));
+            if (vehicle is Craft one && Small(one.Started ? "Stop" : "Start")) Do(new StartStopCraftCommand(one.Id), r => Report(r, ""));
             if (Small("Move to next group")) Do(new SetGroupCommand(vehicle, NextGroup(vehicle)), r => Report(r, "Moved."));
             if (vehicle is Truck truck)
             {
@@ -224,6 +236,8 @@ namespace UnityTTD.Game
                 road.GetSegment(out var from, out _, out _);
                 Look(from);
             }
+            else if (vehicle is Ship ship) Look(ship.Tile);
+            else if (vehicle is Aircraft plane) Look(new TileCoord((int)plane.X, (int)plane.Y));
             else
             {
                 var train = (Train)vehicle;
@@ -231,21 +245,44 @@ namespace UnityTTD.Game
             }
         }
 
-        /// <summary>One line for each engine in use: clicking cycles through what to replace it with.</summary>
+        /// <summary>One line for each engine or type in use: clicking cycles through what to replace it with.</summary>
         private void DrawReplacements()
         {
             var used = new List<string>();
-            foreach (var train in simulation.Trains)
+            foreach (var vehicle in simulation.Vehicles)
             {
-                if (train.Owner == localCompany && (listGroup == 0 || train.GroupId == listGroup) && !used.Contains(train.Engine.name)) used.Add(train.Engine.name);
+                if (vehicle.Kind != listKind || vehicle.Owner != localCompany || (listGroup != 0 && vehicle.GroupId != listGroup)) continue;
+                var name = vehicle is Train train ? train.Engine.name : ((Craft)vehicle).Type.name;
+                if (!used.Contains(name)) used.Add(name);
             }
+
+            // What this kind can be replaced with, and which of those can be bought now.
+            var names = new List<string>();
+            var buyable = new List<bool>();
+            if (listKind == VehicleKind.Train)
+            {
+                foreach (var engine in simulation.Settings.engines)
+                {
+                    names.Add(engine.name);
+                    buyable.Add(simulation.CanBuy(engine));
+                }
+            }
+            else
+            {
+                foreach (var type in listKind == VehicleKind.Ship ? simulation.Settings.ships : simulation.Settings.planes)
+                {
+                    names.Add(type.name);
+                    buyable.Add(simulation.CanBuy(type));
+                }
+            }
+
             foreach (var rule in simulation.ReplaceRules)
             {
-                if (rule.Owner == localCompany && rule.GroupId == listGroup && !used.Contains(rule.From)) used.Add(rule.From);
+                if (rule.Owner == localCompany && rule.GroupId == listGroup && names.Contains(rule.From) && !used.Contains(rule.From)) used.Add(rule.From);
             }
             if (used.Count == 0) return;
 
-            GUILayout.Label(listGroup == 0 ? "Replace engines (all trains)" : "Replace engines (this group)");
+            GUILayout.Label(listGroup == 0 ? "Replace (all of this kind)" : "Replace (this group)");
             foreach (var from in used)
             {
                 string to = from;
@@ -256,13 +293,12 @@ namespace UnityTTD.Game
                 GUILayout.Label(from);
                 if (!GUILayout.Button(to == from ? "  keep" : $"  with {to}")) continue;
 
-                var engines = simulation.Settings.engines;
-                int at = Array.FindIndex(engines, e => e.name == to);
-                for (int i = 1; i <= engines.Length; i++)
+                int at = names.IndexOf(to);
+                for (int i = 1; i <= names.Count; i++)
                 {
-                    var next = engines[(at + i) % engines.Length];
-                    if (!simulation.CanBuy(next)) continue;
-                    Do(new SetReplacementCommand(from, next.name, listGroup), r => Report(r, next.name == from ? "No replacement." : "Trains change at a depot."));
+                    int next = (at + i) % names.Count;
+                    if (!buyable[next]) continue;
+                    Do(new SetReplacementCommand(from, names[next], listGroup), r => Report(r, names[next] == from ? "No replacement." : "They change at a depot."));
                     break;
                 }
             }
@@ -301,7 +337,14 @@ namespace UnityTTD.Game
         }
 
         private static readonly string[] ActionNames =
-            { "Small advertising", "Medium advertising", "Large advertising", "Statue", "Fund new buildings", "Bribe the council" };
+            { "Small advertising", "Medium advertising", "Large advertising", "Statue", "Fund new buildings", "Bribe the council", "Road reconstruction", "Exclusive transport rights" };
+
+        /// <summary>The order OpenTTD lists them in, cheapest first.</summary>
+        private static readonly TownAction[] ActionOrder =
+        {
+            TownAction.SmallAdvert, TownAction.MediumAdvert, TownAction.LargeAdvert, TownAction.RoadReconstruction,
+            TownAction.Statue, TownAction.NewBuildings, TownAction.ExclusiveRights, TownAction.Bribe,
+        };
 
         private void DrawTowns()
         {
@@ -313,11 +356,12 @@ namespace UnityTTD.Game
                 GUILayout.Label($"{town.Name}: {town.Houses} houses. Council: {Town.NameOfRating(town.RatingOf(localCompany))}{(town.HasStatue(localCompany) ? ". Has your statue" : "")}");
                 if (Small("Show")) Look(town.Centre);
                 GUILayout.EndHorizontal();
-                for (int i = 0; i < ActionNames.Length; i++)
+                if (town.ExclusiveMonths > 0) GUILayout.Label($"{simulation.Companies[town.ExclusiveCompany].Name} has exclusive transport rights for {town.ExclusiveMonths} more months.");
+                if (town.RoadWorkMonths > 0) GUILayout.Label($"Road works for {town.RoadWorkMonths} more months.");
+                foreach (var action in ActionOrder)
                 {
-                    var action = (TownAction)i;
                     GUI.enabled = simulation.Offers(town, action, localCompany).Ok && MyCompany.Money >= Simulation.CostOf(action);
-                    if (GUILayout.Button($"{ActionNames[i]}: {Simulation.CostOf(action):N0}"))
+                    if (GUILayout.Button($"{ActionNames[(int)action]}: {Simulation.CostOf(action):N0}"))
                     {
                         Do(new TownActionCommand(t, action), r => Report(r, "Done."));
                     }

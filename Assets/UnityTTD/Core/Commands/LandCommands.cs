@@ -37,6 +37,7 @@ namespace UnityTTD.Core
             To = to;
         }
 
+        protected internal override bool AllowedInEditor => true;
         protected internal override CommandResult Run(Simulation game) => game.PlantTrees(From, To);
     }
 
