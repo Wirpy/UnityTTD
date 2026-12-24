@@ -253,7 +253,7 @@ namespace UnityTTD.Core
             return CommandResult.Fail("There is nothing of yours on the water there.");
         }
 
-        public bool CanBuy(CraftType type) => Calendar.Date.Year >= type.year;
+        public bool CanBuy(CraftType type) => Settings.allVehicles || Calendar.Date.Year >= type.year;
 
         /// <summary>Buys a ship in a ship depot, fitted for passengers (no cargo id) or for one cargo.</summary>
         public CommandResult BuyShip(TileCoord depot, CraftType type, string cargoId = null)

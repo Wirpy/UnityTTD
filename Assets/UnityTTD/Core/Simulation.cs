@@ -98,6 +98,7 @@ namespace UnityTTD.Core
             // Time stands still in the scenario editor.
             if (Editing) return;
             routes.Clear();
+            TopUpSandbox();
             if (Calendar.Step())
             {
                 foreach (var vehicle in RoadVehicles) vehicle.AgeOneDay();

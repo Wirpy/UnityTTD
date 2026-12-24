@@ -10,6 +10,7 @@ Shader "UnityTTD/Painted"
         _Cells ("Textures along a side", Float) = 32
         _Size ("Pixels along a texture", Float) = 32
         _Fill ("Light on shaded sides", Range(0, 1)) = 0.12
+        _Fade ("See-through", Float) = 0
     }
     SubShader
     {
@@ -26,11 +27,14 @@ Shader "UnityTTD/Painted"
         fixed4 _CompanyColour;
         float _Cells, _Size;
         half _Fill;
+        // Set for single renderers, to see through them.
+        half _Fade;
 
         struct Input
         {
             float2 place;
             float2 cell;
+            float4 screenPos;
         };
 
         void vert(inout appdata_full v, out Input o)
@@ -51,6 +55,12 @@ Shader "UnityTTD/Painted"
 
         void surf(Input i, inout SurfaceOutput o)
         {
+            if (_Fade > 0.5)
+            {
+                // Keeps one screen pixel in four, which needs no sorting as glass would.
+                float2 spot = floor(i.screenPos.xy / max(i.screenPos.w, 0.0001) * _ScreenParams.xy);
+                clip(fmod(spot.x, 2) + fmod(spot.y, 2) < 0.5 ? 1 : -1);
+            }
             float2 cell = floor(i.cell + 0.5);
             // The middle of a pixel, so that neighbours on the sheet never show at the edges.
             float2 pixel = floor(frac(i.place) * _Size) + 0.5;

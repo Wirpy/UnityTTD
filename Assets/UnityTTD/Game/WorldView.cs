@@ -52,8 +52,10 @@ namespace UnityTTD.Game
                 : ClimateGround(tile);
 
             var span = map.SpanAt(tile);
+            int beforeScenery = -1;
             if (type == TileType.Road && span == null && !DrawRoadModels(tile, at)) DrawRoad(tile, at);
 
+            if (type == TileType.House || type == TileType.Trees) beforeScenery = tiles[index].childCount;
             if (type == TileType.House && !DrawHouseModel(tile, at))
             {
                 var building = map.BuildingAt(tile);
@@ -66,6 +68,8 @@ namespace UnityTTD.Game
             {
                 Shape(PrimitiveType.Sphere, at + Vector3.up * 0.3f, new Vector3(0.5f, 0.6f, 0.5f), new Color(0.15f, 0.36f, 0.16f));
             }
+
+            if (beforeScenery >= 0) MarkScenery(tiles[index], beforeScenery);
 
             if (type == TileType.RoadDepot && !DrawRoadDepotModel(tile, at)) DrawRoadDepot(tile, at);
             if (type == TileType.Statue) DrawStatue(at);

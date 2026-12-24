@@ -36,11 +36,12 @@ namespace UnityTTD.Game
 
         private void DrawPlayerOptions()
         {
-            GUILayout.Label("Autosave");
+            DrawDisplayOptions();
+            GUILayout.Label(T("Autosave"));
             int at = Math.Max(0, Array.IndexOf(AutosaveMinutes, playerOptions.autosaveMinutes));
-            playerOptions.autosaveMinutes = AutosaveMinutes[GUILayout.SelectionGrid(at, AutosaveNames, AutosaveNames.Length)];
+            playerOptions.autosaveMinutes = AutosaveMinutes[GUILayout.SelectionGrid(at, Translated(AutosaveNames), AutosaveNames.Length)];
 
-            GUILayout.Label("News to show");
+            GUILayout.Label(T("News to show"));
             var kinds = (NewsKind[])Enum.GetValues(typeof(NewsKind));
             if (playerOptions.news == null || playerOptions.news.Length != kinds.Length)
             {
@@ -56,9 +57,47 @@ namespace UnityTTD.Game
                     GUILayout.EndHorizontal();
                     GUILayout.BeginHorizontal();
                 }
-                playerOptions.news[i] = GUILayout.Toggle(playerOptions.news[i], kinds[i].ToString());
+                playerOptions.news[i] = GUILayout.Toggle(playerOptions.news[i], T(kinds[i].ToString()));
             }
             GUILayout.EndHorizontal();
+        }
+
+        private static readonly float[] CameraSpeeds = { 0.5f, 1f, 2f, 4f };
+
+        private void DrawDisplayOptions()
+        {
+            var options = playerOptions;
+            int language = Math.Max(0, Array.IndexOf(LanguageFiles, options.language));
+            GUILayout.Label(T("Language"));
+            int picked = GUILayout.SelectionGrid(language, LanguageNames, LanguageNames.Length);
+            options.language = LanguageFiles[picked];
+
+            var codes = Array.ConvertAll(Currency.All, c => c.Code);
+            GUILayout.Label(T("Currency"));
+            options.currency = codes[GUILayout.SelectionGrid(Math.Max(0, Array.IndexOf(codes, options.currency)), codes, codes.Length)];
+            GUILayout.Label(T("Speed and power"));
+            options.speedUnit = (SpeedUnit)GUILayout.SelectionGrid((int)options.speedUnit, new[] { "km/h, kW", "mph, hp", "m/s, kW" }, 3);
+            ApplyLanguageAndCurrency();
+
+            GUILayout.BeginHorizontal();
+            options.townNames = GUILayout.Toggle(options.townNames, T("Town names"));
+            options.stationNames = GUILayout.Toggle(options.stationNames, T("Station names"));
+            GUILayout.EndHorizontal();
+            options.buildEstimates = GUILayout.Toggle(options.buildEstimates, T("Show price and reach while building"));
+
+            GUILayout.Label(T("Camera speed"));
+            int speedAt = Math.Max(0, Array.IndexOf(CameraSpeeds, options.cameraSpeed));
+            options.cameraSpeed = CameraSpeeds[GUILayout.SelectionGrid(speedAt, new[] { "0.5x", "1x", "2x", "4x" }, 4)];
+            options.invertZoom = GUILayout.Toggle(options.invertZoom, T("Turn the zoom direction round"));
+            var orbit = Orbit();
+            if (orbit != null) ApplyCameraOptions(orbit);
+            GUILayout.Space(8f);
+        }
+
+        private void ApplyCameraOptions(OrbitCamera orbit)
+        {
+            orbit.Speed = playerOptions.cameraSpeed;
+            orbit.InvertZoom = playerOptions.invertZoom;
         }
 
         private void DrawRules()
@@ -71,6 +110,19 @@ namespace UnityTTD.Game
             Rule("Subsidy lasts", GameRule.SubsidyYears, new[] { "Off", "1 year", "2 years", "5 years" }, new[] { 0, 1, 2, 5 });
             Rule("Founding towns", GameRule.FoundingTowns, new[] { "Off", "On" }, new[] { 0, 1 });
             Rule("Renew old vehicles", GameRule.Autorenew, new[] { "Off", "On" }, new[] { 0, 1 });
+            var onOff = new[] { "Off", "On" };
+            var bits = new[] { 0, 1 };
+            Rule("Inflation", GameRule.Inflation, onOff, bits);
+            Rule("Recessions", GameRule.Recessions, onOff, bits);
+            Rule("Disasters", GameRule.Disasters, onOff, bits);
+            Rule("Plane crashes", GameRule.PlaneCrashes, new[] { "Off", "Reduced", "Normal" }, new[] { 0, 1, 2 });
+            Rule("Airport noise limits", GameRule.AirportNoise, onOff, bits);
+            Rule("Exclusive transport rights", GameRule.ExclusiveRights, onOff, bits);
+            Rule("Paying for road works", GameRule.RoadWorks, onOff, bits);
+            GUILayout.Space(8f);
+            GUILayout.Label(T("Sandbox (a game that uses these keeps no high score)"));
+            Rule("Unlimited money", GameRule.UnlimitedMoney, onOff, bits);
+            Rule("All vehicles, bridges and airports", GameRule.AllVehicles, onOff, bits);
             GUILayout.Space(8f);
             if (MenuButton("Back")) Show(Screens.Pause);
         }

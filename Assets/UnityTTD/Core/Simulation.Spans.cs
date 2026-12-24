@@ -59,7 +59,7 @@ namespace UnityTTD.Core
             return CommandResult.Success;
         }
 
-        public bool CanBuild(BridgeType type) => Calendar.Date.Year >= type.Year;
+        public bool CanBuild(BridgeType type) => Settings.allVehicles || Calendar.Date.Year >= type.Year;
 
         /// <summary>
         /// The price of a bridge covering so many tiles, ends included: the road or track on it,

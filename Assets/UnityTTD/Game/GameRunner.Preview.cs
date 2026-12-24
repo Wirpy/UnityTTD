@@ -1,0 +1,174 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityTTD.Core;
+
+namespace UnityTTD.Game
+{
+    /// <summary>
+    /// What building here would cost, and what a station here would reach, shown beside the mouse
+    /// before anything is built.
+    /// </summary>
+    public partial class GameRunner
+    {
+        /// <summary>How long the mouse rests before the price is worked out.</summary>
+        private const float PreviewRest = 0.15f;
+
+        private string previewKey = "";
+        private float previewSince;
+        private bool previewDone;
+        private bool priced;
+        private Estimate estimate;
+        private StationReach previewReach;
+        private byte[] previewSave;
+        private float previewSaved;
+        /// <summary>The station whose window asked for its reach to be shown.</summary>
+        private TileCoord? shownReach;
+
+        private bool Builds => !simulation.Editing && placing == null && tool != Tool.Look && tool != Tool.Query
+            && tool != Tool.Orders && tool != Tool.Train && tool != Tool.Bus && tool != Tool.Truck && tool != Tool.Tram
+            && tool != Tool.Ship && tool != Tool.Aircraft && tool != Tool.Sign && tool != Tool.Remove;
+
+        /// <summary>The command this tool would give for a click on a tile, or a drag to it.</summary>
+        private Command CommandFor(TileCoord from, TileCoord to, List<TileCoord> tiles)
+        {
+            switch (tool)
+            {
+                case Tool.Road: return new BuildRoadCommand(to);
+                case Tool.Stop: return new BuildStopCommand(to);
+                case Tool.TruckStop: return new BuildTruckStopCommand(to);
+                case Tool.RoadDepot: return new BuildRoadDepotCommand(to);
+                case Tool.Depot: return new BuildRailDepotCommand(to, railType);
+                case Tool.Signal: return new BuildSignalCommand(to, signalType);
+                case Tool.Tramway: return new BuildTramCommand(to);
+                case Tool.TramDepot: return new BuildTramDepotCommand(to);
+                case Tool.Canal: return new BuildCanalCommand(to);
+                case Tool.Lock: return new BuildLockCommand(to);
+                case Tool.Dock: return new BuildDockCommand(to);
+                case Tool.ShipDepot: return new BuildShipDepotCommand(to);
+                case Tool.Buoy: return new BuildBuoyCommand(to);
+                case Tool.Airport: return new BuildAirportCommand(to, AirportType.All[airportType].Id);
+                case Tool.Headquarters: return new BuildHeadquartersCommand(to);
+                case Tool.RoadTunnel: return new BuildTunnelCommand(to, true, railType);
+                case Tool.RailTunnel: return new BuildTunnelCommand(to, false, railType);
+                case Tool.Rail: return new BuildRailLineCommand(tiles, railType);
+                case Tool.Curve: return new BuildCurveByDragCommand(tiles, railType);
+                case Tool.Station: return new BuildRailStationCommand(from, to, railType);
+                case Tool.Convert: return new ConvertRailCommand(from, to, railType);
+                case Tool.RoadBridge: return new BuildBridgeCommand(from, to, true, bridgeKind, railType);
+                case Tool.RailBridge: return new BuildBridgeCommand(from, to, false, bridgeKind, railType);
+                case Tool.Level: return new LevelLandCommand(from, to, levelHeight);
+                case Tool.Trees: return new PlantTreesCommand(from, to);
+                case Tool.BuyLand: return new BuyLandCommand(from, to);
+                default: return null;
+            }
+        }
+
+        /// <summary>The reach of the station this tool builds, over the ground it would cover.</summary>
+        private StationReach ReachFor(TileCoord from, TileCoord to)
+        {
+            var settings = simulation.Settings;
+            switch (tool)
+            {
+                case Tool.Stop:
+                case Tool.TruckStop: return simulation.ReachOf(to, to, settings.stopCatchmentTiles);
+                case Tool.Station: return simulation.ReachOf(from, to, settings.stationCatchmentTiles);
+                case Tool.Dock: return simulation.ReachOf(to, to, settings.dockCatchmentTiles);
+                case Tool.Airport:
+                    var type = AirportType.All[airportType];
+                    return simulation.ReachOf(to, to.Offset(type.Width - 1, type.Depth - 1), type.Catchment);
+                default: return null;
+            }
+        }
+
+        private void DrawPreview()
+        {
+            if (Event.current.type != EventType.Repaint) return;
+            var mouse = Event.current.mousePosition;
+            // What is dragged out has no price until the drag begins.
+            bool waiting = drag.Count == 0 && (tool == Tool.Rail || tool == Tool.Curve || tool == Tool.RoadBridge
+                || tool == Tool.RailBridge || tool == Tool.Convert) || tool == Tool.Level && !areaStart.HasValue;
+            if (!playerOptions.buildEstimates || !Builds || waiting || OverUi(mouse) || !TileUnder(mouse, out var hovered))
+            {
+                previewKey = "";
+                previewReach = null;
+                ShowReach();
+                return;
+            }
+
+            var tiles = drag.Count > 0 ? drag : new List<TileCoord> { hovered };
+            var from = drag.Count > 0 ? tiles[0] : areaStart ?? hovered;
+            var to = drag.Count > 0 ? tiles[tiles.Count - 1] : hovered;
+            string key = $"{tool} {from} {to} {tiles.Count} {railType} {signalType} {bridgeKind} {airportType}";
+            if (key != previewKey)
+            {
+                previewKey = key;
+                previewSince = Time.unscaledTime;
+                previewDone = false;
+                priced = false;
+                previewReach = ReachFor(from, to);
+            }
+            ShowReach();
+            if (!previewDone && Time.unscaledTime - previewSince >= PreviewRest)
+            {
+                previewDone = true;
+                var command = CommandFor(from, to, new List<TileCoord>(tiles));
+                if (command == null) return;
+                // Saving a large game takes a while, so one copy serves while the mouse moves about.
+                if (previewSave == null || Time.unscaledTime - previewSaved > 2f)
+                {
+                    previewSave = SaveGame.Write(simulation);
+                    previewSaved = Time.unscaledTime;
+                }
+                estimate = Estimate.Of(previewSave, command, localCompany);
+                priced = true;
+            }
+            if (!priced) return;
+
+            var text = estimate.Ok ? $"{T("Cost")}: {Money(estimate.Cost)}" : Units.Sums(estimate.Error, currency);
+            if (estimate.Ok && estimate.Cost > MyCompany.Money) text += $" ({T("not enough money")})";
+            if (previewReach != null)
+            {
+                if (previewReach.Accepts.Count > 0) text += $"\n{T("Accepts")}: {Names(previewReach.Accepts)}";
+                if (previewReach.Supplies.Count > 0) text += $"\n{T("Supplies")}: {Names(previewReach.Supplies)}";
+            }
+            var style = new GUIStyle(GUI.skin.box) { alignment = TextAnchor.UpperLeft, wordWrap = true };
+            style.normal.textColor = Color.white;
+            const float width = 260f;
+            float height = style.CalcHeight(new GUIContent(text), width);
+            GUI.Box(new Rect(Mathf.Min(mouse.x + 18f, Screen.width - width), Mathf.Min(mouse.y + 18f, Screen.height - height), width, height), text, style);
+        }
+
+        /// <summary>Outlines what the station being placed would reach, or else the one asked about.</summary>
+        private void ShowReach()
+        {
+            if (previewReach != null) world.ShowReach(previewReach.Low, previewReach.High);
+            else if (shownReach.HasValue && AskedAbout(shownReach.Value) && ReachOfStation(shownReach.Value, out var low, out var high)) world.ShowReach(low, high);
+            else world.HideReach();
+        }
+
+        /// <summary>Whether the station's window is still open.</summary>
+        private bool AskedAbout(TileCoord tile) => windows.Exists(w => !w.Closed && w.Kind == Window.Info && w.Tile.Equals(tile));
+
+        private bool ReachOfStation(TileCoord tile, out TileCoord low, out TileCoord high)
+        {
+            var station = simulation.StationAt(tile);
+            var cargo = station is RailStation rail ? rail.Cargo : (station as HubStation)?.Cargo ?? simulation.TruckStopAt(tile)?.Cargo;
+            if (cargo != null)
+            {
+                low = cargo.Low.Offset(-cargo.Reach, -cargo.Reach);
+                high = cargo.High.Offset(cargo.Reach, cargo.Reach);
+                return true;
+            }
+            int reach = simulation.Settings.stopCatchmentTiles;
+            low = tile.Offset(-reach, -reach);
+            high = tile.Offset(reach, reach);
+            return station != null;
+        }
+
+        private void DrawReachButton(TileCoord tile)
+        {
+            bool shown = shownReach.HasValue && shownReach.Value.Equals(tile);
+            if (Small(shown ? "Hide reach" : "Show reach")) shownReach = shown ? (TileCoord?)null : tile;
+        }
+    }
+}

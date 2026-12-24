@@ -24,6 +24,12 @@ namespace UnityTTD.Core
         public bool disasters;
         /// <summary>True in the scenario editor and in saved scenarios.</summary>
         public bool editing;
+        /// <summary>Sandbox: players' companies never run out of money.</summary>
+        public bool unlimitedMoney;
+        /// <summary>Sandbox: every vehicle, bridge and airport can be had whatever the year.</summary>
+        public bool allVehicles;
+        /// <summary>Set once a sandbox option has been used. Such a game keeps no high score.</summary>
+        public bool sandbox;
         /// <summary>Computer companies, up to 7.</summary>
         public int rivals;
         /// <summary>"temperate", "arctic", "tropic" or "toyland".</summary>

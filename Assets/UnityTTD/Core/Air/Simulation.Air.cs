@@ -27,7 +27,7 @@ namespace UnityTTD.Core
         public bool CanBuild(AirportType type)
         {
             int year = Calendar.Date.Year;
-            return year >= type.FromYear && year <= type.ToYear;
+            return Settings.allVehicles || year >= type.FromYear && year <= type.ToYear;
         }
 
         public int AirportPrice(AirportType type) => type.Width * type.Depth * Settings.airportTileCost;

@@ -10,6 +10,18 @@ namespace UnityTTD.Core
         public int autosaveMinutes = 10;
         /// <summary>One switch for each <see cref="NewsKind"/>, in order.</summary>
         public bool[] news = { true, true, true, true, true, true };
+        /// <summary>The language file to use; empty is English.</summary>
+        public string language = "";
+        public string currency = "GBP";
+        public SpeedUnit speedUnit = SpeedUnit.Kmh;
+        /// <summary>Names written on the map.</summary>
+        public bool townNames = true;
+        public bool stationNames = true;
+        /// <summary>The price and reach shown beside the mouse while building.</summary>
+        public bool buildEstimates = true;
+        /// <summary>How fast the keys move the view, where 1 is the usual.</summary>
+        public float cameraSpeed = 1f;
+        public bool invertZoom;
 
         public bool Shows(NewsKind kind) => news == null || (int)kind >= news.Length || news[(int)kind];
     }

@@ -1,0 +1,73 @@
+namespace UnityTTD.Core
+{
+    /// <summary>The figures a vehicle's window shows.</summary>
+    public sealed class VehicleFacts
+    {
+        /// <summary>The engine or type's name; empty for buses, trams and trucks.</summary>
+        public string Model = "";
+        public int AgeYears;
+        public int Reliability;
+        public float TopSpeedKmh;
+        public int Load;
+        public int Capacity;
+        public double RunningCostPerYear;
+        public double Value;
+        /// <summary>Trains only.</summary>
+        public int Horsepower;
+        public int Weight;
+    }
+
+    public partial class Simulation
+    {
+        public VehicleFacts FactsOf(IVehicle vehicle)
+        {
+            var facts = new VehicleFacts { Capacity = CapacityOf(vehicle) };
+            double running;
+            if (vehicle is Train train)
+            {
+                facts.Model = train.Engine.name;
+                facts.AgeYears = train.AgeYears(Settings);
+                facts.Reliability = train.ReliabilityPercent;
+                facts.TopSpeedKmh = train.Engine.tilesPerSecond * Units.KmhPerTilePerSecond;
+                facts.Horsepower = train.Engine.power;
+                facts.Weight = train.Engine.weight;
+                facts.Load = train.Passengers;
+                foreach (var wagon in train.Wagons) facts.Load += wagon.Load;
+                running = train.Engine.runningCostPerYear;
+                facts.Value = train.Value;
+            }
+            else if (vehicle is Craft craft)
+            {
+                facts.Model = craft.Type.name;
+                facts.AgeYears = craft.AgeDays / 365;
+                facts.Reliability = craft.ReliabilityPercent;
+                facts.TopSpeedKmh = craft.Type.tilesPerSecond * Units.KmhPerTilePerSecond * (craft is Aircraft ? Units.PlaneFactor : 1f);
+                facts.Load = craft.Load;
+                running = craft.Type.runningCostPerYear;
+                facts.Value = craft.Value;
+            }
+            else
+            {
+                var road = (RoadVehicle)vehicle;
+                facts.AgeYears = road.AgeDays / 365;
+                facts.Reliability = road.ReliabilityPercent;
+                facts.Value = road.Value;
+                if (road is Truck truck)
+                {
+                    facts.TopSpeedKmh = Settings.truckTilesPerSecond * Units.KmhPerTilePerSecond;
+                    facts.Load = truck.Load;
+                    running = Settings.truckRunningCostPerYear;
+                }
+                else
+                {
+                    facts.Load = ((Bus)road).Passengers;
+                    bool tram = road is Tram;
+                    facts.TopSpeedKmh = (tram ? Settings.tramTilesPerSecond : Settings.busTilesPerSecond) * Units.KmhPerTilePerSecond;
+                    running = tram ? Settings.tramRunningCostPerYear : Settings.busRunningCostPerYear;
+                }
+            }
+            facts.RunningCostPerYear = running * Economy.PriceFactor;
+            return facts;
+        }
+    }
+}

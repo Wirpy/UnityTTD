@@ -25,13 +25,18 @@ namespace UnityTTD.Game
             holder.SetParent(transform, false);
             industryShapes.Add(industry, holder);
             parent = holder;
-            if (DrawIndustryModels(industry)) return;
+            if (DrawIndustryModels(industry))
+            {
+                MarkScenery(holder, 0);
+                return;
+            }
 
             foreach (var cell in industry.Cells)
             {
                 Shape(PrimitiveType.Cube, OnGround(Centre(cell)) + Vector3.up * (height / 2f), new Vector3(0.92f, height, 0.92f), colour);
             }
             Shape(PrimitiveType.Cylinder, OnGround(Centre(industry.Cells[0])) + Vector3.up * (height + 0.3f), new Vector3(0.3f, 0.3f, 0.3f), Color.grey);
+            MarkScenery(holder, 0);
         }
 
         /// <summary>Takes away industries that have closed and builds ones that have opened.</summary>

@@ -211,7 +211,7 @@ namespace UnityTTD.Game
                 // The kind picked may not be built this year.
                 if (!simulation.CanBuild(AirportType.All[airportType])) airportType = i;
                 string mark = i == airportType ? "> " : "";
-                if (GUILayout.Button($"{mark}{type.Name} {type.Width}x{type.Depth}: {simulation.AirportPrice(type):N0}")) airportType = i;
+                if (GUILayout.Button($"{mark}{type.Name} {type.Width}x{type.Depth}: {Money(simulation.AirportPrice(type))}")) airportType = i;
             }
         }
 
@@ -229,7 +229,7 @@ namespace UnityTTD.Game
             {
                 if (!simulation.CanBuy(types[i])) continue;
                 string mark = i == craftType ? "> " : "";
-                if (GUILayout.Button($"{mark}{types[i].name}: {types[i].price:N0}")) craftType = i;
+                if (GUILayout.Button($"{mark}{types[i].name}: {Money(types[i].price)}")) craftType = i;
             }
             var type = types[Mathf.Min(craftType, types.Length - 1)];
 

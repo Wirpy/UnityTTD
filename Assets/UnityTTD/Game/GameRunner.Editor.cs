@@ -10,7 +10,7 @@ namespace UnityTTD.Game
         private static readonly Tool[] EditorTools =
         {
             Tool.Look, Tool.Road, Tool.Remove, Tool.Raise, Tool.Lower, Tool.Water,
-            Tool.House, Tool.Industry, Tool.RoadBridge, Tool.RoadTunnel, Tool.Trees,
+            Tool.House, Tool.Industry, Tool.RoadBridge, Tool.RoadTunnel, Tool.Trees, Tool.Query,
         };
 
         private static string[] PlayToolNames
@@ -72,13 +72,13 @@ namespace UnityTTD.Game
             GUILayout.EndHorizontal();
 
             GUILayout.Label("Goals");
-            foreach (var goal in simulation.Settings.goals) GUILayout.Label("- " + goal.Describe());
+            foreach (var goal in simulation.Settings.goals) GUILayout.Label("- " + goal.Describe(sum => Money(sum)));
             goalKind = GUILayout.SelectionGrid(goalKind, Goal.Kinds, Goal.Kinds.Length);
             GUILayout.BeginHorizontal();
             GUILayout.Label("Reach", GUILayout.Width(45f));
-            goalTarget = GUILayout.TextField(goalTarget, 9);
+            goalTarget = TextBox("text goal", goalTarget, 9);
             GUILayout.Label("before", GUILayout.Width(45f));
-            goalYear = GUILayout.TextField(goalYear, 4, GUILayout.Width(45f));
+            goalYear = TextBox("text goal year", goalYear, 4, GUILayout.Width(45f));
             GUILayout.EndHorizontal();
             GUILayout.BeginHorizontal();
             if (GUILayout.Button("Add goal"))
