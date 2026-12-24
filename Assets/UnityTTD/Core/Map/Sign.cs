@@ -7,6 +7,8 @@ namespace UnityTTD.Core
         public const int MaxLength = 31;
 
         public int Id { get; }
+        /// <summary>The company that put it up, and the only one that may change it.</summary>
+        public int Owner { get; internal set; }
         public TileCoord Tile { get; }
         public string Text { get; internal set; }
 

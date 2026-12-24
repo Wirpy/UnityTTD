@@ -54,12 +54,17 @@ namespace UnityTTD.Game
             {
                 var from = areaStart.Value;
                 areaStart = null;
-                var result = tool == Tool.Level ? simulation.LevelLand(from, areaEnd, levelHeight)
-                    : tool == Tool.Trees ? simulation.PlantTrees(from, areaEnd)
-                    : simulation.BuyLand(from, areaEnd);
-                message = result.Error ?? "";
-                PlayResult(result, SoundId.Build);
-                if (result.Ok) DrawArea(from, areaEnd, tool == Tool.Level ? GameMap.MaxHeight + 1 : 1);
+                var to = areaEnd;
+                Command command = tool == Tool.Level ? new LevelLandCommand(from, to, levelHeight)
+                    : tool == Tool.Trees ? new PlantTreesCommand(from, to)
+                    : (Command)new BuyLandCommand(from, to);
+                int margin = tool == Tool.Level ? GameMap.MaxHeight + 1 : 1;
+                Do(command, result =>
+                {
+                    message = result.Error ?? "";
+                    PlayResult(result, SoundId.Build);
+                    if (result.Ok) DrawArea(from, to, margin);
+                });
             }
         }
 
@@ -99,10 +104,12 @@ namespace UnityTTD.Game
 
         private void ClickWithHeadquartersTool(TileCoord tile)
         {
-            var result = simulation.BuildHeadquarters(tile);
-            message = result.Error ?? "Headquarters built.";
-            PlayResult(result, SoundId.Build);
-            if (result.Ok) world.Refresh();
+            Do(new BuildHeadquartersCommand(tile), result =>
+            {
+                message = result.Error ?? "Headquarters built.";
+                PlayResult(result, SoundId.Build);
+                if (result.Ok) world.Refresh();
+            });
         }
 
         private void DrawToolPanel()
@@ -133,16 +140,19 @@ namespace UnityTTD.Game
 
         private void DrawCompany()
         {
-            GUILayout.Label($"Company value: {simulation.CompanyValue:N0}");
-            if (simulation.Company.Headquarters.HasValue) GUILayout.Label($"Headquarters size {simulation.Company.HeadquartersLevel + 1} of 5. Click elsewhere to move it.");
-            GUILayout.Label($"Company colour: {simulation.Company.Colour}");
+            var company = MyCompany;
+            GUILayout.Label($"Company value: {simulation.CompanyValue(company):N0}");
+            if (company.Headquarters.HasValue) GUILayout.Label($"Headquarters size {company.HeadquartersLevel + 1} of 5. Click elsewhere to move it.");
+            GUILayout.Label($"Company colour: {company.Colour}");
             var names = System.Enum.GetNames(typeof(CompanyColour));
-            int current = (int)simulation.Company.Colour;
+            int current = (int)company.Colour;
             int picked = GUILayout.SelectionGrid(current, names, 2);
             if (picked == current) return;
-            simulation.SetCompanyColour((CompanyColour)picked);
-            world.ShowCompanyColour();
-            world.Refresh();
+            Do(new SetCompanyColourCommand((CompanyColour)picked), result =>
+            {
+                message = result.Error ?? "";
+                world.Refresh();
+            });
         }
 
         private void DrawSignEditor()
@@ -153,13 +163,13 @@ namespace UnityTTD.Game
             GUILayout.BeginHorizontal();
             if (GUILayout.Button("OK"))
             {
-                var result = sign == null ? simulation.PlaceSign(signTile.Value, signText) : simulation.RenameSign(sign.Id, signText);
-                message = result.Error ?? "";
-                if (result.Ok) CloseSign();
+                Command command = sign == null ? new PlaceSignCommand(signTile.Value, signText) : (Command)new RenameSignCommand(sign.Id, signText);
+                Do(command, result => message = result.Error ?? "");
+                CloseSign();
             }
             if (sign != null && GUILayout.Button("Remove"))
             {
-                message = simulation.RenameSign(sign.Id, "").Error ?? "";
+                Do(new RenameSignCommand(sign.Id, ""), result => message = result.Error ?? "");
                 CloseSign();
             }
             if (GUILayout.Button("Cancel")) CloseSign();

@@ -55,7 +55,17 @@ namespace UnityTTD.Core
 
         public bool ContainsCorner(int x, int y) => x >= 0 && y >= 0 && x <= Size && y <= Size;
 
-        internal void SetCornerHeight(int x, int y, int height) => heights[y * (Size + 1) + x] = height;
+        internal void SetCornerHeight(int x, int y, int height)
+        {
+            heights[y * (Size + 1) + x] = height;
+            for (int ty = y - 1; ty <= y; ty++)
+            {
+                for (int tx = x - 1; tx <= x; tx++)
+                {
+                    if (Contains(new TileCoord(tx, ty))) changedTiles.Add(new TileCoord(tx, ty));
+                }
+            }
+        }
 
         /// <summary>The height of the tile's lowest corner.</summary>
         public int TileHeight(TileCoord c) => HasFoundation(c) ? HighestCorner(c) : Math.Min(

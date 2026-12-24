@@ -57,16 +57,16 @@ namespace UnityTTD.Game
         }
 
         /// <summary>Puts a new or loaded game on screen in place of the current one.</summary>
-        private void Begin(Simulation game)
+        private void Begin(Simulation game, bool keepView = false)
         {
             if (world != null) Destroy(world.gameObject);
 
             simulation = game;
-            watcher = new SoundWatcher(simulation);
+            localCompany = session?.Company ?? 0;
+            watcher = new SoundWatcher(simulation, localCompany);
             world = new GameObject("World").AddComponent<WorldView>();
             world.transform.SetParent(transform);
             world.Build(simulation);
-            world.ShowCompanyColour();
             ResetLandTools();
             pending = 0f;
             busFrom = null;
@@ -84,7 +84,7 @@ namespace UnityTTD.Game
             if (orbit == null) orbit = camera.gameObject.AddComponent<OrbitCamera>();
             if (FindAnyObjectByType<AudioListener>() == null) camera.gameObject.AddComponent<AudioListener>();
             float middle = simulation.Map.Size / 2f;
-            orbit.Frame(new Vector3(middle, 0f, middle), simulation.Map.Size);
+            if (!keepView) orbit.Frame(new Vector3(middle, 0f, middle), simulation.Map.Size);
 
             if (FindAnyObjectByType<Light>() == null)
             {
@@ -97,12 +97,16 @@ namespace UnityTTD.Game
 
         private void Update()
         {
+            PollNetwork();
             if (Running) pending += Mathf.Min(Time.deltaTime, 0.1f) * (inGame ? speed : 1f);
             while (pending >= Simulation.StepSeconds)
             {
-                simulation.Step();
+                // A host steps the game for everyone; a player who has joined waits to be told.
+                if (Hosting != null) Hosting.Step();
+                else if (!Joined) simulation.Step();
                 pending -= Simulation.StepSeconds;
             }
+            world.ShowCompanyColour(MyCompany.Colour);
             world.Refresh();
             PlayGameSounds();
         }
@@ -122,7 +126,7 @@ namespace UnityTTD.Game
             GUI.changed = false;
             GUILayout.BeginArea(Panel, GUI.skin.box);
             GUILayout.Label($"{simulation.Calendar.Date:d MMM yyyy}");
-            GUILayout.Label($"Money: {simulation.Company.Money:N0}");
+            GUILayout.Label($"Money: {MyCompany.Money:N0}");
             GUILayout.Label($"Buses: {simulation.Buses.Count}   Trucks: {simulation.Trucks.Count}   Trains: {simulation.Trains.Count}");
             foreach (var town in simulation.Towns)
             {
@@ -136,7 +140,7 @@ namespace UnityTTD.Game
                 }
                 string liked = count > 0 ? $", rating {rating * 100 / (count * StationRating.Maximum)}%" : "";
                 GUILayout.Label($"{town.Name}: {town.Houses} houses{(town.Growing ? ", growing" : "")}, {waiting} waiting{liked}");
-                GUILayout.Label($"   Council: {town.RatingName}");
+                GUILayout.Label($"   Council: {Town.NameOfRating(town.RatingOf(localCompany))}");
             }
 
             var picked = (Tool)GUILayout.SelectionGrid((int)tool, ToolNames, 4);
@@ -156,14 +160,19 @@ namespace UnityTTD.Game
                     : tool == Tool.Truck ? "Click the truck stop to load at." : LandHint;
             }
 
-            GUILayout.BeginHorizontal();
-            if (GUILayout.Button("Pause")) speed = 0f;
-            if (GUILayout.Button("1x")) speed = 1f;
-            if (GUILayout.Button("4x")) speed = 4f;
-            GUILayout.EndHorizontal();
-            if (GUILayout.Button("Sell newest bus (via depot)")) message = simulation.SellBus().Error ?? "Bus heading to a depot to be sold.";
+            DrawCompanies();
+            if (Joined) GUILayout.Label("The host sets the speed.");
+            else
+            {
+                GUILayout.BeginHorizontal();
+                if (GUILayout.Button("Pause")) speed = 0f;
+                if (GUILayout.Button("1x")) speed = 1f;
+                if (GUILayout.Button("4x")) speed = 4f;
+                GUILayout.EndHorizontal();
+            }
+            if (GUILayout.Button("Sell newest bus (via depot)")) Do(new SellBusCommand(), r => message = r.Error ?? "Bus heading to a depot to be sold.");
             fullLoad = GUILayout.Toggle(fullLoad, "New trucks wait for a full load");
-            if (GUILayout.Button("Sell newest truck (via depot)")) message = simulation.SellTruck().Error ?? "Truck heading to a depot to be sold.";
+            if (GUILayout.Button("Sell newest truck (via depot)")) Do(new SellTruckCommand(), r => message = r.Error ?? "Truck heading to a depot to be sold.");
             if (GUILayout.Button(showFinances ? "Hide finances" : "Finances")) showFinances = !showFinances;
             if (GUILayout.Button("Menu (Esc)")) Show(Screens.Pause);
             GUILayout.Label(message);
@@ -176,7 +185,7 @@ namespace UnityTTD.Game
             DrawToolPanel();
             DrawCargoLabels();
             DrawSignLabels();
-            if (showFinances) message = FinancePanel.Draw(simulation) ?? message;
+            if (showFinances) FinancePanel.Draw(simulation, MyCompany, command => Do(command, r => message = r.Error ?? (command is BorrowCommand ? "Money borrowed." : "Loan repaid.")));
             // A button, switch or choice was used.
             if (GUI.changed) sounds.Play(SoundId.Click);
 
@@ -240,18 +249,21 @@ namespace UnityTTD.Game
                 return;
             }
 
-            CommandResult result;
             if (tool == Tool.RoadTunnel || tool == Tool.RailTunnel)
             {
-                var bored = simulation.BuildTunnel(tile, tool == Tool.RoadTunnel);
-                PlayResult(bored, tool == Tool.RailTunnel ? SoundId.BuildRail : SoundId.Build);
-                message = bored.Error ?? "";
-                if (bored.Ok) DrawSpan(tile);
+                var sound = tool == Tool.RailTunnel ? SoundId.BuildRail : SoundId.Build;
+                Do(new BuildTunnelCommand(tile, tool == Tool.RoadTunnel), bored =>
+                {
+                    PlayResult(bored, sound);
+                    message = bored.Error ?? "";
+                    if (bored.Ok) DrawSpan(tile);
+                });
                 return;
             }
 
+            Command command;
             var changed = new List<TileCoord> { tile };
-            if (tool == Tool.Road) result = simulation.BuildRoad(tile);
+            if (tool == Tool.Road) command = new BuildRoadCommand(tile);
             else if (tool == Tool.Remove)
             {
                 foreach (var curve in simulation.Curves)
@@ -267,21 +279,26 @@ namespace UnityTTD.Game
                     changed.Add(span.Other(tile));
                 }
                 var type = simulation.Map[tile];
-                result = type == TileType.House ? simulation.DemolishHouse(tile)
-                    : type == TileType.OwnedLand ? simulation.SellLand(tile)
-                    : type == TileType.Headquarters ? CommandResult.Fail("A headquarters can only be moved.")
-                    : type == TileType.Road || type == TileType.RoadDepot ? simulation.RemoveRoad(tile) : simulation.RemoveRail(tile);
+                if (type == TileType.House) command = new DemolishHouseCommand(tile);
+                else if (type == TileType.OwnedLand) command = new SellLandCommand(tile);
+                else if (type == TileType.Headquarters)
+                {
+                    message = "A headquarters can only be moved.";
+                    return;
+                }
+                else if (type == TileType.Road || type == TileType.RoadDepot) command = new RemoveRoadCommand(tile);
+                else command = new RemoveRailCommand(tile);
             }
-            else if (tool == Tool.Stop) result = simulation.BuildStop(tile);
-            else if (tool == Tool.TruckStop) result = simulation.BuildTruckStop(tile);
-            else if (tool == Tool.RoadDepot) result = simulation.BuildRoadDepot(tile);
+            else if (tool == Tool.Stop) command = new BuildStopCommand(tile);
+            else if (tool == Tool.TruckStop) command = new BuildTruckStopCommand(tile);
+            else if (tool == Tool.RoadDepot) command = new BuildRoadDepotCommand(tile);
             else if (tool == Tool.Truck)
             {
                 PickTruckStop(tile);
                 return;
             }
-            else if (tool == Tool.Signal) result = simulation.BuildSignal(tile);
-            else if (tool == Tool.Depot) result = simulation.BuildDepot(tile);
+            else if (tool == Tool.Signal) command = new BuildSignalCommand(tile);
+            else if (tool == Tool.Depot) command = new BuildRailDepotCommand(tile);
             else if (tool == Tool.Train)
             {
                 ClickWithTrainTool(tile);
@@ -298,19 +315,26 @@ namespace UnityTTD.Game
                 }
                 else
                 {
-                    var bought = simulation.BuyBus(busFrom, stop);
-                    PlayResult(bought, SoundId.Click);
-                    message = bought.Error ?? "Bus bought.";
+                    Do(new BuyBusCommand(busFrom.Tile, stop.Tile), bought =>
+                    {
+                        PlayResult(bought, SoundId.Click);
+                        message = bought.Error ?? "Bus bought.";
+                    });
                     busFrom = null;
                 }
                 return;
             }
 
-            message = result.Error ?? "";
             // Dragging over what is already built is not worth a complaint.
-            if (result.Ok || Event.current.type == EventType.MouseDown) PlayResult(result, BuildSound());
-            if (result.Ok) world.Refresh();
-            foreach (var t in changed) world.DrawAround(t);
+            bool clicked = Event.current.type == EventType.MouseDown;
+            var done = BuildSound();
+            Do(command, result =>
+            {
+                message = result.Error ?? "";
+                if (result.Ok || clicked) PlayResult(result, done);
+                if (result.Ok) world.Refresh();
+                foreach (var t in changed) world.DrawAround(t);
+            });
         }
 
         /// <summary>Track and platforms are built from where the button went down to where it came up.</summary>
@@ -327,26 +351,35 @@ namespace UnityTTD.Game
             }
             else if (e.type == EventType.MouseUp && drag.Count > 0)
             {
-                var result = tool == Tool.Rail ? simulation.BuildRailLine(drag)
-                    : tool == Tool.Curve ? simulation.BuildCurveByDrag(drag)
-                    : tool == Tool.Station ? simulation.BuildRailStation(drag[0], drag[drag.Count - 1])
-                    : simulation.BuildBridge(drag[0], drag[drag.Count - 1], tool == Tool.RoadBridge, bridgeKind);
-                message = result.Error ?? "";
-                PlayResult(result, BuildSound());
-                if (result.Ok && (tool == Tool.RoadBridge || tool == Tool.RailBridge)) DrawSpan(drag[0]);
-                foreach (var t in drag) world.DrawAround(t);
-                // A curve covers tiles the mouse never crossed.
-                if (tool == Tool.Curve && result.Ok)
+                // The drag is cleared below, so what is done later needs its own copy.
+                var tiles = new List<TileCoord>(drag);
+                var used = tool;
+                TileCoord first = tiles[0], last = tiles[tiles.Count - 1];
+                Command command;
+                if (used == Tool.Rail) command = new BuildRailLineCommand(tiles);
+                else if (used == Tool.Curve) command = new BuildCurveByDragCommand(tiles);
+                else if (used == Tool.Station) command = new BuildRailStationCommand(first, last);
+                else command = new BuildBridgeCommand(first, last, used == Tool.RoadBridge, bridgeKind);
+                var sound = BuildSound();
+                Do(command, result =>
                 {
-                    foreach (var leg in simulation.Curves[simulation.Curves.Count - 1].Legs) world.DrawAround(leg.Tile);
-                }
-                if (tool == Tool.Station && result.Ok)
-                {
-                    foreach (var station in simulation.RailStations)
+                    message = result.Error ?? "";
+                    PlayResult(result, sound);
+                    if (result.Ok && (used == Tool.RoadBridge || used == Tool.RailBridge)) DrawSpan(first);
+                    foreach (var t in tiles) world.DrawAround(t);
+                    // A curve covers tiles the mouse never crossed.
+                    if (used == Tool.Curve && result.Ok)
                     {
-                        foreach (var t in station.Tiles) world.DrawTile(t);
+                        foreach (var leg in simulation.Curves[simulation.Curves.Count - 1].Legs) world.DrawAround(leg.Tile);
                     }
-                }
+                    if (used == Tool.Station && result.Ok)
+                    {
+                        foreach (var station in simulation.RailStations)
+                        {
+                            foreach (var t in station.Tiles) world.DrawTile(t);
+                        }
+                    }
+                });
                 drag.Clear();
             }
         }
@@ -377,21 +410,23 @@ namespace UnityTTD.Game
         private void ChangeLand()
         {
             int x = Mathf.RoundToInt(lastHit.x), y = Mathf.RoundToInt(lastHit.z);
-            var result = simulation.ChangeHeight(x, y, tool == Tool.Raise ? 1 : -1);
-            message = result.Error ?? "";
-            PlayResult(result, SoundId.Build);
-            if (!result.Ok) return;
-
-            // Neighbouring corners may have moved too, no further out than the land is high.
-            int reach = GameMap.MaxHeight + 1;
-            for (int dy = -reach; dy < reach; dy++)
+            Do(new ChangeHeightCommand(x, y, tool == Tool.Raise ? 1 : -1), result =>
             {
-                for (int dx = -reach; dx < reach; dx++)
+                message = result.Error ?? "";
+                PlayResult(result, SoundId.Build);
+                if (!result.Ok) return;
+
+                // Neighbouring corners may have moved too, no further out than the land is high.
+                int reach = GameMap.MaxHeight + 1;
+                for (int dy = -reach; dy < reach; dy++)
                 {
-                    var near = new TileCoord(x + dx, y + dy);
-                    if (simulation.Map.Contains(near)) world.DrawTile(near);
+                    for (int dx = -reach; dx < reach; dx++)
+                    {
+                        var near = new TileCoord(x + dx, y + dy);
+                        if (simulation.Map.Contains(near)) world.DrawTile(near);
+                    }
                 }
-            }
+            });
         }
 
         /// <summary>Follows a ray until it goes into the ground.</summary>

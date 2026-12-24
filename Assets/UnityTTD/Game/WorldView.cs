@@ -21,6 +21,8 @@ namespace UnityTTD.Game
             var map = simulation.Map;
             tiles = new Transform[map.Size * map.Size];
             models = Models.Load();
+            // Everything is about to be drawn.
+            simulation.TakeChangedTiles();
 
             for (int y = 0; y < map.Size; y++)
             {
@@ -329,6 +331,7 @@ namespace UnityTTD.Game
             RefreshCurves();
             RefreshTrains();
             RefreshCargo();
+            TintVehicles();
         }
 
         private void Place(Transform shape, RoadVehicle vehicle)

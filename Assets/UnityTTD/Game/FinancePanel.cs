@@ -28,12 +28,10 @@ namespace UnityTTD.Game
             }),
         };
 
-        /// <summary>Draws the panel. Returns a message if a loan button was pressed, otherwise null.</summary>
-        public static string Draw(Simulation simulation)
+        /// <summary>Draws a company's books. A loan button gives its command to "send".</summary>
+        public static void Draw(Simulation simulation, Company company, System.Action<Command> send)
         {
-            var company = simulation.Company;
             var years = company.Years;
-            string message = null;
 
             GUILayout.BeginArea(Area, GUI.skin.box);
 
@@ -63,13 +61,12 @@ namespace UnityTTD.Game
             if (company.MonthsInTrouble >= 4) GUILayout.Label("Warning: your company is deep in debt.");
             GUILayout.BeginHorizontal();
             bool all = Event.current.control;
-            if (GUILayout.Button($"Borrow {simulation.Settings.loanStep:N0}")) message = simulation.Borrow(all).Error ?? "Money borrowed.";
-            if (GUILayout.Button($"Repay {simulation.Settings.loanStep:N0}")) message = simulation.Repay(all).Error ?? "Loan repaid.";
+            if (GUILayout.Button($"Borrow {simulation.Settings.loanStep:N0}")) send(new BorrowCommand(all));
+            if (GUILayout.Button($"Repay {simulation.Settings.loanStep:N0}")) send(new RepayCommand(all));
             GUILayout.EndHorizontal();
             GUILayout.Label("Ctrl-click to borrow or repay all you can.");
 
             GUILayout.EndArea();
-            return message;
         }
 
         private static void Cell(string text) => GUILayout.Label(text, GUILayout.Width(ColumnWidth));

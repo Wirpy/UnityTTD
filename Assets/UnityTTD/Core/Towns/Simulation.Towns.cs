@@ -22,10 +22,12 @@ namespace UnityTTD.Core
         /// <summary>Whether this road tile belongs to a town rather than to the company.</summary>
         public bool IsTownRoad(TileCoord tile) => townRoads.ContainsKey(tile);
 
-        /// <summary>Tiles the towns have built on since this was last called, for the view to redraw.</summary>
+        /// <summary>Tiles that have changed since this was last called, for the view to redraw.</summary>
         public List<TileCoord> TakeChangedTiles()
         {
-            var result = new List<TileCoord>(changedTiles);
+            Map.changedTiles.UnionWith(changedTiles);
+            var result = new List<TileCoord>(Map.changedTiles);
+            Map.changedTiles.Clear();
             changedTiles.Clear();
             return result;
         }
@@ -231,7 +233,7 @@ namespace UnityTTD.Core
             foreach (var (x, y) in corners)
             {
                 if (Map.CornerHeight(x, y) == height) continue;
-                var moved = PlanHeightChange(x, y, height);
+                var moved = PlanHeightChange(x, y, height, forTown: true);
                 // Small earthworks only.
                 if (moved == null || moved.Count > 4) return false;
                 foreach (var corner in moved) all[corner.Key] = corner.Value;

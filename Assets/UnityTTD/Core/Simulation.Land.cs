@@ -16,8 +16,9 @@ namespace UnityTTD.Core
         public IReadOnlyList<Sign> Signs => signs;
 
         /// <summary>Ground the company may build on: open, or its own land.</summary>
-        private static bool OpenForCompany(TileType type) =>
-            type == TileType.Grass || type == TileType.Trees || type == TileType.OwnedLand;
+        private bool OpenForCompany(TileCoord tile) =>
+            Map[tile] == TileType.Grass || Map[tile] == TileType.Trees
+            || Map[tile] == TileType.OwnedLand && Map.OwnerAt(tile) == acting.Id;
 
         private static IEnumerable<TileCoord> Area(TileCoord from, TileCoord to)
         {
@@ -68,7 +69,7 @@ namespace UnityTTD.Core
                 var result = Pay(Settings.plantTreesCost);
                 if (!result.Ok) return planted ? CommandResult.Success : result;
                 Map[tile] = TileType.Trees;
-                AuthorityAt(tile)?.ChangeRating(7, 0);
+                AuthorityAt(tile)?.ChangeRating(acting.Id, 7, 0);
                 planted = true;
             }
             return planted ? CommandResult.Success : problem;
@@ -88,6 +89,7 @@ namespace UnityTTD.Core
                 if (!result.Ok) return bought ? CommandResult.Success : result;
                 if (type == TileType.Trees) TreesCleared(tile);
                 Map[tile] = TileType.OwnedLand;
+                Map.SetOwner(tile, acting.Id);
                 bought = true;
             }
             return bought ? CommandResult.Success : problem;
@@ -96,7 +98,10 @@ namespace UnityTTD.Core
         public CommandResult SellLand(TileCoord tile)
         {
             if (!Map.Contains(tile) || Map[tile] != TileType.OwnedLand) return CommandResult.Fail("You do not own that land.");
+            var allowed = MayChange(Map.OwnerAt(tile));
+            if (!allowed.Ok) return allowed;
             Company.Spend(-Settings.sellLandRefund);
+            Map.SetOwner(tile, Nobody);
             Map[tile] = TileType.Grass;
             return CommandResult.Success;
         }
@@ -111,7 +116,7 @@ namespace UnityTTD.Core
             if (text.Length == 0) return CommandResult.Fail("Write something on the sign.");
             int id = 1;
             foreach (var sign in signs) id = Math.Max(id, sign.Id + 1);
-            signs.Add(new Sign(id, tile, text));
+            signs.Add(new Sign(id, tile, text) { Owner = acting.Id });
             return CommandResult.Success;
         }
 
@@ -120,6 +125,8 @@ namespace UnityTTD.Core
         {
             var sign = signs.Find(s => s.Id == id);
             if (sign == null) return CommandResult.Fail("That sign is gone.");
+            var allowed = MayChange(sign.Owner);
+            if (!allowed.Ok) return allowed;
             text = Tidy(text);
             if (text.Length == 0) signs.Remove(sign);
             else sign.Text = text;
@@ -132,8 +139,12 @@ namespace UnityTTD.Core
             return text.Length > Sign.MaxLength ? text.Substring(0, Sign.MaxLength) : text;
         }
 
+        /// <summary>No two companies may have the same colour, as in OpenTTD.</summary>
         public CommandResult SetCompanyColour(CompanyColour colour)
         {
+            if (!Enum.IsDefined(typeof(CompanyColour), colour)) return CommandResult.Fail("There is no such colour.");
+            var other = companies.Find(c => c != Company && c.Colour == colour);
+            if (other != null) return CommandResult.Fail($"{other.Name} has that colour.");
             Company.Colour = colour;
             for (int y = 0; y < Map.Size; y++)
             {
@@ -160,12 +171,13 @@ namespace UnityTTD.Core
 
             var sloping = new List<TileCoord>();
             int level = Map.IsFlat(corner) ? Map.TileHeight(corner) : Map.HighestCorner(corner);
-            int cost = old.HasValue ? (int)(Math.Max(0, CompanyValue) / 100) : 0;
+            int cost = old.HasValue ? (int)(Math.Max(0, CompanyValue(Company)) / 100) : 0;
             foreach (var tile in HeadquartersTiles(corner))
             {
                 var type = Map[tile];
                 // It may move onto part of where it stands now.
-                if (type != TileType.Headquarters && !OpenForCompany(type)) return CommandResult.Fail("Headquarters needs 2 by 2 tiles of open ground.");
+                bool own = type == TileType.Headquarters && Map.OwnerAt(tile) == acting.Id;
+                if (!own && !OpenForCompany(tile)) return CommandResult.Fail("Headquarters needs 2 by 2 tiles of open ground.");
                 if (Map.LayersAt(tile).Count > 0 || Map.SpanAt(tile) != null) return CommandResult.Fail("A bridge or tunnel is in the way.");
                 if ((Map.IsFlat(tile) ? Map.TileHeight(tile) : Map.HighestCorner(tile)) != level) return CommandResult.Fail(NeedsFlat);
                 if (!Map.IsFlat(tile)) sloping.Add(tile);
@@ -180,6 +192,7 @@ namespace UnityTTD.Core
             {
                 foreach (var tile in HeadquartersTiles(old.Value))
                 {
+                    Map.SetOwner(tile, Nobody);
                     Map[tile] = TileType.Grass;
                     changedTiles.Add(tile);
                 }
@@ -188,6 +201,7 @@ namespace UnityTTD.Core
             {
                 if (Map[tile] == TileType.Trees) TreesCleared(tile);
                 Map[tile] = TileType.Headquarters;
+                Map.SetOwner(tile, acting.Id);
                 changedTiles.Add(tile);
             }
             foreach (var tile in sloping) Map.SetFoundation(tile, true);
@@ -197,40 +211,54 @@ namespace UnityTTD.Core
         }
 
         /// <summary>Cash and vehicles, less the loan.</summary>
-        public double CompanyValue
+        public double CompanyValue(Company company)
         {
-            get
+            double value = company.Money - company.Loan;
+            foreach (var vehicle in RoadVehicles)
             {
-                double value = Company.Money - Company.Loan;
-                foreach (var vehicle in RoadVehicles) value += vehicle.Value;
-                foreach (var train in trains) value += train.Price * Math.Pow(0.85, train.AgeYears(Settings));
-                return value;
+                if (vehicle.Owner == company.Id) value += vehicle.Value;
             }
+            foreach (var train in trains)
+            {
+                if (train.Owner == company.Id) value += train.Price * Math.Pow(0.85, train.AgeYears(Settings));
+            }
+            return value;
         }
 
         /// <summary>
         /// How well the company is doing, out of 1000, from a few of the things OpenTTD's
         /// performance rating counts.
         /// </summary>
-        public int CompanyScore
+        public int CompanyScore(Company company)
         {
-            get
+            int stations = 0, vehicles = 0;
+            foreach (var station in Stations)
             {
-                int stations = 0;
-                foreach (var station in Stations) stations++;
-                stations += truckStops.Count;
-                int years = Company.Years.Count;
-                double income = years > 1 ? Company.Years[years - 2][FinanceCategory.TransportIncome] : 0;
-                double Part(double have, double full, int points) => Math.Max(0, Math.Min(1, have / full)) * points;
-                return (int)(Part(buses.Count + trucks.Count + trains.Count, 120, 100) + Part(stations, 80, 100)
-                    + Part(income, 100000, 700) + Part(Company.Money, 10000000, 50) + Part(250000 - Company.Loan, 250000, 50));
+                if (station.Owner == company.Id) stations++;
             }
+            foreach (var stop in truckStops)
+            {
+                if (stop.Owner == company.Id) stations++;
+            }
+            foreach (var vehicle in RoadVehicles)
+            {
+                if (vehicle.Owner == company.Id) vehicles++;
+            }
+            foreach (var train in trains)
+            {
+                if (train.Owner == company.Id) vehicles++;
+            }
+            int years = company.Years.Count;
+            double income = years > 1 ? company.Years[years - 2][FinanceCategory.TransportIncome] : 0;
+            double Part(double have, double full, int points) => Math.Max(0, Math.Min(1, have / full)) * points;
+            return (int)(Part(vehicles, 120, 100) + Part(stations, 80, 100)
+                + Part(income, 100000, 700) + Part(company.Money, 10000000, 50) + Part(250000 - company.Loan, 250000, 50));
         }
 
         private void GrowHeadquarters()
         {
             if (!Company.Headquarters.HasValue) return;
-            int score = CompanyScore, level = 0;
+            int score = CompanyScore(Company), level = 0;
             foreach (int needed in new[] { 170, 350, 520, 720 })
             {
                 if (score >= needed) level++;
@@ -301,7 +329,7 @@ namespace UnityTTD.Core
             {
                 foreach (var at in near)
                 {
-                    if (Map.IsFlat(at) || RoadTileFits(at, tile, null)) continue;
+                    if (Map.IsFlat(at) || RoadTileFits(at, tile, null) || !MayChange(Map.RoadOwnerAt(at)).Ok) continue;
                     Map.SetFoundation(at, true);
                     founded.Add(at);
                 }

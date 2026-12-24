@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityTTD.Core;
 
@@ -18,10 +19,38 @@ namespace UnityTTD.Game
             new Color(0.92f, 0.5f, 0.1f), new Color(0.48f, 0.3f, 0.16f), new Color(0.5f, 0.5f, 0.52f), new Color(0.92f, 0.92f, 0.9f),
         };
 
-        private Color CompanyShade => CompanyColours[(int)simulation.Company.Colour];
+        /// <summary>The colour each vehicle was last given.</summary>
+        private readonly Dictionary<Transform, CompanyColour> tinted = new Dictionary<Transform, CompanyColour>();
+        private MaterialPropertyBlock livery;
 
-        /// <summary>Tells the shader of the painted models what colour their liveries are.</summary>
-        public void ShowCompanyColour() => Shader.SetGlobalColor("_CompanyColour", CompanyShade);
+        private Color Shade(int company) => CompanyColours[(int)simulation.Companies[Mathf.Max(0, company)].Colour];
+
+        /// <summary>
+        /// The colour of liveries in the painted models that belong to no vehicle, such as
+        /// stations: the player's own.
+        /// </summary>
+        public void ShowCompanyColour(CompanyColour own) => Shader.SetGlobalColor("_CompanyColour", CompanyColours[(int)own]);
+
+        /// <summary>Paints each vehicle in its own company's colour.</summary>
+        private void TintVehicles()
+        {
+            for (int i = 0; i < buses.Count; i++) Tint(buses[i], simulation.Buses[i].Owner);
+            for (int i = 0; i < trucks.Count; i++) Tint(trucks[i], simulation.Trucks[i].Owner);
+            foreach (var pair in trains)
+            {
+                foreach (var car in pair.Value) Tint(car, pair.Key.Owner);
+            }
+        }
+
+        private void Tint(Transform vehicle, int company)
+        {
+            var colour = simulation.Companies[company].Colour;
+            if (tinted.TryGetValue(vehicle, out var had) && had == colour) return;
+            tinted[vehicle] = colour;
+            if (livery == null) livery = new MaterialPropertyBlock();
+            livery.SetColor("_CompanyColour", Shade(company));
+            foreach (var renderer in vehicle.GetComponentsInChildren<Renderer>(true)) renderer.SetPropertyBlock(livery);
+        }
 
         /// <summary>Drawn at its true height, after the rest of a tile.</summary>
         private void DrawLand(TileCoord tile)
@@ -34,16 +63,18 @@ namespace UnityTTD.Game
                 {
                     float x = tile.X + (i % 2 == 0 ? 0.08f : 0.92f), z = tile.Y + (i < 2 ? 0.08f : 0.92f);
                     var foot = OnGround(new Vector3(x, 0f, z));
-                    Shape(PrimitiveType.Cube, foot + Vector3.up * 0.07f, new Vector3(0.05f, 0.14f, 0.05f), CompanyShade);
+                    Shape(PrimitiveType.Cube, foot + Vector3.up * 0.07f, new Vector3(0.05f, 0.14f, 0.05f), Shade(map.OwnerAt(tile)));
                 }
                 return;
             }
 
-            var corner = simulation.Company.Headquarters;
+            if (map[tile] != TileType.Headquarters || map.OwnerAt(tile) < 0) return;
+            var company = simulation.Companies[map.OwnerAt(tile)];
+            var corner = company.Headquarters;
             if (!corner.HasValue || !corner.Value.Equals(tile)) return;
             // The middle of the four tiles.
             var middle = new Vector3(tile.X + 1f, map.TileHeight(tile) * LevelHeight, tile.Y + 1f);
-            int level = simulation.Company.HeadquartersLevel;
+            int level = company.HeadquartersLevel;
             if (models != null && models.Has(HeadquartersModel + level))
             {
                 models.Add(HeadquartersModel + level, parent, middle);
@@ -52,10 +83,10 @@ namespace UnityTTD.Game
 
             float height = 0.45f + level * 0.3f, width = 1.1f + level * 0.15f;
             Shape(PrimitiveType.Cube, middle + Vector3.up * (height / 2f), new Vector3(width, height, width * 0.8f), new Color(0.82f, 0.79f, 0.72f));
-            Shape(PrimitiveType.Cube, middle + Vector3.up * (height + 0.05f), new Vector3(width + 0.1f, 0.1f, width * 0.8f + 0.1f), CompanyShade);
+            Shape(PrimitiveType.Cube, middle + Vector3.up * (height + 0.05f), new Vector3(width + 0.1f, 0.1f, width * 0.8f + 0.1f), Shade(company.Id));
             var pole = middle + new Vector3(0.75f, 0f, -0.7f);
             Shape(PrimitiveType.Cylinder, pole + Vector3.up * 0.45f, new Vector3(0.05f, 0.45f, 0.05f), Color.gray);
-            Shape(PrimitiveType.Cube, pole + new Vector3(0.14f, 0.82f, 0f), new Vector3(0.26f, 0.16f, 0.02f), CompanyShade);
+            Shape(PrimitiveType.Cube, pole + new Vector3(0.14f, 0.82f, 0f), new Vector3(0.26f, 0.16f, 0.02f), Shade(company.Id));
         }
     }
 }

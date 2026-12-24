@@ -45,6 +45,8 @@ namespace UnityTTD.Core
         public bool BrokenDown => brokenFor > 0f;
         /// <summary>What the vehicle can be sold for. It falls as it ages.</summary>
         public double Value { get; private set; }
+        /// <summary>The id of the company that owns it.</summary>
+        public int Owner { get; internal set; }
         private int daysOwned;
         /// <summary>0 to 100. Falls with use; a visit to a depot restores it.</summary>
         public int ReliabilityPercent => reliability * 100 / FullReliability;

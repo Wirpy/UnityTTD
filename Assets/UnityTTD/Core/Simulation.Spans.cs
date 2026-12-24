@@ -19,6 +19,7 @@ namespace UnityTTD.Core
             if (length < 2) return CommandResult.Fail("Drag from one end of the bridge to the other.");
             if (length > Settings.maxBridgeLength) return CommandResult.Fail($"A bridge can be {Settings.maxBridgeLength} tiles long at most.");
 
+            if (!Enum.IsDefined(typeof(BridgeKind), kind)) return CommandResult.Fail("There is no such bridge.");
             var type = BridgeType.Of(kind);
             if (!CanBuild(type)) return CommandResult.Fail($"{type.Name} bridges appear in {type.Year}.");
             if (length - 1 < type.Shortest) return CommandResult.Fail($"A {type.Name.ToLowerInvariant()} bridge has to cross at least {type.Shortest} tiles.");
@@ -112,6 +113,8 @@ namespace UnityTTD.Core
             foreach (var end in new[] { span.A, span.B })
             {
                 if (Map[end] == TileType.Trees) TreesCleared(end);
+                if (span.Road) Map.SetRoadOwner(end, acting.Id);
+                else Map.SetOwner(end, acting.Id);
                 Map[end] = span.Road ? TileType.Road : TileType.Rail;
                 if (!span.Road) Map.SetTrack(end, span.Piece);
             }
@@ -128,6 +131,8 @@ namespace UnityTTD.Core
                 if (span.Road && BendsIntoCrossing(end, removed: end)) return CommandResult.Fail("That would bend the road into a level crossing.");
             }
             if (trains.Exists(t => t.Path.Exists(leg => leg.Span == span))) return CommandResult.Fail("A train uses it.");
+            var allowed = MayChange(span.Road ? Map.RoadOwnerAt(span.A) : Map.OwnerAt(span.A));
+            if (!allowed.Ok) return allowed;
 
             var result = Pay(Settings.removeRoadCost * (span.Length + 1));
             if (!result.Ok) return result;
@@ -135,13 +140,15 @@ namespace UnityTTD.Core
             foreach (var end in new[] { span.A, span.B })
             {
                 Map.SetTrack(end, TrackPieces.None);
+                Map.SetOwner(end, Nobody);
+                Map.SetRoadOwner(end, Nobody);
                 Map[end] = TileType.Grass;
             }
             return result;
         }
 
         private bool ClearForEnd(TileCoord tile) =>
-            OpenForCompany(Map[tile]) && Map.LayersAt(tile).Count == 0;
+            OpenForCompany(tile) && Map.LayersAt(tile).Count == 0;
 
         /// <summary>Only low things can stand under a bridge.</summary>
         private bool FitsUnderBridge(TileCoord tile)

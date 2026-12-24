@@ -38,12 +38,14 @@ namespace UnityTTD.Core
             {
                 if (!Map.Contains(leg.Tile)) return CommandResult.Fail("The curve would leave the map.");
                 var type = Map[leg.Tile];
-                if (!OpenForCompany(type) && type != TileType.Rail)
+                if (!OpenForCompany(leg.Tile) && type != TileType.Rail)
                 {
                     return CommandResult.Fail("A curve needs open ground all the way round.");
                 }
                 if (!Map.IsFlat(leg.Tile) || Map.TileHeight(leg.Tile) != Map.TileHeight(start)) return CommandResult.Fail(NeedsFlat);
                 if (Map.SpanAt(leg.Tile) != null) return CommandResult.Fail("A bridge or tunnel ends there.");
+                var allowed = MayChange(Map.OwnerAt(leg.Tile));
+                if (!allowed.Ok) return allowed;
                 if (RailStationAt(leg.Tile) != null) return CommandResult.Fail("A station is in the way.");
                 if (signals.ContainsKey(leg.Tile)) return CommandResult.Fail("Remove the signal first.");
                 if ((Map.TrackAt(leg.Tile) & leg.Piece) != 0) continue;
@@ -51,7 +53,7 @@ namespace UnityTTD.Core
                 fresh++;
                 cost += Settings.railCost;
                 if (type == TileType.Trees) cost += Settings.clearTreesCost;
-                else if (OpenForCompany(type)) cost += Settings.clearGrassCost;
+                else if (OpenForCompany(leg.Tile)) cost += Settings.clearGrassCost;
             }
             if (fresh == 0) return CommandResult.Fail("There is already track there.");
 
@@ -63,6 +65,7 @@ namespace UnityTTD.Core
                 if (Map[leg.Tile] == TileType.Trees) TreesCleared(leg.Tile);
                 Map.SetTrack(leg.Tile, Map.TrackAt(leg.Tile) | leg.Piece);
                 Map[leg.Tile] = TileType.Rail;
+                Map.SetOwner(leg.Tile, acting.Id);
                 curve.Added.Add((leg.Tile, leg.Piece));
             }
             curves.Add(curve);
@@ -116,7 +119,11 @@ namespace UnityTTD.Core
                     continue;
                 }
                 Map.SetTrack(tile, Map.TrackAt(tile) & ~piece);
-                if (Map.TrackAt(tile) == TrackPieces.None) Map[tile] = TileType.Grass;
+                if (Map.TrackAt(tile) == TrackPieces.None)
+                {
+                    Map[tile] = TileType.Grass;
+                    Map.SetOwner(tile, Nobody);
+                }
                 lifted++;
             }
             Company.Spend(-lifted * Settings.railRefund);

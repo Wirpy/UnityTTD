@@ -84,7 +84,11 @@ namespace UnityTTD.Core
             spans.Add(span);
             ends.Add(span.A, span);
             ends.Add(span.B, span);
-            foreach (var tile in span.Between()) TryAddLayer(tile, span.Layer);
+            foreach (var tile in span.Between())
+            {
+                TryAddLayer(tile, span.Layer);
+                changedTiles.Add(tile);
+            }
         }
 
         internal void RemoveSpan(Span span)
@@ -92,7 +96,11 @@ namespace UnityTTD.Core
             spans.Remove(span);
             ends.Remove(span.A);
             ends.Remove(span.B);
-            foreach (var tile in span.Between()) RemoveLayer(tile, span.Layer);
+            foreach (var tile in span.Between())
+            {
+                RemoveLayer(tile, span.Layer);
+                changedTiles.Add(tile);
+            }
         }
     }
 }

@@ -24,6 +24,10 @@ Pick a tool in the panel, then click the map:
 - **Truck stop**: click a road within 3 tiles of an industry or houses.
 - **Truck**: click the stop to load at, then the stop to deliver to.
 - **Road depot**: click open ground next to a road. Buying a bus or truck needs a depot connected by road; one is there from the start.
+- **Level land**: drag over an area; it takes the height of the corner where you start.
+- **Plant trees** and **Buy land**: drag over an area. Towns cannot build on your land. **Remove** sells it.
+- **Sign**: click to put up a sign, or click a sign to change or remove it.
+- **HQ, colour**: click to build your 2 by 2 headquarters, or elsewhere to move it (1% of your company's value). It grows as you do better. The same window sets your company colour.
 
 ## Menu and sound
 
@@ -94,13 +98,14 @@ Still different:
 ## Hills
 
 - The **Raise land** and **Lower land** tools move the nearest tile corner one level. Land with something on it stays put.
-- Road and track climb only straight up or down a slope. Stops, stations and depots need flat ground.
+- Road and track climb only straight up or down a slope. Bus and truck stops need flat ground.
 - `hillHeight` in `settings.json` sets how high the hills get; 0 gives a flat map.
-- **Road bridge** and **Rail bridge**: drag from one end to the other. Each end needs flat ground, or a slope going down under the bridge, at the same height.
+- **Road bridge** and **Rail bridge**: pick a type, then drag from one end to the other. Types appear over the years, and differ in price, speed limit and how far they can go. Each end needs flat ground, or a slope going down under the bridge, at the same height.
 - **Road tunnel** and **Rail tunnel**: click a slope going into a hill. The tunnel comes out on the first slope facing the other way at the same height.
 - **Remove** on either end takes the whole bridge or tunnel away.
+- Road, track, stations, depots and headquarters put a stone foundation under a slope they cannot sit on. Road and track do not run off the low side of one.
 - Unlike OpenTTD, a bridge can cross over another bridge if it is higher up.
-- Not done yet: foundations on awkward slopes, vehicles slowing on climbs, signals on bridges and in tunnels (so only one train at a time gets through), and different bridge types. Bridge and tunnel prices are placeholders.
+- Not done yet: vehicles slowing on climbs, and signals on bridges and in tunnels (so only one train at a time gets through). Tunnel prices are placeholders.
 
 ## Towns
 
@@ -109,6 +114,18 @@ Towns grow by a house or a tile of road at a time, faster with more stops and st
 Each council rates you. Busy stations please it; neglected stations, felling trees, pulling down houses (use **Remove**) and taking up town streets upset it. A council that thinks badly of you refuses new stops and stations, and stops you removing its houses and streets.
 
 In `settings.json`, `townGrowthRate` is 0 (none), 1 (slow), 2 (normal), 3 (fast) or 4 (very fast), and `townCouncilTolerance` is 0 (lenient), 1 (neutral), 2 (hostile) or 3 (they allow everything).
+
+## Multiplayer
+
+One player hosts: start or load a game, press **Esc**, pick **Multiplayer** and **Open this game to others**. The others pick **Multiplayer** on the start menu and give the host's address (port 3990 unless changed). **Play together** helps run the host's company; **Compete** starts a company of your own, and coming back under the same name takes it up again. Over the internet the host has to forward the port. The connection is not encrypted, so use a password you use nowhere else.
+
+The host's computer runs the game and sends the others what happens in it (`Core/Network`). The host alone sets the speed, and the game goes on while anyone's menu is open. Computers of the same kind work out the same result; if two ever differ, the game notices within a few seconds and sends a fresh copy.
+
+## Commands and companies
+
+Every change a player makes is a command (`Core/Commands`), run with `Simulation.Execute`; on screen it goes through `GameRunner.Do`. That is what lets a game be played over a network. To add an action, write the `Simulation` method, then a command class that calls it (see `Core/Commands/Command.cs`). Do not change the game from `Game/` any other way.
+
+There can be up to 15 companies. Stops, stations, track, depots, roads and vehicles belong to the company that built them; town streets belong to nobody. As in OpenTTD, a company cannot change another's things, trains run only on their own company's track, and road vehicles drive on any road. Inside a command or a vehicle's step, `Simulation.Company` is the company it is for, so charge it through `Pay`, check `MayChange` before touching what exists, and set the owner of what you build.
 
 ## Change numbers without code
 

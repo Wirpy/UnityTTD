@@ -34,7 +34,7 @@ namespace UnityTTD.Core
         /// Every corner that would move, and its new height, if this one corner went to the target.
         /// Null if something built or water would move with them.
         /// </summary>
-        private Dictionary<(int, int), int> PlanHeightChange(int x, int y, int target)
+        private Dictionary<(int, int), int> PlanHeightChange(int x, int y, int target, bool forTown = false)
         {
             var moved = new Dictionary<(int, int), int> { { (x, y), target } };
             var open = new Queue<(int, int)>();
@@ -65,7 +65,8 @@ namespace UnityTTD.Core
                     {
                         var tile = new TileCoord(tx, ty);
                         if (!Map.Contains(tile)) continue;
-                        if (!OpenForCompany(Map[tile]) || Map.LayersAt(tile).Count > 0)
+                        // A town cannot move land a company has bought.
+                        if (!OpenForCompany(tile) || forTown && Map[tile] == TileType.OwnedLand || Map.LayersAt(tile).Count > 0)
                         {
                             return null;
                         }

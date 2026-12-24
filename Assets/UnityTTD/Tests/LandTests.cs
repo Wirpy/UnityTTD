@@ -184,7 +184,7 @@ namespace UnityTTD.Tests
             foreach (var tile in Simulation.HeadquartersTiles(at)) Assert.AreEqual(TileType.Headquarters, simulation.Map[tile]);
             Assert.IsFalse(simulation.BuildRoad(at).Ok);
 
-            double before = simulation.Company.Money, value = simulation.CompanyValue;
+            double before = simulation.Company.Money, value = simulation.CompanyValue(simulation.Company);
             var next = at.Offset(1, 0);
             Ok(simulation.BuildHeadquarters(next));
 
@@ -232,6 +232,44 @@ namespace UnityTTD.Tests
             Assert.AreEqual(before - simulation.BridgePrice(cantilever, 7, true), simulation.Company.Money);
             var loaded = SaveGame.Read(SaveGame.Write(simulation));
             Assert.AreEqual(BridgeKind.StrongCantilever, loaded.Map.SpanAt(at).Bridge);
+        }
+
+        [Test]
+        public void ACompanyCannotTouchAnothersLandSignsOrColour()
+        {
+            var simulation = Flat();
+            var at = Open(simulation);
+            Ok(simulation.Execute(new BuyLandCommand(at, at)));
+            Ok(simulation.Execute(new PlaceSignCommand(at, "Mine")));
+            Ok(simulation.FoundCompany("Rival"));
+            Assert.AreNotEqual(simulation.Companies[0].Colour, simulation.Companies[1].Colour);
+
+            CommandResult Rival(Command command)
+            {
+                command.Company = 1;
+                return simulation.Execute(command);
+            }
+            Assert.IsFalse(Rival(new SellLandCommand(at)).Ok);
+            Assert.IsFalse(Rival(new BuildRoadCommand(at)).Ok);
+            Assert.IsFalse(Rival(new ChangeHeightCommand(at.X, at.Y, 1)).Ok);
+            Assert.IsFalse(Rival(new RenameSignCommand(simulation.SignAt(at).Id, "Theirs")).Ok);
+            Assert.IsFalse(Rival(new SetCompanyColourCommand(simulation.Companies[0].Colour)).Ok);
+            Assert.IsFalse(Rival(new SetCompanyColourCommand((CompanyColour)99)).Ok);
+            Assert.IsFalse(Rival(new BuildBridgeCommand(at.Offset(2, 0), at.Offset(6, 0), true, (BridgeKind)99)).Ok);
+            Ok(Rival(new BuildHeadquartersCommand(at.Offset(3, 3))));
+            Assert.AreEqual(at.Offset(3, 3), simulation.Companies[1].Headquarters);
+            Assert.IsNull(simulation.Companies[0].Headquarters);
+        }
+
+        [Test]
+        public void TheLandCommandsCanBeSentAndReadBack()
+        {
+            var sent = new BuildBridgeCommand(new TileCoord(1, 2), new TileCoord(5, 2), true, BridgeKind.Concrete);
+            var got = (BuildBridgeCommand)Command.Read(sent.Write());
+            Assert.AreEqual(BridgeKind.Concrete, got.Kind);
+            var colour = (SetCompanyColourCommand)Command.Read(new SetCompanyColourCommand(CompanyColour.Cream).Write());
+            Assert.AreEqual(CompanyColour.Cream, colour.Colour);
+            Assert.AreEqual("Hi", ((PlaceSignCommand)Command.Read(new PlaceSignCommand(new TileCoord(1, 1), "Hi").Write())).Text);
         }
 
         [Test]

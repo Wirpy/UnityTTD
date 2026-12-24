@@ -17,7 +17,7 @@ namespace UnityTTD.Tests
         }
 
         /// <summary>A game with a bit of everything going on: buses, trucks, trains, signals and breakdowns.</summary>
-        private static Simulation Busy()
+        internal static Simulation Busy()
         {
             var settings = new GameSettings { startMoney = 1000000, vehicleBreakdowns = 2, serviceIntervalDays = 30 };
             var simulation = new Simulation(settings, CargoTests.TestContent());
@@ -239,26 +239,26 @@ namespace UnityTTD.Tests
         // there, then name it here. Classes of plain public fields are saved without help.
         private static readonly Dictionary<string, string> Accounted = new Dictionary<string, string>
         {
-            { "Simulation", "Settings Map Company Calendar Towns Cargo stops buses houseStops roadDepots breakdownRandom railStations trains depots signals truckStops trucks wantedIndustries builder curves townRoads changedTiles growth signs" },
-            { "GameMap", "Size tiles track heights layers spans ends foundations" },
-            { "Sign", "Id Tile Text" },
+            { "Simulation", "Settings Map companies acting nextTrainId Calendar Towns Cargo stops buses houseStops roadDepots breakdownRandom railStations trains depots signals truckStops trucks wantedIndustries builder curves townRoads changedTiles growth signs" },
+            { "GameMap", "Size tiles track owner roadOwner changedTiles heights layers spans ends foundations" },
+            { "Sign", "Id Owner Tile Text" },
             { "Span", "A B Tunnel Road Level Bridge" },
             { "TrackCurve", "Legs Size Heading Left Added" },
             { "Calendar", "stepsPerDay stepsToday Date" },
-            { "Company", "years Money Loan TotalEarned TotalSpent MonthsInTrouble Colour Headquarters HeadquartersLevel" },
+            { "Company", "Id Name years Money Loan TotalEarned TotalSpent MonthsInTrouble Colour Headquarters HeadquartersLevel" },
             { "YearlyFinances", "amounts Year" },
-            { "Town", "Name Centre Houses Rating Growing Progress" },
-            { "BusStop", "queue Town Tile" },
-            { "RailStation", "queue Town Tile platformLength minX minY maxX maxY" },
+            { "Town", "Name Centre Houses ratings Growing Progress" },
+            { "BusStop", "queue Town Tile Owner" },
+            { "RailStation", "queue Town Tile Owner platformLength minX minY maxX maxY" },
             { "Queue", "Waiting SincePickup SinceRating VehicleAgeYears VehicleSpeed Rating Served" },
             { "CargoNetwork", "industries stations housesNear random untilProduction ratingSeconds untilRating monthSeconds untilMonth months news closed Content" },
             { "Industry", "delivered madeThisMonth sentThisMonth monthsIdle Type Tile Cells Width Depth Rate Received" },
             { "CargoStation", "goods Tile Reach periodsSinceUnload" },
             { "Goods", "Waiting Fraction AgeSeconds Rating Served PeriodsSincePickup VehicleAgeYears" },
-            { "TruckStop", "Tile Cargo" },
-            { "Bus", "first last atStop atFar untilLoad age aboard Passengers route path phase forward blocked held reliability daysSinceService breakdownRisk dayTimer untilBreakdown repairTime brokenFor leftAt savedPosition savedForward Value daysOwned TileClosed SpeedLimit Position Stopped" },
-            { "Truck", "cargo untilSlice cargoSeconds ageSeconds unloading daySeconds From To CargoId FullLoad Load route path phase forward blocked held reliability daysSinceService breakdownRisk dayTimer untilBreakdown repairTime brokenFor leftAt savedPosition savedForward Value daysOwned TileClosed SpeedLimit Position Stopped" },
-            { "Train", "Path Head Age Aboard UntilLoad LoadedAt HeadingToDepot Engine Carriages Orders State Started Depot Passengers Price" },
+            { "TruckStop", "Tile Cargo Owner" },
+            { "Bus", "first last atStop atFar untilLoad age aboard Passengers route path phase forward blocked held reliability daysSinceService breakdownRisk dayTimer untilBreakdown repairTime brokenFor leftAt savedPosition savedForward Value Owner daysOwned TileClosed SpeedLimit Position Stopped" },
+            { "Truck", "cargo untilSlice cargoSeconds ageSeconds unloading daySeconds From To CargoId FullLoad Load route path phase forward blocked held reliability daysSinceService breakdownRisk dayTimer untilBreakdown repairTime brokenFor leftAt savedPosition savedForward Value Owner daysOwned TileClosed SpeedLimit Position Stopped" },
+            { "Train", "Id Owner Path Head Age Aboard UntilLoad LoadedAt HeadingToDepot Engine Carriages Orders State Started Depot Passengers Price" },
             { "OrderList", "orders Index" },
             { "Order", "Tile IsDepot FullLoad" },
             { "GameRandom", "State" },
