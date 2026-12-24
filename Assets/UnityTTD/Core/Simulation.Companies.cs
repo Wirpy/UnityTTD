@@ -36,6 +36,11 @@ namespace UnityTTD.Core
             acting = companies[command.Company];
             try
             {
+                // Stops and signals change a tile's look without changing the map.
+                foreach (var field in command.GetType().GetFields())
+                {
+                    if (field.GetValue(command) is TileCoord tile && Map.Contains(tile)) Map.changedTiles.Add(tile);
+                }
                 return command.Run(this);
             }
             finally

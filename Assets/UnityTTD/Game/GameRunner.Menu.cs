@@ -6,7 +6,7 @@ namespace UnityTTD.Game
     /// <summary>The start menu, the new game and options screens, and the menu during a game.</summary>
     public partial class GameRunner
     {
-        private enum Screens { None, Title, NewGame, Load, Save, Options, Pause }
+        private enum Screens { None, Title, NewGame, Load, Save, Options, Pause, Multiplayer }
 
         private Screens screen = Screens.Title;
         /// <summary>False while the game behind the menus is only there to look at.</summary>
@@ -16,7 +16,7 @@ namespace UnityTTD.Game
         private const float MenuWidth = 440f;
 
         /// <summary>The demo behind the title screen runs; a game of yours waits while a menu is open.</summary>
-        private bool Running => !inGame || screen == Screens.None;
+        private bool Running => !inGame || screen == Screens.None || session != null;
 
         private void Show(Screens next)
         {
@@ -40,6 +40,8 @@ namespace UnityTTD.Game
         private void Back()
         {
             if (screen == Screens.Options) sounds.SaveOptions();
+            // Leaving the screen while still connecting gives up.
+            if (screen == Screens.Multiplayer && !inGame) LeaveNetworkGame();
             Show(inGame ? Screens.Pause : Screens.Title);
         }
 
@@ -51,7 +53,8 @@ namespace UnityTTD.Game
             var matrix = GUI.matrix;
             GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1f));
             // Pausing has the most buttons.
-            float height = screen == Screens.NewGame ? 880f : screen == Screens.Load || screen == Screens.Save ? 520f : screen == Screens.Pause ? 480f : screen == Screens.Options ? 590f : screen == Screens.Title ? 500f : 420f;
+            float height = screen == Screens.NewGame ? 880f : screen == Screens.Load || screen == Screens.Save ? 520f : screen == Screens.Pause ? 520f
+                : screen == Screens.Options ? 590f : screen == Screens.Title ? 540f : screen == Screens.Multiplayer ? 560f : 420f;
             GUILayout.BeginArea(new Rect((Screen.width / scale - MenuWidth) / 2f, Mathf.Max(0f, (Screen.height / scale - height) / 2f), MenuWidth, height), GUI.skin.box);
             var title = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 32, fontStyle = FontStyle.Bold };
             GUILayout.Label(GameInfo.Title, title);
@@ -62,6 +65,7 @@ namespace UnityTTD.Game
             else if (screen == Screens.Load) DrawLoad();
             else if (screen == Screens.Save) DrawSave();
             else if (screen == Screens.Options) DrawOptions();
+            else if (screen == Screens.Multiplayer) DrawMultiplayer();
             else DrawPause();
 
             GUILayout.EndArea();
@@ -74,6 +78,11 @@ namespace UnityTTD.Game
             if (MenuButton("Load game")) OpenSaves(Screens.Load);
             if (MenuButton("Play scenario")) OpenScenarios(edit: false);
             if (MenuButton("Scenario editor")) OpenNewGame(editor: true);
+            if (MenuButton("Multiplayer"))
+            {
+                networkNote = "";
+                Show(Screens.Multiplayer);
+            }
             if (MenuButton("Options")) Show(Screens.Options);
             if (MenuButton("Quit")) Quit();
         }
@@ -84,17 +93,23 @@ namespace UnityTTD.Game
             if (simulation.Editing)
             {
                 if (MenuButton("Save scenario")) OpenSaves(Screens.Save);
-                if (MenuButton("Edit a saved scenario")) OpenScenarios(edit: true);
             }
-            else
+            else if (MenuButton("Save game")) OpenSaves(Screens.Save);
+            // Someone who has joined keeps a copy by saving, and leaves before starting another.
+            if (!Joined)
             {
-                if (MenuButton("Save game")) OpenSaves(Screens.Save);
-                if (MenuButton("Load game")) OpenSaves(Screens.Load);
+                if (simulation.Editing)
+                {
+                    if (MenuButton("Edit a saved scenario")) OpenScenarios(edit: true);
+                }
+                else if (MenuButton("Load game")) OpenSaves(Screens.Load);
+                if (MenuButton("New game")) OpenNewGame();
+                if (!simulation.Editing && MenuButton("Multiplayer")) Show(Screens.Multiplayer);
             }
-            if (MenuButton("New game")) OpenNewGame();
             if (MenuButton("Options")) Show(Screens.Options);
-            if (MenuButton("Quit to title"))
+            if (MenuButton(Joined ? "Leave game" : "Quit to title"))
             {
+                LeaveNetworkGame();
                 inGame = false;
                 NewGame();
                 Show(Screens.Title);
@@ -140,6 +155,7 @@ namespace UnityTTD.Game
             if (MenuButton("Start"))
             {
                 if (int.TryParse(seedText, out var seed)) choices.Seed = seed;
+                LeaveNetworkGame();
                 if (TryNewGame(choices)) Play();
             }
             if (MenuButton("Back")) Back();

@@ -37,6 +37,7 @@ namespace UnityTTD.Game
             {
                 var scenario = Scenarios.Load(name);
                 if (!editScenario) scenario.StartPlaying();
+                LeaveNetworkGame();
                 Begin(scenario);
                 return null;
             }
@@ -55,7 +56,9 @@ namespace UnityTTD.Game
         {
             try
             {
-                Begin(Slots.Load(name));
+                var loaded = Slots.Load(name);
+                LeaveNetworkGame();
+                Begin(loaded);
                 return null;
             }
             catch (SaveException error)
