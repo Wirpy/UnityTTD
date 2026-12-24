@@ -7,7 +7,7 @@ Shader "UnityTTD/Painted"
     {
         _MainTex ("Textures", 2D) = "white" {}
         _Averages ("Average colour of each texture", 2D) = "white" {}
-        _Cells ("Textures along a side", Float) = 16
+        _Cells ("Textures along a side", Float) = 32
         _Size ("Pixels along a texture", Float) = 32
         _Fill ("Light on shaded sides", Range(0, 1)) = 0.12
     }
@@ -22,6 +22,8 @@ Shader "UnityTTD/Painted"
         #pragma target 3.0
 
         sampler2D _MainTex, _Averages;
+        // Set by the game, for all materials.
+        fixed4 _CompanyColour;
         float _Cells, _Size;
         half _Fill;
 
@@ -38,13 +40,22 @@ Shader "UnityTTD/Painted"
             o.cell = v.texcoord1.xy;
         }
 
+        // Texture pixels with an alpha of about 0.75 are livery: they take the company's colour
+        // and keep how light or dark they are painted.
+        fixed4 Livery(fixed4 colour)
+        {
+            if (colour.a < 0.6 || colour.a > 0.9 || _CompanyColour.a < 0.5) return colour;
+            fixed light = dot(colour.rgb, fixed3(0.3, 0.59, 0.11));
+            return fixed4(saturate(_CompanyColour.rgb * (light / 0.36)), 1);
+        }
+
         void surf(Input i, inout SurfaceOutput o)
         {
             float2 cell = floor(i.cell + 0.5);
             // The middle of a pixel, so that neighbours on the sheet never show at the edges.
             float2 pixel = floor(frac(i.place) * _Size) + 0.5;
-            fixed4 near = tex2D(_MainTex, (cell + pixel / _Size) / _Cells);
-            fixed4 far = tex2D(_Averages, (cell + 0.5) / _Cells);
+            fixed4 near = Livery(tex2D(_MainTex, (cell + pixel / _Size) / _Cells));
+            fixed4 far = Livery(tex2D(_Averages, (cell + 0.5) / _Cells));
 
             // Far away many texture pixels share one on the screen and would shimmer.
             float2 step = fwidth(i.place) * _Size;

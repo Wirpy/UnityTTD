@@ -17,6 +17,7 @@ namespace UnityTTD.Core
             {
                 foreach (var bus in buses) yield return bus;
                 foreach (var truck in trucks) yield return truck;
+                foreach (var tram in trams) yield return tram;
             }
         }
 
@@ -24,12 +25,18 @@ namespace UnityTTD.Core
         {
             if (!Map.Contains(tile)) return CommandResult.Fail("That is outside the map.");
             var type = Map[tile];
-            if (type != TileType.Grass && type != TileType.Trees) return CommandResult.Fail("A depot needs open ground.");
-            if (!Map.IsFlat(tile)) return CommandResult.Fail(NeedsFlat);
+            if (!OpenForCompany(tile)) return CommandResult.Fail("A depot needs open ground.");
             if (Map.UnderBridge(tile)) return CommandResult.Fail("A bridge is in the way.");
-            if (!RoadDepotEntrance(tile, out _)) return CommandResult.Fail("A depot has to be next to a road without a stop or level crossing.");
-            var result = Pay(Settings.roadDepotCost + (type == TileType.Trees ? Settings.clearTreesCost : Settings.clearGrassCost));
-            if (!result.Ok) return result;
+            bool founded = !Map.IsFlat(tile) && TryFound(tile);
+            if (!Map.IsFlat(tile)) return CommandResult.Fail(NeedsFlat);
+            var result = !RoadDepotEntrance(tile, out _) ? CommandResult.Fail("A depot has to be next to a road without a stop or level crossing.")
+                : Pay(Settings.roadDepotCost + (founded ? Settings.foundationCost : 0)
+                    + (type == TileType.Trees ? Settings.clearTreesCost : Settings.clearGrassCost));
+            if (!result.Ok)
+            {
+                if (founded) Map.SetFoundation(tile, false);
+                return result;
+            }
             if (type == TileType.Trees) TreesCleared(tile);
             AddRoadDepot(tile);
             return result;
@@ -47,7 +54,7 @@ namespace UnityTTD.Core
         {
             foreach (var next in Map.Neighbours(depot))
             {
-                if (Map[next] != TileType.Road || Map.TrackAt(next) != TrackPieces.None || StopAt(next) != null || TruckStopAt(next) != null || Map.SpanAt(next) != null) continue;
+                if (Map[next] != TileType.Road || !Map.Joins(depot, next) || Map.TrackAt(next) != TrackPieces.None || StopAt(next) != null || TruckStopAt(next) != null || Map.SpanAt(next) != null || IsRoadWaypoint(next)) continue;
                 road = next;
                 return true;
             }
@@ -61,7 +68,7 @@ namespace UnityTTD.Core
             if (!allowed.Ok) return allowed;
             foreach (var vehicle in RoadVehicles)
             {
-                if (vehicle.Uses(tile)) return CommandResult.Fail("A vehicle is using that depot.");
+                if (Needs(vehicle, tile)) return CommandResult.Fail("A vehicle is using that depot.");
             }
             var result = Pay(Settings.removeRoadCost);
             if (result.Ok)
@@ -87,6 +94,50 @@ namespace UnityTTD.Core
                     }
                 }
             }
+        }
+
+        /// <summary>Tells a vehicle how to ask the game about the road.</summary>
+        private void Connect(RoadVehicle vehicle)
+        {
+            vehicle.TileClosed = CrossingClosed;
+            vehicle.Condition = o => Holds(o, vehicle);
+            vehicle.Route = (from, to) => WayFor(vehicle, from, to);
+            var depot = vehicle is Tram ? TileType.TramDepot : TileType.RoadDepot;
+            vehicle.IsRoadDepot = t => Map[t] == depot;
+        }
+
+        /// <summary>The way by road between two tiles, either of which may be a depot. Null if there is none.</summary>
+        private List<TileCoord> WayFor(RoadVehicle vehicle, TileCoord from, TileCoord to) =>
+            vehicle is Tram ? TramWay(from, to) : RoadWay(from, to);
+
+        private List<TileCoord> RoadWay(TileCoord from, TileCoord to)
+        {
+            var start = from;
+            var end = to;
+            if (Map[from] == TileType.RoadDepot && !RoadDepotEntrance(from, out start)) return null;
+            if (Map[to] == TileType.RoadDepot && !RoadDepotEntrance(to, out end)) return null;
+            var way = PathFinder.FindRoad(Map, start, end);
+            if (way == null) return null;
+            if (!start.Equals(from)) way.Insert(0, from);
+            if (!end.Equals(to)) way.Add(to);
+            return way.Count < 2 ? null : way;
+        }
+
+        /// <summary>Whether a vehicle is on this tile, or has to cross it to work through its orders.</summary>
+        private bool Needs(RoadVehicle vehicle, TileCoord tile)
+        {
+            if (vehicle.Uses(tile)) return true;
+            if (vehicle.GoingToDepot) return false;
+            var orders = vehicle.Orders.All;
+            for (int i = 0; i < orders.Count; i++)
+            {
+                var from = LastPlace(vehicle.Orders, i + 1) ?? LastPlace(vehicle.Orders, orders.Count);
+                int next = orders[i].Kind == OrderKind.Conditional ? orders[i].JumpTo : (i + 1) % orders.Count;
+                if (from == null || orders[next].Kind == OrderKind.Conditional) continue;
+                var way = WayFor(vehicle, from.Value, orders[next].Tile);
+                if (way != null && way.Contains(tile)) return true;
+            }
+            return false;
         }
 
         /// <summary>The shortest way by road between a tile and the nearest depot, depot first.</summary>
@@ -116,6 +167,11 @@ namespace UnityTTD.Core
             {
                 var vehicle = vehicles[i];
                 if (vehicle.GoingToDepot || vehicle.Owner != acting.Id) continue;
+                if (vehicle.Parked)
+                {
+                    vehicle.SellParked();
+                    return CommandResult.Success;
+                }
 
                 var home = WayToDepot(vehicle, out var fraction);
                 if (home == null) return CommandResult.Fail($"No road depot is connected to that {name}.");
@@ -138,8 +194,8 @@ namespace UnityTTD.Core
         private List<TileCoord> WayToDepot(RoadVehicle vehicle, out float fraction)
         {
             vehicle.GetSegment(out var from, out var to, out fraction);
-            var way = PathFromDepot(to);
-            if (Map[from] == TileType.RoadDepot)
+            var way = vehicle is Tram ? PathFromTramDepot(to) : PathFromDepot(to);
+            if (Map[from] == TileType.RoadDepot || Map[from] == TileType.TramDepot)
             {
                 // Still in the depot doorway: turn straight back.
                 fraction = 1f - fraction;

@@ -8,6 +8,10 @@ from kit import normal, rgb, shade
 
 SIZE, TEXEL = 32, 0.55
 COARSE = {'leaf': 0.95, 'needles': 0.95}
+# OpenGFX's company blues. Their pixels get this alpha instead of 255, so that the game can
+# show them in the colour of the company that owns the thing.
+COMPANY = {'#0c2468', '#14347c', '#1c448c', '#285ca4', '#3878bc', '#4898d8'}
+MARK = 192
 
 
 def spread(what):
@@ -16,8 +20,12 @@ def spread(what):
 
 
 def draw(what):
-    """The texture as rows of (r, g, b, a), the bottom row first."""
+    """The texture as rows of (r, g, b, a), the bottom row first. The company's pixels have alpha MARK."""
     pattern, colours = spread(what)
+    ours = [c in COMPANY for c in colours]
+    if pattern == 'paint' and ours[0]:
+        ours = [True] * len(colours)                    # with its worn streaks
+    owned = {c for c, mine in zip(colours, ours) if mine}
     seed = repr(what)
     rnd = random.Random(seed)
 
@@ -62,7 +70,7 @@ def draw(what):
             elif pattern == 'ribs':                         # ridged concrete or metal, upright
                 c = shade(rnd.choice(colours), (1.12, 1, .8, .92)[x % 4])
             # 'speckle': any colour anywhere
-            row.append(rgb(c) + (a,))
+            row.append(rgb(c) + (MARK if a and c in owned else a,))
         rows.append(row)
     return rows
 

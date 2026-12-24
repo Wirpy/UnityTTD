@@ -14,6 +14,18 @@ namespace UnityTTD.Core
         RailDepot,
         Industry,
         RoadDepot,
+        Statue,
+        /// <summary>Tram rails on open ground. Rails on a road leave the tile a road.</summary>
+        Tramway,
+        TramDepot,
+        /// <summary>The quay of a dock, on land beside the water.</summary>
+        Dock,
+        ShipDepot,
+        Lock,
+        Airport,
+        /// <summary>Open ground the company has bought, which towns cannot build on.</summary>
+        OwnedLand,
+        Headquarters,
     }
 
     /// <summary>Owns what is on every tile.</summary>
@@ -22,6 +34,7 @@ namespace UnityTTD.Core
         private readonly TileType[] tiles;
         private readonly TrackPieces[] track;
 
+        private readonly byte[] railTypes;
         // One more than the owning company's id, so that zero means nobody.
         private readonly byte[] owner, roadOwner;
 
@@ -44,9 +57,13 @@ namespace UnityTTD.Core
             Size = size;
             tiles = new TileType[size * size];
             track = new TrackPieces[size * size];
+            railTypes = new byte[size * size];
             owner = new byte[size * size];
             roadOwner = new byte[size * size];
             heights = new int[(size + 1) * (size + 1)];
+            tram = new bool[size * size];
+            canal = new bool[size * size];
+            tramOwner = new byte[size * size];
         }
 
         public bool Contains(TileCoord c) => c.X >= 0 && c.Y >= 0 && c.X < Size && c.Y < Size;
@@ -57,9 +74,20 @@ namespace UnityTTD.Core
             set
             {
                 tiles[c.Y * Size + c.X] = value;
+                if (IsBare(value)) SetFoundation(c, false);
                 changedTiles.Add(c);
             }
         }
+
+        /// <summary>Ground with nothing built on it.</summary>
+        public static bool IsBare(TileType type) =>
+            type == TileType.Grass || type == TileType.Trees || type == TileType.Water || type == TileType.OwnedLand;
+
+        /// <summary>
+        /// Water that ships could sail: flat water, at any height. The sloped tiles of a river are
+        /// rapids, which stop them.
+        /// </summary>
+        public bool IsNavigableWater(TileCoord c) => Contains(c) && this[c] == TileType.Water && IsFlat(c);
 
         /// <summary>
         /// The tiles that the road on this tile leads to, straight or diagonally. Two road tiles
@@ -79,7 +107,7 @@ namespace UnityTTD.Core
                 if (!span.Road) yield break;
                 yield return span.Other(c);
                 var back = Track.Next(c, Track.Opposite(span.Inward(c)));
-                if (IsRoad(back) && LetsIn(back, c)) yield return back;
+                if (IsRoad(back) && LetsIn(back, c) && Joins(c, back)) yield return back;
                 yield break;
             }
 
@@ -89,7 +117,7 @@ namespace UnityTTD.Core
                 {
                     if (dx == 0 && dy == 0) continue;
                     var next = c.Offset(dx, dy);
-                    if (!IsRoad(next) || !LetsIn(next, c)) continue;
+                    if (!IsRoad(next) || !LetsIn(next, c) || !Joins(c, next)) continue;
                     if (dx != 0 && dy != 0 && (IsRoad(c.Offset(dx, 0)) || IsRoad(c.Offset(0, dy)))) continue;
                     yield return next;
                 }
@@ -119,6 +147,39 @@ namespace UnityTTD.Core
         {
             track[c.Y * Size + c.X] = pieces;
             changedTiles.Add(c);
+        }
+
+        /// <summary>The kind of rail on a tile with track or a depot.</summary>
+        public RailType RailTypeAt(TileCoord c) => (RailType)railTypes[c.Y * Size + c.X];
+
+        internal void SetRailType(TileCoord c, RailType type)
+        {
+            railTypes[c.Y * Size + c.X] = (byte)type;
+            changedTiles.Add(c);
+        }
+
+        private readonly Dictionary<TileCoord, Side> oneWay = new Dictionary<TileCoord, Side>();
+
+        /// <summary>Road tiles that may only be driven one way, and which way.</summary>
+        public IReadOnlyDictionary<TileCoord, Side> OneWayRoads => oneWay;
+
+        internal void SetOneWay(TileCoord c, Side? way)
+        {
+            if (way.HasValue) oneWay[c] = way.Value;
+            else oneWay.Remove(c);
+            changedTiles.Add(c);
+        }
+
+        /// <summary>Whether a vehicle may drive from one tile of road to the next.</summary>
+        public bool MayDrive(TileCoord from, TileCoord to)
+        {
+            bool With(TileCoord tile)
+            {
+                if (!oneWay.TryGetValue(tile, out var way)) return true;
+                Track.Offset(way, out int x, out int y);
+                return (to.X - from.X) * x + (to.Y - from.Y) * y > 0;
+            }
+            return With(from) && With(to);
         }
 
         public IEnumerable<TileCoord> Neighbours(TileCoord c)

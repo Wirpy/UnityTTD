@@ -9,9 +9,28 @@ namespace UnityTTD.Core
         public int mapSize = 48;
         /// <summary>How high hills can get, in levels. 0 is a flat map, which the tests use.</summary>
         public int hillHeight = 0;
+        /// <summary>Sea along the edges of a new map: 0 none, 1 one coast, 2 two coasts, 3 all round.</summary>
+        public int seaCoasts = 0;
+        /// <summary>Rivers on a new map: 0 none, 1 few, 2 many.</summary>
+        public int rivers = 0;
+        /// <summary>Prices and payments creep up from 1920 to 2090.</summary>
+        public bool inflation;
+        /// <summary>Now and then a year of recession halves what industries send out.</summary>
+        public bool recessions;
+        public bool disasters;
+        /// <summary>True in the scenario editor and in saved scenarios.</summary>
+        public bool editing;
+        /// <summary>Computer companies, up to 7.</summary>
+        public int rivals;
+        /// <summary>"temperate", "arctic", "tropic" or "toyland".</summary>
+        public string climate = "temperate";
+        /// <summary>Arctic land this high is under snow. 0 picks half the height of the hills.</summary>
+        public int snowLine;
+        public Goal[] goals = new Goal[0];
         /// <summary>What it costs to move one corner of the ground by one level.</summary>
         public int terraformCost = 187;
-        public int bridgeCostPerTile = 300;
+        /// <summary>What a bridge's price factor applies to, for each tile.</summary>
+        public int bridgeBasePrice = 206;
         public int tunnelCostPerTile = 450;
         public int maxBridgeLength = 64;
         public int maxTunnelLength = 64;
@@ -45,10 +64,28 @@ namespace UnityTTD.Core
         public int busRunningCostPerYear = 426;
         public float passengersPerHousePerSecond = 0.036f;
         public int maxWaitingPassengers = 4096;
+        /// <summary>How much a subsidy pays: 0 is 1.5 times, 1 twice, 2 three times, 3 four times.</summary>
+        public int subsidyMultiplier = 2;
+        /// <summary>How long a won subsidy lasts. 0 turns subsidies off.</summary>
+        public int subsidyYears = 1;
+        public bool foundingTowns = true;
+        /// <summary>A small town; a large one costs two thirds more. OpenTTD's price.</summary>
+        public int foundTownCost = 11250000;
+        /// <summary>Replace vehicles that are getting old when they visit a depot.</summary>
+        public bool autorenew = false;
+        public int autorenewMonthsBefore = 6;
+        /// <summary>Money that replacing a vehicle must leave in the bank.</summary>
+        public int autorenewMoney = 10000;
+        public int trainLifeYears = 20;
+        public int roadVehicleLifeYears = 12;
         public int stopCatchmentTiles = 3;
         public int roadCost = 142;
         public int clearGrassCost = 15;
         public int clearTreesCost = 15;
+        public int plantTreesCost = 15;
+        public int buyLandCost = 300;
+        public int sellLandRefund = 60;
+        public int foundationCost = 187;
         public int removeRoadCost = 60;
         public int stopCost = 150;
         public int busCost = 4921;
@@ -73,6 +110,8 @@ namespace UnityTTD.Core
         public int stationSpread = 12;
         public int depotCost = 450;
         public int removeDepotCost = 60;
+        public int waypointCost = 150;
+        public int oneWayCost = 150;
         public int signalCost = 49;
         public int removeSignalCost = 7;
         public int carriagePrice = 1447;
@@ -88,6 +127,36 @@ namespace UnityTTD.Core
         public float trainLoadStepSeconds = 0.54f;
         /// <summary>Road traffic stops when a train is this close to a level crossing.</summary>
         public int crossingClosesTilesAhead = 4;
+        /// <summary>Trains on bridges and in tunnels with signals keep this many tiles apart.</summary>
+        public int spanSignalSpacing = 4;
+        /// <summary>How far a train will go out of its way, in tiles, to be serviced.</summary>
+        public int serviceSearchTiles = 40;
+        /// <summary>Stations this close to an accident lose rating.</summary>
+        public int accidentReachTiles = 22;
+        public int tramCost = 100;
+        public int removeTramCost = 60;
+        public int tramDepotCost = 375;
+        public int tramVehicleCost = 7500;
+        public int tramRunningCostPerYear = 600;
+        public int tramCapacity = 45;
+        public float tramTilesPerSecond = 1.2f;
+        public int canalCost = 450;
+        public int removeCanalCost = 300;
+        public int lockCost = 560;
+        public int removeLockCost = 225;
+        public int dockCost = 560;
+        public int removeDockCost = 225;
+        public int shipDepotCost = 560;
+        public int removeShipDepotCost = 225;
+        public int buoyCost = 100;
+        public int dockCatchmentTiles = 5;
+        /// <summary>For each tile an airport covers.</summary>
+        public int airportTileCost = 420;
+        public int removeAirportTileCost = 120;
+        /// <summary>As in OpenTTD with noise control off, a town takes no more than this many airports.</summary>
+        public int airportsPerTown = 2;
+        public CraftType[] ships = CraftType.Ships();
+        public CraftType[] planes = CraftType.Planes();
         public EngineType[] engines = EngineType.Defaults();
     }
 }

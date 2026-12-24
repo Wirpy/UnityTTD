@@ -22,21 +22,57 @@ namespace UnityTTD.Core
             public bool Served;
             public int PeriodsSincePickup;
             public float VehicleAgeYears;
+            /// <summary>Cargo put off here to wait for another vehicle, on top of Waiting.</summary>
+            public List<CargoPacket> Transfers = new List<CargoPacket>();
+            public int VehicleSpeed;
         }
 
         private readonly Dictionary<string, Goods> goods = new Dictionary<string, Goods>();
         private int periodsSinceUnload = ForgetAfterPeriods;
 
+        /// <summary>Where it is, which payment measures distances from.</summary>
         public TileCoord Tile { get; }
         public int Reach { get; }
+        /// <summary>The corners of the ground it stands on: one tile, or all of a train station.</summary>
+        public TileCoord Low { get; private set; }
+        public TileCoord High { get; private set; }
 
         internal CargoStation(TileCoord tile, int reach)
         {
-            Tile = tile;
+            Tile = Low = High = tile;
             Reach = reach;
         }
 
-        public int Waiting(string cargoId) => goods.TryGetValue(cargoId, out var g) ? g.Waiting : 0;
+        /// <summary>Takes in another tile of the station, widening what it reaches.</summary>
+        internal void Cover(TileCoord tile)
+        {
+            Low = new TileCoord(Math.Min(Low.X, tile.X), Math.Min(Low.Y, tile.Y));
+            High = new TileCoord(Math.Max(High.X, tile.X), Math.Max(High.Y, tile.Y));
+        }
+
+        /// <summary>Every tile close enough to use the station. Some may be off the map.</summary>
+        public IEnumerable<TileCoord> Catchment
+        {
+            get
+            {
+                for (int y = Low.Y - Reach; y <= High.Y + Reach; y++)
+                {
+                    for (int x = Low.X - Reach; x <= High.X + Reach; x++) yield return new TileCoord(x, y);
+                }
+            }
+        }
+
+        public bool Reaches(Industry industry)
+        {
+            foreach (var cell in industry.Cells)
+            {
+                if (cell.X >= Low.X - Reach && cell.X <= High.X + Reach && cell.Y >= Low.Y - Reach && cell.Y <= High.Y + Reach) return true;
+            }
+            return false;
+        }
+
+        public int Waiting(string cargoId) =>
+            goods.TryGetValue(cargoId, out var g) ? g.Waiting + (int)CargoPacket.Total(g.Transfers) : 0;
 
         /// <summary>0 to 255, as for bus stops. Better rated stations are sent more of what is produced nearby.</summary>
         public int Rating(string cargoId) => goods.TryGetValue(cargoId, out var g) ? g.Rating : StationRating.Initial;
@@ -58,17 +94,45 @@ namespace UnityTTD.Core
         /// A vehicle collects up to this many units. Returns how many it got, and how old they are.
         /// Call it even when nothing is waiting, so the station counts as visited.
         /// </summary>
-        public int Load(string cargoId, int most, float vehicleAgeYears, out float ageSeconds)
+        public int Load(string cargoId, int most, float vehicleAgeYears, out float ageSeconds, int vehicleSpeed = 0)
         {
             var g = Entry(cargoId);
             g.Served = true;
             g.PeriodsSincePickup = 0;
             g.VehicleAgeYears = vehicleAgeYears;
+            g.VehicleSpeed = vehicleSpeed;
 
             int taken = Math.Max(0, Math.Min(most, g.Waiting));
             g.Waiting -= taken;
             ageSeconds = g.AgeSeconds;
             return taken;
+        }
+
+        /// <summary>
+        /// A vehicle collects up to this many units into its packets: first what another vehicle
+        /// put off here, then what was made nearby. Returns how many it got.
+        /// </summary>
+        internal int Load(string cargoId, List<CargoPacket> aboard, int most, float vehicleAgeYears, bool transfersToo, int vehicleSpeed = 0)
+        {
+            var g = Entry(cargoId);
+            int moved = transfersToo ? (int)CargoPacket.Move(g.Transfers, aboard, Math.Max(0, most)) : 0;
+            int fresh = Load(cargoId, most - moved, vehicleAgeYears, out float age, vehicleSpeed);
+            CargoPacket.Add(aboard, fresh, Tile, age);
+            return moved + fresh;
+        }
+
+        /// <summary>Cargo put off by a vehicle, to wait here for another.</summary>
+        internal void Receive(string cargoId, CargoPacket packet)
+        {
+            var g = Entry(cargoId);
+            g.Served = true;
+            CargoPacket.Add(g.Transfers, packet.Units, packet.Origin, packet.Seconds);
+        }
+
+        /// <summary>Lowers every rating, as after an accident nearby.</summary>
+        internal void Punish(int points)
+        {
+            foreach (var g in goods.Values) g.Rating = Math.Max(0, g.Rating - points);
         }
 
         internal void Unloaded() => periodsSinceUnload = 0;
@@ -102,11 +166,12 @@ namespace UnityTTD.Core
             foreach (var g in goods.Values)
             {
                 if (g.Waiting > 0) g.AgeSeconds += seconds;
+                CargoPacket.Age(g.Transfers, seconds);
             }
         }
 
         /// <summary>Moves each rating a little towards what the service deserves, and loses neglected cargo.</summary>
-        internal void UpdateRatings(Random random)
+        internal void UpdateRatings(Random random, int bonus = 0)
         {
             if (periodsSinceUnload < ForgetAfterPeriods) periodsSinceUnload++;
             foreach (var g in goods.Values)
@@ -117,10 +182,11 @@ namespace UnityTTD.Core
                 {
                     g.Served = false;
                     g.Waiting = 0;
+                    g.Transfers.Clear();
                     continue;
                 }
 
-                g.Rating = StationRating.Next(g.Rating, g.PeriodsSincePickup, g.Waiting, (int)g.VehicleAgeYears);
+                g.Rating = StationRating.Next(g.Rating, g.PeriodsSincePickup, g.Waiting, (int)g.VehicleAgeYears, g.VehicleSpeed, bonus);
 
                 if (g.Rating <= 64 && g.Waiting >= 100)
                 {
@@ -131,6 +197,20 @@ namespace UnityTTD.Core
                     g.Waiting = Math.Max(0, g.Waiting - 1 - random.Next(4));
                 }
             }
+        }
+
+        /// <summary>Advertising lifts each rating for a while.</summary>
+        internal void Boost(int amount)
+        {
+            foreach (var g in goods.Values)
+            {
+                if (g.Served) g.Rating = Math.Min(StationRating.Maximum, g.Rating + amount);
+            }
+        }
+
+        internal void Disgrace()
+        {
+            foreach (var g in goods.Values) g.Rating = 0;
         }
 
         private Goods Entry(string cargoId)

@@ -16,9 +16,15 @@ namespace UnityTTD.Core
         public readonly bool Road;
         /// <summary>The height of the bridge deck or the tunnel floor.</summary>
         public readonly int Level;
+        /// <summary>What kind of bridge it is. It means nothing for a tunnel.</summary>
+        public readonly BridgeKind Bridge;
 
-        internal Span(TileCoord a, TileCoord b, bool tunnel, bool road, int level)
+        /// <summary>The fastest anything may cross, in tiles a second.</summary>
+        public float SpeedLimit => Tunnel ? float.MaxValue : BridgeType.Of(Bridge).TilesPerSecond;
+
+        internal Span(TileCoord a, TileCoord b, bool tunnel, bool road, int level, BridgeKind bridge = BridgeKind.Wooden)
         {
+            Bridge = bridge;
             A = a;
             B = b;
             Tunnel = tunnel;

@@ -5,6 +5,9 @@ namespace UnityTTD.Core
     /// <summary>Turns simulation steps into game dates.</summary>
     public partial class Calendar
     {
+        /// <summary>Simulation steps since the day began.</summary>
+        internal int StepsToday => stepsToday;
+
         private readonly int stepsPerDay;
         private int stepsToday;
 

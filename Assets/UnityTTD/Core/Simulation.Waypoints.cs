@@ -1,0 +1,205 @@
+using System;
+using System.Collections.Generic;
+
+namespace UnityTTD.Core
+{
+    /// <summary>Waypoints, one-way roads, and the kinds of rail.</summary>
+    public partial class Simulation
+    {
+        private readonly List<TileCoord> railWaypoints = new List<TileCoord>();
+        private readonly List<TileCoord> roadWaypoints = new List<TileCoord>();
+
+        public IReadOnlyList<TileCoord> RailWaypoints => railWaypoints;
+        public IReadOnlyList<TileCoord> RoadWaypoints => roadWaypoints;
+
+        public bool IsRailWaypoint(TileCoord tile) => railWaypoints.Contains(tile);
+        public bool IsRoadWaypoint(TileCoord tile) => roadWaypoints.Contains(tile);
+
+        /// <summary>A point on straight track that trains can be ordered to pass.</summary>
+        public CommandResult BuildRailWaypoint(TileCoord tile)
+        {
+            var pieces = Map.Contains(tile) ? Map.TrackAt(tile) : TrackPieces.None;
+            if (!Map.Contains(tile) || Map[tile] != TileType.Rail || RailStationAt(tile) != null || Map.SpanAt(tile) != null
+                || (pieces != TrackPieces.WestEast && pieces != TrackPieces.SouthNorth) || OnCurve(tile))
+            {
+                return CommandResult.Fail("A rail waypoint goes on plain straight track.");
+            }
+            var allowed = MayChange(Map.OwnerAt(tile));
+            if (!allowed.Ok) return allowed;
+            if (IsRailWaypoint(tile)) return CommandResult.Fail("There is already a waypoint there.");
+            if (signals.ContainsKey(tile)) return CommandResult.Fail("Remove the signal first.");
+            var result = Pay(Settings.waypointCost);
+            if (result.Ok) railWaypoints.Add(tile);
+            return result;
+        }
+
+        private CommandResult RemoveRailWaypoint(TileCoord tile)
+        {
+            var result = Pay(Settings.removeStationCost);
+            if (result.Ok) railWaypoints.Remove(tile);
+            return result;
+        }
+
+        /// <summary>A point on straight road that buses and trucks can be ordered to pass.</summary>
+        public CommandResult BuildRoadWaypoint(TileCoord tile)
+        {
+            if (!Map.Contains(tile) || Map[tile] != TileType.Road || Map.TrackAt(tile) != TrackPieces.None || Map.SpanAt(tile) != null
+                || StopAt(tile) != null || TruckStopAt(tile) != null || !Map.IsStraightRoad(tile) || !Map.IsFlat(tile))
+            {
+                return CommandResult.Fail("A road waypoint goes on flat straight road with nothing else on it.");
+            }
+            var allowed = MayChange(Map.RoadOwnerAt(tile));
+            if (!allowed.Ok) return allowed;
+            if (IsRoadWaypoint(tile)) return CommandResult.Fail("There is already a waypoint there.");
+            var result = Pay(Settings.waypointCost);
+            if (result.Ok)
+            {
+                roadWaypoints.Add(tile);
+                // On a town street the road stays the town's, but the waypoint is the builder's.
+                Map.SetOwner(tile, acting.Id);
+            }
+            return result;
+        }
+
+        private CommandResult RemoveRoadWaypoint(TileCoord tile)
+        {
+            var allowed = MayChange(Map.OwnerAt(tile));
+            if (!allowed.Ok) return allowed;
+            var result = Pay(Settings.removeStationCost);
+            if (result.Ok)
+            {
+                roadWaypoints.Remove(tile);
+                Map.SetOwner(tile, Nobody);
+            }
+            return result;
+        }
+
+        /// <summary>
+        /// Makes a stretch of straight road one-way. Asking again turns it the other way, and then
+        /// makes it two-way again.
+        /// </summary>
+        public CommandResult ToggleOneWay(TileCoord tile)
+        {
+            if (!Map.Contains(tile) || Map[tile] != TileType.Road || Map.TrackAt(tile) != TrackPieces.None
+                || Map.SpanAt(tile) != null || !Axis(tile, out var first))
+            {
+                return CommandResult.Fail("Only plain straight road can be one-way.");
+            }
+            var allowed = MayChange(Map.RoadOwnerAt(tile));
+            if (!allowed.Ok) return allowed;
+
+            var result = CommandResult.Success;
+            if (!Map.OneWayRoads.TryGetValue(tile, out var way))
+            {
+                result = Pay(Settings.oneWayCost);
+                if (!result.Ok) return result;
+                Map.SetOneWay(tile, first);
+            }
+            else Map.SetOneWay(tile, way == first ? Track.Opposite(first) : (Side?)null);
+
+            foreach (var vehicle in RoadVehicles) vehicle.OrdersChanged();
+            return result;
+        }
+
+        /// <summary>Whether the road runs straight along the grid here, and one of the ways it runs.</summary>
+        private bool Axis(TileCoord tile, out Side way)
+        {
+            way = Side.East;
+            if (!Map.IsStraightRoad(tile)) return false;
+            bool found = false;
+            foreach (var next in Map.RoadLinks(tile))
+            {
+                if (next.X != tile.X && next.Y != tile.Y) return false;
+                var side = Track.Toward(tile, next);
+                way = side == Side.West ? Side.East : side == Side.South ? Side.North : side;
+                found = true;
+            }
+            return found;
+        }
+
+        /// <summary>Road that has gained a bend or a junction cannot stay one-way.</summary>
+        private void DropBentOneWays(TileCoord built)
+        {
+            for (int dy = -1; dy <= 1; dy++)
+            {
+                for (int dx = -1; dx <= 1; dx++)
+                {
+                    var near = built.Offset(dx, dy);
+                    if (Map.Contains(near) && Map.OneWayRoads.TryGetValue(near, out var way)
+                        && (!Axis(near, out var axis) || (way != axis && way != Track.Opposite(axis))))
+                    {
+                        Map.SetOneWay(near, null);
+                    }
+                }
+            }
+        }
+
+        /// <summary>A kind of rail can be built once there is an engine that runs on it.</summary>
+        public bool Available(RailType type)
+        {
+            if (type == RailType.Rail) return true;
+            foreach (var engine in Settings.engines)
+            {
+                if (engine.railType == type && CanBuy(engine)) return true;
+            }
+            return false;
+        }
+
+        private static CommandResult NotYet() => CommandResult.Fail("That kind of rail is not available yet.");
+
+        public int RailCost(RailType type) => Settings.railCost * RailTypes.CostEighths(type) / 8;
+
+        /// <summary>
+        /// Changes the rail, depots, stations and bridge ends in an area to another kind. Rail that
+        /// trains can share, plain and electric, only pays the difference; anything else is relaid.
+        /// </summary>
+        public CommandResult ConvertRail(TileCoord from, TileCoord to, RailType type)
+        {
+            if (!Map.Contains(from) || !Map.Contains(to)) return CommandResult.Fail("That is outside the map.");
+            if (!Available(type)) return NotYet();
+
+            var tiles = new List<TileCoord>();
+            int someoneElse = Nobody;
+            void Take(TileCoord tile)
+            {
+                if ((Map.TrackAt(tile) == TrackPieces.None && !IsDepot(tile)) || Map.RailTypeAt(tile) == type || tiles.Contains(tile)) return;
+                // Only the company's own rail is converted.
+                if (!MayChange(Map.OwnerAt(tile)).Ok)
+                {
+                    someoneElse = Map.OwnerAt(tile);
+                    return;
+                }
+                tiles.Add(tile);
+                var span = Map.SpanAt(tile);
+                if (span != null) Take(span.Other(tile));
+            }
+            for (int y = Math.Min(from.Y, to.Y); y <= Math.Max(from.Y, to.Y); y++)
+            {
+                for (int x = Math.Min(from.X, to.X); x <= Math.Max(from.X, to.X); x++) Take(new TileCoord(x, y));
+            }
+            if (tiles.Count == 0) return someoneElse != Nobody ? NotYours(someoneElse) : CommandResult.Fail("There is no other rail there.");
+
+            foreach (var train in trains)
+            {
+                // A train's own rail must still carry it afterwards.
+                if (RailTypes.Runs(train.Engine.railType, type)) continue;
+                bool there = train.State == TrainState.InDepot ? tiles.Contains(train.Depot)
+                    : tiles.Exists(t => train.Uses(t)) || train.Path.Exists(leg => leg.Span != null && tiles.Contains(leg.Span.A));
+                if (there) return CommandResult.Fail("A train is there that could not run on that rail.");
+            }
+
+            int cost = 0;
+            foreach (var tile in tiles)
+            {
+                var old = Map.RailTypeAt(tile);
+                bool shared = old <= RailType.Electric && type <= RailType.Electric;
+                int pieces = Math.Max(1, Track.Count(Map.TrackAt(tile)));
+                cost += pieces * (shared ? Math.Max(0, RailCost(type) - RailCost(old)) : RailCost(type));
+            }
+            var result = Pay(cost);
+            if (!result.Ok) return result;
+            foreach (var tile in tiles) Map.SetRailType(tile, type);
+            return result;
+        }
+    }
+}

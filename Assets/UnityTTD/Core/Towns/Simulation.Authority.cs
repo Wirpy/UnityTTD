@@ -11,7 +11,7 @@ namespace UnityTTD.Core
         private const int StationRefusedAt = -200;
         private const int Permissive = 3;
 
-        private bool CouncilsObject => Settings.townCouncilTolerance < Permissive;
+        private bool CouncilsObject => !Editing && Settings.townCouncilTolerance < Permissive;
 
         /// <summary>The nearest town, if the tile is close enough for its council to care.</summary>
         private Town AuthorityAt(TileCoord tile)
@@ -26,6 +26,7 @@ namespace UnityTTD.Core
         private CommandResult AllowsNewStation(TileCoord tile)
         {
             var town = AuthorityAt(tile);
+            if (town != null && town.UnwantedMonths(acting.Id) > 0) return Refused(town);
             return town == null || !CouncilsObject || town.RatingOf(acting.Id) > StationRefusedAt ? CommandResult.Success : Refused(town);
         }
 
@@ -67,7 +68,12 @@ namespace UnityTTD.Core
         {
             foreach (var station in Stations)
             {
-                if ((company == Nobody || station.Owner == company) && station.Town == town && AuthorityAt(station.Tile) == town) yield return station.UsedWithin(ActivePeriods * Settings.periodSeconds);
+                if ((company == Nobody || station.Owner == company) && station.Town == town && AuthorityAt(station.Tile) == town)
+                {
+                    // A train station counts as used when only cargo trains call there, too.
+                    yield return station.UsedWithin(ActivePeriods * Settings.periodSeconds)
+                        || railStations.Exists(r => r.SameStationAs(station) && r.Cargo.UsedWithin(ActivePeriods));
+                }
             }
             foreach (var stop in truckStops)
             {

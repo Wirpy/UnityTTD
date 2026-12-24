@@ -1,0 +1,77 @@
+using System;
+
+namespace UnityTTD.Core
+{
+    /// <summary>What the climate makes of a tile.</summary>
+    public enum Zone
+    {
+        Normal,
+        Snow,
+        Desert,
+    }
+
+    /// <summary>
+    /// The climates: snow on high arctic ground and deserts in the tropics, as OpenTTD has them.
+    /// Which tiles are which follows from the land and the map number, so nothing is saved.
+    /// </summary>
+    public partial class Simulation
+    {
+        private const int MonthsSuppliesLast = 2;
+        private const int DesertSpacing = 12;
+        /// <summary>Land this close to water stays green.</summary>
+        private const int DesertFromWater = 4;
+
+        private int MonthNumber => Calendar.Date.Year * 12 + Calendar.Date.Month;
+
+        public int SnowLine => Settings.snowLine > 0 ? Settings.snowLine : Math.Max(1, (Settings.hillHeight + 1) / 2);
+
+        public Zone ZoneAt(TileCoord tile)
+        {
+            if (Settings.climate == "arctic") return Map.TileHeight(tile) >= SnowLine ? Zone.Snow : Zone.Normal;
+            if (Settings.climate != "tropic" || DesertNoise(tile) < 0.55) return Zone.Normal;
+            for (int dy = -DesertFromWater; dy <= DesertFromWater; dy++)
+            {
+                for (int dx = -DesertFromWater; dx <= DesertFromWater; dx++)
+                {
+                    var near = tile.Offset(dx, dy);
+                    if (Map.Contains(near) && Map[near] == TileType.Water) return Zone.Normal;
+                }
+            }
+            return Zone.Desert;
+        }
+
+        /// <summary>Smooth noise from 0 to 1: a number at each point of a coarse grid, blended between.</summary>
+        private double DesertNoise(TileCoord tile)
+        {
+            double Point(int x, int y)
+            {
+                unchecked
+                {
+                    uint mix = (uint)(x * 374761393 + y * 668265263 + Settings.seed * 1442695041);
+                    mix = (mix ^ (mix >> 13)) * 1274126177;
+                    return (mix ^ (mix >> 16)) / (double)uint.MaxValue;
+                }
+            }
+            int gx = tile.X / DesertSpacing, gy = tile.Y / DesertSpacing;
+            double fx = tile.X % DesertSpacing / (double)DesertSpacing, fy = tile.Y % DesertSpacing / (double)DesertSpacing;
+            double south = Point(gx, gy) * (1 - fx) + Point(gx + 1, gy) * fx;
+            double north = Point(gx, gy + 1) * (1 - fx) + Point(gx + 1, gy + 1) * fx;
+            return south * (1 - fy) + north * fy;
+        }
+
+        private bool SuitsZone(IndustryType type, TileCoord tile)
+        {
+            var zone = ZoneAt(tile);
+            switch (type.zone)
+            {
+                case "snow": return zone == Zone.Snow;
+                case "belowSnow": return zone != Zone.Snow;
+                case "desert": return zone == Zone.Desert;
+                case "notDesert": return zone != Zone.Desert;
+                default: return true;
+            }
+        }
+
+        private void ListenForSupplies() => Cargo.TownSupplied = (tile, cargo) => NearestTown(tile).Supplied[cargo] = MonthNumber;
+    }
+}

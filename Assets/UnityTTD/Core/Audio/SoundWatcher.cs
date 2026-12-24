@@ -40,8 +40,8 @@ namespace UnityTTD.Core
 
         private void Look(List<SoundId> heard)
         {
-            foreach (var bus in simulation.Buses) Watch(bus, bus.From.Tile, bus.To.Tile, SoundId.BusDeparture, heard);
-            foreach (var truck in simulation.Trucks) Watch(truck, truck.From.Tile, truck.To.Tile, SoundId.TruckDeparture, heard);
+            foreach (var bus in simulation.Buses) Watch(bus, SoundId.BusDeparture, heard);
+            foreach (var truck in simulation.Trucks) Watch(truck, SoundId.TruckDeparture, heard);
 
             foreach (var train in simulation.Trains)
             {
@@ -56,21 +56,19 @@ namespace UnityTTD.Core
             WatchCrossings(heard);
             WatchMoney(heard);
 
-            var items = simulation.Cargo.News;
-            if (items.Count > news) heard.Add(SoundId.News);
-            news = items.Count;
+            if (simulation.NewsPosted > news) heard.Add(SoundId.News);
+            news = simulation.NewsPosted;
         }
 
-        private void Watch(RoadVehicle vehicle, TileCoord from, TileCoord to, SoundId departure, List<SoundId> heard)
+        private void Watch(RoadVehicle vehicle, SoundId departure, List<SoundId> heard)
         {
-            vehicle.GetSegment(out var here, out var next, out var fraction);
-            bool atEnd = (fraction < 0.01f && (here.Equals(from) || here.Equals(to))) ||
-                         (fraction > 0.99f && (next.Equals(from) || next.Equals(to)));
-            bool atStop = vehicle.Stopped && !vehicle.BrokenDown && atEnd;
+            bool atStop = vehicle.AtStop && !vehicle.BrokenDown;
 
             if (road.TryGetValue(vehicle, out var before))
             {
                 if (before.atStop && !vehicle.Stopped) heard.Add(departure);
+                // It has left the stop once it moves, a step after it stops being busy there.
+                else if (before.atStop) atStop = true;
                 if (!before.broken && vehicle.BrokenDown) heard.Add(SoundId.Breakdown);
             }
             road[vehicle] = (atStop, vehicle.BrokenDown);

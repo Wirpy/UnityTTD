@@ -14,9 +14,20 @@ namespace UnityTTD.Game
         private string deleting;
         private Vector2 saveScroll;
 
-        private void OpenSaves(Screens next)
+        /// <summary>What the load and save screens are showing: games, or scenarios to play or edit.</summary>
+        private SaveSlots shownSlots;
+        private bool editScenario;
+
+        private void OpenScenarios(bool edit)
         {
-            saves = Slots.List();
+            editScenario = edit;
+            OpenSaves(Screens.Load, Scenarios);
+        }
+
+        private void OpenSaves(Screens next, SaveSlots from = null)
+        {
+            shownSlots = from ?? (next == Screens.Save && simulation.Editing ? Scenarios : Slots);
+            saves = shownSlots.List();
             saveName = SaveSlots.DefaultName(simulation);
             saveProblem = "";
             deleting = null;
@@ -26,7 +37,8 @@ namespace UnityTTD.Game
 
         private void DrawLoad()
         {
-            GUILayout.Label(saves.Count == 0 ? "There is no saved game yet." : "Pick a game to load.");
+            GUILayout.Label(saves.Count == 0 ? (shownSlots == Slots ? "There is no saved game yet." : "There is no scenario yet. Make one in the scenario editor.")
+                : shownSlots == Slots ? "Pick a game to load." : "Pick a scenario.");
             saveScroll = GUILayout.BeginScrollView(saveScroll);
             foreach (var save in saves)
             {
@@ -71,7 +83,7 @@ namespace UnityTTD.Game
 
         private void Load(string name)
         {
-            saveProblem = LoadSavedGame(name) ?? "";
+            saveProblem = (shownSlots == Slots ? LoadSavedGame(name) : OpenScenario(name)) ?? "";
             if (saveProblem != "") return;
             message = $"Loaded {name}.";
             Play();
@@ -82,14 +94,14 @@ namespace UnityTTD.Game
             deleting = null;
             try
             {
-                Slots.Delete(name);
+                shownSlots.Delete(name);
                 saveProblem = "";
             }
             catch (SaveException error)
             {
                 saveProblem = error.Message;
             }
-            saves = Slots.List();
+            saves = shownSlots.List();
         }
     }
 }

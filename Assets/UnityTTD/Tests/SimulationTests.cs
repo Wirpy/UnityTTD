@@ -129,7 +129,8 @@ namespace UnityTTD.Tests
         public void RoadUnderABusCannotBeRemoved()
         {
             var simulation = new Simulation(new GameSettings());
-            simulation.Buses[0].GetSegment(out _, out var next, out _);
+            // The bus stands at the end of its last stretch, on a stop; take the road behind it.
+            simulation.Buses[0].GetSegment(out var next, out _, out _);
             Assert.IsFalse(simulation.RemoveRoad(next).Ok);
             Assert.IsTrue(simulation.SellBus().Ok);
             Run(simulation, 120f);

@@ -15,14 +15,16 @@ namespace UnityTTD.Core
         public RailStation RailStationAt(TileCoord tile) => railStations.Find(s => s.Covers(tile));
 
         /// <summary>Lays one piece of track.</summary>
-        public CommandResult BuildRail(TileCoord tile, TrackPieces piece)
+        public CommandResult BuildRail(TileCoord tile, TrackPieces piece, RailType railType = RailType.Rail)
         {
+            if (!Available(railType)) return NotYet();
             if (Track.Count(piece) != 1) return CommandResult.Fail("Lay one piece of track at a time.");
             if (!Map.Contains(tile)) return CommandResult.Fail("That is outside the map.");
             var type = Map[tile];
             var existing = Map.TrackAt(tile);
-            int cost = Settings.railCost;
+            int cost = RailCost(railType);
             if (Map.SpanAt(tile) != null) return CommandResult.Fail("A bridge or tunnel ends there.");
+            if (IsRailWaypoint(tile)) return CommandResult.Fail("A waypoint is in the way.");
 
             var allowed = MayChange(Map.OwnerAt(tile));
             if (!allowed.Ok) return allowed;
@@ -30,7 +32,7 @@ namespace UnityTTD.Core
             {
                 allowed = MayChange(Map.RoadOwnerAt(tile));
                 if (!allowed.Ok) return allowed;
-                if (existing != TrackPieces.None || StopAt(tile) != null || !CanCross(tile, piece))
+                if (existing != TrackPieces.None || StopAt(tile) != null || IsRoadWaypoint(tile) || Map.HasTram(tile) || !CanCross(tile, piece))
                 {
                     return CommandResult.Fail("Track can only cross a straight road at a right angle.");
                 }
@@ -38,19 +40,31 @@ namespace UnityTTD.Core
             else if (type == TileType.Rail)
             {
                 if ((existing & piece) != 0) return CommandResult.Fail("There is already track there.");
+                if (Map.RailTypeAt(tile) != railType) return CommandResult.Fail("That tile has another kind of rail. Convert it first.");
                 if (RailStationAt(tile) != null) return CommandResult.Fail("A station is in the way.");
                 if (signals.ContainsKey(tile)) return CommandResult.Fail("Remove the signal first.");
             }
             else if (type == TileType.Trees) cost += Settings.clearTreesCost;
-            else if (type == TileType.Grass) cost += Settings.clearGrassCost;
+            else if (OpenForCompany(tile)) cost += Settings.clearGrassCost;
             else return CommandResult.Fail("You can only lay track on open ground.");
 
             if (type == TileType.Road && !Map.IsFlat(tile)) return CommandResult.Fail(NeedsFlat);
-            if (!TrackFitsSlope(tile, piece)) return CommandResult.Fail(WrongSlope);
-            var result = Pay(cost);
-            if (!result.Ok) return result;
+            bool founded = false;
+            if (!TrackFitsSlope(tile, piece))
+            {
+                if (OnCurve(tile) || !TryFound(tile)) return CommandResult.Fail(WrongSlope);
+                founded = true;
+                cost += Settings.foundationCost;
+            }
+            var result = TrackMeetsCliff(tile, piece) ? CommandResult.Fail(Cliff) : Pay(cost);
+            if (!result.Ok)
+            {
+                if (founded) Map.SetFoundation(tile, false);
+                return result;
+            }
             if (type == TileType.Trees) TreesCleared(tile);
             Map.SetTrack(tile, existing | piece);
+            Map.SetRailType(tile, railType);
             Map.SetOwner(tile, acting.Id);
             if (type != TileType.Road) Map[tile] = TileType.Rail;
             return result;
@@ -60,7 +74,7 @@ namespace UnityTTD.Core
         /// Lays track along a run of neighbouring tiles, as dragging the mouse does, joining it to
         /// track already at either end. Stops at the first tile it cannot build on.
         /// </summary>
-        public CommandResult BuildRailLine(IReadOnlyList<TileCoord> tiles)
+        public CommandResult BuildRailLine(IReadOnlyList<TileCoord> tiles, RailType railType = RailType.Rail)
         {
             var path = new List<TileCoord>();
             foreach (var tile in tiles)
@@ -71,7 +85,7 @@ namespace UnityTTD.Core
                 else path.Add(tile);
             }
             if (path.Count == 0) return CommandResult.Fail("Nothing to build.");
-            if (path.Count == 1) return IsDepot(path[0]) ? CommandResult.Success : BuildRail(path[0], AxisAt(path[0]));
+            if (path.Count == 1) return IsDepot(path[0]) ? CommandResult.Success : BuildRail(path[0], AxisAt(path[0]), railType);
 
             for (int i = 0; i < path.Count; i++)
             {
@@ -91,7 +105,7 @@ namespace UnityTTD.Core
                 }
 
                 if ((Map.TrackAt(path[i]) & piece) != 0) continue;
-                var result = BuildRail(path[i], piece);
+                var result = BuildRail(path[i], piece, railType);
                 if (!result.Ok) return result;
             }
             return CommandResult.Success;
@@ -108,7 +122,12 @@ namespace UnityTTD.Core
             if (Map.TrackAt(tile) == TrackPieces.None) return CommandResult.Fail("There is no track there.");
             var allowed = MayChange(Map.OwnerAt(tile));
             if (!allowed.Ok) return allowed;
-            if (Map.SpanAt(tile) != null) return RemoveSpan(Map.SpanAt(tile));
+            var span = Map.SpanAt(tile);
+            if (span != null)
+            {
+                return IsSignalled(span, out var entrance) ? RemoveSpanSignals(span, entrance) : RemoveSpan(span);
+            }
+            if (IsRailWaypoint(tile)) return RemoveRailWaypoint(tile);
 
             var station = RailStationAt(tile);
             var tiles = station == null ? new List<TileCoord> { tile } : new List<TileCoord>(station.Tiles);
@@ -122,17 +141,20 @@ namespace UnityTTD.Core
             int cost = 0;
             foreach (var t in tiles) cost -= Track.Count(Map.TrackAt(t)) * Settings.railRefund;
             if (station != null) cost += tiles.Count * Settings.removeStationCost;
+            cost = Price(cost);
             if (cost > 0 && Company.Money < cost) return CommandResult.Fail($"You need {cost} money for that.");
             Company.Spend(cost);
 
             foreach (var t in tiles)
             {
                 Map.SetTrack(t, TrackPieces.None);
+                Map.SetRailType(t, RailType.Rail);
                 Map.SetOwner(t, Nobody);
                 if (Map[t] == TileType.Rail) Map[t] = TileType.Grass;
             }
             if (station != null)
             {
+                Cargo.Remove(station.Cargo);
                 railStations.Remove(station);
                 UpdateHousesInReach();
             }
@@ -143,8 +165,9 @@ namespace UnityTTD.Core
         /// Builds platforms over a rectangle, on open ground or straight track running the same
         /// way. The longer side is the platform. Platforms touching a station become part of it.
         /// </summary>
-        public CommandResult BuildRailStation(TileCoord from, TileCoord to)
+        public CommandResult BuildRailStation(TileCoord from, TileCoord to, RailType railType = RailType.Rail)
         {
+            if (!Available(railType)) return NotYet();
             if (!Map.Contains(from) || !Map.Contains(to)) return CommandResult.Fail("That is outside the map.");
 
             int left = Math.Min(from.X, to.X), bottom = Math.Min(from.Y, to.Y);
@@ -168,21 +191,25 @@ namespace UnityTTD.Core
             }
 
             int cost = count * Settings.platformCost;
+            var sloping = new List<TileCoord>();
+            int level = Map.IsFlat(all[0]) ? Map.TileHeight(all[0]) : Map.HighestCorner(all[0]);
             foreach (var tile in all)
             {
                 var type = Map[tile];
-                if (!Map.IsFlat(tile) || Map.TileHeight(tile) != Map.TileHeight(all[0])) return CommandResult.Fail(NeedsFlat);
+                if ((Map.IsFlat(tile) ? Map.TileHeight(tile) : Map.HighestCorner(tile)) != level) return CommandResult.Fail(NeedsFlat);
+                if (!Map.IsFlat(tile)) sloping.Add(tile);
                 cost += Settings.stationCost;
                 var allowed = MayChange(Map.OwnerAt(tile));
                 if (!allowed.Ok) return allowed;
                 if (Map.SpanAt(tile) != null || Map.UnderBridge(tile)) return CommandResult.Fail("A bridge or tunnel is in the way.");
-                if (type == TileType.Rail && Map.TrackAt(tile) == axis && !OnCurve(tile) && RailStationAt(tile) == null && !signals.ContainsKey(tile))
+                if (type == TileType.Rail && Map.TrackAt(tile) == axis && !OnCurve(tile) && RailStationAt(tile) == null && !signals.ContainsKey(tile)
+                    && Map.RailTypeAt(tile) == railType && !IsRailWaypoint(tile))
                 {
                     if (trains.Exists(t => t.Uses(tile))) return CommandResult.Fail("A train uses that track.");
                     continue;
                 }
-                if (type != TileType.Grass && type != TileType.Trees) return CommandResult.Fail("A station needs open ground, or straight track running the same way.");
-                cost += Settings.railCost + (type == TileType.Trees ? Settings.clearTreesCost : Settings.clearGrassCost);
+                if (!OpenForCompany(tile)) return CommandResult.Fail("A station needs open ground, or straight track running the same way.");
+                cost += RailCost(railType) + (type == TileType.Trees ? Settings.clearTreesCost : Settings.clearGrassCost);
             }
 
             RailStation station = null;
@@ -202,15 +229,31 @@ namespace UnityTTD.Core
                 var allowed = AllowsNewStation(all[0]);
                 if (!allowed.Ok) return allowed;
             }
-            var result = Pay(cost);
-            if (!result.Ok) return result;
+            var founded = new List<TileCoord>();
+            foreach (var tile in sloping)
+            {
+                if (!TryFound(tile))
+                {
+                    Unfound(founded);
+                    return CommandResult.Fail("Track already runs up that slope.");
+                }
+                founded.Add(tile);
+            }
+            var result = Pay(cost + founded.Count * Settings.foundationCost);
+            if (!result.Ok)
+            {
+                Unfound(founded);
+                return result;
+            }
             foreach (var tile in all)
             {
                 if (Map[tile] == TileType.Trees) TreesCleared(tile);
                 Map.SetTrack(tile, axis);
+                Map.SetRailType(tile, railType);
                 Map.SetOwner(tile, acting.Id);
                 Map[tile] = TileType.Rail;
             }
+            if (joined.Cargo == null) joined.Cargo = Cargo.AddStation(all[0], Settings.stationCatchmentTiles);
             foreach (var platform in platforms) joined.AddPlatform(platform);
             if (station == null)
             {
@@ -286,7 +329,7 @@ namespace UnityTTD.Core
         private bool LeadsInto(TileCoord tile, Side side)
         {
             var next = Track.Next(tile, side);
-            if (!Map.Contains(next)) return false;
+            if (!Map.Contains(next) || !Map.Joins(tile, next)) return false;
             if (depots.TryGetValue(next, out var exit)) return exit == Track.Opposite(side);
             return Track.Touches(Map.TrackAt(next), Track.Opposite(side));
         }

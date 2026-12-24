@@ -41,11 +41,13 @@ namespace UnityTTD.Game
         }
 
         /// <summary>One four-cornered piece of ground, following the corner heights.</summary>
-        private void DrawGround(TileCoord tile, Color colour, Transform holder)
+        private void DrawGround(TileCoord tile, Color colour, bool water, Transform holder)
         {
             var map = simulation.Map;
-            float sink = map[tile] == TileType.Water ? -0.05f : 0f;
-            Vector3 Corner(int x, int y) => new Vector3(x, map.CornerHeight(x, y) * LevelHeight + sink, y);
+            bool wet = water || map[tile] == TileType.ShipDepot;
+            float sink = wet ? -0.05f : 0f;
+            bool founded = map.HasFoundation(tile);
+            Vector3 Corner(int x, int y) => new Vector3(x, (founded ? map.TileHeight(tile) : map.CornerHeight(x, y)) * LevelHeight + sink, y);
 
             var southWest = Corner(tile.X, tile.Y);
             var northWest = Corner(tile.X, tile.Y + 1);
@@ -59,15 +61,49 @@ namespace UnityTTD.Game
                 ? new[] { 0, 1, 2, 0, 2, 3 }
                 : new[] { 0, 1, 3, 1, 2, 3 };
             mesh.uv = new[] { new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(1f, 0f) };
+            if (founded) AddFoundationWalls(mesh, tile);
             mesh.RecalculateNormals();
             groundMeshes[tile] = mesh;
 
             var ground = new GameObject("Ground");
             ground.AddComponent<MeshFilter>().sharedMesh = mesh;
             var plain = GroundMaterial(colour);
-            var textured = models?.Ground(map[tile] == TileType.Water ? "water" : "grass", plain);
-            ground.AddComponent<MeshRenderer>().sharedMaterial = textured != null ? textured : plain;
+            // Snow, sand and toy ground are plain colour; the grass picture would hide them.
+            var textured = wet || PlainGrass(tile) ? models?.Ground(wet ? "water" : "grass", plain) : null;
+            var top = textured != null ? textured : plain;
+            var shown = ground.AddComponent<MeshRenderer>();
+            if (founded) shown.sharedMaterials = new[] { top, GroundMaterial(Stone) };
+            else shown.sharedMaterial = top;
             ground.transform.SetParent(holder, true);
+        }
+
+        /// <summary>Stone sides from the slope up to the level top, as a second part of the mesh.</summary>
+        private void AddFoundationWalls(Mesh mesh, TileCoord tile)
+        {
+            var map = simulation.Map;
+            var around = new[] { (tile.X, tile.Y), (tile.X, tile.Y + 1), (tile.X + 1, tile.Y + 1), (tile.X + 1, tile.Y), (tile.X, tile.Y) };
+            float top = map.TileHeight(tile) * LevelHeight;
+            var vertices = new List<Vector3>(mesh.vertices);
+            var uv = new List<Vector2>(mesh.uv);
+            var triangles = new List<int>();
+            for (int side = 0; side < 4; side++)
+            {
+                var (ax, ay) = around[side];
+                var (bx, by) = around[side + 1];
+                int first = vertices.Count;
+                vertices.Add(new Vector3(ax, map.CornerHeight(ax, ay) * LevelHeight, ay));
+                vertices.Add(new Vector3(bx, map.CornerHeight(bx, by) * LevelHeight, by));
+                vertices.Add(new Vector3(bx, top, by));
+                vertices.Add(new Vector3(ax, top, ay));
+                for (int i = 0; i < 4; i++) uv.Add(Vector2.zero);
+                triangles.AddRange(new[] { first, first + 1, first + 2, first, first + 2, first + 3 });
+            }
+            var ground = mesh.triangles;
+            mesh.vertices = vertices.ToArray();
+            mesh.uv = uv.ToArray();
+            mesh.subMeshCount = 2;
+            mesh.SetTriangles(ground, 0);
+            mesh.SetTriangles(triangles, 1);
         }
 
         private Material GroundMaterial(Color colour)

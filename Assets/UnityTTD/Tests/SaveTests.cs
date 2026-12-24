@@ -16,6 +16,20 @@ namespace UnityTTD.Tests
             for (int i = 0; i < (int)(seconds / Simulation.StepSeconds); i++) simulation.Step();
         }
 
+        [Test]
+        public void StatuesAndAngryTownsSurviveSaving()
+        {
+            var simulation = new Simulation(new GameSettings(), CargoTests.TestContent());
+            var town = simulation.Towns[0];
+            var flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            ((bool[])typeof(Town).GetField("statues", flags).GetValue(town))[0] = true;
+            ((int[])typeof(Town).GetField("unwanted", flags).GetValue(town))[0] = 4;
+
+            var loaded = SaveGame.Read(SaveGame.Write(simulation)).Towns[0];
+            Assert.IsTrue(loaded.HasStatue(0));
+            Assert.AreEqual(4, loaded.UnwantedMonths(0));
+        }
+
         /// <summary>A game with a bit of everything going on: buses, trucks, trains, signals and breakdowns.</summary>
         internal static Simulation Busy()
         {
@@ -239,31 +253,47 @@ namespace UnityTTD.Tests
         // there, then name it here. Classes of plain public fields are saved without help.
         private static readonly Dictionary<string, string> Accounted = new Dictionary<string, string>
         {
-            { "Simulation", "Settings Map companies acting nextTrainId Calendar Towns Cargo stops buses houseStops roadDepots breakdownRandom railStations trains depots signals truckStops trucks wantedIndustries builder curves townRoads changedTiles growth" },
-            { "GameMap", "Size tiles track owner roadOwner changedTiles heights layers spans ends" },
-            { "Span", "A B Tunnel Road Level" },
+            { "Simulation", "Settings Map companies acting nextVehicleId Calendar Towns Cargo stops buses houseStops roadDepots breakdownRandom railStations trains depots signals truckStops trucks wantedIndustries builder curves townRoads changedTiles growth signalledSpans railWaypoints roadWaypoints groups replaceRules subsidies news cargoNewsSeen NewsPosted visited management trams tramDepots docks shipDepots buoys ships airports aircraft nextCraftId Economy disasterRandom daysToDisaster goalStates rivalRandom signs" },
+            { "GameMap", "Size tiles track owner roadOwner changedTiles heights layers spans ends railTypes oneWay tram canal tramOwner foundations" },
+            { "Span", "A B Tunnel Road Level Bridge" },
             { "TrackCurve", "Legs Size Heading Left Added" },
             { "Calendar", "stepsPerDay stepsToday Date" },
-            { "Company", "Id Name years Money Loan TotalEarned TotalSpent MonthsInTrouble" },
+            { "Company", "Id Name years Money Loan TotalEarned TotalSpent MonthsInTrouble QuarterIncome QuarterRunning QuarterDelivered history Autorenew Computer Closed Colour Headquarters HeadquartersLevel" },
+            { "Bus", "stopAt aboard untilLoad age transferred path phase calling leaving servicing replan blocked retry upkeep daysOwned Id Owner Value TileClosed Route IsRoadDepot Condition Position Stopped Orders Number GroupId ProfitThisYear ProfitLastYear Delivered JustServiced SpeedLimit" },
+            { "Tram", "stopAt aboard untilLoad age transferred path phase calling leaving servicing replan blocked retry upkeep daysOwned Id Owner Value TileClosed Route IsRoadDepot Condition Position Stopped Orders Number GroupId ProfitThisYear ProfitLastYear Delivered JustServiced SpeedLimit" },
+            { "Truck", "cargo aboard untilSlice ageSeconds unloading transferred daySeconds CargoId path phase calling leaving servicing replan blocked retry upkeep daysOwned Id Owner Value TileClosed Route IsRoadDepot Condition Position Stopped Orders Number GroupId ProfitThisYear ProfitLastYear Delivered JustServiced RefitTo SpeedLimit" },
+            { "Upkeep", "reliability daysSinceService breakdownRisk dayTimer untilBreakdown repairTime brokenFor" },
+            { "CargoPacket", "Units Origin Seconds" },
+            { "Train", "Id Owner Path Head Age UntilLoad Riding Transferred Upkeep Pace Forced Reckless Servicing Wreck HeadingToDepot Engine wagons Orders State Started Depot Price Number GroupId ProfitThisYear ProfitLastYear yearSeconds" },
+            { "Wagon", "CargoId Aboard Unloading Transferred" },
+            { "VehicleGroup", "Id Owner Kind Name" },
+            { "ReplaceRule", "Owner From To GroupId" },
+            { "Subsidy", "Cargo From To MonthsLeft Winner" },
+            { "NewsItem", "Date Kind Text Tile Company" },
+            { "QuarterStats", "Year Quarter Income OperatingProfit Delivered CompanyValue" },
+            { "OrderList", "orders Index LateSeconds elapsed autofill" },
+            { "Order", "Tile Kind Load Unload Depot Variable Compare Value JumpTo WaitDays TravelDays" },
+            { "Ship", "Id Owner Path Position Retry Type CargoId Orders State Started HeadingToDepot Depot Load Price Value LoadedAt Age Aboard UntilSlice DaysOwned" },
+            { "Aircraft", "Phase X Y Altitude HeadingX HeadingY At Gate OnRunway Circle Id Owner Type CargoId Orders State Started HeadingToDepot Depot Load Price Value LoadedAt Age Aboard UntilSlice DaysOwned" },
+            { "Dock", "queue Town Tile Owner Cargo Corner Width Depth catchment Berth" },
+            { "Airport", "queue Town Tile Owner Cargo Corner Width Depth catchment Type" },
+            { "AirportType", "Id Name Width Depth FromYear ToYear Catchment Gates" },
+            { "Sign", "Id Owner Tile Text" },
             { "YearlyFinances", "amounts Year" },
-            { "Town", "Name Centre Houses ratings Growing Progress" },
+            { "Town", "Name Centre Houses ratings Growing Progress statues unwanted FundedMonths Supplied" },
             { "BusStop", "queue Town Tile Owner" },
-            { "RailStation", "queue Town Tile Owner platformLength minX minY maxX maxY" },
-            { "Queue", "Waiting SincePickup SinceRating VehicleAgeYears VehicleSpeed Rating Served" },
-            { "CargoNetwork", "industries stations housesNear random untilProduction ratingSeconds untilRating monthSeconds untilMonth months news closed Content" },
-            { "Industry", "delivered madeThisMonth sentThisMonth monthsIdle Type Tile Cells Width Depth Rate Received" },
-            { "CargoStation", "goods Tile Reach periodsSinceUnload" },
-            { "Goods", "Waiting Fraction AgeSeconds Rating Served PeriodsSincePickup VehicleAgeYears" },
+            { "RailStation", "queue Town Tile Owner platformLength minX minY maxX maxY Cargo" },
+            { "Queue", "Waiting SincePickup SinceRating VehicleAgeYears VehicleSpeed Rating Served Transfers" },
+            { "CargoNetwork", "RatingBonus industries stations housesNear random untilProduction ratingSeconds untilRating monthSeconds untilMonth months news closed Content InRecession TownSupplied" },
+            { "Industry", "delivered madeThisMonth sentThisMonth monthsIdle Transported Type Tile Cells Width Depth Rate Received wreckedMonths" },
+            { "CargoStation", "goods Tile Reach Low High periodsSinceUnload" },
+            { "Goods", "Waiting Fraction AgeSeconds Rating Served PeriodsSincePickup VehicleAgeYears VehicleSpeed Transfers" },
+            { "Economy", "random fluct PriceFactor PaymentFactor" },
             { "TruckStop", "Tile Cargo Owner" },
-            { "Bus", "first last atStop atFar untilLoad age aboard Passengers route path phase forward blocked held reliability daysSinceService breakdownRisk dayTimer untilBreakdown repairTime brokenFor leftAt savedPosition savedForward Value Owner daysOwned TileClosed Position Stopped" },
-            { "Truck", "cargo untilSlice cargoSeconds ageSeconds unloading daySeconds From To CargoId FullLoad Load route path phase forward blocked held reliability daysSinceService breakdownRisk dayTimer untilBreakdown repairTime brokenFor leftAt savedPosition savedForward Value Owner daysOwned TileClosed Position Stopped" },
-            { "Train", "Id Owner Path Head Age Aboard UntilLoad LoadedAt HeadingToDepot Engine Carriages Orders State Started Depot Passengers Price" },
-            { "OrderList", "orders Index" },
-            { "Order", "Tile IsDepot FullLoad" },
             { "GameRandom", "State" },
         };
 
-        private static void AssertSame(Simulation original, Simulation loaded) =>
+        internal static void AssertSame(Simulation original, Simulation loaded) =>
             Compare(original, loaded, "game", new Dictionary<object, object>(new ByReference()));
 
         private sealed class ByReference : IEqualityComparer<object>
@@ -312,12 +342,18 @@ namespace UnityTTD.Tests
                 return;
             }
 
+            if (a is HashSet<TileCoord> set)
+            {
+                Assert.IsTrue(set.SetEquals((HashSet<TileCoord>)b), path);
+                return;
+            }
+
             if (a is IEnumerable items)
             {
                 var left = items.Cast<object>().ToList();
                 var right = ((IEnumerable)b).Cast<object>().ToList();
                 // Looked up by tile only; their order depends on what has been removed.
-                if (path.EndsWith(".ends") || path.EndsWith(".layers") || path.EndsWith(".townRoads"))
+                if (path.EndsWith(".ends") || path.EndsWith(".layers") || path.EndsWith(".townRoads") || path.EndsWith(".oneWay"))
                 {
                     left = left.OrderBy(Key).ToList();
                     right = right.OrderBy(Key).ToList();
@@ -347,9 +383,9 @@ namespace UnityTTD.Tests
             }
 
             bool plainData = type == typeof(GameSettings) || type == typeof(Content) || type == typeof(CargoType)
-                || type == typeof(IndustryType) || type == typeof(EngineType);
+                || type == typeof(IndustryType) || type == typeof(EngineType) || type == typeof(CraftType) || type == typeof(Goal);
             bool smallValue = type == typeof(TileCoord) || type == typeof(Signal) || type == typeof(RailLeg)
-                || type == typeof(TileLayer);
+                || type == typeof(TileLayer) || type == typeof(SubsidyPlace);
             if (plainData)
             {
                 Assert.IsTrue(fields.All(f => f.IsPublic), $"{type.Name} is saved by its public fields, but has a private one.");

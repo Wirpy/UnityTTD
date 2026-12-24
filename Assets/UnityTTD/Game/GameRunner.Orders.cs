@@ -1,0 +1,136 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityTTD.Core;
+
+namespace UnityTTD.Game
+{
+    /// <summary>The Orders tool for buses and trucks, and the choices that go with the building tools.</summary>
+    public partial class GameRunner
+    {
+        private static readonly Rect BuildOptions = new Rect(320, 10, 340, 80);
+        private RailType railType;
+        private SignalType signalType;
+        private RoadVehicle vehicle;
+        private bool addingRoadOrders;
+        private Vector2 ordersScroll;
+
+        private bool UsesRailType => tool == Tool.Rail || tool == Tool.Station || tool == Tool.Curve || tool == Tool.Depot
+            || tool == Tool.RailBridge || tool == Tool.RailTunnel || tool == Tool.Convert;
+
+        private bool HasBuildOptions => UsesRailType || tool == Tool.Signal;
+
+        private void ResetOrdersPanel()
+        {
+            vehicle = null;
+            addingRoadOrders = false;
+        }
+
+        /// <summary>Which kind of rail or signal to build.</summary>
+        private void DrawBuildOptions()
+        {
+            if (!HasBuildOptions || showFinances) return;
+            GUILayout.BeginArea(BuildOptions, GUI.skin.box);
+            if (tool == Tool.Signal)
+            {
+                GUILayout.Label("Kind of signal");
+                signalType = (SignalType)GUILayout.SelectionGrid((int)signalType, new[] { "Path", "Block", "Entry", "Exit", "Combo" }, 5);
+            }
+            else
+            {
+                GUILayout.Label("Kind of rail");
+                var kinds = new List<RailType>();
+                foreach (RailType kind in System.Enum.GetValues(typeof(RailType)))
+                {
+                    if (simulation.Available(kind)) kinds.Add(kind);
+                }
+                // A newly loaded game may be from before the chosen kind.
+                if (!kinds.Contains(railType)) railType = RailType.Rail;
+                var names = kinds.ConvertAll(kind => kind.ToString()).ToArray();
+                railType = kinds[GUILayout.SelectionGrid(kinds.IndexOf(railType), names, 4)];
+            }
+            GUILayout.EndArea();
+        }
+
+        /// <summary>The window for buses and trucks, shown with the Orders tool.</summary>
+        private void DrawOrdersPanel()
+        {
+            if (tool != Tool.Orders || showFinances) return;
+            GUILayout.BeginArea(TrainPanel, GUI.skin.box);
+            ordersScroll = GUILayout.BeginScrollView(ordersScroll);
+
+            var mine = new List<RoadVehicle>();
+            var names = new List<string>();
+            int buses = 0, trucks = 0, trams = 0;
+            foreach (var bus in simulation.Buses)
+            {
+                if (bus.Owner != localCompany) continue;
+                mine.Add(bus);
+                names.Add($"Bus {++buses}");
+            }
+            foreach (var tram in simulation.Trams)
+            {
+                if (tram.Owner != localCompany) continue;
+                mine.Add(tram);
+                names.Add($"Tram {++trams}");
+            }
+            foreach (var truck in simulation.Trucks)
+            {
+                if (truck.Owner != localCompany) continue;
+                mine.Add(truck);
+                names.Add($"Truck {++trucks}");
+            }
+            // Sold or destroyed.
+            if (vehicle != null && !mine.Contains(vehicle)) vehicle = null;
+
+            if (mine.Count == 0) GUILayout.Label("You have no buses, trams or trucks.");
+            else
+            {
+                int selected = mine.IndexOf(vehicle);
+                int picked = GUILayout.SelectionGrid(selected, names.ToArray(), 4);
+                if (picked >= 0 && picked != selected)
+                {
+                    vehicle = mine[picked];
+                    addingRoadOrders = false;
+                }
+            }
+            if (vehicle != null) DrawRoadVehicle();
+
+            GUILayout.EndScrollView();
+            GUILayout.EndArea();
+        }
+
+        private void DrawRoadVehicle()
+        {
+            string doing = vehicle.BrokenDown ? "Broken down" : vehicle.Parked ? "Stopped in a depot"
+                : vehicle.GoingToDepot ? "Going to be sold" : vehicle.AtStop ? "Waiting" : "Driving";
+            GUILayout.Label($"{doing}, reliability {vehicle.ReliabilityPercent}%");
+            DrawOrderList(vehicle, false);
+
+            if (GUILayout.Button(addingRoadOrders ? "Done adding orders" : "Add orders"))
+            {
+                addingRoadOrders = !addingRoadOrders;
+                message = addingRoadOrders ? "Click stops, road depots or road waypoints in order." : "";
+            }
+            if (vehicle.Parked && GUILayout.Button("Start")) Do(new StartVehicleCommand(vehicle.Id), r => message = r.Error ?? "");
+        }
+
+        private void ClickWithOrdersTool(TileCoord tile)
+        {
+            if (addingRoadOrders && vehicle != null)
+            {
+                Do(new AddOrderCommand(vehicle.Id, tile), r => message = r.Error ?? "Order added.");
+                return;
+            }
+            var all = new List<RoadVehicle>();
+            all.AddRange(simulation.Buses);
+            all.AddRange(simulation.Trucks);
+            all.AddRange(simulation.Trams);
+            foreach (var other in all)
+            {
+                if (other.Owner != localCompany) continue;
+                other.GetSegment(out var from, out var to, out var fraction);
+                if ((fraction < 0.5f ? from : to).Equals(tile)) vehicle = other;
+            }
+        }
+    }
+}

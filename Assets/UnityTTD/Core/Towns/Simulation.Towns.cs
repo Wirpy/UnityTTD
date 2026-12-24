@@ -68,6 +68,7 @@ namespace UnityTTD.Core
                 if (used) active++;
             }
             int[] waits = { 320, 420, 300, 220, 160, 100 };
+            if (town.FundedMonths > 0) waits = new[] { 120, 120, 120, 100, 80, 60 };
             int wait = waits[Math.Min(active, waits.Length - 1)] >> Math.Max(0, Math.Min(4, Settings.townGrowthRate) - 1);
             int townTicks = wait / (town.Houses / 50 + 1) + 1;
             return townTicks * TicksPerTownTick * (Settings.daySeconds / TicksPerDay);
@@ -78,11 +79,23 @@ namespace UnityTTD.Core
         {
             bool served = false;
             foreach (var used in StationsNear(town)) served |= used;
-            town.Growing = Settings.townGrowthRate > 0 && (served || growth.Next(12) == 0) && MeetsGrowthNeeds(town);
+            town.Growing = town.FundedMonths > 0 ||
+                Settings.townGrowthRate > 0 && (served || growth.Next(12) == 0) && MeetsGrowthNeeds(town);
         }
 
-        /// <summary>Where rules such as "a town needs food delivered to grow" belong. There are none yet.</summary>
-        private bool MeetsGrowthNeeds(Town town) => true;
+        /// <summary>As in OpenTTD, a town in snow needs food to grow, and one in the desert food and water.</summary>
+        private bool MeetsGrowthNeeds(Town town)
+        {
+            var zone = ZoneAt(town.Centre);
+            if (zone == Zone.Normal) return true;
+            string name = zone == Zone.Snow ? "snow" : "desert";
+            foreach (var cargo in Cargo.Content.cargo)
+            {
+                if (cargo.neededIn == null || Array.IndexOf(cargo.neededIn, name) < 0) continue;
+                if (!town.Supplied.TryGetValue(cargo.id, out var month) || MonthNumber - month > MonthsSuppliesLast) return false;
+            }
+            return true;
+        }
 
         private void StepTowns()
         {
@@ -233,7 +246,7 @@ namespace UnityTTD.Core
             foreach (var (x, y) in corners)
             {
                 if (Map.CornerHeight(x, y) == height) continue;
-                var moved = PlanHeightChange(x, y, height);
+                var moved = PlanHeightChange(x, y, height, forTown: true);
                 // Small earthworks only.
                 if (moved == null || moved.Count > 4) return false;
                 foreach (var corner in moved) all[corner.Key] = corner.Value;
@@ -280,7 +293,7 @@ namespace UnityTTD.Core
         private bool TryLayTownRoad(Town town, TileCoord from, int dx, int dy)
         {
             var tile = from.Offset(dx, dy);
-            if (!IsOpenGround(tile) || NearestTown(tile) != town) return false;
+            if (!IsOpenGround(tile) || NearestTown(tile) != town || !Map.Joins(from, tile)) return false;
             if (!CanLayTownRoad(tile, dx, dy) && !(!Map.IsFlat(tile) && LevelTownLand(tile) && CanLayTownRoad(tile, dx, dy))) return false;
             AddTownRoad(town, tile);
             return true;

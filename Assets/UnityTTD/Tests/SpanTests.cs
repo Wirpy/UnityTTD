@@ -80,6 +80,18 @@ namespace UnityTTD.Tests
         }
 
         [Test]
+        public void ATunnelIsTheSameAfterLoading()
+        {
+            var simulation = NewGame();
+            Ridge(simulation);
+            var tile = new TileCoord(8, 4);
+            Assert.IsTrue(simulation.BuildTunnel(tile, true).Ok);
+
+            var loaded = SaveGame.Read(SaveGame.Write(simulation));
+            Assert.AreEqual(simulation.Map.SpanAt(tile).Bridge, loaded.Map.SpanAt(tile).Bridge);
+        }
+
+        [Test]
         public void ATrainRunsThroughATunnelUnderAnotherLine()
         {
             var simulation = NewGame();

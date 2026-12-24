@@ -1,0 +1,292 @@
+using System;
+using System.Collections.Generic;
+
+namespace UnityTTD.Core
+{
+    // Seas, rivers, and finding dry land for towns on a heightmap. The sea lies at height 0.
+    internal static partial class MapGenerator
+    {
+        /// <summary>How far a town reaches from its centre.</summary>
+        private const int TownReach = 3;
+
+        /// <summary>
+        /// Floods a ragged strip along some of the edges, leaving room around the towns. Which
+        /// edges they are depends on the map number.
+        /// </summary>
+        public static void AddSea(GameMap map, int seed, int coasts, params TileCoord[] towns)
+        {
+            if (coasts <= 0) return;
+            var random = new Random(unchecked(seed * 71 + 13));
+            // One coast is the south or the west; a second is the edge across a corner from it.
+            int first = random.Next(2);
+            bool[] wet = new bool[4];
+            for (int edge = 0; edge < 4; edge++) wet[edge] = coasts >= 3;
+            wet[first] = true;
+            if (coasts == 2) wet[first + 2] = true;
+
+            int shallowest = 2, deepest = Math.Max(shallowest + 2, map.Size / 8);
+            for (int edge = 0; edge < 4; edge++)
+            {
+                if (!wet[edge]) continue;
+                int depth = (shallowest + deepest) / 2;
+                for (int along = 0; along < map.Size; along++)
+                {
+                    depth = Math.Max(shallowest, Math.Min(deepest, depth + random.Next(-1, 2)));
+                    for (int inland = 0; inland < depth; inland++)
+                    {
+                        int far = map.Size - 1 - inland;
+                        var tile = edge == 0 ? new TileCoord(along, inland)
+                            : edge == 1 ? new TileCoord(inland, along)
+                            : edge == 2 ? new TileCoord(far, along)
+                            : new TileCoord(along, far);
+                        if (!Array.Exists(towns, t => Apart(t, tile) <= TownReach + 2)) map[tile] = TileType.Water;
+                    }
+                }
+            }
+        }
+
+        /// <summary>Makes water of every open tile that lies flat at sea level.</summary>
+        public static void FloodSeaLevel(GameMap map)
+        {
+            for (int y = 0; y < map.Size; y++)
+            {
+                for (int x = 0; x < map.Size; x++)
+                {
+                    var tile = new TileCoord(x, y);
+                    bool low = map.TileHeight(tile) == 0 && map.IsFlat(tile);
+                    if (low && map[tile] == TileType.Grass) map[tile] = TileType.Water;
+                    else if (!low && map[tile] == TileType.Water) map[tile] = TileType.Grass;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Finds the dry ground nearest the wanted spot that a town fits on, and levels it. Towns
+        /// keep at least 12 tiles apart, so that levelling one leaves the other alone.
+        /// </summary>
+        public static TileCoord LevelTownSite(GameMap map, TileCoord wanted, TileCoord? other = null)
+        {
+            TileCoord? best = null;
+            int margin = TownReach + 1;
+            for (int y = margin; y < map.Size - margin; y++)
+            {
+                for (int x = margin; x < map.Size - margin; x++)
+                {
+                    var centre = new TileCoord(x, y);
+                    if (best != null && centre.ManhattanDistance(wanted) >= best.Value.ManhattanDistance(wanted)) continue;
+                    if (other != null && Apart(centre, other.Value) < 12) continue;
+                    if (IsDry(map, centre)) best = centre;
+                }
+            }
+            if (best == null) throw new InvalidOperationException("This heightmap has too little land for two towns on a map this size.");
+
+            var site = best.Value;
+            int low = site.X - TownReach, high = site.X + TownReach + 1;
+            int south = site.Y - TownReach, north = site.Y + TownReach + 1;
+            var heights = new List<int>();
+            for (int y = south; y <= north; y++)
+            {
+                for (int x = low; x <= high; x++) heights.Add(map.CornerHeight(x, y));
+            }
+            heights.Sort();
+            int level = Math.Max(1, heights[heights.Count / 2]);
+
+            // The rest of the land follows, one level for each tile away at most.
+            for (int y = 0; y <= map.Size; y++)
+            {
+                for (int x = 0; x <= map.Size; x++)
+                {
+                    int away = Math.Max(Math.Max(0, Math.Max(low - x, x - high)), Math.Max(0, Math.Max(south - y, y - north)));
+                    int height = Math.Max(level - away, Math.Min(level + away, map.CornerHeight(x, y)));
+                    map.SetCornerHeight(x, y, height);
+                }
+            }
+            FloodSeaLevel(map);
+            return site;
+        }
+
+        private static bool IsDry(GameMap map, TileCoord centre)
+        {
+            for (int y = -TownReach; y <= TownReach; y++)
+            {
+                for (int x = -TownReach; x <= TownReach; x++)
+                {
+                    if (map[centre.Offset(x, y)] != TileType.Grass) return false;
+                }
+            }
+            return true;
+        }
+
+        private static int Apart(TileCoord a, TileCoord b) => Math.Max(Math.Abs(a.X - b.X), Math.Abs(a.Y - b.Y));
+
+        /// <summary>
+        /// Runs rivers from inland springs down to the sea, a lake or an earlier river. As in
+        /// OpenTTD they only flow downhill, and where they drop a level they make rapids. Call it
+        /// after the hills: it cuts the valley each river needs, and never raises land.
+        /// </summary>
+        public static void AddRivers(GameMap map, int seed, int amount)
+        {
+            if (amount <= 0) return;
+            var random = new Random(unchecked(seed * 89 + 17));
+            int area = map.Size * map.Size;
+            int wanted = Math.Max(1, area / 2304) * (amount == 1 ? 2 : 5);
+            int shortest = Math.Max(6, map.Size / 8);
+
+            for (int attempt = 0; attempt < wanted * 30 && wanted > 0; attempt++)
+            {
+                TileCoord? spring = null;
+                // Of a few places, the highest makes the best spring.
+                for (int pick = 0; pick < 8; pick++)
+                {
+                    var tile = new TileCoord(random.Next(1, map.Size - 1), random.Next(1, map.Size - 1));
+                    if (!CanCarryRiver(map, tile) || map.Neighbours(tile).Any(n => map[n] == TileType.Water)) continue;
+                    if (spring == null || map.TileHeight(tile) > map.TileHeight(spring.Value)) spring = tile;
+                }
+                if (spring == null) continue;
+
+                var course = CourseToWater(map, spring.Value, random);
+                if (course != null && course.Count > shortest && TryCarve(map, course)) wanted--;
+            }
+        }
+
+        private static bool CanCarryRiver(GameMap map, TileCoord tile) =>
+            (map[tile] == TileType.Grass || map[tile] == TileType.Trees) && map.LayersAt(tile).Count == 0;
+
+        private static bool Any(this IEnumerable<TileCoord> tiles, Predicate<TileCoord> test)
+        {
+            foreach (var tile in tiles)
+            {
+                if (test(tile)) return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// The easiest way from a spring to water, the water tile last. Climbing costs much more
+        /// than going round, and a little chance makes the course wander.
+        /// </summary>
+        private static List<TileCoord> CourseToWater(GameMap map, TileCoord spring, Random random)
+        {
+            var cost = new Dictionary<TileCoord, int> { { spring, 0 } };
+            var cameFrom = new Dictionary<TileCoord, TileCoord>();
+            var open = new SortedSet<(int cost, int index)> { (0, spring.Y * map.Size + spring.X) };
+            while (open.Count > 0)
+            {
+                var next = open.Min;
+                open.Remove(next);
+                var tile = new TileCoord(next.index % map.Size, next.index / map.Size);
+                if (next.cost > cost[tile]) continue;
+                if (map[tile] == TileType.Water)
+                {
+                    // Water above the spring cannot be flowed into.
+                    if (!map.IsFlat(tile) || map.TileHeight(tile) > map.TileHeight(spring)) continue;
+                    var course = new List<TileCoord> { tile };
+                    while (!tile.Equals(spring)) course.Add(tile = cameFrom[tile]);
+                    course.Reverse();
+                    return course;
+                }
+
+                foreach (var beside in map.Neighbours(tile))
+                {
+                    if (!CanCarryRiver(map, beside) && map[beside] != TileType.Water) continue;
+                    int climb = Math.Max(0, map.TileHeight(beside) - map.TileHeight(tile));
+                    int total = next.cost + 4 + random.Next(6) + climb * 40;
+                    if (cost.TryGetValue(beside, out var known) && known <= total) continue;
+                    cost[beside] = total;
+                    cameFrom[beside] = tile;
+                    open.Add((total, beside.Y * map.Size + beside.X));
+                }
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// Cuts the bed of a river and fills it. False, leaving the map as it was, if the land
+        /// around cannot be made to fit.
+        /// </summary>
+        private static bool TryCarve(GameMap map, List<TileCoord> course)
+        {
+            int last = course.Count - 1;
+            // The lowest ground from each tile up to the spring: how high the river may be there.
+            var room = new int[course.Count];
+            for (int i = 0, low = int.MaxValue; i < last; i++) room[i] = low = Math.Min(low, map.TileHeight(course[i]));
+
+            int corners = map.Size + 1;
+            var height = new int[corners, corners];
+            var before = new int[corners, corners];
+            for (int y = 0; y < corners; y++)
+            {
+                for (int x = 0; x < corners; x++) before[x, y] = height[x, y] = map.CornerHeight(x, y);
+            }
+
+            void Cap(int x, int y, int level) => height[x, y] = Math.Min(height[x, y], level);
+            int bed = map.TileHeight(course[last]);
+            bool rapidsBelow = false;
+            var levels = new int[last];
+            var rising = new bool[last];
+            for (int i = last - 1; i >= 0; i--)
+            {
+                var tile = course[i];
+                var down = course[i + 1];
+                bool straight = i > 0 && tile.X * 2 == course[i - 1].X + down.X && tile.Y * 2 == course[i - 1].Y + down.Y;
+                rising[i] = straight && !rapidsBelow && i < last - 1 && i > 1 && room[i - 1] > bed && room[i] >= bed;
+                levels[i] = bed;
+                for (int y = tile.Y; y <= tile.Y + 1; y++)
+                {
+                    for (int x = tile.X; x <= tile.X + 1; x++)
+                    {
+                        // The two corners away from the downstream tile stand a level higher.
+                        bool upstream = rising[i] && (down.X != tile.X ? x == tile.X + (down.X > tile.X ? 0 : 1) : y == tile.Y + (down.Y > tile.Y ? 0 : 1));
+                        Cap(x, y, upstream ? bed + 1 : bed);
+                    }
+                }
+                rapidsBelow = rising[i];
+                if (rising[i]) bed++;
+            }
+
+            LowerSteepCorners(height);
+            Apply(map, height);
+
+            // Everything that was there must lie as before, and the river as planned.
+            bool fits = true;
+            for (int y = 0; y < map.Size && fits; y++)
+            {
+                for (int x = 0; x < map.Size && fits; x++)
+                {
+                    var tile = new TileCoord(x, y);
+                    var type = map[tile];
+                    if (type == TileType.Grass || type == TileType.Trees) continue;
+                    bool moved = false;
+                    for (int cy = y; cy <= y + 1; cy++)
+                    {
+                        for (int cx = x; cx <= x + 1; cx++) moved |= map.CornerHeight(cx, cy) != before[cx, cy];
+                    }
+                    fits = !moved;
+                }
+            }
+            for (int i = 0; i < last && fits; i++)
+            {
+                var tile = course[i];
+                fits = map.TileHeight(tile) == levels[i] && (rising[i]
+                    ? map.SlopeAt(tile) == (course[i + 1].X != tile.X ? Slope.AlongX : Slope.AlongY)
+                    : map.IsFlat(tile));
+            }
+
+            if (!fits)
+            {
+                Apply(map, before);
+                return false;
+            }
+            for (int i = 0; i < last; i++) map[course[i]] = TileType.Water;
+            return true;
+        }
+
+        private static void Apply(GameMap map, int[,] height)
+        {
+            for (int y = 0; y <= map.Size; y++)
+            {
+                for (int x = 0; x <= map.Size; x++) map.SetCornerHeight(x, y, height[x, y]);
+            }
+        }
+    }
+}

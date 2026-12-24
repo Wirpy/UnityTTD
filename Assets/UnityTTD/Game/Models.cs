@@ -26,7 +26,7 @@ namespace UnityTTD.Game
         private static readonly string[] Textures = { "atlas0", "atlas1", "houses", "palette" };
 
         /// <summary>Textures along a side of the painted models' sheet, as in tools/models/build.py.</summary>
-        private const int PaintedCells = 16;
+        private const int PaintedCells = 32;
 
         private readonly Dictionary<int, Model> models = new Dictionary<int, Model>();
         private readonly Dictionary<string, Material> grounds = new Dictionary<string, Material>();

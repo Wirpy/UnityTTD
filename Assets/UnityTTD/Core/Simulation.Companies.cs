@@ -16,7 +16,7 @@ namespace UnityTTD.Core
         private readonly List<Company> companies = new List<Company>();
         /// <summary>The company whose command or vehicle is being worked on.</summary>
         private Company acting;
-        private int nextTrainId = 1;
+        private int nextVehicleId = 1;
 
         public IReadOnlyList<Company> Companies => companies;
 
@@ -30,6 +30,8 @@ namespace UnityTTD.Core
         public CommandResult Execute(Command command)
         {
             if (command == null || command.Company < 0 || command.Company >= companies.Count) return CommandResult.Fail("There is no such company.");
+            if (Editing && !command.AllowedInEditor) return CommandResult.Fail("That cannot be done in the scenario editor.");
+            if (companies[command.Company].Closed) return CommandResult.Fail("That company has closed.");
             var before = acting;
             acting = companies[command.Company];
             try
@@ -57,12 +59,25 @@ namespace UnityTTD.Core
 
         private Company AddCompany(string name)
         {
-            var company = new Company(Settings.startMoney, Settings.startLoan, Calendar.Date.Year) { Id = companies.Count, Name = name };
+            var company = new Company(Settings.startMoney, Settings.startLoan, Calendar.Date.Year) { Id = companies.Count, Name = name, Autorenew = Settings.autorenew };
+            // Each new company gets a colour nobody has yet.
+            foreach (CompanyColour colour in new[]
+            {
+                CompanyColour.DarkBlue, CompanyColour.Red, CompanyColour.Green, CompanyColour.Yellow, CompanyColour.Purple,
+                CompanyColour.Orange, CompanyColour.LightBlue, CompanyColour.White, CompanyColour.Pink, CompanyColour.DarkGreen,
+                CompanyColour.Brown, CompanyColour.Cream, CompanyColour.Mauve, CompanyColour.Grey, CompanyColour.PaleGreen,
+            })
+            {
+                if (companies.Exists(c => c.Colour == colour)) continue;
+                company.Colour = colour;
+                break;
+            }
             companies.Add(company);
             return company;
         }
 
         internal Train TrainWithId(int id) => trains.Find(t => t.Id == id);
+        internal RoadVehicle RoadVehicleWithId(int id) => (RoadVehicle)buses.Find(b => b.Id == id) ?? (RoadVehicle)trucks.Find(t => t.Id == id) ?? trams.Find(t => t.Id == id);
 
         /// <summary>Fails if the owner is another company. Nobody's things may be changed by all.</summary>
         private CommandResult MayChange(int owner) =>

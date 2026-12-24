@@ -1,0 +1,38 @@
+using System.Collections.Generic;
+
+namespace UnityTTD.Core
+{
+    public partial class Company
+    {
+        private const int QuartersKept = 24;
+        private readonly List<QuarterStats> history = new List<QuarterStats>();
+
+        /// <summary>The last quarters, oldest first.</summary>
+        public IReadOnlyList<QuarterStats> History => history;
+        internal int QuarterDelivered;
+        /// <summary>Whether its old vehicles are renewed when they visit a depot.</summary>
+        public bool Autorenew { get; internal set; }
+
+        internal void Record(QuarterStats quarter)
+        {
+            history.Add(quarter);
+            if (history.Count > QuartersKept) history.RemoveAt(0);
+        }
+    }
+
+    /// <summary>The company's figures for one quarter, for the graphs.</summary>
+    public class QuarterStats
+    {
+        public int Year { get; internal set; }
+        /// <summary>1 to 4.</summary>
+        public int Quarter { get; internal set; }
+        /// <summary>Money earned by carrying.</summary>
+        public double Income { get; internal set; }
+        /// <summary>Income less running costs and loan interest.</summary>
+        public double OperatingProfit { get; internal set; }
+        /// <summary>Passengers and units of cargo delivered.</summary>
+        public int Delivered { get; internal set; }
+        /// <summary>Cash and vehicles, less the loan.</summary>
+        public double CompanyValue { get; internal set; }
+    }
+}

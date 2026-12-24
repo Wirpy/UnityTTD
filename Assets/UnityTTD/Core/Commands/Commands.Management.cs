@@ -1,0 +1,391 @@
+using System;
+
+namespace UnityTTD.Core
+{
+    // The commands for running a big company. A vehicle is named by its id, as for orders.
+
+    /// <summary>A command about one of the company's vehicles.</summary>
+    public abstract class FleetCommand : Command
+    {
+        public int Vehicle;
+
+        protected FleetCommand()
+        {
+        }
+
+        protected FleetCommand(IHasOrders vehicle)
+        {
+            Vehicle = IdOf(vehicle);
+        }
+
+        internal static int IdOf(IHasOrders vehicle) => vehicle is Train train ? train.Id : ((RoadVehicle)vehicle).Id;
+
+        protected internal override CommandResult Run(Simulation game) =>
+            VehicleCommand.OnVehicle(game, Vehicle, v => Run(game, (IVehicle)v));
+
+        private protected abstract CommandResult Run(Simulation game, IVehicle vehicle);
+    }
+
+    public sealed class CloneVehicleCommand : FleetCommand
+    {
+        public CloneVehicleCommand()
+        {
+        }
+
+        public bool Share;
+
+        public CloneVehicleCommand(IVehicle vehicle, bool share = false) : base((IHasOrders)vehicle)
+        {
+            Share = share;
+        }
+
+        private protected override CommandResult Run(Simulation game, IVehicle vehicle) => game.CloneVehicle(vehicle, Share);
+    }
+
+    public sealed class SellVehicleCommand : FleetCommand
+    {
+        public SellVehicleCommand()
+        {
+        }
+
+        public SellVehicleCommand(IVehicle vehicle) : base((IHasOrders)vehicle)
+        {
+        }
+
+        private protected override CommandResult Run(Simulation game, IVehicle vehicle) => game.SellVehicle(vehicle);
+    }
+
+    public sealed class SetGroupCommand : FleetCommand
+    {
+        public int Group;
+
+        public SetGroupCommand()
+        {
+        }
+
+        public SetGroupCommand(IVehicle vehicle, int group) : base((IHasOrders)vehicle)
+        {
+            Group = group;
+        }
+
+        private protected override CommandResult Run(Simulation game, IVehicle vehicle) => game.SetGroup(vehicle, Group);
+    }
+
+    public sealed class RefitTruckCommand : FleetCommand
+    {
+        public string Cargo;
+
+        public RefitTruckCommand()
+        {
+        }
+
+        public RefitTruckCommand(Truck truck, string cargo) : base(truck)
+        {
+            Cargo = cargo;
+        }
+
+        private protected override CommandResult Run(Simulation game, IVehicle vehicle) =>
+            vehicle is Truck truck ? game.RefitTruck(truck, Cargo) : CommandResult.Fail("Only trucks can be refitted.");
+    }
+
+    public sealed class CreateGroupCommand : Command
+    {
+        public VehicleKind Kind;
+        public string Name;
+
+        public CreateGroupCommand()
+        {
+        }
+
+        public CreateGroupCommand(VehicleKind kind, string name = null)
+        {
+            Kind = kind;
+            Name = name;
+        }
+
+        protected internal override CommandResult Run(Simulation game) =>
+            Enum.IsDefined(typeof(VehicleKind), Kind) && (Name == null || Name.Length <= 30)
+                ? game.CreateGroup(Kind, Name) : CommandResult.Fail("That group cannot be made.");
+    }
+
+    public sealed class RenameGroupCommand : Command
+    {
+        public int Group;
+        public string Name;
+
+        public RenameGroupCommand()
+        {
+        }
+
+        public RenameGroupCommand(int group, string name)
+        {
+            Group = group;
+            Name = name;
+        }
+
+        protected internal override CommandResult Run(Simulation game) =>
+            Name != null && Name.Length <= 30 ? game.RenameGroup(Group, Name) : CommandResult.Fail("Pick a shorter name.");
+    }
+
+    public sealed class DeleteGroupCommand : Command
+    {
+        public int Group;
+
+        public DeleteGroupCommand()
+        {
+        }
+
+        public DeleteGroupCommand(int group)
+        {
+            Group = group;
+        }
+
+        protected internal override CommandResult Run(Simulation game) => game.DeleteGroup(Group);
+    }
+
+    /// <summary>Replacing an engine with itself removes the rule.</summary>
+    public sealed class SetReplacementCommand : Command
+    {
+        public string From;
+        public string To;
+        public int Group;
+
+        public SetReplacementCommand()
+        {
+        }
+
+        public SetReplacementCommand(string from, string to, int group)
+        {
+            From = from;
+            To = to;
+            Group = group;
+        }
+
+        protected internal override CommandResult Run(Simulation game) => game.SetReplacement(From, To, Group);
+    }
+
+    public sealed class TownActionCommand : Command
+    {
+        /// <summary>The town's place in the list.</summary>
+        public int Town;
+        public TownAction Action;
+
+        public TownActionCommand()
+        {
+        }
+
+        public TownActionCommand(int town, TownAction action)
+        {
+            Town = town;
+            Action = action;
+        }
+
+        protected internal override CommandResult Run(Simulation game) =>
+            Town >= 0 && Town < game.Towns.Count && Enum.IsDefined(typeof(TownAction), Action)
+                ? game.DoTownAction(game.Towns[Town], Action) : CommandResult.Fail("There is no such town or action.");
+    }
+
+    public sealed class FoundTownCommand : Command
+    {
+        public TileCoord Tile;
+        public bool Large;
+
+        public FoundTownCommand()
+        {
+        }
+
+        public FoundTownCommand(TileCoord tile, bool large)
+        {
+            Tile = tile;
+            Large = large;
+        }
+
+        protected internal override CommandResult Run(Simulation game) => game.FoundTown(Tile, Large);
+    }
+
+    public sealed class FundIndustryCommand : Command
+    {
+        public string Industry;
+        /// <summary>Where to build it. Not used for one that is prospected for.</summary>
+        public TileCoord Tile;
+
+        public FundIndustryCommand()
+        {
+        }
+
+        public FundIndustryCommand(string industry, TileCoord tile = default)
+        {
+            Industry = industry;
+            Tile = tile;
+        }
+
+        protected internal override CommandResult Run(Simulation game)
+        {
+            var type = Array.Find(game.Cargo.Content.industries, t => t.id == Industry);
+            return type == null ? CommandResult.Fail("There is no such industry.") : game.FundIndustry(type, Tile);
+        }
+    }
+
+    public sealed class SetRuleCommand : Command
+    {
+        public GameRule Rule;
+        public int Value;
+
+        public SetRuleCommand()
+        {
+        }
+
+        public SetRuleCommand(GameRule rule, int value)
+        {
+            Rule = rule;
+            Value = value;
+        }
+
+        protected internal override CommandResult Run(Simulation game) =>
+            Enum.IsDefined(typeof(GameRule), Rule) ? game.SetRule(Rule, Value) : CommandResult.Fail("There is no such rule.");
+    }
+
+    /// <summary>Makes the vehicle share the orders of the one numbered Source.</summary>
+    public sealed class ShareOrdersCommand : FleetCommand
+    {
+        public int Source;
+
+        public ShareOrdersCommand()
+        {
+        }
+
+        public ShareOrdersCommand(IHasOrders vehicle, IHasOrders source) : base(vehicle)
+        {
+            Source = IdOf(source);
+        }
+
+        private protected override CommandResult Run(Simulation game, IVehicle vehicle) =>
+            VehicleCommand.OnVehicle(game, Source, source => game.ShareOrders((IHasOrders)vehicle, source));
+    }
+
+    /// <summary>Copies the orders of the vehicle numbered Source.</summary>
+    public sealed class CopyOrdersCommand : FleetCommand
+    {
+        public int Source;
+
+        public CopyOrdersCommand()
+        {
+        }
+
+        public CopyOrdersCommand(IHasOrders vehicle, IHasOrders source) : base(vehicle)
+        {
+            Source = IdOf(source);
+        }
+
+        private protected override CommandResult Run(Simulation game, IVehicle vehicle) =>
+            VehicleCommand.OnVehicle(game, Source, source => game.CopyOrders((IHasOrders)vehicle, source));
+    }
+
+    public sealed class StopSharingCommand : FleetCommand
+    {
+
+        public StopSharingCommand()
+        {
+        }
+
+        public StopSharingCommand(IHasOrders vehicle) : base(vehicle)
+        {
+        }
+
+        private protected override CommandResult Run(Simulation game, IVehicle vehicle) =>
+            game.StopSharing((IHasOrders)vehicle);
+    }
+
+    public sealed class AddConditionalOrderCommand : FleetCommand
+    {
+
+        public AddConditionalOrderCommand()
+        {
+        }
+
+        public AddConditionalOrderCommand(IHasOrders vehicle) : base(vehicle)
+        {
+        }
+
+        private protected override CommandResult Run(Simulation game, IVehicle vehicle) =>
+            game.AddConditionalOrder((IHasOrders)vehicle);
+    }
+
+    public sealed class SetOrderConditionCommand : FleetCommand
+    {
+        public int Index;
+        public ConditionVariable Variable;
+        public Comparator Compare;
+        public int Value;
+        public int JumpTo;
+
+        public SetOrderConditionCommand()
+        {
+        }
+
+        public SetOrderConditionCommand(IHasOrders vehicle, int index, ConditionVariable variable, Comparator compare, int value, int jumpTo) : base(vehicle)
+        {
+            Index = index;
+            Variable = variable;
+            Compare = compare;
+            Value = value;
+            JumpTo = jumpTo;
+        }
+
+        private protected override CommandResult Run(Simulation game, IVehicle vehicle) =>
+            game.SetOrderCondition((IHasOrders)vehicle, Index, Variable, Compare, Value, JumpTo);
+    }
+
+    public sealed class SetTimetableCommand : FleetCommand
+    {
+        public int Index;
+        public int WaitDays;
+        public int TravelDays;
+
+        public SetTimetableCommand()
+        {
+        }
+
+        public SetTimetableCommand(IHasOrders vehicle, int index, int waitDays, int travelDays) : base(vehicle)
+        {
+            Index = index;
+            WaitDays = waitDays;
+            TravelDays = travelDays;
+        }
+
+        private protected override CommandResult Run(Simulation game, IVehicle vehicle) =>
+            game.SetTimetable((IHasOrders)vehicle, Index, WaitDays, TravelDays);
+    }
+
+    public sealed class AutofillTimetableCommand : FleetCommand
+    {
+        public bool On;
+
+        public AutofillTimetableCommand()
+        {
+        }
+
+        public AutofillTimetableCommand(IHasOrders vehicle, bool on) : base(vehicle)
+        {
+            On = on;
+        }
+
+        private protected override CommandResult Run(Simulation game, IVehicle vehicle) =>
+            game.AutofillTimetable((IHasOrders)vehicle, On);
+    }
+
+    public sealed class ResetLatenessCommand : FleetCommand
+    {
+
+        public ResetLatenessCommand()
+        {
+        }
+
+        public ResetLatenessCommand(IHasOrders vehicle) : base(vehicle)
+        {
+        }
+
+        private protected override CommandResult Run(Simulation game, IVehicle vehicle) =>
+            game.ResetLateness((IHasOrders)vehicle);
+    }
+}

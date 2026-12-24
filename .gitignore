@@ -143,3 +143,4 @@ crashlytics-build.properties
 
 # Hand-written test project, unlike the ones Unity generates
 !/tools/CoreTests/CoreTests.csproj
+__pycache__/
