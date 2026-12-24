@@ -24,7 +24,7 @@ namespace UnityTTD.Core
             if (!IPAddress.TryParse(trimmed, out var ip) || ip.AddressFamily != AddressFamily.InterNetwork || trimmed.Split('.').Length != 4) return null;
 
             ulong bits = 0;
-            foreach (var part in ip.GetAddressBytes()) bits = (bits << 8) | (uint)part;
+            foreach (var part in ip.GetAddressBytes()) bits = bits * 256 + part;
             bits = (bits << 16) | (ulong)port;
 
             var code = new StringBuilder();

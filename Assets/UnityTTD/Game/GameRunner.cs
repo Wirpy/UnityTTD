@@ -59,6 +59,7 @@ namespace UnityTTD.Game
         {
             var settings = LoadSettings();
             var content = LoadContent(picked != null ? NewGameChoices.Climates[picked.Climate] : settings.climate);
+            AddModScripts(settings);
             picked?.Apply(settings, content);
             settings.editing = editing;
 
@@ -117,6 +118,7 @@ namespace UnityTTD.Game
                 return;
             }
             PollNetwork();
+            PollDownload();
             if (Hosting != null && Hosting.Paused) pending = 0f;
             else if (Running) pending += Mathf.Min(Time.deltaTime, 0.1f) * (inGame ? speed : 1f);
             while (pending >= Simulation.StepSeconds)

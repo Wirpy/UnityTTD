@@ -46,7 +46,8 @@ namespace UnityTTD.Game
         private AudioClip Clip(SoundId sound)
         {
             if (clips.TryGetValue(sound, out var clip)) return clip;
-            clip = Resources.Load<AudioClip>("Sounds/" + sound);
+            clip = ModAssets.Sound(sound);
+            if (clip == null) clip = Resources.Load<AudioClip>("Sounds/" + sound);
             if (clip == null)
             {
                 var samples = SoundSynth.Make(sound);

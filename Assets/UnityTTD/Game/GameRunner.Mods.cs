@@ -7,8 +7,8 @@ using UnityTTD.Core;
 namespace UnityTTD.Game
 {
     /// <summary>
-    /// Mods are folders of data in the game's data folder. They add to or change what new games
-    /// are made from; they hold no code.
+    /// Mods are folders in the game's data folder. They add to or change what new games are made
+    /// from, can bring scripts, and can replace pictures and sounds (see ModAssets).
     /// </summary>
     public partial class GameRunner
     {
@@ -17,16 +17,20 @@ namespace UnityTTD.Game
         private static string ModsFolder => Path.Combine(Application.persistentDataPath, "mods");
 
         /// <summary>The mods in use, in order of name. A folder starting with "_" is left out.</summary>
-        private static List<string> ModFolders()
+        internal static List<string> ModFolders()
+        {
+            var mods = AllModFolders();
+            mods.RemoveAll(folder => Path.GetFileName(folder).StartsWith("_", StringComparison.Ordinal));
+            return mods;
+        }
+
+        private static List<string> AllModFolders()
         {
             var mods = new List<string>();
             try
             {
                 if (!Directory.Exists(ModsFolder)) return mods;
-                foreach (var folder in Directory.GetDirectories(ModsFolder))
-                {
-                    if (!Path.GetFileName(folder).StartsWith("_", StringComparison.Ordinal)) mods.Add(folder);
-                }
+                mods.AddRange(Directory.GetDirectories(ModsFolder));
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
             {
@@ -49,6 +53,26 @@ namespace UnityTTD.Game
                 Debug.LogWarning(e.Message);
                 return null;
             }
+        }
+
+        /// <summary>Gives a new game the mods' scripts. A script with a mistake is left out, and it says why.</summary>
+        private void AddModScripts(GameSettings settings)
+        {
+            var game = new List<string>(settings.gameScripts ?? new string[0]);
+            var players = new List<string>(settings.aiScripts ?? new string[0]);
+            foreach (var mod in ModFolders())
+            {
+                foreach (var (file, list) in new[] { ("game.script", game), ("ai.script", players) })
+                {
+                    var text = ModFile(mod, file);
+                    if (text == null) continue;
+                    var problem = Script.Problem(text);
+                    if (problem == null) list.Add(text);
+                    else contentProblem = $"Mod {Path.GetFileName(mod)}, {file}: {problem}";
+                }
+            }
+            settings.gameScripts = game.ToArray();
+            settings.aiScripts = players.ToArray();
         }
 
         private static void ApplyModSettings(GameSettings settings)

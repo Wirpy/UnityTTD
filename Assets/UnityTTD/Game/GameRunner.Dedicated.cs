@@ -66,6 +66,7 @@ namespace UnityTTD.Game
             }
             var settings = LoadSettings();
             var content = LoadContent(settings.climate);
+            AddModScripts(settings);
             if (contentProblem != "") Debug.LogWarning(contentProblem);
             return new Simulation(settings, content);
         }
