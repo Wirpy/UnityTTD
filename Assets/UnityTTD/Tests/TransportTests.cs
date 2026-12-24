@@ -56,6 +56,84 @@ namespace UnityTTD.Tests
         }
 
         [Test]
+        public void ATramRunsOverABridge()
+        {
+            var simulation = Rich(1965);
+            var corner = Open(simulation, 12, 2);
+            var line = new List<TileCoord>();
+            for (int x = 0; x < 12; x++) line.Add(corner.Offset(x, 0));
+            Ok(simulation.BuildBridge(line[4], line[7], true, BridgeKind.Wooden));
+            foreach (var tile in new[] { 0, 1, 2, 3, 8, 9, 10, 11 }) Ok(simulation.BuildTram(line[tile]));
+            Assert.IsNull(PathFinder.FindTram(simulation.Map, line[2], line[10]));
+            Ok(simulation.BuildTram(line[7]));
+            Assert.IsTrue(simulation.Map.HasTram(line[4]));
+            Ok(simulation.BuildTramDepot(corner.Offset(0, 1)));
+            Ok(simulation.BuildStop(line[2]));
+            Ok(simulation.BuildStop(line[10]));
+            Ok(simulation.BuyTram(simulation.StopAt(line[2]), simulation.StopAt(line[10])));
+            var tram = simulation.Trams[0];
+            bool arrived = false;
+            for (int i = 0; i < 60 && !arrived; i++)
+            {
+                Run(simulation, 1f);
+                tram.GetSegment(out _, out var to, out _);
+                arrived = to.X > line[8].X;
+            }
+            Assert.IsTrue(arrived);
+            Assert.IsFalse(simulation.RemoveTram(line[4]).Ok, "The tram uses the bridge.");
+            Assert.IsFalse(simulation.RemoveRoad(line[4]).Ok);
+            SaveTests.AssertSame(simulation, SaveGame.Read(SaveGame.Write(simulation)));
+        }
+
+        [Test]
+        public void TramwayComesAwayWithItsBridge()
+        {
+            var simulation = Rich(1965);
+            var corner = Open(simulation, 8, 1);
+            Ok(simulation.BuildBridge(corner.Offset(2, 0), corner.Offset(5, 0), true, BridgeKind.Wooden));
+            Ok(simulation.BuildTram(corner.Offset(2, 0)));
+            Ok(simulation.RemoveTram(corner.Offset(5, 0)));
+            Assert.IsFalse(simulation.Map.HasTram(corner.Offset(2, 0)));
+            Ok(simulation.BuildTram(corner.Offset(2, 0)));
+            Ok(simulation.RemoveRoad(corner.Offset(2, 0)));
+            Assert.IsFalse(simulation.Map.HasTram(corner.Offset(5, 0)));
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void TramwayCrossesARailway(bool road)
+        {
+            var simulation = Rich(1965);
+            var corner = Open(simulation, 7, 5);
+            var crossing = corner.Offset(3, 2);
+            var line = new List<TileCoord>();
+            for (int x = 0; x < 7; x++) line.Add(corner.Offset(x, 2));
+            if (road) foreach (var tile in line) Ok(simulation.BuildRoad(tile));
+            foreach (var tile in line) if (!tile.Equals(crossing)) Ok(simulation.BuildTram(tile));
+            Ok(simulation.BuildRail(corner.Offset(3, 1), TrackPieces.SouthNorth));
+            Ok(simulation.BuildRail(corner.Offset(3, 3), TrackPieces.SouthNorth));
+            Ok(simulation.BuildRail(crossing, TrackPieces.SouthNorth));
+            Ok(simulation.BuildTram(crossing));
+            Assert.IsTrue(simulation.Map.IsCrossing(crossing));
+            Assert.IsNotNull(PathFinder.FindTram(simulation.Map, line[0], line[6]));
+            Assert.IsFalse(simulation.BuildTram(corner.Offset(3, 1)).Ok, "Not along the track.");
+            Assert.IsFalse(simulation.BuildStop(crossing).Ok);
+
+            // Either can go first and leaves the other behind.
+            Ok(simulation.RemoveTram(crossing));
+            Assert.AreEqual(road ? TileType.Road : TileType.Rail, simulation.Map[crossing]);
+            Ok(simulation.BuildTram(crossing));
+            Ok(simulation.RemoveRail(crossing));
+            Assert.AreEqual(road ? TileType.Road : TileType.Tramway, simulation.Map[crossing]);
+            Assert.IsTrue(simulation.Map.HasTram(crossing));
+
+            // And track can be laid across tramway that is already there.
+            Ok(simulation.BuildRail(crossing, TrackPieces.SouthNorth));
+            Assert.IsTrue(simulation.Map.IsCrossing(crossing));
+            Assert.IsFalse(simulation.BuildRail(crossing, TrackPieces.WestEast).Ok);
+        }
+
+        [Test]
         public void BuyingACompanyTakesOverItsTramsAndTramway()
         {
             var simulation = Rich(1965);

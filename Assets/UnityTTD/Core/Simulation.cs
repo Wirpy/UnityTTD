@@ -170,7 +170,6 @@ namespace UnityTTD.Core
                 }
             }
             else if (!OpenForCompany(tile) && type != TileType.Tramway) return CommandResult.Fail("You can only build road on open ground.");
-            if (crossing && Map.HasTram(tile)) return CommandResult.Fail("Tramway cannot cross a railway.");
             if (crossing && !Map.IsFlat(tile)) return CommandResult.Fail(NeedsFlat);
             if (JoinsCrossingAlongTrack(tile)) return CommandResult.Fail("Road cannot run along the track at a level crossing.");
             if (BendsIntoCrossing(tile, added: tile)) return CommandResult.Fail("Road can only cross track straight, not diagonally.");
@@ -219,8 +218,8 @@ namespace UnityTTD.Core
             townRoads.Remove(tile);
             Map.SetOneWay(tile, null);
             Map.SetRoadOwner(tile, Nobody);
-            Map[tile] = Map.HasTram(tile) ? TileType.Tramway
-                : Map.TrackAt(tile) == TrackPieces.None ? TileType.Grass : TileType.Rail;
+            Map[tile] = Map.TrackAt(tile) != TrackPieces.None ? TileType.Rail
+                : Map.HasTram(tile) ? TileType.Tramway : TileType.Grass;
             return result;
         }
 

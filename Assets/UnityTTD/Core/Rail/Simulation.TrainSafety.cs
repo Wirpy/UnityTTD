@@ -128,9 +128,10 @@ namespace UnityTTD.Core
         {
             if (span != null) return;
             var tile = new TileCoord((int)Math.Round(x), (int)Math.Round(y));
-            if (!Map.Contains(tile) || Map[tile] != TileType.Road || Map.TrackAt(tile) == TrackPieces.None) return;
+            if (!Map.IsCrossing(tile)) return;
             RunOver(buses, x, y, "bus");
             RunOver(trucks, x, y, "truck");
+            RunOver(trams, x, y, "tram");
         }
 
         private void RunOver<T>(List<T> vehicles, float x, float y, string name) where T : RoadVehicle

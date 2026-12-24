@@ -38,7 +38,8 @@ namespace UnityTTD.Game
         {
             var map = simulation.Map;
             var type = map[tile];
-            if (map.HasTram(tile)) DrawTramway(tile, at, type == TileType.Tramway);
+            // Rails on the end of a bridge or tunnel are drawn with it, at its height.
+            if (map.HasTram(tile) && map.SpanAt(tile) == null) DrawTramway(tile, at, type == TileType.Tramway);
 
             if (type == TileType.TramDepot)
             {
@@ -95,6 +96,16 @@ namespace UnityTTD.Game
             var across = Vector3.Cross(Vector3.up, uphill);
             foreach (float side in new[] { -0.4f, 0.4f })
                 Bar(at + across * side + Vector3.up * 0.15f, uphill, new Vector3(0.15f, 0.4f, 1f), Masonry);
+        }
+
+        /// <summary>Tram rails in the road on a bridge or through a tunnel, from one point to another.</summary>
+        private void TramRails(Vector3 start, Vector3 end)
+        {
+            var along = end - start;
+            var across = Vector3.Cross(Vector3.up, along.normalized);
+            var middle = Vector3.Lerp(start, end, 0.5f) + Vector3.up * (OnDeck + 0.02f);
+            foreach (float offset in new[] { -0.07f, 0.07f })
+                Bar(middle + across * offset, along, new Vector3(0.022f, 0.012f, along.magnitude), RailSteel);
         }
 
         /// <summary>Two rails towards each neighbour the tramway leads to.</summary>

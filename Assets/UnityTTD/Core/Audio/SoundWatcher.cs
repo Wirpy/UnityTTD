@@ -83,7 +83,7 @@ namespace UnityTTD.Core
                 for (int x = 0; x < map.Size; x++)
                 {
                     var tile = new TileCoord(x, y);
-                    if (map.TrackAt(tile) == TrackPieces.None || map[tile] != TileType.Road) continue;
+                    if (!map.IsCrossing(tile)) continue;
                     if (!simulation.CrossingClosed(tile)) closed.Remove(tile);
                     else if (closed.Add(tile)) heard.Add(SoundId.Crossing);
                 }

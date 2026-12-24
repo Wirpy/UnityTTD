@@ -50,6 +50,7 @@ namespace UnityTTD.Core
                 if (RailStationAt(leg.Tile) != null) return CommandResult.Fail("A station is in the way.");
                 if (signals.ContainsKey(leg.Tile)) return CommandResult.Fail("Remove the signal first.");
                 if (IsRailWaypoint(leg.Tile)) return CommandResult.Fail("A waypoint is in the way.");
+                if (Map.HasTram(leg.Tile)) return CommandResult.Fail("A tramway is in the way.");
                 if (Map.TrackAt(leg.Tile) != TrackPieces.None && Map.RailTypeAt(leg.Tile) != railType)
                 {
                     return CommandResult.Fail("That tile has another kind of rail. Convert it first.");

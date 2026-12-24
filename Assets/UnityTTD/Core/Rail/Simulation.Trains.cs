@@ -23,7 +23,7 @@ namespace UnityTTD.Core
 
         /// <summary>Whether road traffic must wait before driving onto this level crossing.</summary>
         public bool CrossingClosed(TileCoord tile) =>
-            Map[tile] == TileType.Road && Map.TrackAt(tile) != TrackPieces.None
+            Map.IsCrossing(tile)
             && trains.Exists(t => t.State != TrainState.InDepot && t.IsNear(tile, Settings.crossingClosesTilesAhead));
 
         /// <summary>Builds a depot, turning its door towards track beside it.</summary>

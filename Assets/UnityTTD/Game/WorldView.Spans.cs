@@ -76,6 +76,12 @@ namespace UnityTTD.Game
             var across = new Vector3(inward.z, 0f, inward.x);
             float deck = span.Level * LevelHeight;
 
+            if (simulation.Map.HasTram(tile))
+            {
+                var from = at - inward;
+                from.y = span.Tunnel ? deck : GroundHeight(from);
+                TramRails(from, at + inward + Vector3.up * deck);
+            }
             if (DrawSpanEndModel(tile, span, inward)) return;
 
             if (span.Tunnel)
@@ -110,6 +116,7 @@ namespace UnityTTD.Game
                     if (!between.Equals(tile)) continue;
                     var at = Centre(tile) + Vector3.up * (span.Level * LevelHeight);
                     var along = Edge(span.Inward(span.A));
+                    if (simulation.Map.HasTram(span.A)) TramRails(at - along, at + along);
                     if (DrawBridgeModel(tile, span, at)) break;
                     Deck(at - along, at + along, span);
                     // A pillar at one side, so that it does not block what is underneath.

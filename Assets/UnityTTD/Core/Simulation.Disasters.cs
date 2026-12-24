@@ -102,6 +102,6 @@ namespace UnityTTD.Core
         /// <summary>Plain track with no train on it. Stations, curves and bridges hold.</summary>
         private bool CanCollapse(TileCoord tile) =>
             Map.TrackAt(tile) != TrackPieces.None && Map.SpanAt(tile) == null && RailStationAt(tile) == null
-            && !IsDepot(tile) && !OnCurve(tile) && !trains.Exists(t => t.Uses(tile));
+            && !Map.HasTram(tile) && !IsDepot(tile) && !OnCurve(tile) && !trains.Exists(t => t.Uses(tile));
     }
 }

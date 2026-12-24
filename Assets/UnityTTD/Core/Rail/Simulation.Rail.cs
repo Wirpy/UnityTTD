@@ -28,13 +28,15 @@ namespace UnityTTD.Core
 
             var allowed = MayChange(Map.OwnerAt(tile));
             if (!allowed.Ok) return allowed;
-            if (type == TileType.Road)
+            bool crossing = type == TileType.Road || type == TileType.Tramway;
+            if (crossing)
             {
-                allowed = MayChange(Map.RoadOwnerAt(tile));
+                allowed = MayChange(type == TileType.Road ? Map.RoadOwnerAt(tile) : Map.TramOwnerAt(tile));
                 if (!allowed.Ok) return allowed;
-                if (existing != TrackPieces.None || StopAt(tile) != null || IsRoadWaypoint(tile) || Map.HasTram(tile) || !CanCross(tile, piece))
+                if (existing != TrackPieces.None || StopAt(tile) != null || IsRoadWaypoint(tile)
+                    || (type == TileType.Road && !CanCross(tile, piece)) || (Map.HasTram(tile) && !TramCanCross(tile, piece)))
                 {
-                    return CommandResult.Fail("Track can only cross a straight road at a right angle.");
+                    return CommandResult.Fail("Track can only cross a straight road or tramway at a right angle.");
                 }
             }
             else if (type == TileType.Rail)
@@ -43,12 +45,13 @@ namespace UnityTTD.Core
                 if (Map.RailTypeAt(tile) != railType) return CommandResult.Fail("That tile has another kind of rail. Convert it first.");
                 if (RailStationAt(tile) != null) return CommandResult.Fail("A station is in the way.");
                 if (signals.ContainsKey(tile)) return CommandResult.Fail("Remove the signal first.");
+                if (Map.HasTram(tile)) return CommandResult.Fail("A tramway crosses there.");
             }
             else if (type == TileType.Trees) cost += Settings.clearTreesCost;
             else if (OpenForCompany(tile)) cost += Settings.clearGrassCost;
             else return CommandResult.Fail("You can only lay track on open ground.");
 
-            if (type == TileType.Road && !Map.IsFlat(tile)) return CommandResult.Fail(NeedsFlat);
+            if (crossing && !Map.IsFlat(tile)) return CommandResult.Fail(NeedsFlat);
             bool founded = false;
             if (!TrackFitsSlope(tile, piece))
             {
@@ -150,7 +153,7 @@ namespace UnityTTD.Core
                 Map.SetTrack(t, TrackPieces.None);
                 Map.SetRailType(t, RailType.Rail);
                 Map.SetOwner(t, Nobody);
-                if (Map[t] == TileType.Rail) Map[t] = TileType.Grass;
+                if (Map[t] == TileType.Rail) Map[t] = Map.HasTram(t) ? TileType.Tramway : TileType.Grass;
             }
             if (station != null)
             {
