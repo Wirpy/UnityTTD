@@ -91,6 +91,7 @@ namespace UnityTTD.Core
             StartGoals();
             StartRivals();
             routingRandom = new GameRandom(unchecked(settings.seed * 149 + 31));
+            StartScripts();
         }
 
         public void Step()
@@ -111,6 +112,7 @@ namespace UnityTTD.Core
                 StepDisasterDay();
                 StepRoadWorksDay();
                 StepRivalDay();
+                StepScriptDay();
                 StepDestinationDay();
             }
 

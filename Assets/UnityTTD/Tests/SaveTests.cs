@@ -293,7 +293,7 @@ namespace UnityTTD.Tests
         // there, then name it here. Classes of plain public fields are saved without help.
         private static readonly Dictionary<string, string> Accounted = new Dictionary<string, string>
         {
-            { "Simulation", "Settings Map companies acting nextVehicleId Calendar Towns Cargo stops buses houseStops roadDepots breakdownRandom railStations trains depots signals truckStops trucks wantedIndustries builder curves townRoads changedTiles growth signalledSpans railWaypoints roadWaypoints groups replaceRules subsidies news cargoNewsSeen NewsPosted visited management trams tramDepots docks shipDepots buoys ships airports aircraft Economy disasterRandom daysToDisaster goalStates rivalRandom signs routingRandom routes submarines" },
+            { "Simulation", "Settings Map companies acting nextVehicleId Calendar Towns Cargo stops buses houseStops roadDepots breakdownRandom railStations trains depots signals truckStops trucks wantedIndustries builder curves townRoads changedTiles growth signalledSpans railWaypoints roadWaypoints groups replaceRules subsidies news cargoNewsSeen NewsPosted visited management trams tramDepots docks shipDepots buoys ships airports aircraft Economy disasterRandom daysToDisaster goalStates rivalRandom signs routingRandom routes submarines scripts" },
             { "GameMap", "Size tiles track owner roadOwner changedTiles heights layers spans ends railTypes oneWay tram canal tramOwner foundations roadWorks buildings" },
             { "Building", "Tile Kind Width Depth Rebuilt Age" },
             { "Submarine", "From To Progress HeadingX HeadingY DaysLeft Big" },

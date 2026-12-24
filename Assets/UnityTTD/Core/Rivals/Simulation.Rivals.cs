@@ -39,7 +39,7 @@ namespace UnityTTD.Core
             foreach (var company in companies)
             {
                 // Spread out, so that they do not all build at once.
-                if (!company.Computer || company.Closed || (day + company.Id * 13) % DaysBetweenMoves != 0) continue;
+                if (!company.Computer || company.Closed || Scripted(company.Id) || (day + company.Id * 13) % DaysBetweenMoves != 0) continue;
                 acting = company;
                 RivalMove();
             }

@@ -31,6 +31,10 @@ namespace UnityTTD.Core
         /// <summary>Arctic land this high is under snow. 0 picks half the height of the hills.</summary>
         public int snowLine;
         public Goal[] goals = new Goal[0];
+        /// <summary>The texts of the scenario's scripts, which watch the game and set goals.</summary>
+        public string[] gameScripts = new string[0];
+        /// <summary>The texts of scripts that play the computer companies, in turn.</summary>
+        public string[] aiScripts = new string[0];
         /// <summary>What it costs to move one corner of the ground by one level.</summary>
         public int terraformCost = 187;
         /// <summary>What a bridge's price factor applies to, for each tile.</summary>
