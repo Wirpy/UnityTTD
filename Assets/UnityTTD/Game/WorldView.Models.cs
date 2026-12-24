@@ -32,6 +32,14 @@ namespace UnityTTD.Game
         private const int Load = 200000;
         private const int Carriage = 2733;
 
+        /// <summary>The first two looks of a building site; after them the building itself stands.</summary>
+        private static readonly int[] Sites = { 1421, 1422 };
+        private static readonly Dictionary<BuildingKind, int> SpecialBuildings = new Dictionary<BuildingKind, int>
+        {
+            { BuildingKind.Church, 1436 }, { BuildingKind.Theatre, 1553 }, { BuildingKind.Hotel, 1450 },
+            { BuildingKind.Stadium, 1483 }, { BuildingKind.Mall, 4406 },
+        };
+
         private Models models;
 
         /// <summary>A number that looks random but is always the same for a tile.</summary>
@@ -50,17 +58,35 @@ namespace UnityTTD.Game
         private bool DrawHouseModel(TileCoord tile, Vector3 at)
         {
             if (models == null) return false;
+            var building = simulation.Map.BuildingAt(tile);
+            if (building != null && building.Stage < Sites.Length)
+            {
+                if (!models.Has(Sites[building.Stage])) return false;
+                models.Add(Sites[building.Stage], parent, at);
+                return true;
+            }
+            if (building != null && SpecialBuildings.TryGetValue(building.Kind, out var special))
+            {
+                if (!models.Has(special)) return false;
+                // One model stands on all of its tiles, and is placed from the first.
+                if (tile.Equals(building.Tile)) models.Add(special, parent, at);
+                return true;
+            }
+
+            int rebuilt = building?.Rebuilt ?? 0;
             int away = int.MaxValue;
             foreach (var town in simulation.Towns)
             {
                 away = Mathf.Min(away, Mathf.Max(Mathf.Abs(town.Centre.X - tile.X), Mathf.Abs(town.Centre.Y - tile.Y)));
             }
 
-            int pick = Mix(tile.X, tile.Y, 1);
+            // What replaces an old house is built like those nearer the middle.
+            if (rebuilt > 0) away = Mathf.Max(0, away - 1);
+            int pick = Mix(tile.X, tile.Y, 1 + rebuilt * 10);
             int[] kinds = away <= 1
                 ? (pick % 4 == 0 ? TallHouses : MiddleHouses)
                 : away == 2 && pick % 2 == 0 ? MiddleHouses : SmallHouses;
-            int number = kinds[Mix(tile.X, tile.Y, 2) % kinds.Length];
+            int number = kinds[Mix(tile.X, tile.Y, 2 + rebuilt * 10) % kinds.Length];
             if (!models.Has(number)) return false;
             models.Add(number, parent, at);
             return true;

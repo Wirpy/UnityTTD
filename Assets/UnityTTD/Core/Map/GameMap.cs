@@ -68,6 +68,7 @@ namespace UnityTTD.Core
             heights = new int[(size + 1) * (size + 1)];
             tram = new bool[size * size];
             canal = new bool[size * size];
+            buildings = new Building[size * size];
             tramOwner = new byte[size * size];
         }
 
@@ -79,6 +80,7 @@ namespace UnityTTD.Core
             set
             {
                 tiles[c.Y * Size + c.X] = value;
+                if (value != TileType.House) PullDown(c);
                 if (IsBare(value)) SetFoundation(c, false);
                 changedTiles.Add(c);
             }

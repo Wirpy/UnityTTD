@@ -426,7 +426,7 @@ namespace UnityTTD.Core
             {
                 for (int x = 0; x < Map.Size; x++)
                 {
-                    if (Map[new TileCoord(x, y)] != TileType.House) continue;
+                    if (!Map.IsFinishedHouse(new TileCoord(x, y))) continue;
 
                     var house = new TileCoord(x, y);
                     var inReach = new List<Station>();

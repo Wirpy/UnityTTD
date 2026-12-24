@@ -56,7 +56,9 @@ namespace UnityTTD.Game
 
             if (type == TileType.House && !DrawHouseModel(tile, at))
             {
-                float height = 0.4f + (x * 7 + y * 13) % 4 * 0.15f;
+                var building = map.BuildingAt(tile);
+                float height = building != null && !building.IsFinished ? 0.1f + building.Stage * 0.15f
+                    : 0.4f + (x * 7 + y * 13) % 4 * 0.15f;
                 Shape(PrimitiveType.Cube, at + Vector3.up * (height / 2f), new Vector3(0.7f, height, 0.7f), new Color(0.85f, 0.75f, 0.6f));
                 Shape(PrimitiveType.Cube, at + Vector3.up * (height + 0.06f), new Vector3(0.78f, 0.12f, 0.78f), new Color(0.65f, 0.25f, 0.2f));
             }

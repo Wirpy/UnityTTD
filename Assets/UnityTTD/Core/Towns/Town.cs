@@ -66,6 +66,8 @@ namespace UnityTTD.Core
         }
         /// <summary>How far along the next house or road is, from 0 to 1.</summary>
         internal float Progress;
+        /// <summary>Visits to its houses left before the town replaces one.</summary>
+        internal float RebuildIn = 10f;
         /// <summary>The month each cargo was last delivered to the town.</summary>
         internal readonly System.Collections.Generic.Dictionary<string, int> Supplied = new System.Collections.Generic.Dictionary<string, int>();
 

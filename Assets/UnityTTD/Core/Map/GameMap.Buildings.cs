@@ -1,0 +1,66 @@
+using System.Collections.Generic;
+
+namespace UnityTTD.Core
+{
+    /// <summary>Buildings: what a house tile is part of, when that says more than "a house".</summary>
+    public partial class GameMap
+    {
+        /// <summary>Every tile of a building leads to the same one.</summary>
+        private readonly Building[] buildings;
+
+        /// <summary>The building on a tile, or null for an ordinary finished house or no house at all.</summary>
+        public Building BuildingAt(TileCoord c) => buildings[c.Y * Size + c.X];
+
+        /// <summary>Each building once, row by row from south to north.</summary>
+        public IEnumerable<Building> Buildings
+        {
+            get
+            {
+                for (int i = 0; i < buildings.Length; i++)
+                {
+                    var building = buildings[i];
+                    if (building != null && building.Tile.Y * Size + building.Tile.X == i) yield return building;
+                }
+            }
+        }
+
+        /// <summary>Whether there is a house or larger building here that people have moved into.</summary>
+        public bool IsFinishedHouse(TileCoord c) => this[c] == TileType.House && (BuildingAt(c)?.IsFinished ?? true);
+
+        internal static IEnumerable<TileCoord> TilesOf(Building building)
+        {
+            for (int y = 0; y < building.Depth; y++)
+            {
+                for (int x = 0; x < building.Width; x++) yield return building.Tile.Offset(x, y);
+            }
+        }
+
+        /// <summary>Puts a building on its tiles, which become house tiles.</summary>
+        internal void AddBuilding(Building building)
+        {
+            foreach (var tile in TilesOf(building))
+            {
+                this[tile] = TileType.House;
+                buildings[tile.Y * Size + tile.X] = building;
+            }
+        }
+
+        /// <summary>Forgets what makes a building more than an ordinary house, leaving its tiles.</summary>
+        internal void ForgetBuilding(Building building)
+        {
+            foreach (var tile in TilesOf(building)) buildings[tile.Y * Size + tile.X] = null;
+        }
+
+        /// <summary>A large building comes down whole: its other tiles are left bare.</summary>
+        private void PullDown(TileCoord c)
+        {
+            var building = BuildingAt(c);
+            if (building == null) return;
+            ForgetBuilding(building);
+            foreach (var tile in TilesOf(building))
+            {
+                if (!tile.Equals(c)) this[tile] = TileType.Grass;
+            }
+        }
+    }
+}

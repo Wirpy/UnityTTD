@@ -110,7 +110,7 @@ namespace UnityTTD.Core
                             site = tile;
                             return true;
                         }
-                        if (house == null && Map[tile] == TileType.House) house = tile;
+                        if (house == null && Map[tile] == TileType.House && (Map.BuildingAt(tile)?.Width ?? 1) == 1) house = tile;
                     }
                 }
             }
@@ -210,7 +210,7 @@ namespace UnityTTD.Core
                 }
             }
             int houses = large ? 20 : 8;
-            for (int attempt = 0; attempt < houses * 20 && town.Houses < houses; attempt++) Grow(town);
+            for (int attempt = 0; attempt < houses * 20 && town.Houses < houses; attempt++) Grow(town, atOnce: true);
             DecideGrowth(town);
             Post(NewsKind.Town, $"A new town, {town.Name}, has been founded.", tile);
             return result;
