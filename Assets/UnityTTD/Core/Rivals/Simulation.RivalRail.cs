@@ -5,8 +5,9 @@ using System.Linq;
 namespace UnityTTD.Core
 {
     /// <summary>
-    /// The railways of computer companies: a single line between two stations, with one train and
-    /// a depot at the loading end.
+    /// The railways of computer companies. Most are a loop: one track out and one back, with a
+    /// station at each end, one-way signals and as many trains as the traffic needs. Where that
+    /// will not fit, a single line with one train.
     /// </summary>
     public partial class Simulation
     {
@@ -16,6 +17,10 @@ namespace UnityTTD.Core
         /// <summary>With the engine, as long as the platform.</summary>
         private const int RivalWagons = 5;
         private const float FairTrainSpeed = 2f;
+        private const int SignalSpacing = 5;
+        private const int MostTrainsPerLine = 2;
+        /// <summary>A second track costs too much on a haul longer than this.</summary>
+        private const int LongestLoop = 30;
 
         /// <summary>A platform to be, from the tile farthest from the line towards it.</summary>
         private readonly struct PlatformSite
@@ -42,18 +47,32 @@ namespace UnityTTD.Core
             if (truckStops.Exists(s => source.Within(s.Tile, Settings.stopCatchmentTiles))
                 || railStations.Exists(s => s.Tiles.Any(t => source.Within(t, Settings.stationCatchmentTiles)))) return false;
             var wagon = Cargo.Content.Cargo(cargo);
-            var engine = RivalEngine();
-            if (wagon == null || wagon.wagonCapacity <= 0 || engine == null) return false;
-            var type = engine.railType;
-            // Do not plan what could not be paid for.
-            int train = engine.price + RivalWagons * wagon.wagonCost;
-            if (Company.Money + MaxLoan - Company.Loan < Price(train + 40 * Settings.railCost)) return false;
+            if (wagon == null || wagon.wagonCapacity <= 0) return false;
 
             int reach = Settings.stationCatchmentTiles;
             var home = source.Cells[0];
-            var from = PlatformSites(true, t => source.Within(t, reach));
+            return BuildRailway(t => source.Within(t, reach),
+                t => home.ManhattanDistance(t) >= ShortestRailHaul && !source.Within(t, reach * 2) && Cargo.Accepts(t, reach, cargo),
+                cargo, wagon.wagonCost);
+        }
+
+        /// <summary>
+        /// Lays a railway between two places and runs a train on it, carrying a cargo, or people
+        /// if it is null. Where there is room and money for it, the way back is a second track,
+        /// so that signals let more trains follow each other round.
+        /// </summary>
+        private bool BuildRailway(Predicate<TileCoord> atStart, Predicate<TileCoord> atEnd, string cargo, int wagonCost)
+        {
+            var engine = RivalEngine();
+            if (engine == null) return false;
+            var type = engine.railType;
+            // Do not plan what could not be paid for.
+            int train = engine.price + RivalWagons * wagonCost;
+            if (Company.Money + MaxLoan - Company.Loan < Price(train + 40 * Settings.railCost)) return false;
+
+            var from = PlatformSites(true, atStart);
             if (from.Count == 0) return false;
-            var to = PlatformSites(false, t => home.ManhattanDistance(t) >= ShortestRailHaul && !source.Within(t, reach * 2) && Cargo.Accepts(t, reach, cargo));
+            var to = PlatformSites(false, atEnd);
 
             // The search begins past the near end of a platform and ends where one can begin,
             // so that a platform to unload at is entered from the end farthest from the line's own.
@@ -80,16 +99,30 @@ namespace UnityTTD.Core
             var last = way[way.Count - 1];
             var lineEnd = last.Span == null ? last.Tile : last.Span.Other(last.Tile);
             var end = new PlatformSite(Track.Next(lineEnd, last.Exit), last.Exit);
-            var depot = start.At(-1);
             if (Overlapping(way, start, end)) return false;
 
-            int cost = SpanCosts(way, false, type) + train + Settings.depotCost
-                + 2 * (Settings.platformCost + RivalPlatformLength * (Settings.stationCost + RailCost(type) + Settings.clearGrassCost));
-            foreach (var stretch in way)
+            int Cost(List<Stretch> line)
             {
-                if (stretch.Span == null) cost += RailCost(type) + Settings.clearGrassCost;
+                int sum = SpanCosts(line, false, type);
+                foreach (var stretch in line)
+                {
+                    if (stretch.Span == null) sum += RailCost(type) + Settings.clearGrassCost;
+                }
+                return sum;
             }
-            if (!Afford(Price(cost) * 1.1)) return false;
+            int basics = train + Settings.depotCost
+                + 2 * (Settings.platformCost + RivalPlatformLength * (Settings.stationCost + RailCost(type) + Settings.clearGrassCost));
+
+            var back = way.Count > LongestLoop ? null : PlanReturn(way, start, end, type, engine.tilesPerSecond);
+            var junction = back == null ? default : FindJunction(way, back, start, end);
+            if (back != null && (junction.Stretch == null
+                || !Afford(Price(basics + Cost(way) + Cost(back) + (way.Count + back.Count) / SignalSpacing * Settings.signalCost) * 1.1)))
+            {
+                back = null;
+            }
+            if (back == null && !Afford(Price(basics + Cost(way)) * 1.1)) return false;
+            // A single line has its depot behind the loading platform.
+            var depot = back == null ? start.At(-1) : junction.Depot;
 
             var built = new List<TileCoord>();
             bool Keep(CommandResult result, TileCoord tile)
@@ -97,32 +130,183 @@ namespace UnityTTD.Core
                 if (result.Ok) built.Add(tile);
                 return result.Ok;
             }
+            bool Lay(List<Stretch> line)
+            {
+                foreach (var stretch in line)
+                {
+                    var piece = Track.Joining(Track.Opposite(stretch.Heading), stretch.Exit);
+                    if (!Keep(stretch.Span != null ? BuildPlannedSpan(stretch, false, type) : BuildRail(stretch.Tile, piece, type), stretch.Tile)) return false;
+                }
+                return true;
+            }
 
             bool done = Keep(BuildRailStation(start.Tile, start.At(RivalPlatformLength - 1), type), start.Tile)
                 && Keep(BuildRailStation(end.Tile, end.At(RivalPlatformLength - 1), type), end.Tile)
-                && Keep(BuildDepot(depot, type), depot);
-            foreach (var stretch in way)
+                && Lay(way) && (back == null || Lay(back));
+            if (done && back != null)
             {
-                if (!done) break;
-                var piece = Track.Joining(Track.Opposite(stretch.Heading), stretch.Exit);
-                done = Keep(stretch.Span != null ? BuildPlannedSpan(stretch, false, type) : BuildRail(stretch.Tile, piece, type), stretch.Tile);
+                var stretch = junction.Stretch;
+                done = BuildRail(stretch.Tile, Track.Joining(junction.Side, stretch.Exit), type).Ok
+                    && BuildRail(stretch.Tile, Track.Joining(Track.Opposite(stretch.Heading), junction.Side), type).Ok;
             }
+            done = done && Keep(BuildDepot(depot, type), depot);
+            if (done && back != null) done = SignalLine(way, junction.Stretch) && SignalLine(back, junction.Stretch);
 
-            var wagons = new List<string>();
-            for (int i = 0; i < RivalWagons; i++) wagons.Add(cargo);
-            done = done && BuyTrain(depot, engine, wagons).Ok;
+            done = done && BuyRivalTrain(depot, engine, cargo, start.Tile, end.Tile);
             if (!done)
             {
-                // A line that cannot be finished is taken up again.
-                foreach (var tile in built) RemoveRail(tile);
+                // A line that cannot be finished is taken up again, the newest first.
+                for (int i = built.Count - 1; i >= 0; i--)
+                {
+                    while (RemoveRail(built[i]).Ok && Map.TrackAt(built[i]) != TrackPieces.None)
+                    {
+                    }
+                }
                 return false;
             }
-            var bought = trains[trains.Count - 1];
-            AddOrder(bought, start.Tile);
-            AddOrder(bought, end.Tile);
-            SetFullLoad(bought, 0, true);
-            StartStopTrain(bought);
             return true;
+        }
+
+        private bool BuyRivalTrain(TileCoord depot, EngineType engine, string cargo, TileCoord from, TileCoord to)
+        {
+            var wagons = new List<string>();
+            for (int i = 0; i < RivalWagons; i++) wagons.Add(cargo ?? "");
+            if (!BuyTrain(depot, engine, wagons).Ok) return false;
+            var train = trains[trains.Count - 1];
+            AddOrder(train, from);
+            AddOrder(train, to);
+            if (cargo != null) SetFullLoad(train, 0, true);
+            StartStopTrain(train);
+            return true;
+        }
+
+        /// <summary>A second track from the far station round to the back of the first, or null.</summary>
+        private List<Stretch> PlanReturn(List<Stretch> way, PlatformSite start, PlatformSite end, RailType type, float speed)
+        {
+            var taken = new HashSet<TileCoord>();
+            Occupy(way, taken);
+            for (int i = 0; i < RivalPlatformLength; i++)
+            {
+                taken.Add(start.At(i));
+                taken.Add(end.At(i));
+            }
+            var starts = new List<(TileCoord, Side)> { (end.At(RivalPlatformLength), end.Along) };
+            if (!Map.Contains(starts[0].Item1)) return null;
+            var back = PlanWay(false, type, speed, starts, (t, heading) => t.Equals(start.Tile) && heading == start.Along,
+                new List<TileCoord> { start.Tile }, taken);
+            if (back == null || back.Count == 0) return null;
+            var used = new HashSet<TileCoord>();
+            Occupy(back, used);
+            foreach (var stretch in back)
+            {
+                if (taken.Contains(stretch.Tile) || stretch.Span != null && taken.Contains(stretch.Span.Other(stretch.Tile))) return null;
+            }
+            return back;
+        }
+
+        private static void Occupy(List<Stretch> way, HashSet<TileCoord> used)
+        {
+            foreach (var stretch in way)
+            {
+                used.Add(stretch.Tile);
+                if (stretch.Span == null) continue;
+                used.Add(stretch.Span.Other(stretch.Tile));
+                if (stretch.Span.Tunnel) continue;
+                foreach (var tile in stretch.Span.Between()) used.Add(tile);
+            }
+        }
+
+        /// <summary>Where a depot can branch off a two-track line.</summary>
+        private (Stretch Stretch, Side Side, TileCoord Depot) FindJunction(List<Stretch> way, List<Stretch> back, PlatformSite start, PlatformSite end)
+        {
+            var used = new HashSet<TileCoord>();
+            Occupy(way, used);
+            Occupy(back, used);
+            for (int i = 0; i < RivalPlatformLength; i++)
+            {
+                used.Add(start.At(i));
+                used.Add(end.At(i));
+            }
+            bool Plain(Stretch s) => s.Span == null && s.Heading == s.Exit;
+            // The way back ends beside the loading platform, which is the best place for it.
+            foreach (var line in new[] { back, way })
+            {
+                for (int i = line.Count - 2; i >= 1; i--)
+                {
+                    var stretch = line[i];
+                    if (!Plain(stretch) || !Plain(line[i - 1]) || !Plain(line[i + 1])) continue;
+                    if (Map[stretch.Tile] != TileType.Grass && Map[stretch.Tile] != TileType.Trees || !Map.IsFlat(stretch.Tile)) continue;
+                    foreach (var side in Track.Sides)
+                    {
+                        if (side == stretch.Exit || side == Track.Opposite(stretch.Exit)) continue;
+                        var depot = Track.Next(stretch.Tile, side);
+                        if (!Map.Contains(depot) || used.Contains(depot) || !Map.IsFlat(depot) || Map.LayersAt(depot).Count > 0) continue;
+                        if (Map[depot] != TileType.Grass && Map[depot] != TileType.Trees || !Map.Joins(stretch.Tile, depot)) continue;
+                        // Only the line it belongs to may run past its door.
+                        bool alone = true;
+                        foreach (var next in Map.Neighbours(depot))
+                        {
+                            alone &= next.Equals(stretch.Tile) || Map.TrackAt(next) == TrackPieces.None && !used.Contains(next);
+                        }
+                        if (alone) return (stretch, side, depot);
+                    }
+                }
+            }
+            return default;
+        }
+
+        /// <summary>Puts one-way path signals along a track, and one before it reaches the next station.</summary>
+        private bool SignalLine(List<Stretch> line, Stretch junction)
+        {
+            var places = new List<Stretch>();
+            foreach (var stretch in line)
+            {
+                if (stretch != junction && stretch.Span == null && Map[stretch.Tile] == TileType.Rail && !Map.HasTram(stretch.Tile)
+                    && Track.Count(Map.TrackAt(stretch.Tile)) == 1) places.Add(stretch);
+            }
+            if (places.Count == 0) return false;
+            for (int i = 0; i < places.Count; i++)
+            {
+                if (i % SignalSpacing != 0 && i != places.Count - 1) continue;
+                if (!Pay(Settings.signalCost).Ok) return false;
+                signals[places[i].Tile] = new Signal(places[i].Exit, true);
+                Map.changedTiles.Add(places[i].Tile);
+            }
+            return true;
+        }
+
+        /// <summary>Buys another train for a two-track line where cargo or people are piling up.</summary>
+        private bool AddTrainWhereNeeded()
+        {
+            var engine = RivalEngine();
+            if (engine == null) return false;
+            foreach (var first in trains)
+            {
+                if (first.Owner != acting.Id || first.Orders.All.Count < 2 || first.Wagons.Count == 0) continue;
+                if (!depots.TryGetValue(first.Depot, out var door)) continue;
+                // Only a depot on a branch belongs to a line with room for more than one train.
+                var junction = Track.Next(first.Depot, door);
+                if (!Map.Contains(junction) || Track.Count(Map.TrackAt(junction)) < 3) continue;
+                var station = RailStationAt(first.Orders.All[0].Tile);
+                if (station == null || !RailTypes.Runs(engine.railType, Map.RailTypeAt(first.Depot))) continue;
+                int running = 0;
+                foreach (var train in trains)
+                {
+                    if (train.Owner == acting.Id && train.Depot.Equals(first.Depot)) running++;
+                }
+                if (running >= MostTrainsPerLine || trains.Exists(t => t.State == TrainState.InDepot && t.Depot.Equals(first.Depot))) continue;
+
+                var wagon = first.Wagons[0];
+                int waiting = wagon.IsCarriage ? station.Waiting : station.Cargo.Waiting(wagon.CargoId);
+                // Only out of earnings, and only once the line has shown that it pays.
+                // Plenty left behind while none is there to take it.
+                if (waiting < RivalWagons * WagonCapacity(wagon) / 3 || first.ProfitLastYear <= 0) continue;
+                if (trains.Exists(t => t.Depot.Equals(first.Depot) && t.State == TrainState.Loading && station.Covers(t.Path[t.Path.Count - 1].Tile))) continue;
+                int price = engine.price + RivalWagons * (wagon.IsCarriage ? Settings.carriagePrice : Cargo.Content.Cargo(wagon.CargoId).wagonCost);
+                return Company.Money >= Price(price)
+                    && BuyRivalTrain(first.Depot, engine, wagon.IsCarriage ? null : wagon.CargoId, first.Orders.All[0].Tile, first.Orders.All[1].Tile);
+            }
+            return false;
         }
 
         /// <summary>

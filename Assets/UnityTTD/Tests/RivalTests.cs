@@ -54,7 +54,7 @@ namespace UnityTTD.Tests
                 if (!simulation.Trains.Any(t => t.Owner == rival.Id)) continue;
                 lines++;
                 paying += rival.Years.Sum(y => y[FinanceCategory.TransportIncome]) > 10000 ? 1 : 0;
-                Assert.AreEqual(2, simulation.RailStations.Count(s => s.Owner == rival.Id), "A line has two stations and nothing is left over.");
+                Assert.AreEqual(0, simulation.RailStations.Count(s => s.Owner == rival.Id) % 2, "Every line has two stations and nothing is left over.");
             }
             Assert.That(lines, Is.GreaterThanOrEqualTo(5), "Rivals should lay railways on most maps with a long haul.");
             Assert.That(paying, Is.GreaterThanOrEqualTo(4), "Their trains should reach the other end and be paid.");
