@@ -55,6 +55,11 @@ namespace UnityTTD.Core
         /// <summary>Game days are this long.</summary>
         public float daySeconds = 2f;
         public int housesPerTown = 24;
+        /// <summary>
+        /// How many towns a new map gets: 0 very few, 1 few, 2 normal, 3 many. A bigger map gets more.
+        /// -1 is only the two the game starts with. settings.json sets the game's own choice.
+        /// </summary>
+        public int townNumber = -1;
         /// <summary>0 towns never grow, 1 slow, 2 normal, 3 fast, 4 very fast.</summary>
         public int townGrowthRate = 2;
         /// <summary>How strict councils are: 0 lenient, 1 neutral, 2 hostile, 3 they allow everything.</summary>

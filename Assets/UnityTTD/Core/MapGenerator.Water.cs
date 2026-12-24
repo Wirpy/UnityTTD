@@ -81,16 +81,26 @@ namespace UnityTTD.Core
             if (best == null) throw new InvalidOperationException("This heightmap has too little land for two towns on a map this size.");
 
             var site = best.Value;
-            int low = site.X - TownReach, high = site.X + TownReach + 1;
-            int south = site.Y - TownReach, north = site.Y + TownReach + 1;
+            LevelAround(map, site, SiteLevel(map, site));
+            return site;
+        }
+
+        /// <summary>The height a town here would be levelled to: the middle one of its corners.</summary>
+        private static int SiteLevel(GameMap map, TileCoord site)
+        {
             var heights = new List<int>();
-            for (int y = south; y <= north; y++)
+            for (int y = site.Y - TownReach; y <= site.Y + TownReach + 1; y++)
             {
-                for (int x = low; x <= high; x++) heights.Add(map.CornerHeight(x, y));
+                for (int x = site.X - TownReach; x <= site.X + TownReach + 1; x++) heights.Add(map.CornerHeight(x, y));
             }
             heights.Sort();
-            int level = Math.Max(1, heights[heights.Count / 2]);
+            return Math.Max(1, heights[heights.Count / 2]);
+        }
 
+        private static void LevelAround(GameMap map, TileCoord site, int level)
+        {
+            int low = site.X - TownReach, high = site.X + TownReach + 1;
+            int south = site.Y - TownReach, north = site.Y + TownReach + 1;
             // The rest of the land follows, one level for each tile away at most.
             for (int y = 0; y <= map.Size; y++)
             {
@@ -102,7 +112,6 @@ namespace UnityTTD.Core
                 }
             }
             FloodSeaLevel(map);
-            return site;
         }
 
         private static bool IsDry(GameMap map, TileCoord centre)

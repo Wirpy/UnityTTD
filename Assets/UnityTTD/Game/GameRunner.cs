@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using UnityTTD.Core;
 
@@ -175,8 +176,13 @@ namespace UnityTTD.Game
                 string how = state == GoalState.Open ? $"{simulation.GoalProgress(goal):N0} of {goal.target:N0}" : state.ToString().ToLowerInvariant();
                 GUILayout.Label($"{T("Goal")}: {goal.Describe(sum => Money(sum))} ({how})");
             }
+            // A map can have dozens of towns, so past a few only those you serve are listed here.
+            int listed = 0;
             foreach (var town in simulation.Towns)
             {
+                if (simulation.Towns.Count > MostTownsInPanel
+                    && (listed == MostTownsInPanel || !simulation.Stations.Any(s => s.Town == town && s.Owner == localCompany))) continue;
+                listed++;
                 int waiting = 0, rating = 0, count = 0;
                 foreach (var station in simulation.Stations)
                 {
@@ -189,6 +195,8 @@ namespace UnityTTD.Game
                 GUILayout.Label($"{town.Name}: {town.Houses} houses{(town.Growing ? ", growing" : "")}, {waiting} waiting{liked}");
                 GUILayout.Label($"   Council: {Town.NameOfRating(town.RatingOf(localCompany))}");
             }
+
+            if (listed < simulation.Towns.Count) GUILayout.Label($"{simulation.Towns.Count} towns on the map. Press Towns to see them all.");
 
             var picked = (Tool)GUILayout.SelectionGrid((int)tool, Translated(PlayToolNames), 4);
             PickTool(picked);
@@ -244,6 +252,8 @@ namespace UnityTTD.Game
 
             HandleMapClick(Event.current);
         }
+
+        private const int MostTownsInPanel = 3;
 
         private void PickTool(Tool picked)
         {

@@ -167,7 +167,14 @@ namespace UnityTTD.Core
         {
             // One bus line for each company.
             if (Towns.Count < 2 || buses.Exists(b => b.Owner == acting.Id)) return false;
-            return BuildRoute(t => NearCentre(Towns[0], t, 3), t => NearCentre(Towns[1], t, 3), (from, to) =>
+            // Any town and the one nearest to it.
+            Town first = Towns[0], second = Towns[1];
+            if (Towns.Count > 2)
+            {
+                first = Towns[rivalRandom.Next(Towns.Count)];
+                second = Towns.Where(t => t != first).OrderBy(t => t.Centre.ManhattanDistance(first.Centre)).First();
+            }
+            return BuildRoute(t => NearCentre(first, t, 3), t => NearCentre(second, t, 3), (from, to) =>
                 BuildStop(from).Ok && BuildStop(to).Ok && BuyBus(StopAt(from), StopAt(to)).Ok,
                 Settings.stopCost, Settings.busCost);
         }
