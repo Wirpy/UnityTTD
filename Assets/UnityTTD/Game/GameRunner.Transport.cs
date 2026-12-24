@@ -59,6 +59,7 @@ namespace UnityTTD.Game
             {
                 case TileType.Airport: return new RemoveAirportCommand(tile);
                 case TileType.ShipDepot:
+                case TileType.Aqueduct:
                 case TileType.Lock:
                 case TileType.Water: return new RemoveWaterWorkCommand(tile);
                 case TileType.TramDepot:
@@ -185,7 +186,7 @@ namespace UnityTTD.Game
             else
             {
                 var airport = simulation.AirportAt(tile);
-                if (airport != null && !airport.Type.HelicoptersOnly) depotTile = new Vector2Int(tile.X, tile.Y);
+                if (airport != null && airport.Type.HasHangar) depotTile = new Vector2Int(tile.X, tile.Y);
             }
         }
 

@@ -127,6 +127,7 @@ namespace UnityTTD.Core
 
                 if (Map[next] == TileType.Road)
                 {
+                    if (Map.IsBay(next)) continue;
                     // Walk on, but not into another town's streets.
                     if (!townRoads.TryGetValue(next, out var owner) || owner == town)
                     {

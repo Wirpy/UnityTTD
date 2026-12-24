@@ -293,12 +293,12 @@ namespace UnityTTD.Tests
         // there, then name it here. Classes of plain public fields are saved without help.
         private static readonly Dictionary<string, string> Accounted = new Dictionary<string, string>
         {
-            { "Simulation", "Settings Map companies acting nextVehicleId Calendar Towns Cargo stops buses houseStops roadDepots breakdownRandom railStations trains loose depots signals truckStops trucks wantedIndustries builder curves townRoads changedTiles growth signalledSpans railWaypoints roadWaypoints groups replaceRules subsidies news cargoNewsSeen NewsPosted visited management trams tramDepots docks shipDepots buoys ships airports aircraft Economy disasterRandom daysToDisaster goalStates rivalRandom signs routingRandom routes submarines offers passedOver" },
+            { "Simulation", "Settings Map companies acting nextVehicleId Calendar Towns Cargo stops buses houseStops roadDepots breakdownRandom railStations trains loose depots signals truckStops trucks wantedIndustries builder curves townRoads changedTiles growth signalledSpans railWaypoints roadWaypoints groups replaceRules subsidies news cargoNewsSeen NewsPosted visited management trams tramDepots docks shipDepots buoys ships airports aircraft Economy disasterRandom daysToDisaster goalStates rivalRandom signs routingRandom routes submarines offers passedOver lowLand untilFlood" },
             { "ModelOffer", "Model Company DaysLeft Accepted Asked" },
-            { "GameMap", "Width Height houseTiles trackTiles buildingCorners tiles track owner roadOwner changedTiles heights layers spans ends railTypes oneWay tram canal tramOwner foundations roadWorks buildings" },
+            { "GameMap", "Width Height houseTiles trackTiles buildingCorners tiles track owner roadOwner changedTiles heights layers spans ends railTypes oneWay tram canal tramOwner foundations roadWorks buildings bays" },
             { "Building", "Tile Kind Width Depth Rebuilt Age" },
             { "Submarine", "From To Progress HeadingX HeadingY DaysLeft Big" },
-            { "Span", "A B Tunnel Road Level Bridge" },
+            { "Span", "A B Tunnel Road Water Level Bridge" },
             { "TrackCurve", "Legs Size Heading Left Added" },
             { "Calendar", "stepsPerDay stepsToday Date" },
             { "Company", "Id Name years Money Loan TotalEarned TotalSpent MonthsInTrouble QuarterIncome QuarterRunning QuarterDelivered history Autorenew Computer Closed Colour Headquarters HeadquartersLevel FoundedAs Manager liveries QuarterCargo" },
@@ -317,7 +317,7 @@ namespace UnityTTD.Tests
             { "OrderList", "orders Index LateSeconds elapsed autofill nearest startPending startIn" },
             { "Order", "Tile Kind Load Unload Depot Variable Compare Value JumpTo WaitDays TravelDays Nearest Refit CallsOnTheWay StopAt SpeedLimit" },
             { "Ship", "Upkeep Id Owner Path Position Retry Type CargoId Orders State Started HeadingToDepot Depot Price Value Hold Age UntilSlice DaysOwned Number GroupId ProfitThisYear ProfitLastYear Servicing Delivered transferred MailHold mailTransferred FeederCredit" },
-            { "Aircraft", "Wreck Upkeep Phase X Y Altitude HeadingX HeadingY At Gate OnRunway Circle Id Owner Type CargoId Orders State Started HeadingToDepot Depot Price Value Hold Age UntilSlice DaysOwned Number GroupId ProfitThisYear ProfitLastYear Servicing Delivered transferred MailHold mailTransferred FeederCredit" },
+            { "Aircraft", "Wreck Upkeep Phase X Y Altitude HeadingX HeadingY At Gate OnRunway Circle Id Owner Type CargoId Orders State Started HeadingToDepot Depot Price Value Hold Age UntilSlice DaysOwned Number GroupId ProfitThisYear ProfitLastYear Servicing Delivered transferred MailHold mailTransferred FeederCredit Runway" },
             { "Dock", "queue Town Tile Owner Cargo Corner Width Depth catchment Berth" },
             { "Airport", "queue Town Tile Owner Cargo Corner Width Depth catchment Type ClosedDays" },
             { "AirportType", "Id Name Width Depth FromYear ToYear Catchment Gates" },
@@ -326,11 +326,11 @@ namespace UnityTTD.Tests
             { "Town", "Name Centre Houses ratings Growing Progress RebuildIn statues unwanted FundedMonths Supplied RoadWorkMonths ExclusiveMonths ExclusiveCompany" },
             { "BusStop", "queue Town Tile Owner" },
             { "RailStation", "queue Town Tile Owner platformLength minX minY maxX maxY Cargo" },
-            { "Queue", "Waiting SincePickup SinceRating VehicleAgeYears VehicleSpeed Rating Served Transfers" },
+            { "Queue", "Waiting SincePickup SinceRating VehicleAgeYears VehicleSpeed Rating Served Transfers Name" },
             { "CargoNetwork", "RatingBonus industries industryTiles IndustryChanges stations housesNear random untilProduction ratingSeconds untilRating monthSeconds untilMonth months news closed Content InRecession TownSupplied MayReceive MovedIn" },
             { "Industry", "delivered madeThisMonth sentThisMonth monthsIdle Transported Type Tile Cells Width Depth Rate Received wreckedMonths" },
             { "CargoStation", "shared Tile Reach Low High" },
-            { "Shared", "Goods Parts PeriodsSinceUnload" },
+            { "Shared", "Goods Parts PeriodsSinceUnload Name" },
             { "Goods", "Waiting Fraction AgeSeconds Rating Served PeriodsSincePickup VehicleAgeYears VehicleSpeed Transfers" },
             { "Economy", "random fluct PriceFactor PaymentFactor" },
             { "TruckStop", "Tile Cargo Owner" },
@@ -401,7 +401,7 @@ namespace UnityTTD.Tests
                 var left = items.Cast<object>().ToList();
                 var right = ((IEnumerable)b).Cast<object>().ToList();
                 // Looked up by tile only; their order depends on what has been removed.
-                if (path.EndsWith(".ends") || path.EndsWith(".layers") || path.EndsWith(".townRoads") || path.EndsWith(".oneWay"))
+                if (path.EndsWith(".ends") || path.EndsWith(".layers") || path.EndsWith(".townRoads") || path.EndsWith(".oneWay") || path.EndsWith(".bays"))
                 {
                     left = left.OrderBy(Key).ToList();
                     right = right.OrderBy(Key).ToList();

@@ -261,7 +261,7 @@ namespace UnityTTD.Core
             // On a bridge or in a tunnel the way goes straight on, past whatever is below or above.
             var span = leg.Span;
             var start = span == null ? Map.SpanAt(leg.Tile) : null;
-            if (start != null && !start.Road && start.Inward(leg.Tile) == leg.Out)
+            if (start != null && !start.Road && !start.Water && start.Inward(leg.Tile) == leg.Out)
             {
                 // A signalled span is one way, from the end its signals face.
                 if (IsSignalled(start, out var entrance) && !entrance.Equals(leg.Tile)) yield break;

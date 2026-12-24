@@ -42,33 +42,39 @@ namespace UnityTTD.Core
     public sealed class BuildStopCommand : Command
     {
         public TileCoord Tile;
+        /// <summary>For a bay, the side to open onto if there is road there, as a Side; -1 for any.</summary>
+        public int Door = -1;
 
         public BuildStopCommand()
         {
         }
 
-        public BuildStopCommand(TileCoord tile)
+        public BuildStopCommand(TileCoord tile, Side? door = null)
         {
             Tile = tile;
+            if (door.HasValue) Door = (int)door.Value;
         }
 
-        protected internal override CommandResult Run(Simulation game) => game.BuildStop(Tile);
+        protected internal override CommandResult Run(Simulation game) => game.BuildStop(Tile, Door < 0 ? (Side?)null : (Side)Door);
     }
 
     public sealed class BuildTruckStopCommand : Command
     {
         public TileCoord Tile;
+        /// <summary>As for a bus stop.</summary>
+        public int Door = -1;
 
         public BuildTruckStopCommand()
         {
         }
 
-        public BuildTruckStopCommand(TileCoord tile)
+        public BuildTruckStopCommand(TileCoord tile, Side? door = null)
         {
             Tile = tile;
+            if (door.HasValue) Door = (int)door.Value;
         }
 
-        protected internal override CommandResult Run(Simulation game) => game.BuildTruckStop(Tile);
+        protected internal override CommandResult Run(Simulation game) => game.BuildTruckStop(Tile, Door < 0 ? (Side?)null : (Side)Door);
     }
 
     public sealed class BuildRoadDepotCommand : Command

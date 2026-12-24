@@ -144,7 +144,7 @@ namespace UnityTTD.Core
         private MapColour MapColourAt(MapView view, TileCoord tile)
         {
             var type = Map[tile];
-            bool water = type == TileType.Water || type == TileType.ShipDepot || type == TileType.Lock;
+            bool water = type == TileType.Water || type == TileType.Aqueduct || type == TileType.ShipDepot || type == TileType.Lock;
             int height = Map.TileHeight(tile);
             switch (view)
             {

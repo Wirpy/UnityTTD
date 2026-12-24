@@ -90,7 +90,7 @@ namespace UnityTTD.Core
 
         private bool CanCarryRoad(TileCoord t) =>
             Map.Contains(t) && Map.IsFlat(t) && Map.LayersAt(t).Count == 0 && Map.TrackAt(t) == TrackPieces.None
-            && (Map[t] == TileType.Grass || Map[t] == TileType.Trees || Map[t] == TileType.Road);
+            && (Map[t] == TileType.Grass || Map[t] == TileType.Trees || Map[t] == TileType.Road && !Map.IsBay(t));
 
         private List<StopSite> Sites(Predicate<TileCoord> near)
         {

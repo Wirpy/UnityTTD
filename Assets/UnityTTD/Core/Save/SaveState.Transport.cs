@@ -58,6 +58,7 @@ namespace UnityTTD.Core
                 saved.Set("at", plane.At);
                 saved.Set("gate", plane.Gate);
                 saved.Set("onRunway", plane.OnRunway);
+                saved.Set("runway", plane.Runway);
                 saved.Set("circle", plane.Circle);
                 return saved;
             });
@@ -117,6 +118,7 @@ namespace UnityTTD.Core
                 plane.At = saved.GetTile("at");
                 plane.Gate = saved.GetInt("gate", -1);
                 plane.OnRunway = saved.GetBool("onRunway");
+                plane.Runway = saved.GetInt("runway");
                 plane.Circle = saved.GetFloat("circle");
                 aircraft.Add(plane);
             }

@@ -113,6 +113,13 @@ namespace UnityTTD.Core
         public int foundationCost = 187;
         public int removeRoadCost = 60;
         public int stopCost = 150;
+        public int removeStopCost = 100;
+        /// <summary>Tiles from one signal to the next when a line of them is dragged.</summary>
+        public int dragSignalSpacing = 4;
+        public int aqueductTileCost = 900;
+        public int removeAqueductTileCost = 180;
+        /// <summary>Seconds for the sea to take each further ring of lowered land.</summary>
+        public float floodSeconds = 3f;
         public int truckStopCost = 150;
         public int roadDepotCost = 375;
         /// <summary>0 off, 1 reduced, 2 normal.</summary>

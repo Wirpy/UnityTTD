@@ -40,6 +40,8 @@ namespace UnityTTD.Core
         internal int Gate = -1;
         /// <summary>Whether it has the runway there to itself.</summary>
         internal bool OnRunway;
+        /// <summary>The row of the runway it has, or had last.</summary>
+        internal int Runway;
         /// <summary>Where it is round its holding circle, in radians.</summary>
         internal float Circle;
 

@@ -36,6 +36,7 @@ namespace UnityTTD.Core
             public readonly Dictionary<string, Goods> Goods = new Dictionary<string, Goods>();
             public readonly List<CargoStation> Parts = new List<CargoStation>();
             public int PeriodsSinceUnload = ForgetAfterPeriods;
+            public string Name;
         }
 
         private Shared shared = new Shared();
@@ -43,6 +44,8 @@ namespace UnityTTD.Core
 
         /// <summary>Stands for the whole station: the tile of its oldest part.</summary>
         public TileCoord Place => shared.Parts[0].Tile;
+        /// <summary>The name the player gave the station, or null.</summary>
+        public string CustomName { get => shared.Name; internal set => shared.Name = value; }
         /// <summary>Whether it is the oldest part, which acts for the whole station where it must count once.</summary>
         internal bool IsFirst => shared.Parts[0] == this;
         public bool SameStationAs(CargoStation other) => shared == other.shared;
@@ -64,6 +67,7 @@ namespace UnityTTD.Core
                 g.Served |= pair.Value.Served;
                 g.Transfers.AddRange(pair.Value.Transfers);
             }
+            theirs.Name ??= mine.Name;
             theirs.PeriodsSinceUnload = Math.Min(theirs.PeriodsSinceUnload, mine.PeriodsSinceUnload);
             foreach (var part in mine.Parts)
             {
@@ -79,7 +83,7 @@ namespace UnityTTD.Core
         }
 
         /// <summary>Where it is, which payment measures distances from.</summary>
-        public TileCoord Tile { get; }
+        public TileCoord Tile { get; private set; }
         public int Reach { get; }
         /// <summary>The corners of the ground it stands on: one tile, or all of a train station.</summary>
         public TileCoord Low { get; private set; }
@@ -97,6 +101,21 @@ namespace UnityTTD.Core
         {
             Low = new TileCoord(Math.Min(Low.X, tile.X), Math.Min(Low.Y, tile.Y));
             High = new TileCoord(Math.Max(High.X, tile.X), Math.Max(High.Y, tile.Y));
+        }
+
+        /// <summary>Takes in exactly these tiles, after part of the station has been pulled down.</summary>
+        internal void Recover(IEnumerable<TileCoord> tiles)
+        {
+            bool first = true, kept = false;
+            var start = Tile;
+            foreach (var tile in tiles)
+            {
+                if (first) Low = High = start = tile;
+                first = false;
+                kept |= tile.Equals(Tile);
+                Cover(tile);
+            }
+            if (!kept) Tile = start;
         }
 
         /// <summary>After a disaster: the cargo waiting is lost and every rating collapses.</summary>

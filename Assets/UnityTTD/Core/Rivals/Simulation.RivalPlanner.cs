@@ -194,6 +194,7 @@ namespace UnityTTD.Core
 
             if (road)
             {
+                if (Map.IsBay(tile)) return -1;
                 if (type == TileType.Road)
                 {
                     // Over a level crossing only straight.

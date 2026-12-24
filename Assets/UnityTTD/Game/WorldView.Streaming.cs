@@ -112,6 +112,7 @@ namespace UnityTTD.Game
             var map = simulation.Map;
             switch (map[tile])
             {
+                case TileType.Aqueduct:
                 case TileType.Water: return new Color32(50, 115, 190, 255);
                 case TileType.Trees: return new Color32(40, 100, 45, 255);
                 case TileType.House: return new Color32(190, 90, 70, 255);

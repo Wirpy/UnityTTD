@@ -409,7 +409,9 @@ namespace UnityTTD.Game
                 (station.Served ? $"rating {station.Rating * 100 / StationRating.Maximum}%" : "not visited"));
             if (Small("Show")) Look(station.Tile);
             if (current != null && current.Kind == Window.Stations && Small("Open")) OpenInfo(Subject.Station, station.Tile);
+            DrawRenameButton(station.Tile, simulation.StationName(station));
             GUILayout.EndHorizontal();
+            DrawRenameField(station.Tile);
             DrawBoundFor("People", simulation.PassengersBoundFor(station));
             var cargo = station is RailStation rail ? rail.Cargo : (station as HubStation)?.Cargo;
             if (cargo == null) return;
@@ -432,7 +434,9 @@ namespace UnityTTD.Game
             GUILayout.BeginHorizontal();
             GUILayout.Label(text);
             if (Small("Show")) Look(truckStop.Tile);
+            DrawRenameButton(truckStop.Tile, simulation.TruckStopName(truckStop));
             GUILayout.EndHorizontal();
+            DrawRenameField(truckStop.Tile);
             foreach (var cargoId in truckStop.Cargo.ServedCargo)
             {
                 DrawBoundFor(simulation.Cargo.Content.Cargo(cargoId).name, simulation.CargoBoundFor(truckStop.Cargo, cargoId));

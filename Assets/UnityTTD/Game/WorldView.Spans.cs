@@ -82,6 +82,13 @@ namespace UnityTTD.Game
                 from.y = span.Tunnel ? deck : GroundHeight(from);
                 TramRails(from, at + inward + Vector3.up * deck);
             }
+            if (span.Water)
+            {
+                Trough(at - inward + Vector3.up * deck, at + inward + Vector3.up * deck);
+                float foot = GroundHeight(at);
+                if (deck - foot > 0.05f) Shape(PrimitiveType.Cube, new Vector3(at.x, (foot + deck) / 2f - 0.05f, at.z), new Vector3(0.6f, deck - foot, 0.6f), Stone);
+                return;
+            }
             if (DrawSpanEndModel(tile, span, inward)) return;
 
             if (span.Tunnel)
@@ -117,6 +124,14 @@ namespace UnityTTD.Game
                     var at = Centre(tile) + Vector3.up * (span.Level * LevelHeight);
                     var along = Edge(span.Inward(span.A));
                     if (simulation.Map.HasTram(span.A)) TramRails(at - along, at + along);
+                    if (span.Water)
+                    {
+                        Trough(at - along, at + along);
+                        var pillar = Centre(tile) + new Vector3(along.z, 0f, along.x) * 0.8f;
+                        float from = GroundHeight(pillar), tall = span.Level * LevelHeight - from;
+                        Shape(PrimitiveType.Cube, pillar + Vector3.up * (from + tall / 2f), new Vector3(0.14f, tall, 0.14f), Stone);
+                        break;
+                    }
                     if (DrawBridgeModel(tile, span, at)) break;
                     Deck(at - along, at + along, span);
                     // A pillar at one side, so that it does not block what is underneath.
@@ -126,6 +141,18 @@ namespace UnityTTD.Game
                     break;
                 }
             }
+        }
+
+        /// <summary>A stretch of an aqueduct: water between stone walls.</summary>
+        private void Trough(Vector3 start, Vector3 end)
+        {
+            var along = end - start;
+            var middle = Vector3.Lerp(start, end, 0.5f);
+            var across = Vector3.Cross(Vector3.up, along.normalized);
+            Bar(middle + Vector3.down * 0.08f, along, new Vector3(0.82f, 0.08f, along.magnitude), Stone);
+            Bar(middle + Vector3.down * 0.03f, along, new Vector3(0.66f, 0.02f, along.magnitude), new Color(0.2f, 0.45f, 0.75f));
+            foreach (float side in new[] { -0.38f, 0.38f })
+                Bar(middle + across * side, along, new Vector3(0.1f, 0.12f, along.magnitude), Stone);
         }
 
         /// <summary>A slab carrying road or rails from one point to another.</summary>
