@@ -20,7 +20,7 @@ namespace UnityTTD.Game
         private const int BusStopModel = 2700, BusSign = 2704, TruckStopModel = 2716, TruckSign = 2720;
         private const int RailDepot = 1066, RoadDepot = 1411;
         private const int RedSignal = 1275, GreenSignal = 1276;
-        private const int RailRamp = 2443, RoadRamp = 2451, BridgePillar = 2505;
+        private const int RailRamp = 2443, RoadRamp = 2451, BridgePillar = 2505, WoodenPillar = 2551;
         private const int RailGirders = 2553, RoadGirders = 2555;
         private const int RailTunnel = 2365, RoadTunnel = 2389;
 
@@ -223,19 +223,54 @@ namespace UnityTTD.Game
         /// <summary>The stretch of a bridge over one tile, on pillars that leave the middle below free.</summary>
         private bool DrawBridgeModel(TileCoord tile, Span span, Vector3 deck)
         {
-            int number = span.Road ? RoadGirders : RailGirders;
+            int number = BridgeDeck(tile, span, out bool turned);
             if (!HasModel(number)) return false;
             var along = Edge(span.Inward(span.A));
-            Put(number, deck, along);
+            int pillar = span.Bridge == BridgeKind.Wooden ? WoodenPillar : BridgePillar;
+            Put(number, deck, turned ? -along : along);
             Put(span.Road ? StraightRoad : StraightTrack, deck + Vector3.up * OnDeck, along);
 
             foreach (float side in new[] { -0.5f, 0.5f })
             {
                 var top = deck - along * 0.92f + new Vector3(along.z, 0f, along.x) * side + Vector3.down * 0.08f;
                 float ground = GroundHeight(top);
-                for (; top.y > ground; top += Vector3.down * LevelHeight) Put(BridgePillar, top, along);
+                for (; top.y > ground; top += Vector3.down * LevelHeight) Put(pillar, top, along);
             }
             return true;
+        }
+
+        /// <summary>The model of one tile of a bridge, and whether it faces back towards the start.</summary>
+        private static int BridgeDeck(TileCoord tile, Span span, out bool turned)
+        {
+            // Tiles from the first one after the ramp, and how many there are between the ramps.
+            int place = Mathf.Abs(tile.X - span.A.X) + Mathf.Abs(tile.Y - span.A.Y) - 1, count = span.Length - 1;
+            bool first = place == 0, last = place == count - 1, road = span.Road;
+            turned = false;
+            switch (span.Bridge)
+            {
+                case BridgeKind.Wooden:
+                    return road ? 2533 : 2541;
+                case BridgeKind.Concrete:
+                    return road ? 2445 : 2437;
+                case BridgeKind.ConcreteSuspension:
+                case BridgeKind.SteelSuspension:
+                case BridgeKind.FastSuspension:
+                    // Each pair of tiles shares the towers between them. The first of the two carries them.
+                    turned = place % 2 == 1;
+                    return (road ? 2453 : 2469) + (turned ? 1 : 0);
+                case BridgeKind.Cantilever:
+                case BridgeKind.StrongCantilever:
+                case BridgeKind.FastCantilever:
+                    turned = last;
+                    return (road ? 2513 : 2507) + (first || last ? 0 : 1);
+                case BridgeKind.Tubular:
+                case BridgeKind.FastTubular:
+                case BridgeKind.Silicon:
+                    turned = last;
+                    return (road ? 2575 : 2569) + (first || last ? 0 : 1);
+                default:
+                    return road ? RoadGirders : RailGirders;
+            }
         }
 
         private bool DrawSpanEndModel(TileCoord tile, Span span, Vector3 inward)
