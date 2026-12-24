@@ -22,7 +22,7 @@ namespace UnityTTD.Core
         /// <summary>The speed for this step: the engine's, or less on a bend or a climb.</summary>
         private float Speed(Train train)
         {
-            float best = train.Engine.tilesPerSecond;
+            float best = train.TopSpeed;
             float climb = ClimbLimit(train);
             if (train.Pace > climb) train.Pace = Math.Max(climb, train.Pace - Losing * StepSeconds);
             else train.Pace = Math.Min(Math.Min(best, climb), train.Pace + Gaining * StepSeconds);
@@ -35,18 +35,21 @@ namespace UnityTTD.Core
         /// </summary>
         public float ClimbLimit(Train train)
         {
-            if (train.Engine.power <= 0) return float.MaxValue;
             int climbing = 0;
             for (int car = 0; car < train.Cars; car++)
             {
                 if (train.GetCar(car, out var leg, out _) && leg.Span == null && Map.SpanAt(leg.Tile) == null && Rise(leg.Tile, leg.Out) == 1) climbing++;
             }
             if (climbing == 0) return float.MaxValue;
+            // Engines give what they can on the rail the front is on.
+            var front = train.Path[Math.Max(0, Math.Min(train.Path.Count - 1, (int)train.Head))];
+            int power = train.PowerOn(Map.RailTypeAt(front.Span != null ? front.Span.A : front.Tile));
+            if (power <= 0) return float.MaxValue;
 
             float weight = train.Engine.weight + train.Passengers * PassengerTonnes;
-            foreach (var wagon in train.Wagons) weight += CarTonnes + wagon.Load * CargoTonnes;
+            foreach (var wagon in train.Wagons) weight += wagon.IsEngine ? wagon.Engine.weight : CarTonnes + wagon.Load * CargoTonnes;
             float holding = weight * 1000f * 9.81f * (Rolling + Climbing * climbing / train.Cars);
-            float speed = train.Engine.power * 746f / holding / MetresPerTile;
+            float speed = power * 746f / holding / MetresPerTile;
             return Math.Max(SlowestClimb, speed);
         }
 

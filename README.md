@@ -24,7 +24,7 @@ Pick a tool in the panel, then click the map:
 - **One-way**: click straight road. Click again to turn the direction, and once more for two-way.
 - **Convert rail**: pick a kind of rail, then drag over your track. Electric rail, monorail and maglev appear when their first engines do.
 - **Orders**: click a bus or truck to see its orders. Press **Add orders** and click stops, road depots or road waypoints.
-- **Train**: click a depot, pick an engine, add passenger carriages and cargo wagons, and buy. Press **Add orders** and click stations, depots or waypoints, then **Start**. Trains cannot turn 90 degrees. Without signals a whole line between stations takes one train at a time.
+- **Train**: click a depot, pick an engine, add passenger carriages and cargo wagons, and buy. A train stopped in a depot can be changed at any time (below). Press **Add orders** and click stations, depots or waypoints, then **Start**. Trains cannot turn 90 degrees. Without signals a whole line between stations takes one train at a time.
 - **Truck stop**: click a road within 3 tiles of an industry or houses.
 - **Truck**: click the stop to load at, then the stop to deliver to. If there is more than one cargo or truck to choose from, pick one in the panel.
 - **Newer buses and trucks**: as in OpenTTD's temperate climate, there are four buses over the years and three trucks for each cargo, each faster and roomier. Trucks start in 1935. To upgrade the ones you have, use **Replace** at the bottom of the bus or truck list; they change at a depot.
@@ -141,6 +141,7 @@ Built to behave like OpenTTD, with our own code:
 - Rail, electric rail, monorail and maglev. Trains slow on climbs, break down, and crash if you send them past a signal into another train.
 - Unlike OpenTTD, bridges and tunnels can have signals along them.
 - Trains are bought in depots and follow orders, with full load. Engines appear in their year.
+- A train is any mix of engines, carriages and wagons, up to 14. Select one stopped in a depot to buy more onto it, move vehicles up or down, take them off, sell them or join another train on. Carriages and wagons taken off wait in the depot; an engine taken off becomes a new train. Engines add their power and running costs, and the slowest one sets the speed. An electric engine gives no power without wires. Unlike OpenTTD, a train is always led by an engine, and there are no two-headed engines.
 - Adjacent stops and platforms make one station.
 - Track, station, train and running costs use OpenTTD's low setting.
 - Loans, monthly interest (also on an overdraft), the monthly company fee and prices use OpenTTD's default amounts.

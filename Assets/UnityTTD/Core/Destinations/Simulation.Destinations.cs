@@ -184,7 +184,7 @@ namespace UnityTTD.Core
                 {
                     if (people ? wagon.IsCarriage : !wagon.IsCarriage && wagon.CargoId == cargoId) capacity += WagonCapacity(wagon);
                 }
-                if (capacity > 0) Follow(train, train.Orders, capacity, train.Engine.tilesPerSecond);
+                if (capacity > 0) Follow(train, train.Orders, capacity, train.TopSpeed);
             }
             string held = people ? null : cargoId;
             foreach (var ship in ships)

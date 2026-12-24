@@ -182,7 +182,7 @@ namespace UnityTTD.Core
             foreach (var train in trains)
             {
                 // A train's own rail must still carry it afterwards.
-                if (RailTypes.Runs(train.Engine.railType, type)) continue;
+                if (RailTypes.Runs(train.RailType, type)) continue;
                 bool there = train.State == TrainState.InDepot ? tiles.Contains(train.Depot)
                     : tiles.Exists(t => train.Uses(t)) || train.Path.Exists(leg => leg.Span != null && tiles.Contains(leg.Span.A));
                 if (there) return CommandResult.Fail("A train is there that could not run on that rail.");
