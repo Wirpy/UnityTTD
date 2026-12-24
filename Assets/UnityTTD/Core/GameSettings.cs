@@ -78,6 +78,8 @@ namespace UnityTTD.Core
         public int autorenewMoney = 10000;
         public int trainLifeYears = 20;
         public int roadVehicleLifeYears = 12;
+        public int shipLifeYears = 30;
+        public int aircraftLifeYears = 20;
         public int stopCatchmentTiles = 3;
         public int roadCost = 142;
         public int clearGrassCost = 15;

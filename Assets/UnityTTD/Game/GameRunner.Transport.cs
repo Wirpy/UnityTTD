@@ -265,6 +265,8 @@ namespace UnityTTD.Game
             }
         }
 
+        private Vector2 craftScroll;
+
         private void DrawFleet()
         {
             var fleet = Fleet();
@@ -272,7 +274,7 @@ namespace UnityTTD.Game
             int selected = -1;
             for (int i = 0; i < fleet.Count; i++)
             {
-                names[i] = $"{(tool == Tool.Ship ? "Ship" : "Plane")} {i + 1}";
+                names[i] = $"{(tool == Tool.Ship ? "Ship" : "Plane")} {fleet[i].Number}";
                 if (fleet[i].Id == craftId) selected = i;
             }
             if (fleet.Count > 0)
@@ -290,18 +292,9 @@ namespace UnityTTD.Game
             string aboard = craft.CargoId == null ? "people" : simulation.Cargo.Content.Cargo(craft.CargoId).name.ToLowerInvariant();
             GUILayout.Label($"{craft.Type.name}, {(craft.State == CraftState.InDepot ? "in depot" : craft.State == CraftState.Lost ? "lost" : craft.State == CraftState.AtStation ? "loading" : "on the way")}, {craft.Load} {aboard}");
 
-            var orders = craft.Orders.All;
-            int remove = -1;
-            for (int i = 0; i < orders.Count; i++)
-            {
-                var order = orders[i];
-                GUILayout.BeginHorizontal();
-                GUILayout.Label($"{(i == craft.Orders.Index ? "> " : "")}{i + 1}. {OrderPlace(order)} {order.Tile}");
-                if (!order.IsDepot && GUILayout.Button(order.FullLoad ? "Full load" : "Load")) Do(new SetCraftFullLoadCommand(craft.Id, i, !order.FullLoad));
-                if (GUILayout.Button("x")) remove = i;
-                GUILayout.EndHorizontal();
-            }
-            if (remove >= 0) Do(new RemoveCraftOrderCommand(craft.Id, remove));
+            craftScroll = GUILayout.BeginScrollView(craftScroll);
+            DrawOrderList(craft, false);
+            GUILayout.EndScrollView();
 
             if (GUILayout.Button(addingCraftOrders ? "Done adding orders" : "Add orders"))
             {
@@ -313,18 +306,6 @@ namespace UnityTTD.Game
             if (GUILayout.Button("Go to depot")) Do(new SendCraftToDepotCommand(craft.Id), r => message = r.Error ?? "On its way.");
             if (GUILayout.Button("Sell")) Do(new SellCraftCommand(craft.Id), r => message = r.Error ?? "Sold.");
             GUILayout.EndHorizontal();
-        }
-
-        private string OrderPlace(Order order)
-        {
-            if (order.IsDepot) return tool == Tool.Ship ? "Depot" : "Hangar";
-            var station = tool == Tool.Ship ? (HubStation)simulation.DockAt(order.Tile) : simulation.AirportAt(order.Tile);
-            if (station != null) return station.Town.Name;
-            foreach (var buoy in simulation.Buoys)
-            {
-                if (buoy.Equals(order.Tile)) return "Buoy";
-            }
-            return "(removed)";
         }
 
         /// <summary>What waits at each dock and airport.</summary>

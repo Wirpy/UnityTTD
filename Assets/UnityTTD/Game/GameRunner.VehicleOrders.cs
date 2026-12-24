@@ -14,7 +14,7 @@ namespace UnityTTD.Game
         private int sourcePick;
         private bool showTimetable;
 
-        private static int IdOf(IVehicle vehicle) => vehicle is Train train ? train.Id : ((RoadVehicle)vehicle).Id;
+        private static int IdOf(IVehicle vehicle) => vehicle is Train train ? train.Id : vehicle is Craft craft ? craft.Id : ((RoadVehicle)vehicle).Id;
 
         private static OrderList OrdersOf(IVehicle vehicle) => ((IHasOrders)vehicle).Orders;
 
@@ -59,6 +59,7 @@ namespace UnityTTD.Game
 
         private string PlaceName(IVehicle vehicle, Order order)
         {
+            if (vehicle is Craft) return CraftPlace(vehicle, order);
             if (order.Kind == OrderKind.Waypoint) return $"Waypoint {order.Tile}";
             if (order.IsDepot) return $"Depot {order.Tile}";
             if (vehicle is Train)
@@ -72,6 +73,18 @@ namespace UnityTTD.Game
                 return stop != null ? $"{stop.Town.Name} {order.Tile}" : "(removed)";
             }
             return simulation.TruckStopAt(order.Tile) != null ? $"Truck stop {order.Tile}" : "(removed)";
+        }
+
+        private string CraftPlace(IVehicle vehicle, Order order)
+        {
+            if (order.IsDepot) return $"{(vehicle is Ship ? "Depot" : "Hangar")} {order.Tile}";
+            var station = vehicle is Ship ? (HubStation)simulation.DockAt(order.Tile) : simulation.AirportAt(order.Tile);
+            if (station != null) return $"{station.Town.Name} {order.Tile}";
+            foreach (var buoy in simulation.Buoys)
+            {
+                if (buoy.Equals(order.Tile)) return $"Buoy {order.Tile}";
+            }
+            return "(removed)";
         }
 
         private static string Words(ConditionVariable variable)
@@ -141,13 +154,16 @@ namespace UnityTTD.Game
                     string unload = order.Unload == UnloadChoice.IfAccepted ? "Deliver" : order.Unload == UnloadChoice.Unload ? "Unload all"
                         : order.Unload == UnloadChoice.Transfer ? "Transfer" : "No unloading";
                     if (Small(load)) act = new SetOrderLoadCommand(id, i, Next(order.Load));
-                    if (Small(unload)) act = new SetOrderUnloadCommand(id, i, Next(order.Unload));
+                    // Ships and aircraft deliver or keep what they have; they cannot transfer yet.
+                    var after = vehicle is Craft ? (order.Unload == UnloadChoice.None ? UnloadChoice.IfAccepted : UnloadChoice.None) : Next(order.Unload);
+                    if (Small(unload)) act = new SetOrderUnloadCommand(id, i, after);
                 }
                 else if (order.IsDepot)
                 {
                     string depot = order.Depot == DepotChoice.Go ? "Call and carry on"
                         : order.Depot == DepotChoice.ServiceIfNeeded ? "Only if a service is due" : "Stop there";
-                    if (Small(depot)) act = new SetOrderDepotCommand(id, i, Next(order.Depot));
+                    var then = vehicle is Craft ? (order.Depot == DepotChoice.Stop ? DepotChoice.Go : DepotChoice.Stop) : Next(order.Depot);
+                    if (Small(depot)) act = new SetOrderDepotCommand(id, i, then);
                 }
                 else if (order.Kind == OrderKind.Conditional) act = DrawCondition(follower, i, order) ?? act;
                 GUILayout.EndHorizontal();

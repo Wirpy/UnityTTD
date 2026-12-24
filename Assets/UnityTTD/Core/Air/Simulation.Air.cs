@@ -106,7 +106,7 @@ namespace UnityTTD.Core
             if (!check.Ok) return check;
             var result = Pay(type.price, FinanceCategory.Vehicles);
             if (!result.Ok) return result;
-            var plane = new Aircraft(type, cargoId, airport.Tile, Price(type.price)) { Id = nextCraftId++, Owner = acting.Id };
+            var plane = new Aircraft(type, cargoId, airport.Tile, Price(type.price)) { Id = nextVehicleId++, Owner = acting.Id, Number = NextNumber(VehicleKind.Aircraft) };
             Park(plane, airport);
             aircraft.Add(plane);
             return result;
@@ -145,8 +145,10 @@ namespace UnityTTD.Core
             if (plane.Started)
             {
                 plane.Started = false;
+                plane.Servicing = false;
                 return CommandResult.Success;
             }
+            plane.Orders.RestartClock();
             if (plane.Orders.All.Count == 0) return CommandResult.Fail("Give the aircraft orders first.");
             plane.Started = true;
             return CommandResult.Success;
@@ -163,6 +165,7 @@ namespace UnityTTD.Core
                 if (best == null || Far(plane, airport) < Far(plane, best)) best = airport;
             }
             if (best == null) return CommandResult.Fail("There is no hangar to go to.");
+            plane.Servicing = false;
             plane.HeadingToDepot = best.Tile;
             plane.Started = true;
             return CommandResult.Success;
@@ -190,7 +193,9 @@ namespace UnityTTD.Core
             }
             for (int i = 0; i < plane.Orders.All.Count; i++)
             {
+                plane.Orders.Resolve(o => Holds(o, plane));
                 var order = plane.Orders.Current;
+                if (order.Kind == OrderKind.Conditional) break;
                 var airport = AirportAt(order.Tile);
                 if (airport != null && Takes(airport, plane.Type))
                 {
@@ -243,7 +248,10 @@ namespace UnityTTD.Core
             {
                 acting = companies[plane.Owner];
                 plane.Grow(StepSeconds);
-                Company.Spend(plane.Type.runningCostPerYear * Economy.PriceFactor * (StepSeconds / (Settings.daySeconds * 365.0)), FinanceCategory.RunningCosts);
+                double cost = plane.Type.runningCostPerYear * Economy.PriceFactor * (StepSeconds / (Settings.daySeconds * 365.0));
+                Company.Spend(cost, FinanceCategory.RunningCosts);
+                plane.ProfitThisYear -= cost;
+                if (plane.Started && plane.State != CraftState.InDepot) plane.Orders.Clock(StepSeconds);
                 Fly(plane);
             }
         }
@@ -285,6 +293,7 @@ namespace UnityTTD.Core
                     plane.Phase = FlightPhase.AtGate;
                     plane.State = CraftState.AtStation;
                     plane.Arrived();
+                    if (target == airport && !hangar) plane.Orders.Arrived(Settings.daySeconds);
                     return;
 
                 case FlightPhase.AtGate:
@@ -299,8 +308,12 @@ namespace UnityTTD.Core
                         }
                         double earned = 0;
                         bool done = plane.Serve(StepSeconds, airport, Cargo, Settings, ref earned);
-                        Company.Earn(earned * Economy.PaymentFactor);
-                        if (done && !plane.HeadingToDepot.HasValue) plane.Orders.Advance();
+                        CraftEarns(plane, earned);
+                        if (done && !plane.HeadingToDepot.HasValue && plane.Orders.MayLeave(Settings.daySeconds))
+                        {
+                            plane.Orders.Leaving(Settings.daySeconds);
+                            plane.Orders.Advance();
+                        }
                         return;
                     }
                     if (plane.Type.helicopter)
@@ -399,9 +412,18 @@ namespace UnityTTD.Core
                     if (stop)
                     {
                         plane.HeadingToDepot = null;
-                        plane.Started = false;
+                        // One called in to be replaced carries on; one the player sent in stops.
+                        plane.Started = plane.Servicing;
+                        plane.Servicing = false;
                     }
-                    else plane.Orders.Advance();
+                    else
+                    {
+                        if (plane.Orders.Current?.Depot == DepotChoice.Stop) plane.Started = false;
+                        plane.Orders.Arrived(Settings.daySeconds);
+                        plane.Orders.Leaving(Settings.daySeconds);
+                        plane.Orders.Advance();
+                    }
+                    CraftInDepot(plane);
                     return;
             }
         }

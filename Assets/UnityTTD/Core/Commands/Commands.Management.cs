@@ -18,7 +18,7 @@ namespace UnityTTD.Core
             Vehicle = IdOf(vehicle);
         }
 
-        internal static int IdOf(IHasOrders vehicle) => vehicle is Train train ? train.Id : ((RoadVehicle)vehicle).Id;
+        internal static int IdOf(IHasOrders vehicle) => Simulation.IdOf((IVehicle)vehicle);
 
         protected internal override CommandResult Run(Simulation game) =>
             VehicleCommand.OnVehicle(game, Vehicle, v => Run(game, (IVehicle)v));

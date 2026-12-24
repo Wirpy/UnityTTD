@@ -5,6 +5,8 @@ namespace UnityTTD.Core
     /// <summary>A ship. It sails from tile to tile over water, and ships pass through each other.</summary>
     public class Ship : Craft
     {
+        public override VehicleKind Kind => VehicleKind.Ship;
+
         /// <summary>The tiles it is sailing along; with one tile, it is lying there.</summary>
         internal readonly List<TileCoord> Path = new List<TileCoord>();
         /// <summary>How far along the path it is, in tiles of the path.</summary>

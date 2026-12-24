@@ -15,9 +15,6 @@ namespace UnityTTD.Core
         private readonly List<TileCoord> shipDepots = new List<TileCoord>();
         private readonly List<TileCoord> buoys = new List<TileCoord>();
         private readonly List<Ship> ships = new List<Ship>();
-        /// <summary>The next id for a ship or aircraft.</summary>
-        private int nextCraftId = 1;
-
         internal Ship ShipWithId(int id) => ships.Find(s => s.Id == id);
 
         public IReadOnlyList<Dock> Docks => docks;
@@ -265,7 +262,7 @@ namespace UnityTTD.Core
             var check = CanFit(type, cargoId);
             if (!check.Ok) return check;
             var result = Pay(type.price, FinanceCategory.Vehicles);
-            if (result.Ok) ships.Add(new Ship(type, cargoId, depot, Price(type.price)) { Id = nextCraftId++, Owner = acting.Id });
+            if (result.Ok) ships.Add(new Ship(type, cargoId, depot, Price(type.price)) { Id = nextVehicleId++, Owner = acting.Id, Number = NextNumber(VehicleKind.Ship) });
             return result;
         }
 
@@ -288,7 +285,7 @@ namespace UnityTTD.Core
             if (!allowed.Ok) return allowed;
             if (dock != null) ship.Orders.Add(new Order(dock.Tile));
             else if (shipDepots.Contains(tile)) ship.Orders.Add(new Order(tile, OrderKind.Depot));
-            else if (buoys.Contains(tile)) ship.Orders.Add(new Order(tile));
+            else if (buoys.Contains(tile)) ship.Orders.Add(new Order(tile, OrderKind.Waypoint));
             else return CommandResult.Fail("Click a dock, a buoy or a ship depot.");
             return CommandResult.Success;
         }
@@ -298,8 +295,10 @@ namespace UnityTTD.Core
             if (ship.Started)
             {
                 ship.Started = false;
+                ship.Servicing = false;
                 return CommandResult.Success;
             }
+            ship.Orders.RestartClock();
             if (ship.Orders.All.Count == 0) return CommandResult.Fail("Give the ship orders first.");
             ship.Started = true;
             ship.Retry = 0f;
@@ -320,6 +319,7 @@ namespace UnityTTD.Core
                 if (path != null && (best == null || path.Count < best.Count)) best = path;
             }
             if (best == null) return CommandResult.Fail("No ship depot can be reached.");
+            ship.Servicing = false;
             ship.HeadingToDepot = best[best.Count - 1];
             ship.Started = true;
             if (fraction > 0f) best.Insert(0, from);
@@ -353,8 +353,10 @@ namespace UnityTTD.Core
             }
             for (int i = 0; i < ship.Orders.All.Count; i++)
             {
+                ship.Orders.Resolve(o => Holds(o, ship));
                 var order = ship.Orders.Current;
                 target = order.Tile;
+                if (order.Kind == OrderKind.Conditional) break;
                 var dock = DockAt(order.Tile);
                 if (!order.IsDepot && dock != null)
                 {
@@ -375,7 +377,10 @@ namespace UnityTTD.Core
             {
                 acting = companies[ship.Owner];
                 ship.Grow(StepSeconds);
-                Company.Spend(ship.Type.runningCostPerYear * Economy.PriceFactor * (StepSeconds / (Settings.daySeconds * 365.0)), FinanceCategory.RunningCosts);
+                double cost = ship.Type.runningCostPerYear * Economy.PriceFactor * (StepSeconds / (Settings.daySeconds * 365.0));
+                Company.Spend(cost, FinanceCategory.RunningCosts);
+                ship.ProfitThisYear -= cost;
+                if (ship.Started && ship.State != CraftState.InDepot) ship.Orders.Clock(StepSeconds);
                 StepShip(ship);
             }
         }
@@ -392,8 +397,10 @@ namespace UnityTTD.Core
                 else
                 {
                     bool done = ship.Serve(StepSeconds, dock, Cargo, Settings, ref earned);
-                    Company.Earn(earned * Economy.PaymentFactor);
-                    if (!done) return;
+                    CraftEarns(ship, earned);
+                    // Early for its timetable, it waits.
+                    if (!done || !ship.Orders.MayLeave(Settings.daySeconds)) return;
+                    ship.Orders.Leaving(Settings.daySeconds);
                     ship.Orders.Advance();
                     ship.State = CraftState.Moving;
                 }
@@ -450,21 +457,40 @@ namespace UnityTTD.Core
             if (ship.HeadingToDepot.HasValue && ship.HeadingToDepot.Value.Equals(here))
             {
                 ship.HeadingToDepot = null;
-                ship.Started = false;
+                // One called in to be replaced carries on; one the player sent in stops.
+                ship.Started = ship.Servicing;
+                ship.Servicing = false;
                 ship.Depot = here;
                 ship.State = CraftState.InDepot;
+                CraftInDepot(ship);
                 return;
             }
             var order = ship.Orders.Current;
-            if (!order.IsDepot && DockAt(order.Tile) != null)
+            var dock = order == null || order.IsDepot ? null : DockAt(order.Tile);
+            // The orders may have changed on the way here.
+            if (order == null || order.Kind == OrderKind.Conditional || !(dock != null ? dock.Berth : order.Tile).Equals(here))
+            {
+                ship.State = CraftState.Moving;
+                return;
+            }
+            ship.Orders.Arrived(Settings.daySeconds);
+            if (dock != null)
             {
                 ship.Arrived();
                 ship.State = CraftState.AtStation;
                 return;
             }
-            if (order.IsDepot) ship.Depot = here;
+            ship.Orders.Leaving(Settings.daySeconds);
             ship.Orders.Advance();
             ship.State = CraftState.Moving;
+            if (!order.IsDepot) return;
+            ship.Depot = here;
+            if (order.Depot == DepotChoice.Stop)
+            {
+                ship.Started = false;
+                ship.State = CraftState.InDepot;
+            }
+            CraftInDepot(ship);
         }
 
         /// <summary>An oil rig comes with a dock in the water beside it.</summary>

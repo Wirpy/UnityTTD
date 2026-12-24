@@ -27,7 +27,6 @@ namespace UnityTTD.Core
                 saved.Set("corner", airport.Corner);
                 return saved;
             });
-            node.Set("nextCraftId", nextCraftId);
             node.SetTiles("shipDepots", shipDepots);
             node.SetTiles("buoys", buoys);
             node.SetTiles("tramDepots", tramDepots);
@@ -81,7 +80,6 @@ namespace UnityTTD.Core
                 join(airport, saved);
                 airports.Add(airport);
             }
-            nextCraftId = node.GetInt("nextCraftId", 1);
             shipDepots.AddRange(node.GetTiles("shipDepots"));
             buoys.AddRange(node.GetTiles("buoys"));
             tramDepots.AddRange(node.GetTiles("tramDepots"));
@@ -150,6 +148,11 @@ namespace UnityTTD.Core
             node.Set("daysOwned", DaysOwned);
             if (HeadingToDepot.HasValue) node.Set("headingToDepot", HeadingToDepot.Value);
             node.Set("orders", Orders.ToSave());
+            node.Set("number", Number);
+            node.Set("group", GroupId);
+            node.Set("profit", ProfitThisYear);
+            node.Set("lastProfit", ProfitLastYear);
+            node.Set("servicing", Servicing);
             return node;
         }
 
@@ -158,6 +161,11 @@ namespace UnityTTD.Core
             Id = node.GetInt("id");
             Owner = node.GetInt("owner");
             Value = node.GetDouble("value");
+            Number = node.GetInt("number");
+            GroupId = node.GetInt("group");
+            ProfitThisYear = node.GetDouble("profit");
+            ProfitLastYear = node.GetDouble("lastProfit");
+            Servicing = node.GetBool("servicing");
             State = node.GetEnum("state", CraftState.InDepot);
             Started = node.GetBool("started");
             Load = node.GetInt("load");

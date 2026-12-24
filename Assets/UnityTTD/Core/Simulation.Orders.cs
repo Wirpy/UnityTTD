@@ -65,6 +65,7 @@ namespace UnityTTD.Core
         public CommandResult SetOrderUnload(IHasOrders vehicle, int index, UnloadChoice unload)
         {
             if (!HasOrder(vehicle, index) || vehicle.Orders.All[index].Kind != OrderKind.Station || !Enum.IsDefined(typeof(UnloadChoice), unload)) return NoSuchOrder();
+            if (vehicle is Craft && (unload == UnloadChoice.Unload || unload == UnloadChoice.Transfer)) return CommandResult.Fail("Ships and aircraft cannot transfer yet.");
             vehicle.Orders.All[index].Unload = unload;
             return CommandResult.Success;
         }
@@ -72,6 +73,7 @@ namespace UnityTTD.Core
         public CommandResult SetOrderDepot(IHasOrders vehicle, int index, DepotChoice choice)
         {
             if (!HasOrder(vehicle, index) || !vehicle.Orders.All[index].IsDepot || !Enum.IsDefined(typeof(DepotChoice), choice)) return NoSuchOrder();
+            if (vehicle is Craft && choice == DepotChoice.ServiceIfNeeded) return CommandResult.Fail("Ships and aircraft need no service.");
             vehicle.Orders.All[index].Depot = choice;
             return CommandResult.Success;
         }
@@ -185,13 +187,14 @@ namespace UnityTTD.Core
             var train = vehicle as Train;
             if (order.Variable == ConditionVariable.RequiresService)
             {
-                bool due = road != null ? road.ServiceDue(Settings) : train.Upkeep.Due(Settings);
+                bool due = road != null ? road.ServiceDue(Settings) : train != null && train.Upkeep.Due(Settings);
                 return order.Compare == Comparator.NotEqual ? !due : due;
             }
 
             int actual;
-            if (order.Variable == ConditionVariable.Reliability) actual = road != null ? road.ReliabilityPercent : train.Upkeep.ReliabilityPercent;
-            else if (order.Variable == ConditionVariable.AgeYears) actual = road != null ? road.AgeDays / 365 : train.AgeYears(Settings);
+            // Ships and aircraft never break down.
+            if (order.Variable == ConditionVariable.Reliability) actual = road != null ? road.ReliabilityPercent : train != null ? train.Upkeep.ReliabilityPercent : 100;
+            else if (order.Variable == ConditionVariable.AgeYears) actual = road != null ? road.AgeDays / 365 : train != null ? train.AgeYears(Settings) : ((Craft)vehicle).AgeDays / 365;
             else actual = LoadPercentage(vehicle);
 
             switch (order.Compare)
@@ -210,6 +213,7 @@ namespace UnityTTD.Core
             int load, capacity;
             if (vehicle is Bus bus) (load, capacity) = (bus.Passengers, bus.Capacity(Settings));
             else if (vehicle is Truck truck) (load, capacity) = (truck.Load, Settings.truckCapacity);
+            else if (vehicle is Craft craft) (load, capacity) = (craft.Load, craft.Capacity);
             else
             {
                 var train = (Train)vehicle;
