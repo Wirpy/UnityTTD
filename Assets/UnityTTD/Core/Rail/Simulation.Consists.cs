@@ -51,7 +51,6 @@ namespace UnityTTD.Core
                 Id = nextVehicleId++, Owner = acting.Id, Number = NextNumber(VehicleKind.Train), yearSeconds = YearSeconds,
             };
             train.Arrange(vehicles);
-            train.Pace = train.TopSpeed;
             trains.Add(train);
         }
 

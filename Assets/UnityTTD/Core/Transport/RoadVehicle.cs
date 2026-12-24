@@ -74,25 +74,37 @@ namespace UnityTTD.Core
 
         /// <summary>Says whether the way from one tile of its path to the next goes uphill.</summary>
         internal Func<TileCoord, TileCoord, bool> Uphill { get; set; }
-        /// <summary>The share of its speed it is making: less than 1 on and just after a climb.</summary>
-        private float pace = 1f;
+        /// <summary>The share of its speed it is making: it starts from 0, and climbs take it down.</summary>
+        private float pace;
+        /// <summary>Set from a standstill until it is up to speed. Those behind wait for it.</summary>
+        private bool pullingAway = true;
         /// <summary>Speed lost going uphill empty, and the more a full load costs.</summary>
         private const float ClimbLoss = 0.25f, LoadedClimbLoss = 0.25f;
-        /// <summary>How fast speed goes on a climb and comes back after it, in shares of top speed a second.</summary>
+        /// <summary>How fast speed goes on a climb and comes back, in shares of top speed a second.</summary>
         private const float Losing = 1f, Gaining = 0.5f;
+        /// <summary>How much longer a full load takes to get up to speed, as a share of the gain.</summary>
+        private const float LoadedDrag = 0.4f;
 
         /// <summary>How full it is, from 0 to 1.</summary>
         protected abstract float LoadShare(GameSettings settings);
 
         /// <summary>
-        /// As in OpenTTD, a road vehicle slows on a climb, the more so the heavier it is, and picks
-        /// speed up again afterwards.
+        /// As in OpenTTD, a road vehicle gathers speed from a standstill and slows on a climb, the
+        /// heavier it is the more so.
         /// </summary>
         private float Climb(TileCoord from, TileCoord to, float seconds, GameSettings settings)
         {
             float wanted = Uphill != null && Uphill(from, to) ? 1f - ClimbLoss - LoadedClimbLoss * LoadShare(settings) : 1f;
-            pace = pace > wanted ? Math.Max(wanted, pace - Losing * seconds) : Math.Min(wanted, pace + Gaining * seconds);
+            float gain = Gaining * (1f - LoadedDrag * LoadShare(settings));
+            pace = pace > wanted ? Math.Max(wanted, pace - Losing * seconds) : Math.Min(wanted, pace + gain * seconds);
+            if (pace >= wanted) pullingAway = false;
             return pace;
+        }
+
+        private void Halt()
+        {
+            pace = 0f;
+            pullingAway = true;
         }
 
         /// <summary>Distance travelled along the current path, in tiles.</summary>
@@ -298,14 +310,14 @@ namespace UnityTTD.Core
             if (BrokenDown)
             {
                 upkeep.Mend(seconds);
+                Halt();
                 Stopped = true;
                 return earned;
             }
 
             if (phase == Phase.AtStop)
             {
-                // Setting off again starts fresh.
-                pace = 1f;
+                Halt();
                 Stopped = true;
                 if (calling)
                 {
@@ -324,6 +336,7 @@ namespace UnityTTD.Core
             // One leaves the depot at a time.
             if (Waiting && DoorBlocked(others))
             {
+                Halt();
                 Stopped = true;
                 return earned;
             }
@@ -341,6 +354,13 @@ namespace UnityTTD.Core
             if (Stopped)
             {
                 blocked += seconds;
+                // Brought to a stand it starts again from 0; closing up, it goes no faster than it did.
+                if (room <= 0f) Halt();
+                else
+                {
+                    pace *= room / step;
+                    pullingAway = true;
+                }
                 step = Math.Max(0f, room);
             }
             else blocked = 0f;
@@ -363,6 +383,7 @@ namespace UnityTTD.Core
             if (servicing)
             {
                 servicing = false;
+                Halt();
                 upkeep.Service(settings);
                 JustServiced = true;
                 if (!StoppingAtDepot) return Depart(settings);
@@ -390,6 +411,7 @@ namespace UnityTTD.Core
 
             if (order.Kind == OrderKind.Depot)
             {
+                Halt();
                 upkeep.Service(settings);
                 JustServiced = true;
             }
@@ -460,6 +482,7 @@ namespace UnityTTD.Core
             if (way.Count > 1 && way[1].Equals(from))
             {
                 // Turn round on the spot.
+                Halt();
                 way.Insert(0, to);
                 way.RemoveAt(1);
                 way.Insert(1, from);
@@ -516,7 +539,7 @@ namespace UnityTTD.Core
             float room = float.MaxValue;
             foreach (var other in others)
             {
-                if (other == this || !other.Stopped || other.Indoors) continue;
+                if (other == this || !(other.Stopped || other.pullingAway) || other.Indoors) continue;
                 other.Locate(out float otherX, out float otherY, out int otherDx, out int otherDy);
                 if (dx != otherDx || dy != otherDy) continue;
 

@@ -77,7 +77,7 @@ namespace UnityTTD.Core
         /// <summary>Set when people were put off to wait on this call.</summary>
         internal bool Transferred;
         internal readonly Upkeep Upkeep = new Upkeep();
-        /// <summary>How fast it is going while it runs, in tiles a second. Climbs take it down.</summary>
+        /// <summary>How fast it is going, in tiles a second. It starts from 0 and climbs and bends take it down.</summary>
         internal float Pace;
         /// <summary>Set when the player has told it to pass the next signal whatever it shows.</summary>
         internal bool Forced;

@@ -13,20 +13,56 @@ namespace UnityTTD.Core
         /// <summary>How much of its weight holds a train back: always, and more going uphill.</summary>
         private const float Rolling = 0.004f, Climbing = 0.03f;
         private const float SlowestClimb = 0.2f;
-        /// <summary>How fast speed goes and comes back, in tiles a second each second.</summary>
-        private const float Losing = 1.5f, Gaining = 0.5f;
+        /// <summary>How fast speed goes on a climb, in tiles a second each second.</summary>
+        private const float Losing = 1.5f;
+        /// <summary>
+        /// How fast speed comes, in tiles a second each second: this much for each horsepower per
+        /// tonne, less the faster it already goes, and never outside the two limits.
+        /// </summary>
+        private const float Pull = 0.07f, SlowestStart = 0.03f, QuickestStart = 0.5f;
         /// <summary>How close two fronts must be to hit.</summary>
         private const float Touching = 0.35f;
         private const float WreckSeconds = 60f;
 
-        /// <summary>The speed for this step: the engine's, or less on a bend or a climb.</summary>
+        /// <summary>
+        /// The speed for this step. It builds up from a standstill towards the slowest engine's top
+        /// speed, and is held down on a climb, a bend or a bridge.
+        /// </summary>
         private float Speed(Train train)
         {
             float best = train.TopSpeed;
             float climb = ClimbLimit(train);
             if (train.Pace > climb) train.Pace = Math.Max(climb, train.Pace - Losing * StepSeconds);
-            else train.Pace = Math.Min(Math.Min(best, climb), train.Pace + Gaining * StepSeconds);
-            return Math.Min(train.Pace, Math.Min(BendSpeedLimit(train), BridgeSpeedLimit(train)));
+            else train.Pace = Math.Min(Math.Min(best, climb), train.Pace + Acceleration(train) * StepSeconds);
+            train.Pace = Math.Min(train.Pace, Math.Min(BendSpeedLimit(train), BridgeSpeedLimit(train)));
+            return train.Pace;
+        }
+
+        /// <summary>
+        /// As in OpenTTD, a strong engine on a light train gets away quickly, and a long loaded one
+        /// slowly. Going faster, the same power adds speed more slowly.
+        /// </summary>
+        private float Acceleration(Train train)
+        {
+            int power = PowerAtFront(train);
+            if (power <= 0) return QuickestStart;
+            float pull = Pull * power / Weight(train) / Math.Max(0.5f, train.Pace);
+            return Math.Max(SlowestStart, Math.Min(QuickestStart, pull));
+        }
+
+        /// <summary>Engines give what they can on the rail the front is on.</summary>
+        private int PowerAtFront(Train train)
+        {
+            var front = train.Path[Math.Max(0, Math.Min(train.Path.Count - 1, (int)train.Head))];
+            return train.PowerOn(Map.RailTypeAt(front.Span != null ? front.Span.A : front.Tile));
+        }
+
+        /// <summary>Tonnes of the whole train with what is aboard.</summary>
+        private static float Weight(Train train)
+        {
+            float weight = train.Engine.weight + train.Passengers * PassengerTonnes + train.EngineMailLoad * CargoTonnes;
+            foreach (var wagon in train.Wagons) weight += wagon.IsEngine ? wagon.Engine.weight : CarTonnes + wagon.Load * CargoTonnes;
+            return Math.Max(1f, weight);
         }
 
         /// <summary>
@@ -41,14 +77,10 @@ namespace UnityTTD.Core
                 if (train.GetCar(car, out var leg, out _) && leg.Span == null && Map.SpanAt(leg.Tile) == null && Rise(leg.Tile, leg.Out) == 1) climbing++;
             }
             if (climbing == 0) return float.MaxValue;
-            // Engines give what they can on the rail the front is on.
-            var front = train.Path[Math.Max(0, Math.Min(train.Path.Count - 1, (int)train.Head))];
-            int power = train.PowerOn(Map.RailTypeAt(front.Span != null ? front.Span.A : front.Tile));
+            int power = PowerAtFront(train);
             if (power <= 0) return float.MaxValue;
 
-            float weight = train.Engine.weight + train.Passengers * PassengerTonnes + train.EngineMailLoad * CargoTonnes;
-            foreach (var wagon in train.Wagons) weight += wagon.IsEngine ? wagon.Engine.weight : CarTonnes + wagon.Load * CargoTonnes;
-            float holding = weight * 1000f * 9.81f * (Rolling + Climbing * climbing / train.Units);
+            float holding = Weight(train) * 1000f * 9.81f * (Rolling + Climbing * climbing / train.Units);
             float speed = power * 746f / holding / MetresPerTile;
             return Math.Max(SlowestClimb, speed);
         }

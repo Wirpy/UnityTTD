@@ -907,6 +907,7 @@ namespace UnityTTD.Core
             node.Set("blocked", blocked);
             node.Set("retry", retry);
             node.Set("pace", pace);
+            node.Set("pullingAway", pullingAway);
             upkeep.ToSave(node);
             node.Set("daysOwned", daysOwned);
             node.Set("number", Number);
@@ -924,6 +925,7 @@ namespace UnityTTD.Core
             Owner = node.GetInt("owner");
             blocked = node.GetFloat("blocked");
             pace = node.GetFloat("pace", 1f);
+            pullingAway = node.GetBool("pullingAway");
             upkeep.Restore(node);
             daysOwned = node.GetInt("daysOwned");
             Number = node.GetInt("number");
