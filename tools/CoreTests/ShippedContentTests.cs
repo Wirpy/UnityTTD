@@ -38,7 +38,7 @@ namespace UnityTTD.Tests
             Assert.IsEmpty(content.Problems());
             foreach (var cargo in content.cargo)
             {
-                Assert.IsTrue(content.industries.Any(i => i.produces == cargo.id), $"Nothing makes {cargo.id}.");
+                Assert.IsTrue(cargo.perHouse > 0 || content.industries.Any(i => i.produces == cargo.id), $"Nothing makes {cargo.id}.");
                 Assert.IsTrue(cargo.townHousesNeeded > 0 || content.industries.Any(i => i.accepts.Contains(cargo.id)), $"Nothing takes {cargo.id}.");
             }
             for (int seed = 1; seed <= 50; seed++)
@@ -48,6 +48,20 @@ namespace UnityTTD.Tests
                 Assert.AreEqual(content.industries.Length, simulation.Cargo.Industries.Count, $"seed {seed}");
                 for (int i = 0; i < 200; i++) simulation.Step();
             }
+        }
+
+        [TestCase("content")]
+        [TestCase("content_arctic")]
+        [TestCase("content_tropic")]
+        [TestCase("content_toyland")]
+        public void HousesInEveryClimateSendAndTakeMail(string list)
+        {
+            var path = Path.Combine(TestContext.CurrentContext.TestDirectory, $"{list}.json");
+            var content = JsonSerializer.Deserialize<Content>(File.ReadAllText(path), new JsonSerializerOptions { IncludeFields = true });
+            var mail = content.Cargo("mail");
+            Assert.IsNotNull(mail);
+            Assert.Greater(mail.perHouse, 0, "Houses send none.");
+            Assert.Greater(mail.townHousesNeeded, 0, "Towns take none.");
         }
 
         [Test]

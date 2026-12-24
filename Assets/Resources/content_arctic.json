@@ -4,6 +4,7 @@
         {"id": "wood", "name": "Wood", "basePayment": 5005, "fastPeriods": 15, "slowPeriods": 255, "townHousesNeeded": 0},
         {"id": "paper", "name": "Paper", "basePayment": 5461, "fastPeriods": 7, "slowPeriods": 60, "townHousesNeeded": 0},
         {"id": "goods", "name": "Goods", "basePayment": 6144, "fastPeriods": 5, "slowPeriods": 28, "townHousesNeeded": 4},
+        {"id": "mail", "name": "Mail", "basePayment": 4550, "fastPeriods": 20, "slowPeriods": 90, "townHousesNeeded": 4, "wagonCapacity": 30, "wagonCost": 1336, "perHouse": 16},
         {"id": "wheat", "name": "Wheat", "basePayment": 4778, "fastPeriods": 4, "slowPeriods": 40, "townHousesNeeded": 0},
         {"id": "livestock", "name": "Livestock", "basePayment": 4322, "fastPeriods": 4, "slowPeriods": 18, "townHousesNeeded": 0},
         {"id": "food", "name": "Food", "basePayment": 5688, "fastPeriods": 0, "slowPeriods": 30, "townHousesNeeded": 4, "neededIn": ["snow"]},

@@ -198,7 +198,7 @@ Not done yet: rivals run one train to a line, lay no signals, carry no passenger
 
 ## Climates
 
-The new game screen picks **Temperate**, **Arctic**, **Tropical** or **Toyland**. Each but the temperate one has its own cargo and industries, in `Assets/Resources/content_<climate>.json`. Arctic ground at the snow line and above is white (`snowLine` in `settings.json`; 0 means half the height of the hills), and the tropics have deserts away from water. A town in snow only grows while food is delivered to it, and a desert town food and water. A new random map keeps its towns on low ground, so snow towns come with heightmaps, and a flat map has no snow.
+The new game screen picks **Temperate**, **Arctic**, **Tropical** or **Toyland**. Each but the temperate one has its own cargo and industries, in `Assets/Resources/content_<climate>.json`. Houses send and take mail in all four. Arctic ground at the snow line and above is white (`snowLine` in `settings.json`; 0 means half the height of the hills), and the tropics have deserts away from water. A town in snow only grows while food is delivered to it, and a desert town food and water. A new random map keeps its towns on low ground, so snow towns come with heightmaps, and a flat map has no snow.
 
 The climates have no 3D models of their own yet: their ground, plants and new industries are drawn as plain shapes and colours.
 

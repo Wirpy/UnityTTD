@@ -4,6 +4,7 @@
         {"id": "toffee", "name": "Toffee", "basePayment": 4778, "fastPeriods": 14, "slowPeriods": 60, "townHousesNeeded": 0},
         {"id": "candyfloss", "name": "Candyfloss", "basePayment": 5005, "fastPeriods": 10, "slowPeriods": 25, "townHousesNeeded": 0},
         {"id": "sweets", "name": "Sweets", "basePayment": 6144, "fastPeriods": 8, "slowPeriods": 40, "townHousesNeeded": 4},
+        {"id": "mail", "name": "Mail", "basePayment": 4550, "fastPeriods": 20, "slowPeriods": 90, "townHousesNeeded": 4, "wagonCapacity": 30, "wagonCost": 1336, "perHouse": 16},
         {"id": "cola", "name": "Cola", "basePayment": 4892, "fastPeriods": 5, "slowPeriods": 75, "townHousesNeeded": 0},
         {"id": "bubbles", "name": "Bubbles", "basePayment": 5077, "fastPeriods": 20, "slowPeriods": 80, "townHousesNeeded": 0},
         {"id": "fizzy_drinks", "name": "Fizzy drinks", "basePayment": 6250, "fastPeriods": 30, "slowPeriods": 50, "townHousesNeeded": 4},

@@ -8,6 +8,7 @@
         {"id": "copper", "name": "Copper ore", "basePayment": 4892, "fastPeriods": 12, "slowPeriods": 255, "townHousesNeeded": 0},
         {"id": "wood", "name": "Wood", "basePayment": 7964, "fastPeriods": 15, "slowPeriods": 255, "townHousesNeeded": 0},
         {"id": "goods", "name": "Goods", "basePayment": 6144, "fastPeriods": 5, "slowPeriods": 28, "townHousesNeeded": 4},
+        {"id": "mail", "name": "Mail", "basePayment": 4550, "fastPeriods": 20, "slowPeriods": 90, "townHousesNeeded": 4, "wagonCapacity": 30, "wagonCost": 1336, "perHouse": 16},
         {"id": "diamonds", "name": "Diamonds", "basePayment": 5802, "fastPeriods": 10, "slowPeriods": 255, "townHousesNeeded": 0},
         {"id": "oil", "name": "Oil", "basePayment": 4892, "fastPeriods": 25, "slowPeriods": 255, "townHousesNeeded": 0}
     ],
