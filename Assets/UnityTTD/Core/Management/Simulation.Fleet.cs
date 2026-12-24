@@ -230,12 +230,18 @@ namespace UnityTTD.Core
             return options;
         }
 
-        /// <summary>Changes what a truck carries, at its next depot visit. It is sent there at once.</summary>
+        public int TruckRefitPrice => Price(Settings.truckRefitCost);
+
+        /// <summary>
+        /// Changes what a truck carries, at its next depot visit. It is sent there at once, and
+        /// the change is paid for there.
+        /// </summary>
         public CommandResult RefitTruck(Truck truck, string cargo)
         {
             if (truck.Owner != acting.Id) return NotYours(truck.Owner);
             if (truck.GoingToDepot) return CommandResult.Fail("It is on its way to be sold.");
             if (!RefitOptions(truck).Contains(cargo)) return CommandResult.Fail("A truck cannot carry that.");
+            if (cargo != truck.CargoId && Company.Money < TruckRefitPrice) return CommandResult.Fail($"You need {TruckRefitPrice} money for that.");
             truck.RefitTo = cargo == truck.CargoId ? null : cargo;
             if (truck.RefitTo != null) SendForService(truck);
             return CommandResult.Success;
@@ -411,14 +417,27 @@ namespace UnityTTD.Core
             train.Age = 0f;
         }
 
-        /// <summary>A road vehicle has just been serviced: change its cargo and renew it if due.</summary>
+        private void RefitInDepot(Truck truck)
+        {
+            // The money may have gone while it was on its way.
+            if (!Pay(Settings.truckRefitCost, FinanceCategory.Vehicles).Ok)
+            {
+                truck.RefitTo = null;
+                truck.GetSegment(out var tile, out _, out _);
+                Post(NewsKind.Advice, $"Truck {truck.Number} could not be refitted: not enough money.", tile, acting.Id);
+                return;
+            }
+            truck.ApplyRefit();
+        }
+
         private int PriceOf(RoadVehicle vehicle) =>
             vehicle is Tram ? Settings.tramVehicleCost : vehicle is Truck ? Settings.truckCost : Settings.busCost;
 
+        /// <summary>A road vehicle has just been serviced: change its cargo and renew it if due.</summary>
         private void OnServiced(RoadVehicle vehicle)
         {
             vehicle.JustServiced = false;
-            (vehicle as Truck)?.ApplyRefit();
+            if (vehicle is Truck truck && truck.RefitTo != null) RefitInDepot(truck);
             if (!NearEndOfLife(companies[vehicle.Owner], vehicle.AgeDays / 365f, Settings.roadVehicleLifeYears)) return;
             int price = Price(PriceOf(vehicle));
             if (!CanAffordRenewal(price - vehicle.Value)) return;

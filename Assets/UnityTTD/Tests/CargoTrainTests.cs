@@ -36,9 +36,13 @@ namespace UnityTTD.Tests
         }
 
         /// <summary>A line with a farm by the first station and a factory by the second.</summary>
-        private static Simulation Farmed(out List<TileCoord> line, out Industry factory)
+        private static Simulation Farmed(out List<TileCoord> line, out Industry factory, GameSettings settings = null)
         {
-            var simulation = new Simulation(new GameSettings { startMoney = 1000000, mapSize = 64, hillHeight = 0 }, Chain());
+            settings ??= new GameSettings();
+            settings.startMoney = 1000000;
+            settings.mapSize = 64;
+            settings.hillHeight = 0;
+            var simulation = new Simulation(settings, Chain());
             line = TrainTests.Line(simulation, 20);
             Put(simulation, "farm", Beside(simulation, line[0]));
             factory = Put(simulation, "factory", Beside(simulation, line[19]));
@@ -80,6 +84,37 @@ namespace UnityTTD.Tests
             var station = simulation.RailStationAt(line[0]);
             Assert.IsFalse(station.Served, "A goods train draws no passengers.");
             Assert.IsTrue(station.Cargo.Serves("grain") && station.Cargo.Serves("livestock"));
+        }
+
+        private static double Income(Simulation simulation)
+        {
+            double sum = 0;
+            foreach (var year in simulation.Company.Years) sum += year[FinanceCategory.TransportIncome];
+            return sum;
+        }
+
+        [Test]
+        public void ATrainsProfitCountsWhatInflationAddsToItsPay()
+        {
+            var simulation = Farmed(out var line, out _, new GameSettings { inflation = true, startYear = 1950, vehicleBreakdowns = 0 });
+            Assert.Greater(simulation.Economy.PaymentFactor, 1.2);
+            var engine = simulation.Settings.engines[0];
+            engine.runningCostPerYear = 0;
+            Assert.IsTrue(simulation.SellVehicle(simulation.Buses[0]).Ok);
+            Run(simulation, 60f);
+            Assert.AreEqual(0, simulation.Buses.Count);
+            double before = Income(simulation);
+            Assert.IsTrue(simulation.BuyTrain(line[0].Offset(-1, 0), engine, new[] { "grain", "livestock" }).Ok);
+            var train = simulation.Trains[0];
+            Assert.IsTrue(simulation.AddOrder(train, line[0]).Ok);
+            Assert.IsTrue(simulation.AddOrder(train, line[19]).Ok);
+            Assert.IsTrue(simulation.StartStopTrain(train).Ok);
+
+            Run(simulation, 400f);
+
+            double income = Income(simulation) - before;
+            Assert.Greater(income, 0);
+            Assert.AreEqual(income, train.ProfitThisYear + train.ProfitLastYear, 0.01);
         }
 
         [Test]

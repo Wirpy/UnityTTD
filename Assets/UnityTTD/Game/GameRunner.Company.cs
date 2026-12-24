@@ -214,6 +214,7 @@ namespace UnityTTD.Game
                     if (shown++ % 3 == 0)
                     {
                         GUILayout.EndHorizontal();
+                        if (shown == 1) GUILayout.Label($"Refitting costs {simulation.TruckRefitPrice:N0}, paid at the depot.");
                         GUILayout.BeginHorizontal();
                     }
                     var name = simulation.Cargo.Content.Cargo(cargo).name.ToLowerInvariant();
@@ -236,20 +237,20 @@ namespace UnityTTD.Game
             return 0;
         }
 
-        private void ShowVehicle(IVehicle vehicle)
+        private void ShowVehicle(IVehicle vehicle) => Look(TileOf(vehicle));
+
+        /// <summary>The tile a vehicle of any kind is on or over.</summary>
+        private static TileCoord TileOf(IVehicle vehicle)
         {
             if (vehicle is RoadVehicle road)
             {
                 road.GetSegment(out var from, out _, out _);
-                Look(from);
+                return from;
             }
-            else if (vehicle is Ship ship) Look(ship.Tile);
-            else if (vehicle is Aircraft plane) Look(new TileCoord((int)plane.X, (int)plane.Y));
-            else
-            {
-                var train = (Train)vehicle;
-                Look(train.GetCar(0, out var leg, out _) ? leg.Tile : train.Depot);
-            }
+            if (vehicle is Ship ship) return ship.Tile;
+            if (vehicle is Aircraft plane) return new TileCoord((int)plane.X, (int)plane.Y);
+            var train = (Train)vehicle;
+            return train.GetCar(0, out var leg, out _) ? leg.Tile : train.Depot;
         }
 
         /// <summary>One line for each engine or type in use: clicking cycles through what to replace it with.</summary>

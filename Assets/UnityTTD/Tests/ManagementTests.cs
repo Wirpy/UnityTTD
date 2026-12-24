@@ -103,6 +103,9 @@ namespace UnityTTD.Tests
             Assert.AreEqual(engines[1].name, simulation.Trains[1].Engine.name);
         }
 
+        /// <summary>What has been spent on vehicles, as a negative number.</summary>
+        private static double Vehicles(Simulation simulation) => simulation.Company.Years.Sum(y => y[FinanceCategory.Vehicles]);
+
         [Test]
         public void ATruckIsRefittedWhenItCallsAtADepot()
         {
@@ -125,8 +128,19 @@ namespace UnityTTD.Tests
             Assert.AreEqual("wood", simulation.RefitOptions(truck)[0]);
             Assert.IsTrue(simulation.RefitTruck(truck, "wood").Ok);
             Assert.AreEqual("coal", truck.CargoId);
+            double spent = Vehicles(simulation);
             Run(simulation, 120f);
             Assert.AreEqual("wood", truck.CargoId);
+            Assert.AreEqual(simulation.TruckRefitPrice, spent - Vehicles(simulation), 0.01);
+
+            // Without the money it is refused, and one already on its way keeps its cargo.
+            Assert.IsTrue(simulation.RefitTruck(truck, "coal").Ok);
+            simulation.Company.Spend(simulation.Company.Money + 100000, FinanceCategory.Other);
+            Run(simulation, 120f);
+            Assert.AreEqual("wood", truck.CargoId);
+            Assert.IsNull(truck.RefitTo);
+            Assert.IsTrue(simulation.News.Any(n => n.Text.Contains("could not be refitted")));
+            Assert.IsFalse(simulation.RefitTruck(truck, "coal").Ok);
         }
 
         [Test]
