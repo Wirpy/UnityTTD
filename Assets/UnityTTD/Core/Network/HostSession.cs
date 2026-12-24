@@ -61,6 +61,7 @@ namespace UnityTTD.Core
                 throw;
             }
             Port = ((IPEndPoint)listener.LocalEndPoint).Port;
+            game.Networked = true;
         }
 
         public override void Do(Command command, Action<CommandResult> done = null)
@@ -191,6 +192,7 @@ namespace UnityTTD.Core
         {
             var data = SaveGame.Write(Game);
             Game = SaveGame.Read(data);
+            Game.Networked = true;
             Copy++;
             stepsSinceCheck = 0;
             foreach (var player in players)
@@ -240,6 +242,7 @@ namespace UnityTTD.Core
         {
             if (Ended != null) return;
             Ended = "You closed the game to others.";
+            Game.Networked = false;
             foreach (var player in players)
             {
                 player.Connection.Poll();

@@ -91,6 +91,14 @@ namespace UnityTTD.Core
             else if (step > 0 && rating < limit) ratings[company] = System.Math.Min(limit, rating + step);
         }
 
+        /// <summary>Drops what the council remembers of a company.</summary>
+        internal void Forget(int company)
+        {
+            ratings[company] = InitialRating;
+            statues[company] = false;
+            unwanted[company] = 0;
+        }
+
         internal void ResetRatings() => System.Array.Copy(NewRatings(), ratings, ratings.Length);
 
         private static int[] NewRatings()

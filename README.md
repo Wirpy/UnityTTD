@@ -229,7 +229,7 @@ In `settings.json` they are `inflation`, `recessions` and `disasters`. To let an
 
 ## Computer rivals
 
-Pick 1 to 7 **Computer rivals** on the new game screen (`rivals` in `settings.json`). Each starts with the same money as you and every few weeks lays a route, or adds a truck where cargo is piling up. They pay the same prices and answer to the same councils. **Companies** in the panel lists everyone by what they are worth. As in OpenTTD, a rival that stays in trouble is offered for sale, and closes if nobody buys it within a year.
+Pick 1 to 7 **Computer rivals** on the new game screen (`rivals` in `settings.json`). Each starts with the same money as you and every few weeks lays a route, or adds a truck where cargo is piling up. They pay the same prices and answer to the same councils. **Companies** in the panel lists everyone by what they are worth. As in OpenTTD, a company is in trouble while it owes more than the biggest loan, even after counting its cash. It is warned after 4 months, a rival is offered for sale after 7 and closes after 10. Playing alone, your own company is only warned.
 
 Where an industry's cargo has 14 tiles or more to go, and nobody else collects it yet, a rival lays a railway. On a short enough haul with room for it, that is a loop, one track out and one back, with one-way path signals, and the rival buys a second train for it when cargo piles up. Otherwise it is a single line with one train. Cargo that rail cannot reach, such as an oil rig's, goes by ship if the water allows, and the rest by truck. Road and rail climb slopes and take bridges and tunnels where those are cheaper than going round, or the only way.
 
@@ -259,7 +259,7 @@ In `settings.json`, `townGrowthRate` is 0 (none), 1 (slow), 2 (normal), 3 (fast)
 
 ## Multiplayer
 
-One player hosts: start or load a game, press **Esc**, pick **Multiplayer** and **Open this game to others**. The others pick **Multiplayer** on the start menu and give the host's address (port 3990 unless changed). **Play together** helps run the host's company; **Compete** starts a company of your own, and coming back under the same name takes it up again. Over the internet the host has to forward the port. The connection is not encrypted, so use a password you use nowhere else.
+One player hosts: start or load a game, press **Esc**, pick **Multiplayer** and **Open this game to others**. The others pick **Multiplayer** on the start menu and give the host's address (port 3990 unless changed). **Play together** helps run the host's company; **Compete** starts a company of your own, and coming back under the same name takes it up again. In a network game players' companies can be bought or go bankrupt like rivals, after which the player can start a new one. Over the internet the host has to forward the port. The connection is not encrypted, so use a password you use nowhere else.
 
 The host's computer runs the game and sends the others what happens in it (`Core/Network`). The host alone sets the speed, and the game goes on while anyone's menu is open. Windows PCs running the same copy of the game work out the same result (PC against Mac may not); if two ever differ, the game notices within a few seconds and sends a fresh copy. Both players should use the same build, or both the Unity editor. In game logic use `DeterministicMath` instead of `Math.Sin`, `Math.Pow` and the like, which differ between processors; a test checks this.
 

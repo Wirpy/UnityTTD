@@ -82,7 +82,12 @@ namespace UnityTTD.Game
                 GUILayout.Label($"  rail {money(bill.Rail)}, signals {money(bill.Signals)}, road {money(bill.Road)}");
                 GUILayout.Label($"  water {money(bill.Water)}, stations {money(bill.Stations)}, airports {money(bill.Airports)}");
             }
-            if (company.MonthsInTrouble >= 4) GUILayout.Label("Warning: your company is deep in debt.");
+            if (company.MonthsInTrouble >= Simulation.MonthsUntilWarning)
+            {
+                GUILayout.Label(simulation.CanGoBankrupt(company)
+                    ? $"Warning: deep in debt. Your company closes after {Simulation.MonthsUntilClosed - company.MonthsInTrouble} more months like this."
+                    : "Warning: your company is deep in debt.");
+            }
             GUILayout.BeginHorizontal();
             bool all = Event.current.control;
             if (GUILayout.Button($"{words("Borrow")} {money(simulation.Settings.loanStep)}")) send(new BorrowCommand(all));

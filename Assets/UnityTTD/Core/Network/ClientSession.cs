@@ -118,6 +118,7 @@ namespace UnityTTD.Core
                 case NetMessage.Snapshot:
                     int company = contents.ReadInt32();
                     Game = SaveGame.Read(contents.ReadBytes(contents.ReadInt32()));
+                    Game.Networked = true;
                     Company = company;
                     Copy++;
                     askedForGame = false;

@@ -907,6 +907,13 @@ namespace UnityTTD.Core
         protected internal override CommandResult Run(Simulation game) => game.FoundCompany(Name);
     }
 
+    public sealed class RestartCompanyCommand : Command
+    {
+        protected internal override bool AllowedWhenClosed => true;
+
+        protected internal override CommandResult Run(Simulation game) => game.RestartCompany();
+    }
+
     public sealed class BuyCompanyCommand : Command
     {
         public int Target;
