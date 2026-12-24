@@ -23,6 +23,7 @@ namespace UnityTTD.Game
         private static readonly Rect Panel = new Rect(10, 10, 300, 700);
         private Tool tool;
         private bool showFinances;
+        private bool showLeague;
         private BusStop busFrom;
         private readonly List<TileCoord> drag = new List<TileCoord>();
         private TileCoord lastTile;
@@ -171,6 +172,7 @@ namespace UnityTTD.Game
             fullLoad = GUILayout.Toggle(fullLoad, "New trucks wait for a full load");
             if (GUILayout.Button("Sell newest truck (via depot)")) Do(new SellTruckCommand(), r => message = r.Error ?? "Truck heading to a depot to be sold.");
             if (GUILayout.Button(showFinances ? "Hide finances" : "Finances")) showFinances = !showFinances;
+            if (GUILayout.Button(showLeague ? "Hide companies" : "Companies")) showLeague = !showLeague;
             if (GUILayout.Button("Menu (Esc)")) Show(Screens.Pause);
             GUILayout.Label(message);
             var news = simulation.Cargo.News;
@@ -178,6 +180,7 @@ namespace UnityTTD.Game
             GUILayout.Label("Right-drag: turn. Scroll: zoom. WASD: move.");
             GUILayout.EndArea();
             DrawTrainPanel();
+            if (showLeague) DrawLeague();
 
             DrawCargoLabels();
             if (showFinances) FinancePanel.Draw(simulation, MyCompany, command => Do(command, r => message = r.Error ?? (command is BorrowCommand ? "Money borrowed." : "Loan repaid.")));

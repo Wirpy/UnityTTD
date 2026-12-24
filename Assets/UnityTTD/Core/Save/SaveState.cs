@@ -98,6 +98,7 @@ namespace UnityTTD.Core
             node.Set("wantedIndustries", wantedIndustries);
             node.Set("builderRandom", unchecked((long)builder.State));
             node.Set("breakdownRandom", unchecked((long)breakdownRandom.State));
+            node.Set("rivalRandom", unchecked((long)rivalRandom.State));
             node.Set("economy", Economy.ToSave());
             node.SetList("goalStates", goalStates, state => (object)(long)state);
             node.Set("daysToDisaster", daysToDisaster);
@@ -205,6 +206,8 @@ namespace UnityTTD.Core
             if (node.Has("economy")) Economy.Restore(node.GetNode("economy"));
             StartDisasters();
             StartGoals();
+            // The companies themselves were restored above.
+            rivalRandom = new GameRandom(0) { State = unchecked((ulong)node.GetLong("rivalRandom")) };
             var states = node.GetList("goalStates");
             for (int i = 0; i < goalStates.Length && i < states.Count; i++) goalStates[i] = (GoalState)Convert.ToInt32(states[i]);
             if (node.Has("disasterRandom"))
@@ -419,6 +422,8 @@ namespace UnityTTD.Core
             node.Set("loan", Loan);
             node.Set("totalEarned", TotalEarned);
             node.Set("totalSpent", TotalSpent);
+            node.Set("computer", Computer);
+            node.Set("closed", Closed);
             node.Set("monthsInTrouble", MonthsInTrouble);
             node.SetNodes("years", years, y => y.ToSave());
             return node;
@@ -431,6 +436,8 @@ namespace UnityTTD.Core
             Loan = node.GetDouble("loan");
             TotalEarned = node.GetDouble("totalEarned");
             TotalSpent = node.GetDouble("totalSpent");
+            Computer = node.GetBool("computer");
+            Closed = node.GetBool("closed");
             MonthsInTrouble = node.GetInt("monthsInTrouble");
             years.Clear();
             foreach (var saved in node.GetNodes("years")) years.Add(YearlyFinances.FromSave(saved));

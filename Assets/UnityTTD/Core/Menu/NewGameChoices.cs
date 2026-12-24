@@ -14,6 +14,8 @@ namespace UnityTTD.Core
         public static readonly string[] TerrainNames = { "Flat", "Low", "Hilly", "Mountainous" };
         public static readonly string[] SeaNames = { "None", "One coast", "Two coasts", "Island" };
         public static readonly string[] RiverNames = { "None", "Few", "Many" };
+        public static readonly string[] RivalNames = { "None", "1", "2", "3", "5", "7" };
+        public static readonly int[] RivalCounts = { 0, 1, 2, 3, 5, 7 };
         public static readonly float[] IndustryAmounts = { 0f, 0.5f, 1f, 2f };
         public static readonly string[] IndustryNames = { "None", "Few", "Normal", "Many" };
         public static readonly int[] StartYears = { 1930, 1950, 1970, 1990 };
@@ -27,6 +29,8 @@ namespace UnityTTD.Core
         public int StartYear;
         public int Breakdowns;
         public int Seed;
+        /// <summary>Index into RivalCounts.</summary>
+        public int Rivals;
         public bool Inflation;
         public bool Recessions;
         public bool Disasters;
@@ -41,6 +45,7 @@ namespace UnityTTD.Core
             StartYear = Closest(StartYears, settings.startYear),
             Breakdowns = Math.Max(0, Math.Min(2, settings.vehicleBreakdowns)),
             Seed = settings.seed,
+            Rivals = Closest(RivalCounts, settings.rivals),
             Inflation = settings.inflation,
             Recessions = settings.recessions,
             Disasters = settings.disasters,
@@ -56,6 +61,7 @@ namespace UnityTTD.Core
             settings.startYear = StartYears[StartYear];
             settings.vehicleBreakdowns = Breakdowns;
             settings.seed = Seed;
+            settings.rivals = RivalCounts[Rivals];
             settings.inflation = Inflation;
             settings.recessions = Recessions;
             settings.disasters = Disasters;

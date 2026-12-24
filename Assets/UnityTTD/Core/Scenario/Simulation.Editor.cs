@@ -29,6 +29,7 @@ namespace UnityTTD.Core
             StartEconomy();
             StartDisasters();
             StartGoals();
+            StartRivals();
             wantedIndustries = Cargo.Industries.Count;
             UpdateHousesInReach();
         }

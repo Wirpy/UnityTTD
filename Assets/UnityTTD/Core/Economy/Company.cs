@@ -18,6 +18,11 @@ namespace UnityTTD.Core
         public double TotalEarned { get; private set; }
         public double TotalSpent { get; private set; }
 
+        /// <summary>Run by the game itself, not a player.</summary>
+        public bool Computer { get; internal set; }
+        /// <summary>Bought or gone out of business. It keeps its place in the list.</summary>
+        public bool Closed { get; internal set; }
+
         /// <summary>How many month ends in a row the company has owed more than the bank would ever lend.</summary>
         public int MonthsInTrouble { get; internal set; }
 

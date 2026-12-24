@@ -523,6 +523,22 @@ namespace UnityTTD.Core
         protected internal override CommandResult Run(Simulation game) => game.FoundCompany(Name);
     }
 
+    public sealed class BuyCompanyCommand : Command
+    {
+        public int Target;
+
+        public BuyCompanyCommand()
+        {
+        }
+
+        public BuyCompanyCommand(int target)
+        {
+            Target = target;
+        }
+
+        protected internal override CommandResult Run(Simulation game) => game.BuyCompany(Target);
+    }
+
     /// <summary>For commands about one train, named by its id.</summary>
     internal static class TrainCommand
     {

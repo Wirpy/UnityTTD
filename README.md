@@ -85,7 +85,7 @@ Still different:
 - Buses need no depot or orders, and can be sold anywhere for their current value.
 - Road joins its neighbours by itself.
 - Towns lay plain square streets and put up one kind of house on flat ground, with no building stages, large buildings, bridges or tunnels of their own.
-- There is no town window: no bribes, advertising, funding new buildings or exclusive rights, and there is only one company to rate.
+- There is no town window: no bribes, advertising, funding new buildings or exclusive rights, and a new company starts well thought of.
 - Trains have no acceleration, breakdowns or crashes, and only path signals. Remove takes a whole station, or all track on a tile.
 - Finances do not split fares and running costs by vehicle type.
 - Only the default low-cost price level exists.
@@ -123,6 +123,12 @@ In `settings.json` they are `inflation`, `recessions` and `disasters`. To let an
 ## Scenarios
 
 **Scenario editor** on the start menu makes a map as **New game** does, then lets you change it: roads, land height, water, houses, industries, the starting year and up to eight goals. Time stands still and building is free. **Save scenario** keeps it in the `scenarios` folder, and **Play scenario** starts a new game from it. Not yet in the editor: founding towns and planting trees.
+
+## Computer rivals
+
+Pick 1 to 7 **Computer rivals** on the new game screen (`rivals` in `settings.json`). Each starts with the same money as you and every few weeks lays a road route for trucks or buses, or adds a truck where cargo is piling up. They pay the same prices and answer to the same councils. **Companies** in the panel lists everyone by what they are worth. As in OpenTTD, a rival that stays in trouble is offered for sale, and closes if nobody buys it within a year.
+
+Rivals use roads only, and do not build bridges or tunnels, so hills and rivers limit them.
 
 ## Towns
 

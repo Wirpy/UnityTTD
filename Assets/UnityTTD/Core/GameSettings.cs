@@ -20,6 +20,8 @@ namespace UnityTTD.Core
         public bool disasters;
         /// <summary>True in the scenario editor and in saved scenarios.</summary>
         public bool editing;
+        /// <summary>Computer companies, up to 7.</summary>
+        public int rivals;
         public Goal[] goals = new Goal[0];
         /// <summary>What it costs to move one corner of the ground by one level.</summary>
         public int terraformCost = 187;

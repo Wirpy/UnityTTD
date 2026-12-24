@@ -47,11 +47,11 @@ namespace UnityTTD.Game
         {
             // Larger on tall screens, so that it stays readable.
             // The new game screen is the tallest.
-            float scale = screen == Screens.NewGame ? Screen.height / 850f : Mathf.Max(1f, Screen.height / 720f);
+            float scale = screen == Screens.NewGame ? Screen.height / 900f : Mathf.Max(1f, Screen.height / 720f);
             var matrix = GUI.matrix;
             GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1f));
             // Pausing has the most buttons.
-            float height = screen == Screens.NewGame ? 830f : screen == Screens.Load || screen == Screens.Save ? 520f : screen == Screens.Pause ? 480f : screen == Screens.Options ? 590f : screen == Screens.Title ? 500f : 420f;
+            float height = screen == Screens.NewGame ? 880f : screen == Screens.Load || screen == Screens.Save ? 520f : screen == Screens.Pause ? 480f : screen == Screens.Options ? 590f : screen == Screens.Title ? 500f : 420f;
             GUILayout.BeginArea(new Rect((Screen.width / scale - MenuWidth) / 2f, Mathf.Max(0f, (Screen.height / scale - height) / 2f), MenuWidth, height), GUI.skin.box);
             var title = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 32, fontStyle = FontStyle.Bold };
             GUILayout.Label(GameInfo.Title, title);
@@ -121,6 +121,7 @@ namespace UnityTTD.Game
             choices.Industries = Choice("Industries", choices.Industries, NewGameChoices.IndustryNames);
             var years = System.Array.ConvertAll(NewGameChoices.StartYears, y => y.ToString());
             choices.StartYear = Choice("Starting year", choices.StartYear, years);
+            choices.Rivals = Choice("Computer rivals", choices.Rivals, NewGameChoices.RivalNames);
             choices.Breakdowns = Choice("Vehicle breakdowns", choices.Breakdowns, NewGameChoices.BreakdownNames);
 
             GUILayout.BeginHorizontal();

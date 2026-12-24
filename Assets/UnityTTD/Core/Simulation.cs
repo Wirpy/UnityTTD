@@ -80,6 +80,7 @@ namespace UnityTTD.Core
             StartEconomy();
             StartDisasters();
             StartGoals();
+            StartRivals();
         }
 
         public void Step()
@@ -91,6 +92,7 @@ namespace UnityTTD.Core
                 foreach (var vehicle in RoadVehicles) vehicle.AgeOneDay();
                 if (Calendar.Date.Day == 1) StartMonth();
                 StepDisasterDay();
+                StepRivalDay();
             }
 
             GeneratePassengers(StepSeconds);
@@ -242,6 +244,7 @@ namespace UnityTTD.Core
         {
             foreach (var company in companies)
             {
+                if (company.Closed) continue;
                 acting = company;
                 EndCompanyMonth();
             }
@@ -255,6 +258,7 @@ namespace UnityTTD.Core
 
             EndEconomyMonth();
             CheckGoals();
+            CheckCompaniesInTrouble();
             // Last, so that a year's income still counts towards a goal.
             if (Calendar.Date.Month == 1)
             {

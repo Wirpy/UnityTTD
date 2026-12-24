@@ -239,13 +239,13 @@ namespace UnityTTD.Tests
         // there, then name it here. Classes of plain public fields are saved without help.
         private static readonly Dictionary<string, string> Accounted = new Dictionary<string, string>
         {
-            { "Simulation", "Settings Map companies acting nextTrainId Calendar Towns Cargo stops buses houseStops roadDepots breakdownRandom railStations trains depots signals truckStops trucks wantedIndustries builder curves townRoads changedTiles growth Economy disasterRandom daysToDisaster goalStates" },
+            { "Simulation", "Settings Map companies acting nextTrainId Calendar Towns Cargo stops buses houseStops roadDepots breakdownRandom railStations trains depots signals truckStops trucks wantedIndustries builder curves townRoads changedTiles growth Economy disasterRandom daysToDisaster goalStates rivalRandom" },
             { "Economy", "random fluct PriceFactor PaymentFactor" },
             { "GameMap", "Size tiles track owner roadOwner heights layers spans ends" },
             { "Span", "A B Tunnel Road Level" },
             { "TrackCurve", "Legs Size Heading Left Added" },
             { "Calendar", "stepsPerDay stepsToday Date" },
-            { "Company", "Id Name years Money Loan TotalEarned TotalSpent MonthsInTrouble" },
+            { "Company", "Computer Closed Id Name years Money Loan TotalEarned TotalSpent MonthsInTrouble" },
             { "YearlyFinances", "amounts Year" },
             { "Town", "Name Centre Houses ratings Growing Progress" },
             { "BusStop", "queue Town Tile Owner" },
