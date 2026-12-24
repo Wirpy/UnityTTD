@@ -113,9 +113,47 @@ namespace UnityTTD.Core
             node.Set("routingRandom", unchecked((long)routingRandom.State));
             node.Set("economy", Economy.ToSave());
             node.SetList("goalStates", goalStates, state => (object)(long)state);
+            node.SetNodes("roadWorks", Map.roadWorks, pair =>
+            {
+                var saved = new SaveNode();
+                saved.Set("tile", pair.Key);
+                saved.Set("days", pair.Value);
+                return saved;
+            });
+            SubmarinesToSave(node);
             node.Set("daysToDisaster", daysToDisaster);
             node.Set("disasterRandom", unchecked((long)disasterRandom.State));
             return node;
+        }
+
+        private void SubmarinesToSave(SaveNode node) => node.SetNodes("submarines", submarines, boat =>
+        {
+            var saved = new SaveNode();
+            saved.Set("from", boat.From);
+            saved.Set("to", boat.To);
+            saved.Set("progress", boat.Progress);
+            saved.Set("headingX", boat.HeadingX);
+            saved.Set("headingY", boat.HeadingY);
+            saved.Set("daysLeft", boat.DaysLeft);
+            saved.Set("big", boat.Big);
+            return saved;
+        });
+
+        private void SubmarinesFromSave(SaveNode node)
+        {
+            foreach (var saved in node.GetNodes("submarines"))
+            {
+                submarines.Add(new Submarine
+                {
+                    From = saved.GetTile("from"),
+                    To = saved.GetTile("to"),
+                    Progress = saved.GetFloat("progress"),
+                    HeadingX = saved.GetInt("headingX"),
+                    HeadingY = saved.GetInt("headingY"),
+                    DaysLeft = saved.GetFloat("daysLeft"),
+                    Big = saved.GetBool("big"),
+                });
+            }
         }
 
         internal static Simulation FromSave(SaveNode node) => new Simulation(node);
@@ -287,6 +325,8 @@ namespace UnityTTD.Core
                 daysToDisaster = node.GetInt("daysToDisaster");
                 disasterRandom.State = unchecked((ulong)node.GetLong("disasterRandom"));
             }
+            foreach (var saved in node.GetNodes("roadWorks")) Map.roadWorks[saved.GetTile("tile")] = saved.GetInt("days");
+            SubmarinesFromSave(node);
             UpdateHousesInReach();
             RestoreTowns(node);
             RestoreManagement(node);
@@ -487,6 +527,9 @@ namespace UnityTTD.Core
             node.SetList("statues", statues, s => (object)s);
             node.SetList("unwanted", unwanted, m => (object)(long)m);
             node.Set("fundedMonths", FundedMonths);
+            node.Set("roadWorkMonths", RoadWorkMonths);
+            node.Set("exclusiveMonths", ExclusiveMonths);
+            node.Set("exclusiveCompany", ExclusiveCompany);
             node.Set("progress", Progress);
             node.SetNodes("supplied", Supplied, pair =>
             {
@@ -506,8 +549,10 @@ namespace UnityTTD.Core
                 Rating = node.GetInt("rating", InitialRating),
                 Growing = node.GetBool("growing"),
                 FundedMonths = node.GetInt("fundedMonths"),
+                RoadWorkMonths = node.GetInt("roadWorkMonths"),
                 Progress = node.GetFloat("progress"),
             };
+            town.GrantExclusive(node.GetInt("exclusiveCompany"), node.GetInt("exclusiveMonths"));
             var others = node.GetList("otherRatings");
             for (int i = 0; i < others.Count && i + 1 < town.ratings.Length; i++) town.ratings[i + 1] = Convert.ToInt32(others[i]);
             var built = node.GetList("statues");

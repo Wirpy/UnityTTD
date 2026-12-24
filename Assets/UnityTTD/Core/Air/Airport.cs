@@ -53,6 +53,9 @@ namespace UnityTTD.Core
     {
         public AirportType Type { get; }
 
+        /// <summary>Days a wreck still blocks the runway. No aeroplane lands or takes off meanwhile.</summary>
+        public int ClosedDays { get; internal set; }
+
         internal Airport(Town town, CargoStation cargo, AirportType type, TileCoord corner)
             : base(town, cargo, corner, type.Width, type.Depth, type.Catchment)
         {

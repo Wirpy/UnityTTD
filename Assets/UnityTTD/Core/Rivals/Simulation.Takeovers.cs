@@ -105,6 +105,12 @@ namespace UnityTTD.Core
                     }
                 }
             }
+            foreach (var town in Towns)
+            {
+                if (town.ExclusiveMonths == 0 || town.ExclusiveCompany != from) continue;
+                if (to == Nobody) town.EndExclusive();
+                else town.GrantExclusive(to, town.ExclusiveMonths);
+            }
             replaceRules.RemoveAll(r => r.Owner == from);
             foreach (var subsidy in subsidies)
             {

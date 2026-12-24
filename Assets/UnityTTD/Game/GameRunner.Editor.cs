@@ -10,7 +10,7 @@ namespace UnityTTD.Game
         private static readonly Tool[] EditorTools =
         {
             Tool.Look, Tool.Road, Tool.Remove, Tool.Raise, Tool.Lower, Tool.Water,
-            Tool.House, Tool.Industry, Tool.RoadBridge, Tool.RoadTunnel,
+            Tool.House, Tool.Industry, Tool.RoadBridge, Tool.RoadTunnel, Tool.Trees,
         };
 
         private static string[] PlayToolNames
@@ -37,7 +37,11 @@ namespace UnityTTD.Game
             var names = Array.ConvertAll(EditorTools, t => ToolNames[(int)t]);
             int at = Array.IndexOf(EditorTools, tool);
             int picked = GUILayout.SelectionGrid(at, names, 3);
-            if (picked != at && picked >= 0) PickTool(EditorTools[picked]);
+            if (picked != at && picked >= 0)
+            {
+                placing = null;
+                PickTool(EditorTools[picked]);
+            }
 
             var industries = simulation.Cargo.Content.industries;
             if (tool == Tool.Industry && industries.Length > 0)
@@ -46,6 +50,17 @@ namespace UnityTTD.Game
                 current = GUILayout.SelectionGrid(current, Array.ConvertAll(industries, i => i.name), 2);
                 editorIndustry = industries[current].id;
             }
+
+            GUILayout.BeginHorizontal();
+            for (int size = 0; size < 2; size++)
+            {
+                bool large = size == 1;
+                if (!GUILayout.Button(large ? "Found large town" : "Found small town")) continue;
+                PickTool(Tool.Look);
+                placing = tile => new FoundTownCommand(tile, large);
+                message = "Click where the new town should be. Choose a tool to cancel.";
+            }
+            GUILayout.EndHorizontal();
 
             int year = simulation.Settings.startYear;
             GUILayout.BeginHorizontal();

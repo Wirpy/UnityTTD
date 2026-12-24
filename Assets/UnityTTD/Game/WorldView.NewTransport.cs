@@ -129,6 +129,7 @@ namespace UnityTTD.Game
         {
             var airport = simulation.AirportAt(tile);
             if (airport == null) return;
+            if (airport.ClosedDays > 0 && tile.Equals(airport.Corner)) DrawZeppelinWreck(at);
             if (airport.Type.HelicoptersOnly)
             {
                 if (!Scenery(HelipadModel, at, Vector3.back))

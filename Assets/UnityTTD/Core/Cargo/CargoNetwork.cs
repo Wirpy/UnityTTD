@@ -31,6 +31,8 @@ namespace UnityTTD.Core
         internal Func<TileCoord, int> RatingBonus;
         /// <summary>Set by the game. Industries send out half as much during a recession.</summary>
         internal Func<bool> InRecession = () => false;
+        /// <summary>Set by the game: false for a station shut out by another company's exclusive rights.</summary>
+        internal Func<CargoStation, bool> MayReceive = station => true;
         /// <summary>Set by the game, to hear of cargo handed to a town.</summary>
         internal Action<TileCoord, string> TownSupplied = (tile, cargo) => { };
         public IReadOnlyList<Industry> Industries => industries;
@@ -234,7 +236,7 @@ namespace UnityTTD.Core
             foreach (var type in Content.cargo)
             {
                 if (type.perHouse <= 0) continue;
-                var serving = stations.FindAll(s => s.Serves(type.id) && s.Rating(type.id) > 0);
+                var serving = stations.FindAll(s => s.Serves(type.id) && s.Rating(type.id) > 0 && MayReceive(s));
                 if (serving.Count == 0) continue;
 
                 // A house within reach of several stations is counted once, and split between them.
@@ -306,8 +308,8 @@ namespace UnityTTD.Core
             }
         }
 
-        private static bool Takes(CargoStation station, Industry industry, string cargoId) =>
-            station.Serves(cargoId) && station.Rating(cargoId) > 0 && station.Reaches(industry);
+        private bool Takes(CargoStation station, Industry industry, string cargoId) =>
+            MayReceive(station) && station.Serves(cargoId) && station.Rating(cargoId) > 0 && station.Reaches(industry);
 
         private bool TownAccepts(CargoStation station, string cargoId)
         {

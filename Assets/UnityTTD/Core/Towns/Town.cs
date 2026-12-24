@@ -27,6 +27,29 @@ namespace UnityTTD.Core
         /// <summary>Months left during which the town will not deal with a company.</summary>
         public int UnwantedMonths(int company) => unwanted[company];
 
+        /// <summary>Months left of the road works a company has paid for.</summary>
+        public int RoadWorkMonths { get; internal set; }
+        /// <summary>Months left of one company's exclusive transport rights, or 0.</summary>
+        public int ExclusiveMonths { get; private set; }
+        /// <summary>The company holding them, while ExclusiveMonths is above 0.</summary>
+        public int ExclusiveCompany { get; private set; }
+
+        /// <summary>Whether a company's stations may be sent what this town and those around it send out.</summary>
+        public bool MaySendTo(int company) => ExclusiveMonths == 0 || ExclusiveCompany == company;
+
+        internal void GrantExclusive(int company, int months)
+        {
+            ExclusiveCompany = company;
+            ExclusiveMonths = months;
+        }
+
+        internal void EndExclusive() => GrantExclusive(0, 0);
+
+        internal void PassExclusiveMonth()
+        {
+            if (ExclusiveMonths > 0 && --ExclusiveMonths == 0) ExclusiveCompany = 0;
+        }
+
         /// <summary>A company was caught bribing: it is shunned, and thought no better of than this.</summary>
         internal void Disgrace(int company, int months, int rating)
         {

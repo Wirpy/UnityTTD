@@ -362,7 +362,7 @@ namespace UnityTTD.Core
         /// <summary>Gives a road vehicle what it has to look out for on the way.</summary>
         private void Watch(RoadVehicle vehicle)
         {
-            vehicle.TileClosed = CrossingClosed;
+            vehicle.TileClosed = tile => CrossingClosed(tile) || Map.HasRoadWorks(tile);
             vehicle.SpeedLimit = (from, to) =>
             {
                 var span = Map.SpanAt(from);

@@ -259,7 +259,7 @@ namespace UnityTTD.Core
         }
 
         private bool RunwayFree(Airport airport, Aircraft asking) =>
-            !aircraft.Exists(a => a != asking && a.OnRunway && a.At.Equals(airport.Tile));
+            airport.ClosedDays == 0 && !aircraft.Exists(a => a != asking && a.OnRunway && a.At.Equals(airport.Tile));
 
         /// <summary>The first gate nobody has taken, or -1.</summary>
         private int FreeGate(Airport airport, Aircraft asking)
