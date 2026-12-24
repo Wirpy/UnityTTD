@@ -79,6 +79,7 @@ namespace UnityTTD.Core
             node.SetTiles("signalledSpans", signalledSpans);
             node.SetTiles("railWaypoints", railWaypoints);
             node.SetTiles("roadWaypoints", roadWaypoints);
+            ScriptsToSave(node);
             node.SetNodes("buses", buses, bus =>
             {
                 var saved = new SaveNode();
@@ -361,6 +362,7 @@ namespace UnityTTD.Core
             landscape = LandscapeRandom(Settings.seed);
             if (node.Has("landscapeRandom")) landscape.State = unchecked((ulong)node.GetLong("landscapeRandom"));
             RestoreManagement(node);
+            RestoreScripts(node);
         }
 
         /// <summary>A save from before towns grew gets the streets and dice of a new game.</summary>

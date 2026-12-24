@@ -11,7 +11,7 @@ namespace UnityTTD.Core
     /// <summary>The kinds of message. Add new ones at the end and raise NetProtocol.Version.</summary>
     internal enum NetMessage : byte
     {
-        /// <summary>Player to host: version, password, name, whether to start a company of their own.</summary>
+        /// <summary>Player to host: version, password, name, the company to join and its password.</summary>
         Hello,
         /// <summary>Host to player: why they cannot join.</summary>
         Refused,
@@ -27,12 +27,22 @@ namespace UnityTTD.Core
         OutOfStep,
         /// <summary>Host to player: something to tell the player.</summary>
         Notice,
+        /// <summary>Player to host: who for, player id, text. Host to player: a line to show.</summary>
+        Chat,
+        /// <summary>Player to host: the company to move to and its password.</summary>
+        Move,
+        /// <summary>Host to player: everyone's id, name and company, and which of them is the receiver.</summary>
+        Roster,
+        /// <summary>Player to host: the new password for their company.</summary>
+        CompanyPassword,
+        /// <summary>Player to host: the admin password and a console command.</summary>
+        Admin,
     }
 
     public static class NetProtocol
     {
         /// <summary>Raise when messages change.</summary>
-        public const int Version = 2;
+        public const int Version = 3;
 
         private static int fingerprint;
 

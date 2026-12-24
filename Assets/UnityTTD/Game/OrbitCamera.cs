@@ -20,6 +20,9 @@ namespace UnityTTD.Game
         /// <summary>Where the thing being followed is now, or null while it cannot be seen.</summary>
         private Func<Vector3?> following;
 
+        /// <summary>True while the player is typing, so that letters do not move the view.</summary>
+        public bool Typing { get; set; }
+
         /// <summary>How fast the keys move the view, where 1 is the usual.</summary>
         public float Speed = 1f;
         public bool InvertZoom;
@@ -76,6 +79,7 @@ namespace UnityTTD.Game
         private void LateUpdate()
         {
             var move = Vector3.zero;
+            if (Typing) held.Clear();
             if (held.Contains(KeyCode.W)) move.z += 1f;
             if (held.Contains(KeyCode.S)) move.z -= 1f;
             if (held.Contains(KeyCode.D)) move.x += 1f;

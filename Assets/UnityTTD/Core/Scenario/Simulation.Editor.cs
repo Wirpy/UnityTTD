@@ -38,6 +38,7 @@ namespace UnityTTD.Core
             StartRivals();
             wantedIndustries = Cargo.Industries.Count;
             UpdateHousesInReach();
+            StartScripts();
         }
 
         /// <summary>Puts water on open, level ground, or takes it away.</summary>

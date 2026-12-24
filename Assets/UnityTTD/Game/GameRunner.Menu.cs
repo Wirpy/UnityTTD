@@ -6,7 +6,7 @@ namespace UnityTTD.Game
     /// <summary>The start menu, the new game and options screens, and the menu during a game.</summary>
     public partial class GameRunner
     {
-        private enum Screens { None, Title, NewGame, Load, Save, Options, Pause, Multiplayer, Rules, Scores }
+        private enum Screens { None, Title, NewGame, Load, Save, Options, Pause, Multiplayer, Rules, Scores, Mods }
 
         private Screens screen = Screens.Title;
         /// <summary>False while the game behind the menus is only there to look at.</summary>
@@ -37,6 +37,7 @@ namespace UnityTTD.Game
             e.Use();
             if (screen == Screens.None) Show(Screens.Pause);
             else if (screen == Screens.Pause) Show(Screens.None);
+            else if (screen == Screens.Mods) Show(Screens.Options);
             else if (screen != Screens.Title) Back();
         }
 
@@ -61,7 +62,7 @@ namespace UnityTTD.Game
             GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1f));
             // Pausing has the most buttons.
             float height = screen == Screens.NewGame ? 1180f : screen == Screens.Load || screen == Screens.Save ? 520f : screen == Screens.Pause ? 620f
-                : screen == Screens.Options ? 700f : screen == Screens.Rules ? 700f : screen == Screens.Scores ? 520f : screen == Screens.Multiplayer ? 560f : 580f;
+                : screen == Screens.Options ? 700f : screen == Screens.Rules ? 700f : screen == Screens.Scores ? 520f : screen == Screens.Multiplayer ? 700f : screen == Screens.Mods ? 560f : 580f;
             height = Mathf.Min(height, Screen.height / scale);
             GUILayout.BeginArea(new Rect((Screen.width / scale - MenuWidth) / 2f, Mathf.Max(0f, (Screen.height / scale - height) / 2f), MenuWidth, height), GUI.skin.box);
             var title = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 32, fontStyle = FontStyle.Bold };
@@ -78,6 +79,7 @@ namespace UnityTTD.Game
             else if (screen == Screens.Multiplayer) DrawMultiplayer();
             else if (screen == Screens.Rules) DrawRules();
             else if (screen == Screens.Scores) DrawScores();
+            else if (screen == Screens.Mods) DrawMods();
             else DrawPause();
             GUILayout.EndScrollView();
 
@@ -118,7 +120,11 @@ namespace UnityTTD.Game
                 }
                 else if (MenuButton("Load game")) OpenSaves(Screens.Load);
                 if (MenuButton("New game")) OpenNewGame();
-                if (!simulation.Editing && MenuButton("Multiplayer")) Show(Screens.Multiplayer);
+            }
+            if (!simulation.Editing && MenuButton("Multiplayer"))
+            {
+                networkNote = "";
+                Show(Screens.Multiplayer);
             }
             if (MenuButton("Game settings")) Show(Screens.Rules);
             if (MenuButton("High scores")) Show(Screens.Scores);
@@ -249,11 +255,10 @@ namespace UnityTTD.Game
             GUILayout.Space(8f);
             if (MenuButton("Next tune")) music.Next();
             var mods = ModFolders();
-            GUILayout.Label(mods.Count == 0 ? "No mods." : "Mods: " + string.Join(", ", mods.ConvertAll(System.IO.Path.GetFileName)));
-            if (GUILayout.Button("Open mods folder", GUILayout.Height(28f)))
+            if (MenuButton(mods.Count == 0 ? "Mods" : $"Mods ({mods.Count} on)"))
             {
-                System.IO.Directory.CreateDirectory(ModsFolder);
-                Application.OpenURL(new System.Uri(ModsFolder).AbsoluteUri);
+                modNote = "";
+                Show(Screens.Mods);
             }
             if (MenuButton("Back")) Back();
         }

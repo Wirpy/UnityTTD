@@ -38,6 +38,7 @@ namespace UnityTTD.Game
 
         private void Start()
         {
+            if (StartDedicatedServer()) return;
             sounds = new SoundPlayer(gameObject);
             LoadPlayerOptions();
             ApplyLanguageAndCurrency();
@@ -60,6 +61,7 @@ namespace UnityTTD.Game
         {
             var settings = LoadSettings();
             var content = LoadContent(picked != null ? NewGameChoices.Climates[picked.Climate] : settings.climate);
+            AddModScripts(settings);
             picked?.Apply(settings, content);
             settings.editing = editing;
 
@@ -74,7 +76,8 @@ namespace UnityTTD.Game
             if (world != null) Destroy(world.gameObject);
 
             simulation = game;
-            localCompany = session?.Company ?? 0;
+            // Someone only watching sees the first company's numbers.
+            localCompany = Math.Max(0, session?.Company ?? 0);
             watcher = new SoundWatcher(simulation, localCompany);
             world = new GameObject("World").AddComponent<WorldView>();
             world.transform.SetParent(transform);
@@ -127,8 +130,15 @@ namespace UnityTTD.Game
         private void Update()
         {
             TickScreenshot();
+            if (server != null)
+            {
+                TickDedicatedServer();
+                return;
+            }
             PollNetwork();
-            if (Running) pending += Mathf.Min(Time.deltaTime, 0.1f) * (inGame ? speed : 1f);
+            PollDownload();
+            if (Hosting != null && Hosting.Paused) pending = 0f;
+            else if (Running) pending += Mathf.Min(Time.deltaTime, 0.1f) * (inGame ? speed : 1f);
             while (pending >= Simulation.StepSeconds)
             {
                 // A host steps the game for everyone; a player who has joined waits to be told.
@@ -152,6 +162,7 @@ namespace UnityTTD.Game
         {
             // A picture of the map alone has nothing drawn over it.
             if (hidePanels) return;
+            if (server != null) return;
             var shown = screen;
             HandleEscape(Event.current);
             // Drawing another screen's controls in the same event upsets IMGUI's layout.
@@ -265,6 +276,7 @@ namespace UnityTTD.Game
             DrawPreview();
             if (showFinances) FinancePanel.Draw(simulation, MyCompany, command => Do(command, r => message = r.Error ?? (command is BorrowCommand ? "Money borrowed." : "Loan repaid.")), Money, T);
             DrawWindows();
+            DrawChat();
             // A button, switch or choice was used.
             if (GUI.changed) sounds.Play(SoundId.Click);
 

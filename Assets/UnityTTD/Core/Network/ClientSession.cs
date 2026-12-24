@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Net.Sockets;
 using System.Threading.Tasks;
@@ -13,7 +14,8 @@ namespace UnityTTD.Core
         private static readonly TimeSpan ConnectPatience = TimeSpan.FromSeconds(10);
 
         private readonly string name, password;
-        private readonly bool ownCompany;
+        private readonly string companyPassword;
+        private readonly int wanted;
         private readonly DateTime started = DateTime.UtcNow;
         private Socket socket;
         private Task connecting;
@@ -23,11 +25,16 @@ namespace UnityTTD.Core
 
         /// <summary>Starts connecting. Game stays null until the host has sent it.</summary>
         /// <param name="ownCompany">Compete with a company of your own, rather than help run the host's.</param>
-        public ClientSession(string host, int port, string name, bool ownCompany, string password = "")
+        /// <param name="spectate">Only watch.</param>
+        /// <param name="companyPassword">The password of the company being joined, if it has one.</param>
+        public ClientSession(string host, int port, string name, bool ownCompany, string password = "",
+            bool spectate = false, string companyPassword = "")
         {
             this.name = name ?? "";
             this.password = password ?? "";
-            this.ownCompany = ownCompany;
+            wanted = spectate ? Spectator : ownCompany ? NewCompany : 0;
+            this.companyPassword = companyPassword ?? "";
+            Company = Spectator;
             try
             {
                 socket = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
@@ -46,6 +53,11 @@ namespace UnityTTD.Core
                 done?.Invoke(CommandResult.Fail("You are not connected."));
                 return;
             }
+            if (Company == Spectator)
+            {
+                done?.Invoke(CommandResult.Fail("You are only watching."));
+                return;
+            }
             command.Company = Company;
             int request = Expect(done);
             var text = command.Write();
@@ -54,6 +66,38 @@ namespace UnityTTD.Core
                 w.Write(request);
                 w.Write(text);
             });
+        }
+
+        public override void Say(string text, ChatTo to = ChatTo.Everyone, int player = 0)
+        {
+            var line = Clean(text);
+            if (line.Length == 0) return;
+            Send(NetMessage.Chat, w =>
+            {
+                w.Write((byte)to);
+                w.Write(player);
+                w.Write(line);
+            });
+        }
+
+        public override void MoveTo(int company, string companyPassword = "") => Send(NetMessage.Move, w =>
+        {
+            w.Write(company);
+            w.Write(companyPassword ?? "");
+        });
+
+        public override void SetCompanyPassword(string password) =>
+            Send(NetMessage.CompanyPassword, w => w.Write(Clean(password, LongestPassword)));
+
+        public override void Admin(string adminPassword, string line) => Send(NetMessage.Admin, w =>
+        {
+            w.Write(adminPassword ?? "");
+            w.Write(Clean(line));
+        });
+
+        private void Send(NetMessage kind, Action<BinaryWriter> write)
+        {
+            if (Ended == null && Game != null) connection.Send(kind, write);
         }
 
         public override void Poll()
@@ -101,7 +145,8 @@ namespace UnityTTD.Core
                     w.Write(NetProtocol.Fingerprint);
                     w.Write(password);
                     w.Write(name);
-                    w.Write(ownCompany);
+                    w.Write(wanted);
+                    w.Write(companyPassword);
                 });
                 return true;
             }
@@ -142,6 +187,20 @@ namespace UnityTTD.Core
                     break;
                 case NetMessage.Notice:
                     Notice = contents.ReadString();
+                    break;
+                case NetMessage.Chat:
+                    AddChat(contents.ReadString());
+                    break;
+                case NetMessage.Roster:
+                    Id = contents.ReadInt32();
+                    var roster = new List<PlayerInfo>();
+                    for (int i = contents.ReadInt32(); i > 0; i--)
+                    {
+                        var player = new PlayerInfo { Id = contents.ReadInt32(), Name = contents.ReadString(), Company = contents.ReadInt32() };
+                        if (player.Id == Id) Company = player.Company;
+                        roster.Add(player);
+                    }
+                    Roster = roster;
                     break;
                 default:
                     throw new FormatException("Unexpected message.");

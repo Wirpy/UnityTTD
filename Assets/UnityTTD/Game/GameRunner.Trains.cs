@@ -21,7 +21,8 @@ namespace UnityTTD.Game
             || (showLeague && LeaguePanel.Contains(point))
             || (!showFinances && (tool == Tool.Train || tool == Tool.Orders || ShowsTransportPanel) && TrainPanel.Contains(point))
             || (!showFinances && HasBuildOptions && BuildOptions.Contains(point))
-            || (ToolPanelShown && ToolPanel.Contains(point));
+            || (ToolPanelShown && ToolPanel.Contains(point))
+            || (ChatShown && ChatArea.Contains(point));
 
         private void ResetTrainPanel()
         {
