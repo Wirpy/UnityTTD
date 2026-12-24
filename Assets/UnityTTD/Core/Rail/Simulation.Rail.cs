@@ -263,6 +263,8 @@ namespace UnityTTD.Core
                 railStations.Add(joined);
                 JoinNeighbours(joined, all);
             }
+            // A longer platform may have reached a truck stop or a dock it did not before.
+            JoinCargo(joined.Cargo, joined.Owner, all);
             UpdateHousesInReach();
             return result;
         }

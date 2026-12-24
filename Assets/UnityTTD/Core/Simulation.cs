@@ -406,6 +406,28 @@ namespace UnityTTD.Core
             }
         }
 
+        /// <summary>Cargo, too, is shared by stops, platforms, docks and airports built side by side.</summary>
+        private void JoinCargo(CargoStation built, int owner, IEnumerable<TileCoord> tiles)
+        {
+            foreach (var tile in tiles)
+            {
+                foreach (var next in Map.Neighbours(tile))
+                {
+                    var truck = TruckStopAt(next);
+                    var rail = RailStationAt(next);
+                    var dock = DockOn(next);
+                    var airport = AirportAt(next);
+                    var beside = truck != null && truck.Owner == owner ? truck.Cargo
+                        : rail != null && rail.Owner == owner ? rail.Cargo
+                        : dock != null && dock.Owner == owner ? dock.Cargo
+                        : airport != null && airport.Owner == owner ? airport.Cargo : null;
+                    if (beside == null || beside == built || beside.SameStationAs(built)) continue;
+                    built.Join(beside);
+                    return;
+                }
+            }
+        }
+
         private Dock DockOn(TileCoord tile) => docks.Find(d => d.Tile.Equals(tile));
 
         private Town NearestTown(TileCoord tile)

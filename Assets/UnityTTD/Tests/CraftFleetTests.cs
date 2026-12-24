@@ -59,7 +59,7 @@ namespace UnityTTD.Tests
             a.Generate(80, 100);
             int before = simulation.Company.QuarterDelivered;
             double money = ship.ProfitThisYear + ship.ProfitLastYear;
-            Run(simulation, 40f);
+            Run(simulation, 90f);
             Assert.Greater(simulation.Company.QuarterDelivered + simulation.Company.History.Sum(q => q.Delivered), before);
             Assert.Greater(ship.ProfitThisYear + ship.ProfitLastYear, money);
         }

@@ -20,6 +20,10 @@ namespace UnityTTD.Core
             Map[tile] == TileType.Grass || Map[tile] == TileType.Trees
             || Map[tile] == TileType.OwnedLand && Map.OwnerAt(tile) == acting.Id;
 
+        /// <summary>What clearing open ground costs. Bought land has been cleared already.</summary>
+        private int ClearCost(TileType type) =>
+            type == TileType.Trees ? Settings.clearTreesCost : type == TileType.Grass ? Settings.clearGrassCost : 0;
+
         private static IEnumerable<TileCoord> Area(TileCoord from, TileCoord to)
         {
             for (int y = Math.Min(from.Y, to.Y); y <= Math.Max(from.Y, to.Y); y++)
@@ -363,6 +367,8 @@ namespace UnityTTD.Core
         private void Watch(RoadVehicle vehicle)
         {
             vehicle.TileClosed = tile => CrossingClosed(tile) || Map.HasRoadWorks(tile);
+            vehicle.Uphill = (from, to) => Map.SpanAt(from) == null && Map.SpanAt(to) == null
+                && Map.SurfaceHeight(to.X + 0.5f, to.Y + 0.5f) - Map.SurfaceHeight(from.X + 0.5f, from.Y + 0.5f) > 0.25f;
             vehicle.SpeedLimit = (from, to) =>
             {
                 var span = Map.SpanAt(from);

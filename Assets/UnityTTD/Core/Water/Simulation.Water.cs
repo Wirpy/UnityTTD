@@ -107,7 +107,7 @@ namespace UnityTTD.Core
         {
             if (!Map.Contains(tile)) return CommandResult.Fail("That is outside the map.");
             var type = Map[tile];
-            if (type != TileType.Grass && type != TileType.Trees) return CommandResult.Fail("A canal needs open ground.");
+            if (!OpenForCompany(tile)) return CommandResult.Fail("A canal needs open ground.");
             if (!Map.IsFlat(tile)) return CommandResult.Fail(NeedsFlat);
             var result = Pay(Settings.canalCost);
             if (!result.Ok) return result;
@@ -122,7 +122,7 @@ namespace UnityTTD.Core
         {
             if (!Map.Contains(tile)) return CommandResult.Fail("That is outside the map.");
             var type = Map[tile];
-            if (type != TileType.Grass && type != TileType.Trees) return CommandResult.Fail("A lock needs open ground.");
+            if (!OpenForCompany(tile)) return CommandResult.Fail("A lock needs open ground.");
             var slope = Map.SlopeAt(tile);
             if (slope != Slope.AlongX && slope != Slope.AlongY) return CommandResult.Fail("A lock goes on a slope that rises one way.");
             if (Map.UnderBridge(tile)) return CommandResult.Fail("A bridge is in the way.");
@@ -138,7 +138,7 @@ namespace UnityTTD.Core
         {
             if (!Map.Contains(tile)) return CommandResult.Fail("That is outside the map.");
             var type = Map[tile];
-            if (type != TileType.Grass && type != TileType.Trees) return CommandResult.Fail("A dock goes on open ground beside water.");
+            if (!OpenForCompany(tile)) return CommandResult.Fail("A dock goes on open ground beside water.");
             if (Map.SlopeAt(tile) == Slope.Other) return CommandResult.Fail("The shore is too rough for a dock.");
             if (Map.UnderBridge(tile)) return CommandResult.Fail("A bridge is in the way.");
             TileCoord? berth = null;
@@ -155,10 +155,12 @@ namespace UnityTTD.Core
             var result = Pay(Settings.dockCost);
             if (!result.Ok) return result;
             if (type == TileType.Trees) TreesCleared(tile);
+            Map.SetOwner(tile, Nobody);
             Map[tile] = TileType.Dock;
             var dock = new Dock(NearestTown(tile), Cargo.AddStation(tile, Settings.dockCatchmentTiles), berth.Value, Settings.dockCatchmentTiles) { Owner = acting.Id };
             docks.Add(dock);
             JoinNeighbours(dock, dock.Tiles);
+            JoinCargo(dock.Cargo, dock.Owner, dock.Tiles);
             UpdateHousesInReach();
             return result;
         }
@@ -379,6 +381,7 @@ namespace UnityTTD.Core
         private void StepShips()
         {
             AddRigDocks();
+            CrewRigs();
             foreach (var ship in ships)
             {
                 acting = companies[ship.Owner];
@@ -508,6 +511,20 @@ namespace UnityTTD.Core
             CraftInDepot(ship);
         }
 
+        /// <summary>As many people travel from an oil rig as from this many houses.</summary>
+        private const int RigCrew = 12;
+
+        /// <summary>As in OpenTTD, oil rigs have passengers: crews going ashore, once something calls for them.</summary>
+        private void CrewRigs()
+        {
+            foreach (var dock in docks)
+            {
+                if (dock.Owner != Nobody || !dock.Served) continue;
+                float crew = Settings.passengersPerHousePerSecond * RigCrew * StepSeconds * dock.Rating / StationRating.Maximum;
+                dock.Generate(crew, Settings.maxWaitingPassengers);
+            }
+        }
+
         /// <summary>An oil rig comes with a dock in the water beside it.</summary>
         private void AddRigDocks()
         {
@@ -532,6 +549,6 @@ namespace UnityTTD.Core
 
     public partial class CargoNetwork
     {
-        internal void RemoveStation(CargoStation station) => stations.Remove(station);
+        internal void RemoveStation(CargoStation station) => Remove(station);
     }
 }

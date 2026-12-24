@@ -17,7 +17,7 @@ Pick a tool in the panel, then click the map:
 - **Bus**: click two stops that a road connects.
 - **Rail**: drag across open ground, straight or diagonally. Track can cross a straight road at a right angle.
 - **Curve**: drag from where the curve starts, ahead and to one side. It builds a quarter circle 2, 3 or 5 tiles wide. **Remove** takes the whole curve. The wider it is, the faster trains take it.
-- **Station**: drag a line for one platform (up to 12 tiles), or a rectangle for several side by side. A stop or platform built right beside another is the same station. A train loads much more slowly at a platform shorter than it is. **Remove** takes a whole station with its track.
+- **Station**: drag a line for one platform (up to 12 tiles), or a rectangle for several side by side. A stop, platform, dock or airport built right beside another is the same station, and they share their passengers and waiting cargo. A train loads much more slowly at a platform shorter than it is. **Remove** takes a whole station with its track.
 - **Rail depot**: click next to the end of a track.
 - **Signal**: pick a kind (path, block, entry, exit or combo), then click plain track, or the end of a rail bridge or tunnel to signal its whole length. Click again to turn it. Path signals are yellow if one-way and white if two-way; the others are square and coloured by kind.
 - **Waypoint**: click straight road or track, then add it to a vehicle's orders to route it that way.
@@ -51,7 +51,7 @@ When adding something to the game, save it in `Assets/UnityTTD/Core/Save/SaveSta
 
 The buttons **Vehicles**, **Stations**, **Towns**, **Industries**, **Subsidies**, **Graphs**, **News** and **Map** in the panel open these:
 
-- **Vehicles**: lists with each vehicle's profit, clone and sell, your own groups, and start, stop or send home every train, ship or aircraft in a group. Buses, trucks, trains, trams, ships and aircraft are all listed. Trains can have an engine replaced, and ships and aircraft their type, for all of them or one group; they call at a depot or hangar and carry on. Old vehicles can be renewed automatically. A truck can be refitted if its stops can handle another cargo.
+- **Vehicles**: lists with each vehicle's profit, clone and sell, your own groups, and start, stop or send home every train, ship or aircraft in a group. Buses, trucks, trains, trams, ships and aircraft are all listed. Trains can have an engine replaced, and ships and aircraft their type, for all of them or one group; they call at a depot or hangar and carry on. Old vehicles can be renewed automatically. A truck can be refitted to any cargo; those its stops can handle are listed first.
 - **Orders** (on any vehicle in that list): what to load and unload at each place; conditional orders that jump to another order by load, reliability, age or service; a timetable, typed in or timed from one round; and orders shared between vehicles or copied from one.
 - **Towns**: advertise, put up a statue, fund new buildings or bribe the council, and found new towns. **Road reconstruction** digs up streets near the centre for six months; vehicles go round, or wait if there is no other way. **Exclusive transport rights** last a year, during which only your stations are sent the town's passengers and cargo, unless a rival bribes the council. `fundRoads` and `exclusiveRights` in `settings.json` turn these two off.
 - **Industries**: pay for a new one. One that only produces is prospected for and turns up somewhere.
@@ -107,7 +107,10 @@ It works the way OpenTTD does, in our own code:
 - Planes can crash on landing, which destroys the plane and whatever was waiting at the airport. `planeCrashes` in `settings.json` is 0 (never), 1 (reduced) or 2 (normal). Jets landing at a small airfield or commuter airport are in far greater danger, whatever the setting.
 - A train in a depot can have its carriages and wagons refitted to another cargo, for an eighth of the price of each new car.
 
-Not done yet: airport noise limits.
+- Tramway, tram and ship depots, canals, locks, docks and airports can also go on land you have bought.
+- An oil rig has passengers, its crew going ashore, once something calls at its dock.
+- A town takes two airports at most. Set `airportNoise` to `true` in `settings.json` to limit noise instead, as OpenTTD can: bigger towns put up with more, airports further from the centre are quieter, and a harsher council allows less.
+- Ships and aircraft have the price, running cost, speed and passenger space of the OpenTTD vehicle each stands for. Trams have no OpenTTD original; they cost and carry about half as much again as a bus.
 
 ## Destinations
 
@@ -161,7 +164,7 @@ Still different:
 - **Remove** on either end takes the whole bridge or tunnel away.
 - Road, track, stations, depots and headquarters put a stone foundation under a slope they cannot sit on. Road and track do not run off the low side of one.
 - Unlike OpenTTD, a bridge can cross over another bridge if it is higher up.
-- Not done yet: road vehicles slowing on climbs. Tunnel prices are placeholders.
+- Road vehicles slow on climbs, the more so when loaded. Tunnel prices are placeholders.
 
 ## Seas, rivers and heightmaps
 

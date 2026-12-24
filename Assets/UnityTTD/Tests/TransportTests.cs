@@ -134,6 +134,96 @@ namespace UnityTTD.Tests
         }
 
         [Test]
+        public void TruckStopsBuiltSideBySideShareTheirCargo()
+        {
+            var simulation = Rich();
+            var corner = Open(simulation, 6, 2);
+            for (int x = 0; x < 6; x++) Ok(simulation.BuildRoad(corner.Offset(x, 0)));
+            var cargo = simulation.Cargo;
+            var first = cargo.AddStation(corner.Offset(1, 0), 4);
+            var second = cargo.AddStation(corner.Offset(2, 0), 4);
+            first.Supply("coal", 10 * 256);
+            second.Join(first);
+            Assert.IsTrue(second.SameStationAs(first));
+            Assert.AreEqual(10, second.Waiting("coal"));
+            Assert.AreEqual(first.Tile, second.Place);
+            var loaded = SaveGame.Read(SaveGame.Write(simulation));
+            SaveTests.AssertSame(simulation, loaded);
+            cargo.RemoveStation(first);
+            Assert.AreEqual(second.Tile, second.Place);
+            Assert.AreEqual(10, second.Waiting("coal"));
+        }
+
+        [Test]
+        public void ACanalCanBeDugOnBoughtLand()
+        {
+            var simulation = Rich(1955);
+            var (a, _, _) = Canal(simulation);
+            var corner = a.Tile.Offset(0, -1);
+            simulation.Map[corner] = TileType.Grass;
+            Ok(simulation.BuyLand(corner, corner));
+            Ok(simulation.BuildCanal(corner));
+            Assert.AreEqual(TileType.Water, simulation.Map[corner]);
+        }
+
+        [Test]
+        public void TramwayAndAirportsGoOnBoughtLand()
+        {
+            var simulation = Rich(1965);
+            var corner = Open(simulation, 4, 5);
+            Ok(simulation.BuyLand(corner, corner.Offset(3, 4)));
+            double money = simulation.Company.Money;
+            Ok(simulation.BuildTram(corner));
+            Assert.AreEqual(money - simulation.Settings.tramCost, simulation.Company.Money);
+            Ok(simulation.RemoveTram(corner));
+            Ok(simulation.BuildAirport(corner.Offset(0, 1), AirportType.Get("heliport")));
+            Ok(simulation.BuildCanal(corner.Offset(2, 2)));
+        }
+
+        [Test]
+        public void AirportNoiseIsLimitedByTownSize()
+        {
+            var simulation = Rich(1995);
+            simulation.Settings.airportNoise = true;
+            var town = simulation.Towns[0];
+            int allowed = simulation.AllowedNoise(town);
+            var international = AirportType.Get("international");
+            var near = town.Centre;
+            var far = new TileCoord(near.X < 48 ? 88 : 0, near.Y < 48 ? 88 : 0);
+            Assert.Greater(simulation.NoiseAt(international, near, town), simulation.NoiseAt(international, far, town));
+            Assert.Greater(simulation.NoiseAt(international, near, town), allowed);
+            Assert.LessOrEqual(simulation.NoiseAt(AirportType.Get("heliport"), near, town), allowed);
+        }
+
+        [Test]
+        public void ATruckSlowsOnAClimb()
+        {
+            var simulation = Rich();
+            var corner = Open(simulation, 9, 3);
+            var map = simulation.Map;
+            for (int x = corner.X + 5; x <= corner.X + 9; x++)
+            {
+                for (int y = corner.Y; y <= corner.Y + 3; y++) map.SetCornerHeight(x, y, 1);
+            }
+            var way = new List<TileCoord>();
+            for (int x = 0; x < 9; x++) way.Add(corner.Offset(x, 1));
+            float Time(IEnumerable<TileCoord> order, bool climbing)
+            {
+                var path = order.ToList();
+                var bus = new Bus(path, _ => null);
+                if (climbing) bus.Uphill = (from, to) => map.SurfaceHeight(to.X + 0.5f, to.Y + 0.5f) - map.SurfaceHeight(from.X + 0.5f, from.Y + 0.5f) > 0.25f;
+                float seconds = 0f;
+                while (bus.Position < path.Count - 1 && seconds < 100f)
+                {
+                    bus.Tick(0.1f, simulation.Settings, new RoadVehicle[0], new System.Random(1));
+                    seconds += 0.1f;
+                }
+                return seconds;
+            }
+            Assert.Greater(Time(way, true), Time(way, false));
+        }
+
+        [Test]
         public void BuyingACompanyTakesOverItsTramsAndTramway()
         {
             var simulation = Rich(1965);
