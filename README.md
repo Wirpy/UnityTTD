@@ -14,7 +14,7 @@ Pick a tool in the panel, then click the map:
 
 - **Road** and **Remove**: click or drag.
 - **Stop**: click a road.
-- **Bus**: click two stops that a road connects.
+- **Bus**: pick a bus in the panel (the newest is picked for you), then click two stops that a road connects.
 - **Rail**: drag across open ground, straight or diagonally. Track can cross a straight road at a right angle.
 - **Curve**: drag from where the curve starts, ahead and to one side. It builds a quarter circle 2, 3 or 5 tiles wide. **Remove** takes the whole curve. The wider it is, the faster trains take it.
 - **Station**: drag a line for one platform (up to 12 tiles), or a rectangle for several side by side. A stop, platform, dock or airport built right beside another is the same station, and they share their passengers and waiting cargo. A train loads much more slowly at a platform shorter than it is. **Remove** takes a whole station with its track.
@@ -26,7 +26,8 @@ Pick a tool in the panel, then click the map:
 - **Orders**: click a bus or truck to see its orders. Press **Add orders** and click stops, road depots or road waypoints.
 - **Train**: click a depot, pick an engine, add passenger carriages and cargo wagons, and buy. Press **Add orders** and click stations, depots or waypoints, then **Start**. Trains cannot turn 90 degrees. Without signals a whole line between stations takes one train at a time.
 - **Truck stop**: click a road within 3 tiles of an industry or houses.
-- **Truck**: click the stop to load at, then the stop to deliver to. If both can trade several cargoes, pick one in the panel.
+- **Truck**: click the stop to load at, then the stop to deliver to. If there is more than one cargo or truck to choose from, pick one in the panel.
+- **Newer buses and trucks**: as in OpenTTD's temperate climate, there are four buses over the years and three trucks for each cargo, each faster and roomier. Trucks start in 1935. To upgrade the ones you have, use **Replace** at the bottom of the bus or truck list; they change at a depot.
 - **Road depot**: click open ground next to a road. Buying a bus or truck needs a depot connected by road; one is there from the start.
 - **Level land**: drag over an area; it takes the height of the corner where you start.
 - **Plant trees** and **Buy land**: drag over an area. Towns cannot build on your land. **Remove** sells it.

@@ -172,20 +172,38 @@ namespace UnityTTD.Game
         /// An empty truck or wagon. An open one has its load as a separate model on top, hidden
         /// until <see cref="ShowLoad"/> says there is something aboard.
         /// </summary>
-        private Transform LoadedModel(Dictionary<string, int> kinds, string cargo, float lift)
+        private Transform LoadedModel(int number, string name, float lift)
         {
-            int number = kinds.TryGetValue(cargo, out var found) ? found : kinds["goods"];
             var holder = VehicleModel(number, lift);
             if (holder == null) return null;
-            holder.name = cargo;
+            holder.name = name;
             if (models.Has(Load + number)) models.Add(Load + number, holder, Vector3.down * lift).gameObject.SetActive(false);
             return holder;
         }
 
-        private Transform TruckModel(string cargo, float lift) => LoadedModel(Trucks, cargo, lift);
+        /// <summary>
+        /// How far the sprite of a newer shape of bus or truck is from the first one's, as OpenGFX
+        /// numbers them.
+        /// </summary>
+        private static int ShapeStep(int shape) => shape == 2 ? -192 : shape == 3 ? 192 : 0;
+
+        /// <summary>The model for a truck, named so that a change of cargo or truck can be seen.</summary>
+        private Transform TruckModel(Truck truck, float lift)
+        {
+            int number = Trucks.TryGetValue(truck.CargoId, out var found) ? found : Trucks["goods"];
+            return LoadedModel(number + ShapeStep(truck.Type.shape), truck.CargoId + truck.Type.shape, lift);
+        }
+
+        private Transform BusModelFor(Bus bus, float lift)
+        {
+            var holder = VehicleModel(BusModel + ShapeStep(bus.Type.shape), lift);
+            if (holder != null) holder.name = "Bus" + bus.Type.shape;
+            return holder;
+        }
 
         private Transform WagonModel(string cargo, float lift) =>
-            cargo.Length == 0 ? VehicleModel(Carriage, lift) : LoadedModel(Wagons, cargo, lift);
+            cargo.Length == 0 ? VehicleModel(Carriage, lift)
+                : LoadedModel(Wagons.TryGetValue(cargo, out var found) ? found : Wagons["goods"], cargo, lift);
 
         private static void ShowLoad(Transform truck, bool loaded)
         {

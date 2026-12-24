@@ -211,7 +211,7 @@ namespace UnityTTD.Core
         {
             int load, capacity;
             if (vehicle is Bus bus) (load, capacity) = (bus.Passengers, bus.Capacity(Settings));
-            else if (vehicle is Truck truck) (load, capacity) = (truck.Load, Settings.truckCapacity);
+            else if (vehicle is Truck truck) (load, capacity) = (truck.Load, truck.Capacity);
             else if (vehicle is Craft craft) (load, capacity) = (craft.Load, craft.Capacity);
             else
             {

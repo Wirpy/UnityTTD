@@ -332,18 +332,23 @@ namespace UnityTTD.Core
     {
         public TileCoord From;
         public TileCoord To;
+        /// <summary>The name of the bus to buy. Left out, the newest on sale.</summary>
+        public string Model;
 
         public BuyBusCommand()
         {
         }
 
-        public BuyBusCommand(TileCoord from, TileCoord to)
+        public BuyBusCommand(TileCoord from, TileCoord to, string model = null)
         {
+            Model = model;
             From = from;
             To = to;
         }
 
-        protected internal override CommandResult Run(Simulation game) => game.BuyBus(game.StopAt(From), game.StopAt(To));
+        protected internal override CommandResult Run(Simulation game) => 
+            !string.IsNullOrEmpty(Model) && game.RoadType(Model) == null ? CommandResult.Fail("There is no such bus.")
+            : game.BuyBus(game.StopAt(From), game.StopAt(To), string.IsNullOrEmpty(Model) ? null : game.RoadType(Model));
     }
 
     public sealed class BuyTruckCommand : Command
@@ -353,21 +358,26 @@ namespace UnityTTD.Core
         public bool FullLoad;
         /// <summary>Which cargo to carry. Left out, the first one the two stops can trade.</summary>
         public string Cargo;
+        /// <summary>The name of the truck to buy. Left out, the newest on sale.</summary>
+        public string Model;
 
         public BuyTruckCommand()
         {
         }
 
-        public BuyTruckCommand(TileCoord from, TileCoord to, bool fullLoad, string cargo = null)
+        public BuyTruckCommand(TileCoord from, TileCoord to, bool fullLoad, string cargo = null, string model = null)
         {
+            Model = model;
             Cargo = cargo;
             From = from;
             To = to;
             FullLoad = fullLoad;
         }
 
-        protected internal override CommandResult Run(Simulation game) => game.BuyTruck(game.TruckStopAt(From), game.TruckStopAt(To), FullLoad,
-            string.IsNullOrEmpty(Cargo) ? null : Cargo);
+        protected internal override CommandResult Run(Simulation game) => 
+            !string.IsNullOrEmpty(Model) && game.RoadType(Model) == null ? CommandResult.Fail("There is no such truck.")
+            : game.BuyTruck(game.TruckStopAt(From), game.TruckStopAt(To), FullLoad,
+                string.IsNullOrEmpty(Cargo) ? null : Cargo, string.IsNullOrEmpty(Model) ? null : game.RoadType(Model));
     }
 
     public sealed class SellBusCommand : Command

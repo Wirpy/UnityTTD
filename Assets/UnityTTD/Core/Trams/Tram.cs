@@ -11,6 +11,8 @@ namespace UnityTTD.Core
     {
         public Tram(List<TileCoord> way, Func<TileCoord, BusStop> stopAt, double value = 0) : base(way, stopAt, value)
         {
+            // Trams have their own figures, in the settings.
+            Type = null;
         }
 
         protected override float TilesPerSecond(GameSettings settings) => settings.tramTilesPerSecond;

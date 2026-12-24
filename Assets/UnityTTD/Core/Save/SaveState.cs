@@ -82,6 +82,7 @@ namespace UnityTTD.Core
             {
                 var saved = new SaveNode();
                 bus.ToSave(saved);
+                saved.Set("model", bus.Type.name);
                 return saved;
             });
             node.SetNodes("trucks", trucks, truck =>
@@ -89,6 +90,7 @@ namespace UnityTTD.Core
                 var saved = new SaveNode();
                 saved.Set("cargo", truck.CargoId);
                 truck.ToSave(saved);
+                saved.Set("model", truck.Type.name);
                 return saved;
             });
             SaveTransport(node, Part);
@@ -277,6 +279,8 @@ namespace UnityTTD.Core
                     bus.Orders.Add(new Order(stops[saved.GetInt("to")].Tile));
                 }
                 bus.Restore(saved);
+                // A save from before there was a choice has the first of each.
+                bus.Type = RoadType(saved.GetString("model")) ?? SameShape("", 1);
                 Connect(bus);
                 buses.Add(bus);
             }
@@ -290,6 +294,7 @@ namespace UnityTTD.Core
                     truck.Orders.Add(new Order(truckStops[saved.GetInt("to")].Tile));
                 }
                 truck.Restore(saved);
+                truck.Type = RoadType(saved.GetString("model")) ?? SameShape(truck.CargoId, 1);
                 Connect(truck);
                 trucks.Add(truck);
             }

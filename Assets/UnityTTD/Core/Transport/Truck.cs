@@ -22,6 +22,8 @@ namespace UnityTTD.Core
         private float daySeconds = 2f;
 
         public string CargoId { get; private set; }
+        public RoadVehicleType Type { get; internal set; } = RoadVehicleType.FirstTruck;
+        public int Capacity => Type.capacity;
         public int Load => (int)CargoPacket.Total(aboard);
 
         public Truck(List<TileCoord> way, string cargoId, CargoNetwork cargo, double value) : base(way, value)
@@ -30,8 +32,8 @@ namespace UnityTTD.Core
             this.cargo = cargo;
         }
 
-        protected override float TilesPerSecond(GameSettings settings) => settings.truckTilesPerSecond;
-        protected override float LoadShare(GameSettings settings) => Math.Min(1f, Load / (float)settings.truckCapacity);
+        protected override float TilesPerSecond(GameSettings settings) => Type.tilesPerSecond;
+        protected override float LoadShare(GameSettings settings) => Math.Min(1f, Load / (float)Capacity);
 
         protected override void Age(float seconds)
         {
@@ -46,7 +48,7 @@ namespace UnityTTD.Core
             if (station == null) return false;
             if (!unloading)
             {
-                if (order.Load == LoadChoice.None || Load >= settings.truckCapacity) return false;
+                if (order.Load == LoadChoice.None || Load >= Capacity) return false;
                 // Nothing to wait for where the cargo never comes from.
                 if (order.Load != LoadChoice.Full && station.Waiting(CargoId) == 0 && !cargo.Supplies(station, CargoId)) return false;
             }
@@ -58,15 +60,16 @@ namespace UnityTTD.Core
             if (unloading)
             {
                 earned += Unload(station, order, settings);
-                return unloading || (order.Load != LoadChoice.None && Load < settings.truckCapacity);
+                return unloading || (order.Load != LoadChoice.None && Load < Capacity);
             }
 
-            int wanted = Math.Min(UnitsPerSlice, settings.truckCapacity - Load);
+            int wanted = Math.Min(UnitsPerSlice, Capacity - Load);
             var plan = PlanCall?.Invoke(order) ?? CallPlan.Plain;
             bool transfersToo = plan.Routed ? order.Unload != UnloadChoice.Transfer : !transferred;
-            int got = station.Load(CargoId, aboard, wanted, ageSeconds / (365f * daySeconds), transfersToo, boards: plan.Boards);
+            int got = station.Load(CargoId, aboard, wanted, ageSeconds / (365f * daySeconds), transfersToo,
+                (int)Math.Min(255f, Type.tilesPerSecond * settings.speedPerTilePerSecond), plan.Boards);
 
-            if (Load >= settings.truckCapacity) return false;
+            if (Load >= Capacity) return false;
             if (order.Load == LoadChoice.Full) return true;
             return got == wanted; // More is waiting.
         }
