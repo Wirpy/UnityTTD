@@ -10,21 +10,23 @@ namespace UnityTTD.Core
         public CommandResult AddOrder(RoadVehicle vehicle, TileCoord tile)
         {
             if (!Map.Contains(tile)) return CommandResult.Fail("That is outside the map.");
+            var tram = vehicle is Tram;
+            var bus = vehicle is Bus;
             OrderKind kind;
-            if (Map[tile] == TileType.RoadDepot) kind = OrderKind.Depot;
-            else if (IsRoadWaypoint(tile)) kind = OrderKind.Waypoint;
-            else if (vehicle is Bus ? StopAt(tile) != null : TruckStopAt(tile) != null) kind = OrderKind.Station;
-            else return CommandResult.Fail($"Pick a {(vehicle is Bus ? "bus" : "truck")} stop, a road depot or a road waypoint.");
+            if (Map[tile] == (tram ? TileType.TramDepot : TileType.RoadDepot)) kind = OrderKind.Depot;
+            else if (IsRoadWaypoint(tile) && (!tram || Map.HasTram(tile))) kind = OrderKind.Waypoint;
+            else if (bus ? StopAt(tile) != null && (tram ? Map.HasTram(tile) : Map[tile] == TileType.Road) : TruckStopAt(tile) != null) kind = OrderKind.Station;
+            else return CommandResult.Fail(tram ? "Pick a stop on tramway or a tram depot." : $"Pick a {(bus ? "bus" : "truck")} stop, a road depot or a road waypoint.");
 
             // Depots and waypoints are marked on the map; stops carry their owner themselves.
-            int owner = kind != OrderKind.Station ? Map.OwnerAt(tile) : vehicle is Bus ? StopAt(tile).Owner : TruckStopAt(tile).Owner;
+            int owner = kind != OrderKind.Station ? Map.OwnerAt(tile) : bus ? StopAt(tile).Owner : TruckStopAt(tile).Owner;
             var allowed = MayChange(owner);
             if (!allowed.Ok) return allowed;
 
             var last = LastPlace(vehicle.Orders, vehicle.Orders.All.Count);
-            if (last.HasValue && !last.Value.Equals(tile) && RoadWay(last.Value, tile) == null)
+            if (last.HasValue && !last.Value.Equals(tile) && WayFor(vehicle, last.Value, tile) == null)
             {
-                return CommandResult.Fail("No road leads there.");
+                return CommandResult.Fail(tram ? "No tramway leads there." : "No road leads there.");
             }
             vehicle.Orders.Add(new Order(tile, kind));
             Changed(vehicle);
@@ -206,7 +208,7 @@ namespace UnityTTD.Core
         private int LoadPercentage(IHasOrders vehicle)
         {
             int load, capacity;
-            if (vehicle is Bus bus) (load, capacity) = (bus.Passengers, Settings.busCapacity);
+            if (vehicle is Bus bus) (load, capacity) = (bus.Passengers, bus.Capacity(Settings));
             else if (vehicle is Truck truck) (load, capacity) = (truck.Load, Settings.truckCapacity);
             else
             {

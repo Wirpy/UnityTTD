@@ -32,7 +32,7 @@ namespace UnityTTD.Core
             {
                 allowed = MayChange(Map.RoadOwnerAt(tile));
                 if (!allowed.Ok) return allowed;
-                if (existing != TrackPieces.None || StopAt(tile) != null || IsRoadWaypoint(tile) || !CanCross(tile, piece))
+                if (existing != TrackPieces.None || StopAt(tile) != null || IsRoadWaypoint(tile) || Map.HasTram(tile) || !CanCross(tile, piece))
                 {
                     return CommandResult.Fail("Track can only cross a straight road at a right angle.");
                 }

@@ -17,6 +17,7 @@ namespace UnityTTD.Core
             {
                 foreach (var bus in buses) yield return bus;
                 foreach (var truck in trucks) yield return truck;
+                foreach (var tram in trams) yield return tram;
             }
         }
 
@@ -93,12 +94,16 @@ namespace UnityTTD.Core
         private void Connect(RoadVehicle vehicle)
         {
             vehicle.TileClosed = CrossingClosed;
-            vehicle.Route = RoadWay;
             vehicle.Condition = o => Holds(o, vehicle);
-            vehicle.IsRoadDepot = t => Map[t] == TileType.RoadDepot;
+            vehicle.Route = (from, to) => WayFor(vehicle, from, to);
+            var depot = vehicle is Tram ? TileType.TramDepot : TileType.RoadDepot;
+            vehicle.IsRoadDepot = t => Map[t] == depot;
         }
 
         /// <summary>The way by road between two tiles, either of which may be a depot. Null if there is none.</summary>
+        private List<TileCoord> WayFor(RoadVehicle vehicle, TileCoord from, TileCoord to) =>
+            vehicle is Tram ? TramWay(from, to) : RoadWay(from, to);
+
         private List<TileCoord> RoadWay(TileCoord from, TileCoord to)
         {
             var start = from;
@@ -123,7 +128,7 @@ namespace UnityTTD.Core
                 var from = LastPlace(vehicle.Orders, i + 1) ?? LastPlace(vehicle.Orders, orders.Count);
                 int next = orders[i].Kind == OrderKind.Conditional ? orders[i].JumpTo : (i + 1) % orders.Count;
                 if (from == null || orders[next].Kind == OrderKind.Conditional) continue;
-                var way = RoadWay(from.Value, orders[next].Tile);
+                var way = WayFor(vehicle, from.Value, orders[next].Tile);
                 if (way != null && way.Contains(tile)) return true;
             }
             return false;
@@ -183,8 +188,8 @@ namespace UnityTTD.Core
         private List<TileCoord> WayToDepot(RoadVehicle vehicle, out float fraction)
         {
             vehicle.GetSegment(out var from, out var to, out fraction);
-            var way = PathFromDepot(to);
-            if (Map[from] == TileType.RoadDepot)
+            var way = vehicle is Tram ? PathFromTramDepot(to) : PathFromDepot(to);
+            if (Map[from] == TileType.RoadDepot || Map[from] == TileType.TramDepot)
             {
                 // Still in the depot doorway: turn straight back.
                 fraction = 1f - fraction;

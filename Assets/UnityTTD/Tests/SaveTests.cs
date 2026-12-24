@@ -239,8 +239,8 @@ namespace UnityTTD.Tests
         // there, then name it here. Classes of plain public fields are saved without help.
         private static readonly Dictionary<string, string> Accounted = new Dictionary<string, string>
         {
-            { "Simulation", "Settings Map companies acting nextVehicleId Calendar Towns Cargo stops buses houseStops roadDepots breakdownRandom railStations trains depots signals truckStops trucks wantedIndustries builder curves townRoads changedTiles growth signalledSpans railWaypoints roadWaypoints groups replaceRules subsidies news cargoNewsSeen NewsPosted visited management" },
-            { "GameMap", "Size tiles track owner roadOwner changedTiles heights layers spans ends railTypes oneWay" },
+            { "Simulation", "Settings Map companies acting nextVehicleId Calendar Towns Cargo stops buses houseStops roadDepots breakdownRandom railStations trains depots signals truckStops trucks wantedIndustries builder curves townRoads changedTiles growth signalledSpans railWaypoints roadWaypoints groups replaceRules subsidies news cargoNewsSeen NewsPosted visited management trams tramDepots docks shipDepots buoys ships airports aircraft nextCraftId" },
+            { "GameMap", "Size tiles track owner roadOwner changedTiles heights layers spans ends railTypes oneWay tram canal tramOwner" },
             { "Span", "A B Tunnel Road Level" },
             { "TrackCurve", "Legs Size Heading Left Added" },
             { "Calendar", "stepsPerDay stepsToday Date" },
@@ -256,6 +256,7 @@ namespace UnityTTD.Tests
             { "Goods", "Waiting Fraction AgeSeconds Rating Served PeriodsSincePickup VehicleAgeYears VehicleSpeed Transfers" },
             { "TruckStop", "Tile Cargo Owner" },
             { "Bus", "stopAt aboard untilLoad age transferred path phase calling leaving servicing replan blocked retry upkeep daysOwned Id Owner Value TileClosed Route IsRoadDepot Condition Position Stopped Orders Number GroupId ProfitThisYear ProfitLastYear Delivered JustServiced" },
+            { "Tram", "stopAt aboard untilLoad age transferred path phase calling leaving servicing replan blocked retry upkeep daysOwned Id Owner Value TileClosed Route IsRoadDepot Condition Position Stopped Orders Number GroupId ProfitThisYear ProfitLastYear Delivered JustServiced" },
             { "Truck", "cargo aboard untilSlice ageSeconds unloading transferred daySeconds CargoId path phase calling leaving servicing replan blocked retry upkeep daysOwned Id Owner Value TileClosed Route IsRoadDepot Condition Position Stopped Orders Number GroupId ProfitThisYear ProfitLastYear Delivered JustServiced RefitTo" },
             { "Upkeep", "reliability daysSinceService breakdownRisk dayTimer untilBreakdown repairTime brokenFor" },
             { "CargoPacket", "Units Origin Seconds" },
@@ -268,10 +269,15 @@ namespace UnityTTD.Tests
             { "QuarterStats", "Year Quarter Income OperatingProfit Delivered CompanyValue" },
             { "OrderList", "orders Index LateSeconds elapsed autofill" },
             { "Order", "Tile Kind Load Unload Depot Variable Compare Value JumpTo WaitDays TravelDays" },
+            { "Ship", "Id Owner Path Position Retry Type CargoId Orders State Started HeadingToDepot Depot Load Price Value LoadedAt Age Aboard UntilSlice DaysOwned" },
+            { "Aircraft", "Phase X Y Altitude HeadingX HeadingY At Gate OnRunway Circle Id Owner Type CargoId Orders State Started HeadingToDepot Depot Load Price Value LoadedAt Age Aboard UntilSlice DaysOwned" },
+            { "Dock", "queue Town Tile Owner Cargo Corner Width Depth catchment Berth" },
+            { "Airport", "queue Town Tile Owner Cargo Corner Width Depth catchment Type" },
+            { "AirportType", "Id Name Width Depth FromYear ToYear Catchment Gates" },
             { "GameRandom", "State" },
         };
 
-        private static void AssertSame(Simulation original, Simulation loaded) =>
+        internal static void AssertSame(Simulation original, Simulation loaded) =>
             Compare(original, loaded, "game", new Dictionary<object, object>(new ByReference()));
 
         private sealed class ByReference : IEqualityComparer<object>
@@ -355,7 +361,7 @@ namespace UnityTTD.Tests
             }
 
             bool plainData = type == typeof(GameSettings) || type == typeof(Content) || type == typeof(CargoType)
-                || type == typeof(IndustryType) || type == typeof(EngineType);
+                || type == typeof(IndustryType) || type == typeof(EngineType) || type == typeof(CraftType);
             bool smallValue = type == typeof(TileCoord) || type == typeof(Signal) || type == typeof(RailLeg)
                 || type == typeof(TileLayer) || type == typeof(SubsidyPlace);
             if (plainData)

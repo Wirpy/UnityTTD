@@ -60,12 +60,18 @@ namespace UnityTTD.Game
 
             var mine = new List<RoadVehicle>();
             var names = new List<string>();
-            int buses = 0, trucks = 0;
+            int buses = 0, trucks = 0, trams = 0;
             foreach (var bus in simulation.Buses)
             {
                 if (bus.Owner != localCompany) continue;
                 mine.Add(bus);
                 names.Add($"Bus {++buses}");
+            }
+            foreach (var tram in simulation.Trams)
+            {
+                if (tram.Owner != localCompany) continue;
+                mine.Add(tram);
+                names.Add($"Tram {++trams}");
             }
             foreach (var truck in simulation.Trucks)
             {
@@ -76,7 +82,7 @@ namespace UnityTTD.Game
             // Sold or destroyed.
             if (vehicle != null && !mine.Contains(vehicle)) vehicle = null;
 
-            if (mine.Count == 0) GUILayout.Label("You have no buses or trucks.");
+            if (mine.Count == 0) GUILayout.Label("You have no buses, trams or trucks.");
             else
             {
                 int selected = mine.IndexOf(vehicle);
@@ -118,6 +124,7 @@ namespace UnityTTD.Game
             var all = new List<RoadVehicle>();
             all.AddRange(simulation.Buses);
             all.AddRange(simulation.Trucks);
+            all.AddRange(simulation.Trams);
             foreach (var other in all)
             {
                 if (other.Owner != localCompany) continue;

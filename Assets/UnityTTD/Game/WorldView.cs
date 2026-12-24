@@ -47,7 +47,7 @@ namespace UnityTTD.Game
             var type = map[tile];
             // An oil rig stands in the sea.
             bool sea = type == TileType.Industry && simulation.Cargo.At(tile)?.Type.place == "sea";
-            var ground = type == TileType.Water || sea ? new Color(0.2f, 0.45f, 0.75f)
+            var ground = type == TileType.Water || type == TileType.ShipDepot || sea ? new Color(0.2f, 0.45f, 0.75f)
                 : (x + y) % 2 == 0 ? new Color(0.36f, 0.6f, 0.27f) : new Color(0.34f, 0.57f, 0.25f);
 
             var span = map.SpanAt(tile);
@@ -66,6 +66,7 @@ namespace UnityTTD.Game
 
             if (type == TileType.RoadDepot) DrawRoadDepot(tile, at);
             if (type == TileType.Statue) DrawStatue(at);
+            DrawTransport(tile, at);
             if (span == null) DrawTrack(tile, at);
 
             if (simulation.Depots.TryGetValue(tile, out var door)) DrawDepot(at, door);
@@ -93,6 +94,7 @@ namespace UnityTTD.Game
             {
                 Shape(PrimitiveType.Cube, at + Vector3.up * (span.Level * LevelHeight - 0.1f), new Vector3(1f, 0.1f, 1f), ground);
             }
+            else if (type == TileType.Lock) DrawLock(tile);
             else DrawGround(tile, ground, sea || type == TileType.Water, tiles[index]);
             if (span != null) DrawSpanEnd(tile, span);
             DrawSpansOver(tile);
@@ -418,6 +420,7 @@ namespace UnityTTD.Game
             RefreshCurves();
             RefreshTrains();
             RefreshCargo();
+            RefreshTransport();
         }
 
         private void Place(Transform shape, RoadVehicle vehicle)

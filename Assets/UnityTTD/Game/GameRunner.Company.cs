@@ -96,7 +96,7 @@ namespace UnityTTD.Game
 
         private void DrawVehicles()
         {
-            var kind = (VehicleKind)GUILayout.Toolbar((int)listKind, new[] { "Buses", "Trucks", "Trains" });
+            var kind = (VehicleKind)GUILayout.Toolbar((int)listKind, new[] { "Buses", "Trucks", "Trains", "Trams" });
             if (kind != listKind)
             {
                 listKind = kind;

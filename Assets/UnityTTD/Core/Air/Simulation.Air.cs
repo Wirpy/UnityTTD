@@ -1,0 +1,409 @@
+using System;
+using System.Collections.Generic;
+
+namespace UnityTTD.Core
+{
+    /// <summary>Airports and aircraft. Aircraft fly straight to where they are going, over anything.</summary>
+    public partial class Simulation
+    {
+        /// <summary>How high aircraft fly, in levels above sea level.</summary>
+        private const float PlaneAltitude = 12f;
+        private const float HelicopterAltitude = 8f;
+        private const float TaxiSpeed = 0.8f;
+        /// <summary>How far short of the runway an aircraft starts coming down, in tiles.</summary>
+        private const float ApproachLength = 4f;
+        private const float HoldingRadius = 2.5f;
+
+        private readonly List<Airport> airports = new List<Airport>();
+        private readonly List<Aircraft> aircraft = new List<Aircraft>();
+
+        public IReadOnlyList<Airport> Airports => airports;
+        public IReadOnlyList<Aircraft> Aircraft => aircraft;
+
+        internal Aircraft AircraftWithId(int id) => aircraft.Find(a => a.Id == id);
+
+        public Airport AirportAt(TileCoord tile) => airports.Find(a => a.Covers(tile));
+
+        public bool CanBuild(AirportType type)
+        {
+            int year = Calendar.Date.Year;
+            return year >= type.FromYear && year <= type.ToYear;
+        }
+
+        public int AirportPrice(AirportType type) => type.Width * type.Depth * Settings.airportTileCost;
+
+        /// <summary>Builds an airport with this tile as its corner of lowest x and y.</summary>
+        public CommandResult BuildAirport(TileCoord corner, AirportType type)
+        {
+            if (!CanBuild(type)) return CommandResult.Fail($"A {type.Name.ToLowerInvariant()} cannot be built this year.");
+            int cost = AirportPrice(type), height = 0, trees = 0;
+            for (int y = 0; y < type.Depth; y++)
+            {
+                for (int x = 0; x < type.Width; x++)
+                {
+                    var tile = corner.Offset(x, y);
+                    if (!Map.Contains(tile)) return CommandResult.Fail("That is outside the map.");
+                    if (Map[tile] != TileType.Grass && Map[tile] != TileType.Trees) return CommandResult.Fail("An airport needs open ground.");
+                    if (x == 0 && y == 0) height = Map.TileHeight(tile);
+                    if (!Map.IsFlat(tile) || Map.TileHeight(tile) != height) return CommandResult.Fail(NeedsFlat);
+                    if (Map.UnderBridge(tile)) return CommandResult.Fail("A bridge is in the way.");
+                    if (Map[tile] == TileType.Trees) trees++;
+                }
+            }
+            var town = NearestTown(corner);
+            var allowed = AllowsNewStation(corner);
+            if (!allowed.Ok) return allowed;
+            if (CouncilsObject && airports.FindAll(a => a.Town == town).Count >= Settings.airportsPerTown)
+            {
+                return CommandResult.Fail($"{town.Name}'s council will not allow another airport.");
+            }
+            var result = Pay(cost + trees * Settings.clearTreesCost);
+            if (!result.Ok) return result;
+
+            var centre = corner.Offset(type.Width / 2, type.Depth / 2);
+            int reach = type.Catchment + Math.Max(type.Width, type.Depth) / 2;
+            var airport = new Airport(town, Cargo.AddStation(centre, reach), type, corner) { Owner = acting.Id };
+            foreach (var tile in airport.Tiles)
+            {
+                if (Map[tile] == TileType.Trees) TreesCleared(tile);
+                Map[tile] = TileType.Airport;
+            }
+            airports.Add(airport);
+            JoinNeighbours(airport, airport.Tiles);
+            UpdateHousesInReach();
+            return result;
+        }
+
+        public CommandResult RemoveAirport(TileCoord tile)
+        {
+            var airport = AirportAt(tile);
+            if (airport == null) return CommandResult.Fail("There is no airport there.");
+            var allowed = MayChange(airport.Owner);
+            if (!allowed.Ok) return allowed;
+            foreach (var plane in aircraft)
+            {
+                if (plane.At.Equals(airport.Tile)) return CommandResult.Fail("An aircraft is there, or on its way there.");
+            }
+            var result = Pay(airport.Width * airport.Depth * Settings.removeAirportTileCost);
+            if (!result.Ok) return result;
+            airports.Remove(airport);
+            Cargo.RemoveStation(airport.Cargo);
+            foreach (var covered in airport.Tiles) Map[covered] = TileType.Grass;
+            UpdateHousesInReach();
+            return result;
+        }
+
+        private static bool Takes(Airport airport, CraftType type) => type.helicopter || !airport.Type.HelicoptersOnly;
+
+        /// <summary>Buys an aircraft in the hangar of the airport on this tile.</summary>
+        public CommandResult BuyAircraft(TileCoord tile, CraftType type, string cargoId = null)
+        {
+            var airport = AirportAt(tile);
+            if (airport == null || airport.Type.HelicoptersOnly) return CommandResult.Fail("Aircraft are bought at an airport with a hangar.");
+            var allowed = MayChange(airport.Owner);
+            if (!allowed.Ok) return allowed;
+            var check = CanFit(type, cargoId);
+            if (!check.Ok) return check;
+            var result = Pay(type.price, FinanceCategory.Vehicles);
+            if (!result.Ok) return result;
+            var plane = new Aircraft(type, cargoId, airport.Tile, type.price) { Id = nextCraftId++, Owner = acting.Id };
+            Park(plane, airport);
+            aircraft.Add(plane);
+            return result;
+        }
+
+        private void Park(Aircraft plane, Airport airport)
+        {
+            airport.Hangar(out var x, out var y);
+            plane.At = airport.Tile;
+            plane.Depot = airport.Tile;
+            plane.Phase = FlightPhase.Hangar;
+            plane.State = CraftState.InDepot;
+            plane.Gate = -1;
+            plane.OnRunway = false;
+            plane.X = x;
+            plane.Y = y;
+            plane.Altitude = Map.TileHeight(airport.Corner);
+        }
+
+        /// <summary>Adds an airport to the orders, or its hangar if that is where the click was.</summary>
+        public CommandResult AddAircraftOrder(Aircraft plane, TileCoord tile)
+        {
+            var airport = AirportAt(tile);
+            if (airport == null) return CommandResult.Fail("Click an airport.");
+            var allowed = MayChange(airport.Owner);
+            if (!allowed.Ok) return allowed;
+            if (!Takes(airport, plane.Type)) return CommandResult.Fail("Only helicopters can use a heliport.");
+            airport.Hangar(out var x, out var y);
+            bool hangar = !airport.Type.HelicoptersOnly && tile.Equals(new TileCoord((int)x, (int)y));
+            plane.Orders.Add(new Order(airport.Tile, hangar ? OrderKind.Depot : OrderKind.Station));
+            return CommandResult.Success;
+        }
+
+        public CommandResult StartStopAircraft(Aircraft plane)
+        {
+            if (plane.Started)
+            {
+                plane.Started = false;
+                return CommandResult.Success;
+            }
+            if (plane.Orders.All.Count == 0) return CommandResult.Fail("Give the aircraft orders first.");
+            plane.Started = true;
+            return CommandResult.Success;
+        }
+
+        /// <summary>Sends an aircraft to the nearest hangar, where it stops.</summary>
+        public CommandResult SendAircraftToHangar(Aircraft plane)
+        {
+            if (plane.State == CraftState.InDepot) return CommandResult.Fail("It is already in a hangar.");
+            Airport best = null;
+            foreach (var airport in airports)
+            {
+                if (airport.Type.HelicoptersOnly || airport.Owner != plane.Owner) continue;
+                if (best == null || Far(plane, airport) < Far(plane, best)) best = airport;
+            }
+            if (best == null) return CommandResult.Fail("There is no hangar to go to.");
+            plane.HeadingToDepot = best.Tile;
+            plane.Started = true;
+            return CommandResult.Success;
+        }
+
+        private static float Far(Aircraft plane, Airport airport) =>
+            Math.Abs(plane.X - airport.Tile.X) + Math.Abs(plane.Y - airport.Tile.Y);
+
+        public CommandResult SellAircraft(Aircraft plane)
+        {
+            if (plane.State != CraftState.InDepot) return CommandResult.Fail("It has to be stopped in a hangar to be sold.");
+            if (aircraft.Remove(plane)) Company.Earn(plane.Value, FinanceCategory.Vehicles);
+            return CommandResult.Success;
+        }
+
+        /// <summary>The airport the aircraft should be at next, skipping orders to ones since removed.</summary>
+        private Airport AircraftTarget(Aircraft plane, out bool hangar)
+        {
+            hangar = true;
+            if (plane.HeadingToDepot.HasValue)
+            {
+                var home = AirportAt(plane.HeadingToDepot.Value);
+                if (home != null) return home;
+                plane.HeadingToDepot = null;
+            }
+            for (int i = 0; i < plane.Orders.All.Count; i++)
+            {
+                var order = plane.Orders.Current;
+                var airport = AirportAt(order.Tile);
+                if (airport != null && Takes(airport, plane.Type))
+                {
+                    hangar = order.IsDepot;
+                    return airport;
+                }
+                plane.Orders.Advance();
+            }
+            hangar = false;
+            return null;
+        }
+
+        private bool RunwayFree(Airport airport, Aircraft asking) =>
+            !aircraft.Exists(a => a != asking && a.OnRunway && a.At.Equals(airport.Tile));
+
+        /// <summary>The first gate nobody has taken, or -1.</summary>
+        private int FreeGate(Airport airport, Aircraft asking)
+        {
+            for (int gate = 0; gate < airport.Type.Gates; gate++)
+            {
+                if (!aircraft.Exists(a => a != asking && a.Gate == gate && a.At.Equals(airport.Tile))) return gate;
+            }
+            return -1;
+        }
+
+        /// <summary>Moves towards a point over the ground, and says whether it got there.</summary>
+        private static bool Move(Aircraft plane, float x, float y, float altitude, float speed)
+        {
+            float dx = x - plane.X, dy = y - plane.Y;
+            float far = (float)Math.Sqrt(dx * dx + dy * dy);
+            float step = speed * StepSeconds;
+            float share = far <= step ? 1f : step / far;
+            // Height changes over the whole leg, or straight up and down when there is no ground to cover.
+            float rise = altitude - plane.Altitude;
+            float climb = far <= step ? speed * 2f * StepSeconds : Math.Abs(rise) * share;
+            plane.Altitude += Math.Max(-climb, Math.Min(climb, rise));
+            if (far > 0.001f)
+            {
+                plane.HeadingX = dx / far;
+                plane.HeadingY = dy / far;
+            }
+            plane.X += dx * share;
+            plane.Y += dy * share;
+            return far <= step && Math.Abs(altitude - plane.Altitude) < 0.01f;
+        }
+
+        private void StepAircraft()
+        {
+            foreach (var plane in aircraft)
+            {
+                acting = companies[plane.Owner];
+                plane.Grow(StepSeconds);
+                Company.Spend(plane.Type.runningCostPerYear * (StepSeconds / (Settings.daySeconds * 365.0)), FinanceCategory.RunningCosts);
+                Fly(plane);
+            }
+        }
+
+        private void Fly(Aircraft plane)
+        {
+            var airport = AirportAt(plane.At);
+            var target = AircraftTarget(plane, out bool hangar);
+            if (airport == null) return;
+            float ground = Map.TileHeight(airport.Corner);
+            float speed = plane.Type.tilesPerSecond;
+            float x, y;
+
+            switch (plane.Phase)
+            {
+                case FlightPhase.Hangar:
+                    if (!plane.Started || target == null) return;
+                    if (target == airport && hangar)
+                    {
+                        // Already where it was sent. An order to stop here has nothing left to do.
+                        if (plane.HeadingToDepot.HasValue)
+                        {
+                            plane.HeadingToDepot = null;
+                            plane.Started = false;
+                        }
+                        else if (plane.Orders.All.Count > 1) plane.Orders.Advance();
+                        return;
+                    }
+                    int gate = FreeGate(airport, plane);
+                    if (gate < 0) return;
+                    plane.Gate = gate;
+                    plane.State = CraftState.Moving;
+                    plane.Phase = FlightPhase.ToGate;
+                    return;
+
+                case FlightPhase.ToGate:
+                    airport.Gate(plane.Gate, out x, out y);
+                    if (!Move(plane, x, y, ground, TaxiSpeed)) return;
+                    plane.Phase = FlightPhase.AtGate;
+                    plane.State = CraftState.AtStation;
+                    plane.Arrived();
+                    return;
+
+                case FlightPhase.AtGate:
+                    if (!plane.Started || target == null) return;
+                    if (target == airport)
+                    {
+                        if (hangar)
+                        {
+                            plane.State = CraftState.Moving;
+                            plane.Phase = FlightPhase.ToHangar;
+                            return;
+                        }
+                        double earned = 0;
+                        bool done = plane.Serve(StepSeconds, airport, Cargo, Settings, ref earned);
+                        Company.Earn(earned);
+                        if (done && !plane.HeadingToDepot.HasValue) plane.Orders.Advance();
+                        return;
+                    }
+                    if (plane.Type.helicopter)
+                    {
+                        plane.Gate = -1;
+                        plane.At = target.Tile;
+                        plane.State = CraftState.Moving;
+                        plane.Phase = FlightPhase.TakingOff;
+                        return;
+                    }
+                    if (!RunwayFree(airport, plane)) return;
+                    plane.OnRunway = true;
+                    plane.Gate = -1;
+                    plane.State = CraftState.Moving;
+                    plane.Phase = FlightPhase.ToRunway;
+                    return;
+
+                case FlightPhase.ToRunway:
+                    airport.RunwayStart(out x, out y);
+                    if (Move(plane, x, y, ground, TaxiSpeed)) plane.Phase = FlightPhase.TakingOff;
+                    return;
+
+                case FlightPhase.TakingOff:
+                    if (plane.Type.helicopter)
+                    {
+                        // Straight up from the pad it is leaving, then away.
+                        if (Move(plane, plane.X, plane.Y, HelicopterAltitude, speed)) plane.Phase = FlightPhase.Flying;
+                        return;
+                    }
+                    airport.RunwayEnd(out x, out y);
+                    if (!Move(plane, x, y, ground, Math.Max(TaxiSpeed, speed * 0.6f))) return;
+                    plane.OnRunway = false;
+                    if (target != null) plane.At = target.Tile;
+                    plane.Phase = FlightPhase.Flying;
+                    return;
+
+                case FlightPhase.Flying:
+                case FlightPhase.Holding:
+                    // Orders can change in the air.
+                    if (target != null && target != airport)
+                    {
+                        plane.At = target.Tile;
+                        plane.Phase = FlightPhase.Flying;
+                        return;
+                    }
+                    float altitude = plane.Type.helicopter ? HelicopterAltitude : PlaneAltitude;
+                    if (plane.Type.helicopter) airport.Gate(0, out x, out y);
+                    else
+                    {
+                        airport.RunwayStart(out x, out y);
+                        x -= ApproachLength;
+                    }
+                    if (plane.Phase == FlightPhase.Flying)
+                    {
+                        if (!Move(plane, x, y, altitude, speed)) return;
+                        plane.Phase = FlightPhase.Holding;
+                        plane.Circle = 0f;
+                    }
+                    int free = FreeGate(airport, plane);
+                    if (free >= 0 && (plane.Type.helicopter || RunwayFree(airport, plane)))
+                    {
+                        plane.Gate = free;
+                        plane.OnRunway = !plane.Type.helicopter;
+                        plane.Phase = FlightPhase.Landing;
+                        return;
+                    }
+                    plane.Circle += speed * 0.5f * StepSeconds / HoldingRadius;
+                    Move(plane, x + HoldingRadius * (float)Math.Sin(plane.Circle),
+                        y + HoldingRadius * (1f - (float)Math.Cos(plane.Circle)), altitude, speed);
+                    return;
+
+                case FlightPhase.Landing:
+                    if (plane.Type.helicopter) airport.Gate(plane.Gate, out x, out y);
+                    else airport.RunwayStart(out x, out y);
+                    if (!Move(plane, x, y, ground, plane.Type.helicopter ? speed : Math.Max(TaxiSpeed, speed * 0.6f))) return;
+                    if (plane.Type.helicopter)
+                    {
+                        plane.Phase = FlightPhase.ToGate;
+                        return;
+                    }
+                    plane.Phase = FlightPhase.Rolling;
+                    return;
+
+                case FlightPhase.Rolling:
+                    airport.RunwayEnd(out x, out y);
+                    if (!Move(plane, x, y, ground, Math.Max(TaxiSpeed, speed * 0.4f))) return;
+                    plane.OnRunway = false;
+                    plane.Phase = FlightPhase.ToGate;
+                    return;
+
+                case FlightPhase.ToHangar:
+                    airport.Hangar(out x, out y);
+                    if (!Move(plane, x, y, ground, TaxiSpeed)) return;
+                    bool stop = plane.HeadingToDepot.HasValue;
+                    Park(plane, airport);
+                    if (stop)
+                    {
+                        plane.HeadingToDepot = null;
+                        plane.Started = false;
+                    }
+                    else plane.Orders.Advance();
+                    return;
+            }
+        }
+    }
+}

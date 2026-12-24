@@ -44,6 +44,10 @@ namespace UnityTTD.Core
         /// </summary>
         public static float StepLength(TileCoord a, TileCoord b) => a.X != b.X && a.Y != b.Y ? 1.41421356f : a.ManhattanDistance(b);
 
+        /// <summary>Shortest way by tramway, or null if there is none.</summary>
+        public static List<TileCoord> FindTram(GameMap map, TileCoord from, TileCoord to) =>
+            map.HasTram(from) && map.HasTram(to) ? Find(map, from, to, map.HasTram) : null;
+
         /// <summary>Shortest way by road, including diagonal stretches, or null if there is none.</summary>
         public static List<TileCoord> FindRoad(GameMap map, TileCoord from, TileCoord to)
         {

@@ -1,0 +1,226 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityTTD.Core;
+
+namespace UnityTTD.Game
+{
+    /// <summary>Draws tramway, water works, airports, and the trams, ships and aircraft.</summary>
+    public partial class WorldView
+    {
+        // Models made by tools/models/transport.py.
+        private const int TramModel = 300001, HangarModel = 300010, TerminalModel = 300011, TowerModel = 300012,
+            HelipadModel = 300013, QuayModel = 300014, ShipDepotModel = 300015, TramDepotModel = 300016,
+            LockModel = 300017, BuoyModel = 300018;
+
+        private static readonly Color Asphalt = new Color(0.28f, 0.28f, 0.3f), QuayStone = new Color(0.6f, 0.6f, 0.58f),
+            Masonry = new Color(0.52f, 0.5f, 0.46f), RailSteel = new Color(0.7f, 0.7f, 0.74f);
+
+        private readonly Dictionary<Tram, Transform> trams = new Dictionary<Tram, Transform>();
+        private readonly Dictionary<Ship, Transform> ships = new Dictionary<Ship, Transform>();
+        private readonly Dictionary<Aircraft, Transform> planes = new Dictionary<Aircraft, Transform>();
+        private HashSet<object> built = new HashSet<object>();
+
+        /// <summary>Puts a model on the tile, turned so that its front faces the given way.</summary>
+        private bool Scenery(int number, Vector3 at, Vector3 facing)
+        {
+            if (models == null || !models.Has(number)) return false;
+            var model = models.Add(number, parent, at);
+            // The models face south.
+            model.RotateAround(model.position, Vector3.up, Quaternion.LookRotation(facing).eulerAngles.y - 180f);
+            return true;
+        }
+
+        private static Vector3 Toward(TileCoord from, TileCoord to) => new Vector3(to.X - from.X, 0f, to.Y - from.Y);
+
+        /// <summary>What stands on a tile, drawn at sea level and then settled on the ground.</summary>
+        private void DrawTransport(TileCoord tile, Vector3 at)
+        {
+            var map = simulation.Map;
+            var type = map[tile];
+            if (map.HasTram(tile)) DrawTramway(tile, at, type == TileType.Tramway);
+
+            if (type == TileType.TramDepot)
+            {
+                var facing = simulation.TramDepotEntrance(tile, out var rails) ? Toward(tile, rails) : Vector3.back;
+                if (!Scenery(TramDepotModel, at, facing))
+                    Shape(PrimitiveType.Cube, at + Vector3.up * 0.25f, new Vector3(0.8f, 0.5f, 0.8f), new Color(0.6f, 0.25f, 0.18f));
+            }
+            else if (type == TileType.Dock)
+            {
+                var dock = simulation.DockAt(tile);
+                if (dock != null && !Scenery(QuayModel, at, Toward(tile, dock.Berth)))
+                    Shape(PrimitiveType.Cube, at + Vector3.up * 0.05f, new Vector3(0.9f, 0.1f, 0.9f), QuayStone);
+            }
+            else if (type == TileType.ShipDepot)
+            {
+                bool eastWest = simulation.ShipCanEnter(tile.Offset(1, 0)) || simulation.ShipCanEnter(tile.Offset(-1, 0));
+                if (!Scenery(ShipDepotModel, at, eastWest ? Vector3.right : Vector3.back))
+                    Shape(PrimitiveType.Cube, at + Vector3.up * 0.3f, new Vector3(0.8f, 0.1f, 0.8f), new Color(0.2f, 0.4f, 0.7f));
+            }
+            else if (type == TileType.Water && map.IsCanal(tile))
+            {
+                foreach (var next in map.Neighbours(tile))
+                {
+                    if (simulation.ShipCanEnter(next) || map[next] == TileType.Water) continue;
+                    var side = Toward(tile, next);
+                    Bar(at + side * 0.46f + Vector3.up * 0.01f, Vector3.Cross(Vector3.up, side), new Vector3(0.08f, 0.08f, 1f), Masonry);
+                }
+            }
+            else if (type == TileType.Airport) DrawAirportTile(tile, at);
+
+            foreach (var buoy in simulation.Buoys)
+            {
+                if (buoy.Equals(tile) && !Scenery(BuoyModel, at, Vector3.back))
+                    Shape(PrimitiveType.Cylinder, at + Vector3.up * 0.12f, new Vector3(0.14f, 0.12f, 0.14f), Color.red);
+            }
+        }
+
+        /// <summary>A lock has a level floor of water at the lower end, with walls up to the upper.</summary>
+        private void DrawLock(TileCoord tile)
+        {
+            var map = simulation.Map;
+            bool alongX = map.SlopeAt(tile) == Slope.AlongX;
+            int rise = alongX
+                ? map.CornerHeight(tile.X + 1, tile.Y) - map.CornerHeight(tile.X, tile.Y)
+                : map.CornerHeight(tile.X, tile.Y + 1) - map.CornerHeight(tile.X, tile.Y);
+            var uphill = (alongX ? Vector3.right : Vector3.forward) * rise;
+            var at = Centre(tile) + Vector3.up * (map.TileHeight(tile) * LevelHeight);
+            // The tile's holder has been tipped to lie on the slope; the lock stands level in it.
+            var holder = new GameObject("Lock").transform;
+            holder.SetParent(parent, true);
+            parent = holder;
+            Shape(PrimitiveType.Cube, at + Vector3.down * 0.08f, new Vector3(1f, 0.08f, 1f), new Color(0.2f, 0.45f, 0.75f));
+            if (Scenery(LockModel, at, uphill)) return;
+            var across = Vector3.Cross(Vector3.up, uphill);
+            foreach (float side in new[] { -0.4f, 0.4f })
+                Bar(at + across * side + Vector3.up * 0.15f, uphill, new Vector3(0.15f, 0.4f, 1f), Masonry);
+        }
+
+        /// <summary>Two rails towards each neighbour the tramway leads to.</summary>
+        private void DrawTramway(TileCoord tile, Vector3 at, bool alone)
+        {
+            var ways = new List<Vector3>();
+            foreach (var next in simulation.Map.TramLinks(tile)) ways.Add(Toward(tile, next));
+            // A dead end or a lone tile still shows which way it lies.
+            if (ways.Count == 0) ways.Add(Vector3.right);
+            if (ways.Count == 1) ways.Add(-ways[0]);
+            foreach (var way in ways)
+            {
+                var across = Vector3.Cross(Vector3.up, way);
+                if (alone) Bar(at + way * 0.22f + Vector3.up * 0.004f, way, new Vector3(0.34f, 0.008f, 0.56f), Masonry);
+                foreach (float offset in new[] { -0.07f, 0.07f })
+                    Bar(at + way * 0.26f + across * offset + Vector3.up * 0.02f, way, new Vector3(0.022f, 0.012f, 0.52f), RailSteel);
+            }
+        }
+
+        private void DrawAirportTile(TileCoord tile, Vector3 at)
+        {
+            var airport = simulation.AirportAt(tile);
+            if (airport == null) return;
+            if (airport.Type.HelicoptersOnly)
+            {
+                if (!Scenery(HelipadModel, at, Vector3.back))
+                    Shape(PrimitiveType.Cube, at + Vector3.up * 0.02f, new Vector3(0.9f, 0.04f, 0.9f), QuayStone);
+                return;
+            }
+
+            int x = tile.X - airport.Corner.X, y = tile.Y - airport.Corner.Y;
+            Shape(PrimitiveType.Cube, at + Vector3.up * 0.002f, new Vector3(1f, 0.008f, 1f), y == 0 ? Asphalt : QuayStone);
+            if (y == 0) Shape(PrimitiveType.Cube, at + Vector3.up * 0.008f, new Vector3(0.5f, 0.004f, 0.06f), Color.white);
+            if (y != airport.Depth - 1) return;
+            if (x == 0)
+            {
+                if (!Scenery(HangarModel, at, Vector3.back))
+                    Shape(PrimitiveType.Cube, at + Vector3.up * 0.2f, new Vector3(0.8f, 0.4f, 0.8f), RailSteel);
+            }
+            else if (x == airport.Width - 1)
+            {
+                if (!Scenery(TowerModel, at, Vector3.back))
+                    Shape(PrimitiveType.Cylinder, at + Vector3.up * 0.4f, new Vector3(0.2f, 0.4f, 0.2f), Color.white);
+            }
+            else if (!Scenery(TerminalModel, at, Vector3.back))
+                Shape(PrimitiveType.Cube, at + Vector3.up * 0.18f, new Vector3(0.9f, 0.36f, 0.7f), Color.white);
+        }
+
+        /// <summary>Redraws where docks, airports and buoys have come or gone, however that happened.</summary>
+        private void RefreshBuildings()
+        {
+            var now = new HashSet<object>(simulation.Docks);
+            foreach (var airport in simulation.Airports) now.Add(airport);
+            foreach (var buoy in simulation.Buoys) now.Add(buoy);
+            if (now.SetEquals(built)) return;
+
+            var changed = new HashSet<object>(now);
+            changed.SymmetricExceptWith(built);
+            built = now;
+            foreach (var thing in changed)
+            {
+                if (thing is HubStation station)
+                {
+                    foreach (var tile in station.Tiles) DrawTile(tile);
+                }
+                else DrawTile((TileCoord)thing);
+            }
+        }
+
+        /// <summary>Keeps one shape for each vehicle, making and destroying them as they come and go.</summary>
+        private void Follow<T>(IReadOnlyList<T> vehicles, Dictionary<T, Transform> shapes, Func<T, Transform> make, Action<T, Transform> place)
+        {
+            var owned = new HashSet<T>(vehicles);
+            foreach (var gone in new List<T>(shapes.Keys))
+            {
+                if (owned.Contains(gone)) continue;
+                Destroy(shapes[gone].gameObject);
+                shapes.Remove(gone);
+            }
+            foreach (var vehicle in vehicles)
+            {
+                if (!shapes.TryGetValue(vehicle, out var shape))
+                {
+                    parent = transform;
+                    shapes.Add(vehicle, shape = make(vehicle));
+                }
+                place(vehicle, shape);
+            }
+        }
+
+        private void RefreshTransport()
+        {
+            RefreshBuildings();
+            Follow(simulation.Trams, trams,
+                tram => VehicleModel(TramModel, 0.16f)
+                    ?? Shape(PrimitiveType.Cube, Vector3.zero, new Vector3(0.28f, 0.3f, 0.75f), new Color(0.15f, 0.35f, 0.75f)),
+                (tram, shape) => Place(shape, tram));
+            Follow(simulation.Ships, ships,
+                ship => VehicleModel(ship.Type.model, 0f)
+                    ?? Shape(PrimitiveType.Cube, Vector3.zero, new Vector3(0.28f, 0.2f, 0.7f), Color.white),
+                PlaceShip);
+            Follow(simulation.Aircraft, planes,
+                plane => VehicleModel(plane.Type.model, 0f)
+                    ?? Shape(PrimitiveType.Cube, Vector3.zero, new Vector3(0.6f, 0.15f, 0.5f), Color.white),
+                PlacePlane);
+        }
+
+        /// <summary>The height of the water on a tile; in a lock, the lower end.</summary>
+        private float WaterHeight(TileCoord tile) => simulation.Map.TileHeight(tile) * LevelHeight;
+
+        private void PlaceShip(Ship ship, Transform shape)
+        {
+            shape.gameObject.SetActive(ship.State != CraftState.InDepot);
+            ship.GetSegment(out var from, out var to, out var fraction);
+            var start = Centre(from) + Vector3.up * WaterHeight(from);
+            var end = Centre(to) + Vector3.up * WaterHeight(to);
+            shape.position = Vector3.Lerp(start, end, fraction) + Vector3.down * 0.03f;
+            var way = Toward(from, to);
+            if (way != Vector3.zero) shape.rotation = Quaternion.LookRotation(way);
+        }
+
+        private void PlacePlane(Aircraft plane, Transform shape)
+        {
+            shape.gameObject.SetActive(plane.State != CraftState.InDepot);
+            shape.position = new Vector3(plane.X, plane.Altitude * LevelHeight + 0.02f, plane.Y);
+            shape.rotation = Quaternion.LookRotation(new Vector3(plane.HeadingX, 0f, plane.HeadingY));
+        }
+    }
+}

@@ -20,7 +20,7 @@ namespace UnityTTD.Core
         public bool Growing { get; internal set; }
         private readonly bool[] statues = new bool[Simulation.MaxCompanies];
         private readonly int[] unwanted = new int[Simulation.MaxCompanies];
-        public bool HasStatue(int company) => statues[company];
+        public bool HasStatue(int company) => company >= 0 && statues[company];
         internal void SetStatue(int company) => statues[company] = true;
         /// <summary>Months left of the faster growth the company has paid for.</summary>
         public int FundedMonths { get; internal set; }

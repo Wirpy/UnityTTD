@@ -91,6 +91,7 @@ namespace UnityTTD.Core
                 truck.ToSave(saved);
                 return saved;
             });
+            SaveTransport(node, Part);
             node.SetNodes("curves", curves, c => c.ToSave());
             var spanList = new List<Span>(Map.Spans);
             node.SetNodes("trains", trains, t => t.ToSave(spanList));
@@ -196,6 +197,7 @@ namespace UnityTTD.Core
             var stopOwners = node.GetList("truckStopOwners");
             for (int i = 0; i < stopOwners.Count; i++) truckStops[i].Owner = Convert.ToInt32(stopOwners[i]);
 
+            RestoreTransport(node, towns, Restore);
             roadDepots.AddRange(node.GetTiles("roadDepots"));
             foreach (var saved in node.GetNodes("railDepots")) depots.Add(saved.GetTile("tile"), saved.GetEnum<Side>("door"));
             foreach (var saved in node.GetNodes("signals"))
@@ -294,8 +296,11 @@ namespace UnityTTD.Core
                 pieces[i] = (byte)track[i];
             }
             node.Set("tiles", types);
+            node.Set("tram", Array.ConvertAll(tram, there => there ? (byte)1 : (byte)0));
+            node.Set("canal", Array.ConvertAll(canal, there => there ? (byte)1 : (byte)0));
             node.Set("owner", owner);
             node.Set("roadOwner", roadOwner);
+            node.Set("tramOwner", tramOwner);
             node.Set("track", pieces);
             node.Set("railTypes", (byte[])railTypes.Clone());
             node.SetNodes("oneWay", oneWay, pair =>
@@ -355,6 +360,15 @@ namespace UnityTTD.Core
                 if (owners != null) map.owner[i] = owners[i];
                 else if (map.track[i] != TrackPieces.None || map.tiles[i] == TileType.RoadDepot || map.tiles[i] == TileType.RailDepot) map.owner[i] = 1;
                 if (roadOwners != null) map.roadOwner[i] = roadOwners[i];
+            }
+            var rails = node.GetBytes("tram");
+            var dug = node.GetBytes("canal");
+            var tramOwners = node.GetBytes("tramOwner");
+            for (int i = 0; i < map.tiles.Length; i++)
+            {
+                map.tram[i] = rails != null && rails[i] != 0;
+                map.canal[i] = dug != null && dug[i] != 0;
+                if (tramOwners != null) map.tramOwner[i] = tramOwners[i];
             }
 
             // A save from before there were hills has neither, and is flat.

@@ -22,6 +22,8 @@ namespace UnityTTD.Core
 
         protected override float TilesPerSecond(GameSettings settings) => settings.busTilesPerSecond;
 
+        internal virtual int Capacity(GameSettings settings) => settings.busCapacity;
+
         protected override void Age(float seconds)
         {
             age += seconds;
@@ -30,8 +32,8 @@ namespace UnityTTD.Core
 
         private int Years(GameSettings settings) => (int)(age / (settings.daySeconds * 365f));
 
-        private static int Speed(GameSettings settings) =>
-            (int)Math.Min(255f, settings.busTilesPerSecond * settings.speedPerTilePerSecond);
+        private int Speed(GameSettings settings) =>
+            (int)Math.Min(255f, TilesPerSecond(settings) * settings.speedPerTilePerSecond);
 
         /// <summary>Takes people on a few at a time, and leaves when full or nobody is left.</summary>
         protected override bool Busy(float seconds, Order order, GameSettings settings, ref double earned)
@@ -45,11 +47,11 @@ namespace UnityTTD.Core
             if (untilLoad > 0f) return true;
             untilLoad += settings.busLoadStepSeconds;
 
-            int space = Math.Min(settings.busLoadAmount, settings.busCapacity - Passengers);
+            int space = Math.Min(settings.busLoadAmount, Capacity(settings) - Passengers);
             stop.Board(aboard, space, Years(settings), Speed(settings), !transferred);
 
             // A negative time marks that loading is over, to leave on the next step.
-            if (Passengers >= settings.busCapacity || (!full && stop.Waiting == 0)) untilLoad = -1f;
+            if (Passengers >= Capacity(settings) || (!full && stop.Waiting == 0)) untilLoad = -1f;
             return true;
         }
 

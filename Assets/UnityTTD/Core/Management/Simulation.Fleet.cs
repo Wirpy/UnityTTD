@@ -19,6 +19,7 @@ namespace UnityTTD.Core
                 foreach (var bus in buses) yield return bus;
                 foreach (var truck in trucks) yield return truck;
                 foreach (var train in trains) yield return train;
+                foreach (var tram in trams) yield return tram;
             }
         }
 
@@ -121,14 +122,15 @@ namespace UnityTTD.Core
                     if (stop && first == null) first = order.Tile;
                 }
                 if (first == null) return CommandResult.Fail("It needs a stop in its orders.");
-                var lead = PathFromDepot(first.Value);
-                if (lead == null) return CommandResult.Fail("No road depot is connected to its first stop.");
+                var lead = vehicle is Tram ? PathFromTramDepot(first.Value) : PathFromDepot(first.Value);
+                if (lead == null) return CommandResult.Fail("No depot is connected to its first stop.");
 
-                int price = vehicle is Bus ? Settings.busCost : Settings.truckCost;
+                int price = PriceOf((RoadVehicle)vehicle);
                 var result = Pay(price, FinanceCategory.Vehicles);
                 if (!result.Ok) return result;
                 RoadVehicle bought;
                 if (vehicle is Truck truck) bought = new Truck(lead, truck.RefitTo ?? truck.CargoId, Cargo, price);
+                else if (vehicle is Tram) bought = new Tram(lead, StopAt, price);
                 else bought = new Bus(lead, StopAt, price);
                 bought.Id = nextVehicleId++;
                 bought.Owner = acting.Id;
@@ -136,7 +138,8 @@ namespace UnityTTD.Core
                 TakeOrders(bought, source, share);
                 bought.StartFrom(lead);
                 Connect(bought);
-                if (bought is Bus bus) buses.Add(bus);
+                if (bought is Tram tram) trams.Add(tram);
+                else if (bought is Bus bus) buses.Add(bus);
                 else trucks.Add((Truck)bought);
                 copy = bought;
             }
@@ -279,12 +282,15 @@ namespace UnityTTD.Core
         }
 
         /// <summary>A road vehicle has just been serviced: change its cargo and renew it if due.</summary>
+        private int PriceOf(RoadVehicle vehicle) =>
+            vehicle is Tram ? Settings.tramVehicleCost : vehicle is Truck ? Settings.truckCost : Settings.busCost;
+
         private void OnServiced(RoadVehicle vehicle)
         {
             vehicle.JustServiced = false;
             (vehicle as Truck)?.ApplyRefit();
             if (!NearEndOfLife(companies[vehicle.Owner], vehicle.AgeDays / 365f, Settings.roadVehicleLifeYears)) return;
-            int price = vehicle is Truck ? Settings.truckCost : Settings.busCost;
+            int price = PriceOf(vehicle);
             if (!CanAffordRenewal(price - vehicle.Value)) return;
             Company.Earn(vehicle.Value, FinanceCategory.Vehicles);
             Company.Spend(price, FinanceCategory.Vehicles);
@@ -308,6 +314,7 @@ namespace UnityTTD.Core
         private void StartFleetYear()
         {
             foreach (var bus in buses) (bus.ProfitLastYear, bus.ProfitThisYear) = (bus.ProfitThisYear, 0);
+            foreach (var tram in trams) (tram.ProfitLastYear, tram.ProfitThisYear) = (tram.ProfitThisYear, 0);
             foreach (var truck in trucks) (truck.ProfitLastYear, truck.ProfitThisYear) = (truck.ProfitThisYear, 0);
             foreach (var train in trains) (train.ProfitLastYear, train.ProfitThisYear) = (train.ProfitThisYear, 0);
         }
