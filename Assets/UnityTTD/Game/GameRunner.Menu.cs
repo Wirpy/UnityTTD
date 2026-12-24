@@ -49,11 +49,11 @@ namespace UnityTTD.Game
         {
             // Larger on tall screens, so that it stays readable.
             // The new game screen is the tallest.
-            float scale = screen == Screens.NewGame ? Screen.height / 900f : Mathf.Max(1f, Screen.height / 720f);
+            float scale = screen == Screens.NewGame ? Screen.height / 950f : Mathf.Max(1f, Screen.height / 720f);
             var matrix = GUI.matrix;
             GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1f));
             // Pausing has the most buttons.
-            float height = screen == Screens.NewGame ? 880f : screen == Screens.Load || screen == Screens.Save ? 520f : screen == Screens.Pause ? 520f
+            float height = screen == Screens.NewGame ? 930f : screen == Screens.Load || screen == Screens.Save ? 520f : screen == Screens.Pause ? 520f
                 : screen == Screens.Options ? 590f : screen == Screens.Title ? 540f : screen == Screens.Multiplayer ? 560f : 420f;
             GUILayout.BeginArea(new Rect((Screen.width / scale - MenuWidth) / 2f, Mathf.Max(0f, (Screen.height / scale - height) / 2f), MenuWidth, height), GUI.skin.box);
             var title = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 32, fontStyle = FontStyle.Bold };
@@ -128,6 +128,7 @@ namespace UnityTTD.Game
 
         private void DrawNewGame()
         {
+            choices.Climate = Choice("Climate", choices.Climate, NewGameChoices.ClimateNames);
             choices.MapSize = Choice("Map size", choices.MapSize, NewGameChoices.MapSizeNames);
             choices.Terrain = Choice("Terrain", choices.Terrain, NewGameChoices.TerrainNames);
             choices.Sea = Choice("Sea", choices.Sea, NewGameChoices.SeaNames);

@@ -104,9 +104,16 @@ namespace UnityTTD.Core
         private void CreateIndustries(Content content)
         {
             Cargo = new CargoNetwork(content ?? new Content(), HousesNear, Settings);
-            MapGenerator.AddIndustries(Map, Cargo, Settings.seed, Towns);
-            wantedIndustries = Cargo.Industries.Count;
+            ListenForSupplies();
+            // Those the climate places somewhere in particular wait until the land has its shape.
+            MapGenerator.AddIndustries(Map, Cargo, Settings.seed, Towns, type => string.IsNullOrEmpty(type.zone));
             builder = new GameRandom(unchecked(Settings.seed * 17 + 3));
+        }
+
+        private void CreateZonedIndustries()
+        {
+            MapGenerator.AddIndustries(Map, Cargo, unchecked(Settings.seed + 1009), Towns, type => !string.IsNullOrEmpty(type.zone), SuitsZone);
+            wantedIndustries = Cargo.Industries.Count;
         }
 
         /// <summary>
@@ -138,7 +145,7 @@ namespace UnityTTD.Core
                 }
             }
 
-            if (pick != null && MapGenerator.TryAddIndustry(Map, Cargo, builder, pick, Towns))
+            if (pick != null && MapGenerator.TryAddIndustry(Map, Cargo, builder, pick, Towns, SuitsZone))
             {
                 Cargo.Announce($"A new {pick.name.ToLowerInvariant()} has opened.");
             }

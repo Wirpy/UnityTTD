@@ -22,6 +22,10 @@ namespace UnityTTD.Core
         public bool editing;
         /// <summary>Computer companies, up to 7.</summary>
         public int rivals;
+        /// <summary>"temperate", "arctic", "tropic" or "toyland".</summary>
+        public string climate = "temperate";
+        /// <summary>Arctic land this high is under snow. 0 picks half the height of the hills.</summary>
+        public int snowLine;
         public Goal[] goals = new Goal[0];
         /// <summary>What it costs to move one corner of the ground by one level.</summary>
         public int terraformCost = 187;

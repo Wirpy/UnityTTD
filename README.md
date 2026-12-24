@@ -130,6 +130,12 @@ Pick 1 to 7 **Computer rivals** on the new game screen (`rivals` in `settings.js
 
 Rivals use roads only, and do not build bridges or tunnels, so hills and rivers limit them.
 
+## Climates
+
+The new game screen picks **Temperate**, **Arctic**, **Tropical** or **Toyland**. Each but the temperate one has its own cargo and industries, in `Assets/Resources/content_<climate>.json`. Arctic ground at the snow line and above is white (`snowLine` in `settings.json`; 0 means half the height of the hills), and the tropics have deserts away from water. A town in snow only grows while food is delivered to it, and a desert town food and water. A new random map keeps its towns on low ground, so snow towns come with heightmaps, and a flat map has no snow.
+
+The climates have no 3D models of their own yet: their ground, plants and new industries are drawn as plain shapes and colours.
+
 ## Towns
 
 Towns grow by a house or a tile of road at a time, faster with more stops and stations in use. A town with none grows only now and then. They level small slopes to make room.

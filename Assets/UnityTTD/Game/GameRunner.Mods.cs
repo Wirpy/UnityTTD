@@ -72,11 +72,13 @@ namespace UnityTTD.Game
         /// Reads content.json and lays each mod's over it. A mod with a mistake is left out; if the
         /// game's own file has one, the game starts without industries. Either way it says why.
         /// </summary>
-        private Content LoadContent()
+        private Content LoadContent(string climate)
         {
             contentProblem = "";
-            var file = Resources.Load<TextAsset>("content");
-            var content = file == null ? new Content() : ReadContent(file.text, "content.json") ?? new Content();
+            // Each climate but the temperate one has its own list.
+            var list = climate == "temperate" || string.IsNullOrEmpty(climate) ? "content" : "content_" + climate;
+            var file = Resources.Load<TextAsset>(list);
+            var content = file == null ? new Content() : ReadContent(file.text, list + ".json") ?? new Content();
             foreach (var mod in ModFolders())
             {
                 var text = ModFile(mod, "content.json");

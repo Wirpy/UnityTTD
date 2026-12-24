@@ -54,7 +54,7 @@ namespace UnityTTD.Game
         private void NewGame(NewGameChoices picked = null, Heightmap heightmap = null, bool editing = false)
         {
             var settings = LoadSettings();
-            var content = LoadContent();
+            var content = LoadContent(picked != null ? NewGameChoices.Climates[picked.Climate] : settings.climate);
             picked?.Apply(settings, content);
             settings.editing = editing;
 

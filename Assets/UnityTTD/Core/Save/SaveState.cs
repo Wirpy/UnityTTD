@@ -160,6 +160,7 @@ namespace UnityTTD.Core
             var content = SaveFields.Read<Content>(node.GetNode("content"));
             Cargo = new CargoNetwork(content, HousesNear, Settings);
             Cargo.Restore(node.GetNode("cargo"));
+            ListenForSupplies();
             foreach (var index in node.GetList("truckStops"))
             {
                 truckStops.Add(new TruckStop(Cargo.Stations[Convert.ToInt32(index)]));
@@ -377,6 +378,13 @@ namespace UnityTTD.Core
             node.SetList("otherRatings", new ArraySegment<int>(ratings, 1, ratings.Length - 1), r => (object)(long)r);
             node.Set("growing", Growing);
             node.Set("progress", Progress);
+            node.SetNodes("supplied", Supplied, pair =>
+            {
+                var saved = new SaveNode();
+                saved.Set("cargo", pair.Key);
+                saved.Set("month", pair.Value);
+                return saved;
+            });
             return node;
         }
 
@@ -391,6 +399,7 @@ namespace UnityTTD.Core
             };
             var others = node.GetList("otherRatings");
             for (int i = 0; i < others.Count && i + 1 < town.ratings.Length; i++) town.ratings[i + 1] = Convert.ToInt32(others[i]);
+            foreach (var saved in node.GetNodes("supplied")) town.Supplied[saved.GetString("cargo")] = saved.GetInt("month");
             return town;
         }
     }

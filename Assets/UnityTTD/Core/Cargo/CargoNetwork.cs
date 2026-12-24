@@ -29,6 +29,8 @@ namespace UnityTTD.Core
         public Content Content { get; }
         /// <summary>Set by the game. Industries send out half as much during a recession.</summary>
         internal Func<bool> InRecession = () => false;
+        /// <summary>Set by the game, to hear of cargo handed to a town.</summary>
+        internal Action<TileCoord, string> TownSupplied = (tile, cargo) => { };
         public IReadOnlyList<Industry> Industries => industries;
         public IReadOnlyList<CargoStation> Stations => stations;
         /// <summary>Changes in production and closures, newest last.</summary>
@@ -101,7 +103,9 @@ namespace UnityTTD.Core
                 industry.Receive(amount);
                 return amount;
             }
-            return TownAccepts(tile, reach, cargoId) ? amount : 0;
+            if (!TownAccepts(tile, reach, cargoId)) return 0;
+            if (amount > 0) TownSupplied(tile, cargoId);
+            return amount;
         }
 
         internal void Step(float seconds)

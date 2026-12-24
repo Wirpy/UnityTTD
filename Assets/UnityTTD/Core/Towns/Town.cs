@@ -20,6 +20,8 @@ namespace UnityTTD.Core
         public bool Growing { get; internal set; }
         /// <summary>How far along the next house or road is, from 0 to 1.</summary>
         internal float Progress;
+        /// <summary>The month each cargo was last delivered to the town.</summary>
+        internal readonly System.Collections.Generic.Dictionary<string, int> Supplied = new System.Collections.Generic.Dictionary<string, int>();
 
         public Town(string name, TileCoord centre)
         {

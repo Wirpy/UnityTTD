@@ -55,6 +55,7 @@ namespace UnityTTD.Core
                 CreateIndustries(content);
                 MapGenerator.AddTrees(Map, random);
                 MapGenerator.AddRivers(Map, settings.seed, settings.rivers);
+                CreateZonedIndustries();
             }
             else
             {
@@ -67,6 +68,7 @@ namespace UnityTTD.Core
                 MapGenerator.AddTrees(Map, random);
                 MapGenerator.AddHills(Map, settings.seed, settings.hillHeight);
                 MapGenerator.AddRivers(Map, settings.seed, settings.rivers);
+                CreateZonedIndustries();
 
                 if (!settings.editing)
                 {

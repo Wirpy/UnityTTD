@@ -15,6 +15,8 @@ namespace UnityTTD.Core
         public int fastPeriods;
         public int slowPeriods = 255;
         /// <summary>If above 0, a stop with this many houses in reach accepts this cargo.</summary>
+        /// <summary>Towns in these zones ("snow", "desert") only grow while this is delivered to them.</summary>
+        public string[] neededIn = new string[0];
         public int townHousesNeeded;
     }
 
@@ -38,6 +40,8 @@ namespace UnityTTD.Core
         public float height = 1f;
         /// <summary>Which disaster can strike it: "subsidence", "airplane", "helicopter" or none.</summary>
         public string disaster = "";
+        /// <summary>Where the climate puts it: "snow", "belowSnow", "desert", "notDesert" or anywhere.</summary>
+        public string zone = "";
     }
 
     /// <summary>The cargo and industries in the game, read from Assets/Resources/content.json.</summary>

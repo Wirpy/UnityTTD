@@ -65,7 +65,9 @@ namespace UnityTTD.Game
             var ground = new GameObject("Ground");
             ground.AddComponent<MeshFilter>().sharedMesh = mesh;
             var plain = GroundMaterial(colour);
-            var textured = models?.Ground(map[tile] == TileType.Water ? "water" : "grass", plain);
+            // Snow, sand and toy ground are plain colour; the grass picture would hide them.
+            bool water = map[tile] == TileType.Water;
+            var textured = water || PlainGrass(tile) ? models?.Ground(water ? "water" : "grass", plain) : null;
             ground.AddComponent<MeshRenderer>().sharedMaterial = textured != null ? textured : plain;
             ground.transform.SetParent(holder, true);
         }
