@@ -92,6 +92,26 @@ namespace UnityTTD.Tests
         }
 
         [Test]
+        public void AJoinedStationKeepsItsDestinationsOverTheDay()
+        {
+            var simulation = new Simulation(new GameSettings { cargoDestinations = true, startMoney = 1000000 }, CargoTests.TestContent());
+            var (from, to) = CargoTests.Connect(simulation, CargoTests.Named(simulation, "mine"), CargoTests.Named(simulation, "plant"));
+            Assert.IsTrue(simulation.Map.Neighbours(from.Tile).Any(next => simulation.BuildTruckStop(next).Ok));
+            var added = simulation.TruckStops[simulation.TruckStops.Count - 1];
+            Assert.IsTrue(added.Cargo.SameStationAs(from.Cargo));
+            Assert.IsTrue(simulation.BuyTruck(from, to).Ok);
+
+            bool waiting = false;
+            for (int i = 0; i < 40000; i++)
+            {
+                simulation.Step();
+                if (simulation.CargoBoundFor(from.Cargo, "coal").Count > 0) waiting = true;
+                else Assert.IsFalse(waiting && from.Cargo.Waiting("coal") > 0, "Those waiting forgot where they were going.");
+            }
+            Assert.IsTrue(waiting);
+        }
+
+        [Test]
         public void MailHasItsOwnSetting()
         {
             var simulation = new Simulation(new GameSettings { mailDestinations = true });

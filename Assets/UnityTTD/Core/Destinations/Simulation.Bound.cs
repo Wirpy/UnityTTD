@@ -35,11 +35,13 @@ namespace UnityTTD.Core
             }
             foreach (var station in Cargo.Stations)
             {
+                // Parts built side by side share what waits, so it chooses once, from the whole station.
+                if (!station.IsFirst) continue;
                 foreach (var cargoId in new List<string>(station.ServedCargo))
                 {
                     if (!HasDestinations(cargoId)) continue;
                     station.ChooseDestinations(cargoId, (List<CargoPacket> waiting, ref float fresh, float seconds) =>
-                        ChooseDestinations(cargoId, station.Tile, station.Tile, waiting, ref fresh, seconds));
+                        ChooseDestinations(cargoId, station.Place, station.Place, waiting, ref fresh, seconds));
                 }
             }
         }
@@ -103,7 +105,7 @@ namespace UnityTTD.Core
             foreach (var station in Stations)
             {
                 var cargo = station is RailStation rail ? rail.Cargo : (station as HubStation)?.Cargo;
-                bool matches = cargoId == Delivery.Passengers ? PlaceOf(station).Equals(place) : cargo != null && cargo.Tile.Equals(place);
+                bool matches = cargoId == Delivery.Passengers ? PlaceOf(station).Equals(place) : cargo != null && cargo.Place.Equals(place);
                 if (matches) return StationName(station);
             }
             var stop = TruckStopAt(place);
