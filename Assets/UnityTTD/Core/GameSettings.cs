@@ -100,6 +100,8 @@ namespace UnityTTD.Core
         public int roadDepotCost = 375;
         /// <summary>0 off, 1 reduced, 2 normal.</summary>
         public int vehicleBreakdowns = 1;
+        /// <summary>How often aircraft crash landing: 0 never, 1 reduced, 2 normal. Jets on short runways always risk it.</summary>
+        public int planeCrashes = 1;
         /// <summary>Days between visits to a depot for servicing. 0 turns servicing off.</summary>
         public int serviceIntervalDays = 90;
         public float newIndustriesPerDecade = 3.5f;

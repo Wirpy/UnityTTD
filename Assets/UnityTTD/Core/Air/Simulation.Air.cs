@@ -124,6 +124,48 @@ namespace UnityTTD.Core
             plane.X = x;
             plane.Y = y;
             plane.Altitude = Map.TileHeight(airport.Corner);
+            plane.Upkeep.Repair();
+            plane.Upkeep.Service(Settings);
+        }
+
+        /// <summary>A plane with a fault flies at this share of its speed.</summary>
+        private const float FaultySpeed = 0.5f;
+        private const float WreckageSeconds = 45f;
+        /// <summary>One landing in so many ends in a crash.</summary>
+        private const int LandingsPerCrash = 100000, ShortRunwayLandingsPerCrash = 1300;
+
+        /// <summary>
+        /// Rolls for a crash as a plane touches down. As in OpenTTD, jets on short runways are
+        /// in far greater danger than anything else, and helicopters are safe.
+        /// </summary>
+        private bool Crashes(Aircraft plane, Airport airport)
+        {
+            if (plane.Type.jet && airport.Type.ShortRunway) return breakdownRandom.Next(ShortRunwayLandingsPerCrash) == 0;
+            if (Settings.planeCrashes <= 0) return false;
+            return breakdownRandom.Next(Settings.planeCrashes == 1 ? LandingsPerCrash * 2 : LandingsPerCrash) == 0;
+        }
+
+        /// <summary>
+        /// Wrecks a plane at the airport it is landing on: all aboard die, what was waiting there
+        /// is lost and the airport's rating collapses.
+        /// </summary>
+        internal void Crash(Aircraft plane, Airport airport)
+        {
+            int dead = 2 + (plane.CargoId == null ? plane.Load : 0);
+            plane.Hold.Clear();
+            plane.Phase = FlightPhase.Crashed;
+            plane.State = CraftState.Moving;
+            plane.Wreck = WreckageSeconds;
+            plane.Started = false;
+            plane.HeadingToDepot = null;
+            plane.Servicing = false;
+            plane.OnRunway = true;
+            plane.Gate = -1;
+            plane.Altitude = Map.TileHeight(airport.Corner);
+            airport.Wipe();
+            airport.Cargo.Wipe();
+            string runway = plane.Type.jet && airport.Type.ShortRunway ? " on a short runway" : "";
+            Cargo.Announce($"Plane crash{runway}! {dead} die at {airport.Town.Name} airport.");
         }
 
         /// <summary>Adds an airport to the orders, or its hangar if that is where the click was.</summary>
@@ -142,6 +184,7 @@ namespace UnityTTD.Core
 
         public CommandResult StartStopAircraft(Aircraft plane)
         {
+            if (plane.Crashed) return CommandResult.Fail("It has crashed.");
             if (plane.Started)
             {
                 plane.Started = false;
@@ -157,6 +200,7 @@ namespace UnityTTD.Core
         /// <summary>Sends an aircraft to the nearest hangar, where it stops.</summary>
         public CommandResult SendAircraftToHangar(Aircraft plane)
         {
+            if (plane.Crashed) return CommandResult.Fail("It has crashed.");
             if (plane.State == CraftState.InDepot) return CommandResult.Fail("It is already in a hangar.");
             Airport best = null;
             foreach (var airport in airports)
@@ -196,6 +240,12 @@ namespace UnityTTD.Core
                 plane.Orders.Resolve(o => Holds(o, plane));
                 var order = plane.Orders.Current;
                 if (order.Kind == OrderKind.Conditional) break;
+                // A hangar only wanted for a service that is not due is passed by.
+                if (order.IsDepot && order.Depot == DepotChoice.ServiceIfNeeded && !plane.Upkeep.Due(Settings))
+                {
+                    plane.Orders.Advance();
+                    continue;
+                }
                 var airport = AirportAt(order.Tile);
                 if (airport != null && Takes(airport, plane.Type))
                 {
@@ -244,14 +294,26 @@ namespace UnityTTD.Core
 
         private void StepAircraft()
         {
+            for (int i = aircraft.Count - 1; i >= 0; i--)
+            {
+                if (aircraft[i].Crashed && (aircraft[i].Wreck -= StepSeconds) <= 0f) aircraft.RemoveAt(i);
+            }
             foreach (var plane in aircraft)
             {
+                if (plane.Crashed) continue;
                 acting = companies[plane.Owner];
                 plane.Grow(StepSeconds);
                 double cost = plane.Type.runningCostPerYear * Economy.PriceFactor * (StepSeconds / (Settings.daySeconds * 365.0));
                 Company.Spend(cost, FinanceCategory.RunningCosts);
                 plane.ProfitThisYear -= cost;
                 if (plane.Started && plane.State != CraftState.InDepot) plane.Orders.Clock(StepSeconds);
+                if (plane.State != CraftState.InDepot)
+                {
+                    bool airborne = plane.Phase == FlightPhase.TakingOff || plane.Phase == FlightPhase.Flying
+                        || plane.Phase == FlightPhase.Holding || plane.Phase == FlightPhase.Landing;
+                    // A fault is only mended in a hangar, so there is no waiting it out.
+                    plane.Upkeep.Wear(StepSeconds, Settings, breakdownRandom, !airborne, !airborne);
+                }
                 Fly(plane);
             }
         }
@@ -262,7 +324,7 @@ namespace UnityTTD.Core
             var target = AircraftTarget(plane, out bool hangar);
             if (airport == null) return;
             float ground = Map.TileHeight(airport.Corner);
-            float speed = plane.Type.tilesPerSecond;
+            float speed = plane.Type.tilesPerSecond * (plane.BrokenDown ? FaultySpeed : 1f);
             float x, y;
 
             switch (plane.Phase)
@@ -314,6 +376,13 @@ namespace UnityTTD.Core
                         {
                             plane.Orders.Leaving(Settings.daySeconds);
                             plane.Orders.Advance();
+                            // Into the hangar for a service or repair, and then on its way.
+                            if (plane.BrokenDown || plane.Upkeep.Due(Settings))
+                            {
+                                plane.Servicing = true;
+                                plane.State = CraftState.Moving;
+                                plane.Phase = FlightPhase.ToHangar;
+                            }
                         }
                         return;
                     }
@@ -395,7 +464,8 @@ namespace UnityTTD.Core
                         plane.Phase = FlightPhase.ToGate;
                         return;
                     }
-                    plane.Phase = FlightPhase.Rolling;
+                    if (Crashes(plane, airport)) Crash(plane, airport);
+                    else plane.Phase = FlightPhase.Rolling;
                     return;
 
                 case FlightPhase.Rolling:
@@ -417,6 +487,7 @@ namespace UnityTTD.Core
                         plane.Started = plane.Servicing;
                         plane.Servicing = false;
                     }
+                    else if (plane.Servicing) plane.Servicing = false;
                     else
                     {
                         if (plane.Orders.Current?.Depot == DepotChoice.Stop) plane.Started = false;

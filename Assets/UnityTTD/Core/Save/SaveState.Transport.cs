@@ -48,6 +48,7 @@ namespace UnityTTD.Core
             {
                 var saved = plane.ToSave();
                 saved.Set("phase", plane.Phase.ToString());
+                saved.Set("wreck", plane.Wreck);
                 saved.Set("x", plane.X);
                 saved.Set("y", plane.Y);
                 saved.Set("altitude", plane.Altitude);
@@ -105,6 +106,7 @@ namespace UnityTTD.Core
                 var plane = new Aircraft(Listed(Settings.planes, saved), saved.GetString("cargo"), saved.GetTile("depot"), saved.GetInt("price"));
                 plane.Restore(saved);
                 plane.Phase = saved.GetEnum("phase", FlightPhase.Hangar);
+                plane.Wreck = saved.GetFloat("wreck");
                 plane.X = saved.GetFloat("x");
                 plane.Y = saved.GetFloat("y");
                 plane.Altitude = saved.GetFloat("altitude");
@@ -152,6 +154,7 @@ namespace UnityTTD.Core
             node.Set("profit", ProfitThisYear);
             node.Set("lastProfit", ProfitLastYear);
             node.Set("servicing", Servicing);
+            Upkeep.ToSave(node);
             return node;
         }
 
@@ -165,6 +168,7 @@ namespace UnityTTD.Core
             ProfitThisYear = node.GetDouble("profit");
             ProfitLastYear = node.GetDouble("lastProfit");
             Servicing = node.GetBool("servicing");
+            Upkeep.Restore(node);
             State = node.GetEnum("state", CraftState.InDepot);
             Started = node.GetBool("started");
             Age = node.GetFloat("age");

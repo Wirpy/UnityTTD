@@ -286,6 +286,8 @@ namespace UnityTTD.Core
         /// <summary>Called with a ship or aircraft that has just reached a depot or hangar.</summary>
         private void CraftInDepot(Craft craft)
         {
+            craft.Upkeep.Repair();
+            craft.Upkeep.Service(Settings);
             if (!WantsReplacing(craft)) return;
             var type = Replacement(craft) ?? craft.Type;
             int price = Price(type.price);

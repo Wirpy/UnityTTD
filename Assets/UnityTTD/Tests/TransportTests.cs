@@ -308,6 +308,94 @@ namespace UnityTTD.Tests
             Assert.IsFalse(simulation.RemoveWaterWork(simulation.Docks[0].Tile).Ok);
         }
 
+        private static Simulation Breaking(int year = 1960) =>
+            new Simulation(new GameSettings { startMoney = 2000000, startYear = year, vehicleBreakdowns = 2, serviceIntervalDays = 0, mapSize = 96 }, CargoTests.TestContent());
+
+        [Test]
+        public void AShipBreaksDownAndIsPutRightInItsDepot()
+        {
+            var simulation = Breaking();
+            var (a, b, depot) = Canal(simulation);
+            var ship = Sail(simulation, depot, null, a.Tile, b.Tile);
+            ship.Orders.All[0].FullLoad = ship.Orders.All[1].FullLoad = false;
+            bool broke = false;
+            for (int i = 0; i < 200000 && !broke; i++)
+            {
+                simulation.Step();
+                broke = ship.BrokenDown;
+            }
+            Assert.IsTrue(broke);
+            float held = ship.Position;
+            simulation.Step();
+            Assert.AreEqual(held, ship.Position);
+            SaveTests.AssertSame(simulation, SaveGame.Read(SaveGame.Write(simulation)));
+
+            int worn = ship.ReliabilityPercent;
+            Run(simulation, 60f);
+            Ok(simulation.SendShipToDepot(ship));
+            for (int i = 0; i < 200000 && ship.State != CraftState.InDepot; i++) simulation.Step();
+            Assert.AreEqual(CraftState.InDepot, ship.State);
+            Assert.Greater(ship.ReliabilityPercent, worn);
+        }
+
+        [Test]
+        public void AFaultyPlaneFliesSlowlyToAHangar()
+        {
+            var simulation = Breaking(1955);
+            var (a, b) = TwoAirports(simulation);
+            var plane = Fly(simulation, 0, a.Tile, b.Tile);
+            bool broke = false;
+            for (int i = 0; i < 400000 && !broke; i++)
+            {
+                simulation.Step();
+                broke = plane.BrokenDown;
+            }
+            Assert.IsTrue(broke);
+            var phases = new HashSet<FlightPhase>();
+            for (int i = 0; i < 20000 && plane.BrokenDown; i++)
+            {
+                simulation.Step();
+                phases.Add(plane.Phase);
+            }
+            Assert.IsFalse(plane.BrokenDown);
+            Assert.AreEqual(FlightPhase.Hangar, plane.Phase);
+            // It goes back to work by itself.
+            Run(simulation, 30f);
+            Assert.AreNotEqual(FlightPhase.Hangar, plane.Phase);
+        }
+
+        [Test]
+        public void ACrashLosesThePlaneAndWhatWasWaiting()
+        {
+            var simulation = Rich(1955);
+            var (a, b) = TwoAirports(simulation);
+            var plane = Fly(simulation, 0, a.Tile, b.Tile);
+            Run(simulation, 5f);
+            a.Generate(50, 100);
+            simulation.Crash(plane, a);
+            Assert.IsTrue(plane.Crashed);
+            Assert.AreEqual(0, a.Waiting);
+            Assert.IsFalse(simulation.StartStopAircraft(plane).Ok);
+            Assert.IsFalse(simulation.SellAircraft(plane).Ok);
+            SaveTests.AssertSame(simulation, SaveGame.Read(SaveGame.Write(simulation)));
+            Run(simulation, 60f);
+            Assert.AreEqual(0, simulation.Aircraft.Count);
+        }
+
+        [Test]
+        public void JetsCrashOnShortRunways()
+        {
+            var simulation = new Simulation(new GameSettings
+            {
+                startMoney = 20000000, startYear = 1990, vehicleBreakdowns = 0, planeCrashes = 0, mapSize = 96,
+            }, CargoTests.TestContent());
+            var (a, b) = TwoAirports(simulation, "commuter");
+            var jet = simulation.Settings.planes.ToList().FindIndex(p => p.jet);
+            var planes = new[] { Fly(simulation, jet, a.Tile, b.Tile), Fly(simulation, jet, b.Tile, a.Tile), Fly(simulation, jet, a.Tile, b.Tile) };
+            for (int i = 0; i < 3000000 && !planes.Any(p => p.Crashed); i++) simulation.Step();
+            Assert.IsTrue(planes.Any(p => p.Crashed));
+        }
+
         internal static (Airport, Airport) TwoAirports(Simulation simulation, string kind = "small")
         {
             var type = AirportType.Get(kind);

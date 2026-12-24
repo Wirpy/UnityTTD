@@ -186,7 +186,9 @@ namespace UnityTTD.Game
             return $"{train.Engine.name}, {train.State}";
         }
 
-        private static string Doing(Craft craft) => craft.State == CraftState.InDepot ? "in depot"
+        private static string Doing(Craft craft) => craft is Aircraft plane && plane.Crashed ? "crashed"
+            : craft.State == CraftState.InDepot ? "in depot"
+            : craft.BrokenDown ? "broken down"
             : craft.State == CraftState.Lost ? "lost" : craft.State == CraftState.AtStation ? "loading" : "on the way";
 
         private void DrawVehicle(IVehicle vehicle)

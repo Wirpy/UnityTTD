@@ -232,6 +232,8 @@ namespace UnityTTD.Game
             shape.gameObject.SetActive(plane.State != CraftState.InDepot);
             shape.position = new Vector3(plane.X, plane.Altitude * LevelHeight + 0.02f, plane.Y);
             shape.rotation = Quaternion.LookRotation(new Vector3(plane.HeadingX, 0f, plane.HeadingY));
+            // A wreck lies on its side.
+            if (plane.Crashed) shape.rotation *= Quaternion.Euler(8f, 25f, 40f);
         }
     }
 }

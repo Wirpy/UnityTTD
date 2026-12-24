@@ -50,6 +50,11 @@ namespace UnityTTD.Core
         public int GroupId { get; internal set; }
         public double ProfitThisYear { get; internal set; }
         public double ProfitLastYear { get; internal set; }
+        /// <summary>A broken down ship lies still; an aircraft with a fault flies slowly to a hangar.</summary>
+        public bool BrokenDown => Upkeep.BrokenDown;
+        /// <summary>0 to 100. Falls with use; a visit to a depot or hangar restores it.</summary>
+        public int ReliabilityPercent => Upkeep.ReliabilityPercent;
+        internal readonly Upkeep Upkeep = new Upkeep();
         public int AgeDays => DaysOwned;
         /// <summary>Set while it calls at a depot to be replaced, after which it carries on.</summary>
         internal bool Servicing;

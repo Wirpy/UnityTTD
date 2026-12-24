@@ -14,6 +14,8 @@ namespace UnityTTD.Core
         public readonly int Catchment;
         /// <summary>How many aircraft can be at it at once.</summary>
         public readonly int Gates;
+        /// <summary>Too short a runway for jets, which are likely to crash landing on it.</summary>
+        public bool ShortRunway => Id == "small" || Id == "commuter";
         /// <summary>Only helicopters can use it.</summary>
         public bool HelicoptersOnly => Width == 1;
 

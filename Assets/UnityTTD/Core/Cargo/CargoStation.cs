@@ -50,6 +50,17 @@ namespace UnityTTD.Core
             High = new TileCoord(Math.Max(High.X, tile.X), Math.Max(High.Y, tile.Y));
         }
 
+        /// <summary>After a disaster: the cargo waiting is lost and every rating collapses.</summary>
+        internal void Wipe()
+        {
+            foreach (var g in goods.Values)
+            {
+                g.Waiting = 0;
+                g.Transfers.Clear();
+                g.Rating = 1;
+            }
+        }
+
         /// <summary>Every tile close enough to use the station. Some may be off the map.</summary>
         public IEnumerable<TileCoord> Catchment
         {

@@ -71,6 +71,14 @@ namespace UnityTTD.Core
             CargoPacket.Move(queue.Transfers, null, leaving);
         }
 
+        /// <summary>After a disaster: whoever was waiting is gone, and nobody trusts the place.</summary>
+        internal void Wipe()
+        {
+            queue.Waiting = 0f;
+            queue.Transfers.Clear();
+            queue.Rating = 1;
+        }
+
         /// <summary>Advertising lifts the rating for a while.</summary>
         internal void Boost(int amount)
         {

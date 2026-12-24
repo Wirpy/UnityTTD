@@ -357,6 +357,12 @@ namespace UnityTTD.Core
                 var order = ship.Orders.Current;
                 target = order.Tile;
                 if (order.Kind == OrderKind.Conditional) break;
+                // A depot only wanted for a service that is not due is passed by.
+                if (order.IsDepot && order.Depot == DepotChoice.ServiceIfNeeded && !ship.Upkeep.Due(Settings))
+                {
+                    ship.Orders.Advance();
+                    continue;
+                }
                 var dock = DockAt(order.Tile);
                 if (!order.IsDepot && dock != null)
                 {
@@ -381,7 +387,13 @@ namespace UnityTTD.Core
                 Company.Spend(cost, FinanceCategory.RunningCosts);
                 ship.ProfitThisYear -= cost;
                 if (ship.Started && ship.State != CraftState.InDepot) ship.Orders.Clock(StepSeconds);
-                StepShip(ship);
+                if (ship.State != CraftState.InDepot)
+                {
+                    bool moving = ship.Started && ship.State == CraftState.Moving;
+                    ship.Upkeep.Wear(StepSeconds, Settings, breakdownRandom, ship.State == CraftState.AtStation, !moving);
+                }
+                if (ship.BrokenDown) ship.Upkeep.Mend(StepSeconds);
+                else StepShip(ship);
             }
         }
 
@@ -404,6 +416,8 @@ namespace UnityTTD.Core
                     ship.Orders.Leaving(Settings.daySeconds);
                     ship.Orders.Advance();
                     ship.State = CraftState.Moving;
+                    // Off to be serviced between calls, if there is a depot it can get to.
+                    if (!ship.HeadingToDepot.HasValue && ship.Upkeep.Due(Settings) && SendShipToDepot(ship).Ok) ship.Servicing = true;
                 }
             }
             if (!ship.Started) return;
