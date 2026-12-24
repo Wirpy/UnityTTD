@@ -239,8 +239,8 @@ namespace UnityTTD.Tests
         // there, then name it here. Classes of plain public fields are saved without help.
         private static readonly Dictionary<string, string> Accounted = new Dictionary<string, string>
         {
-            { "Simulation", "Settings Map Company Calendar Towns Cargo stops buses houseStops roadDepots breakdownRandom railStations trains depots signals truckStops trucks wantedIndustries builder curves townRoads changedTiles growth" },
-            { "GameMap", "Size tiles track heights layers spans ends" },
+            { "Simulation", "Settings Map Company Calendar Towns Cargo stops buses houseStops roadDepots breakdownRandom railStations trains depots signals truckStops trucks wantedIndustries builder curves townRoads changedTiles growth trams tramDepots docks shipDepots buoys ships airports aircraft" },
+            { "GameMap", "Size tiles track heights layers spans ends tram canal" },
             { "Span", "A B Tunnel Road Level" },
             { "TrackCurve", "Legs Size Heading Left Added" },
             { "Calendar", "stepsPerDay stepsToday Date" },
@@ -259,11 +259,17 @@ namespace UnityTTD.Tests
             { "Truck", "cargo untilSlice cargoSeconds ageSeconds unloading daySeconds From To CargoId FullLoad Load route path phase forward blocked held reliability daysSinceService breakdownRisk dayTimer untilBreakdown repairTime brokenFor leftAt savedPosition savedForward Value daysOwned TileClosed Position Stopped" },
             { "Train", "Path Head Age Aboard UntilLoad LoadedAt HeadingToDepot Engine Carriages Orders State Started Depot Passengers Price" },
             { "OrderList", "orders Index" },
+            { "Tram", "first last atStop atFar untilLoad age aboard Passengers route path phase forward blocked held reliability daysSinceService breakdownRisk dayTimer untilBreakdown repairTime brokenFor leftAt savedPosition savedForward Value daysOwned TileClosed Position Stopped" },
+            { "Ship", "Path Position Retry Type CargoId Orders State Started HeadingToDepot Depot Load Price Value LoadedAt Age Aboard UntilSlice DaysOwned" },
+            { "Aircraft", "Phase X Y Altitude HeadingX HeadingY At Gate OnRunway Circle Type CargoId Orders State Started HeadingToDepot Depot Load Price Value LoadedAt Age Aboard UntilSlice DaysOwned" },
+            { "Dock", "queue Town Tile Cargo Corner Width Depth catchment Berth" },
+            { "Airport", "queue Town Tile Cargo Corner Width Depth catchment Type" },
+            { "AirportType", "Id Name Width Depth FromYear ToYear Catchment Gates" },
             { "Order", "Tile IsDepot FullLoad" },
             { "GameRandom", "State" },
         };
 
-        private static void AssertSame(Simulation original, Simulation loaded) =>
+        internal static void AssertSame(Simulation original, Simulation loaded) =>
             Compare(original, loaded, "game", new Dictionary<object, object>(new ByReference()));
 
         private sealed class ByReference : IEqualityComparer<object>
@@ -347,7 +353,7 @@ namespace UnityTTD.Tests
             }
 
             bool plainData = type == typeof(GameSettings) || type == typeof(Content) || type == typeof(CargoType)
-                || type == typeof(IndustryType) || type == typeof(EngineType);
+                || type == typeof(IndustryType) || type == typeof(EngineType) || type == typeof(CraftType);
             bool smallValue = type == typeof(TileCoord) || type == typeof(Signal) || type == typeof(RailLeg)
                 || type == typeof(TileLayer);
             if (plainData)

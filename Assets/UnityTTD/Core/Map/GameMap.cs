@@ -14,6 +14,14 @@ namespace UnityTTD.Core
         RailDepot,
         Industry,
         RoadDepot,
+        /// <summary>Tram rails on open ground. Rails on a road leave the tile a road.</summary>
+        Tramway,
+        TramDepot,
+        /// <summary>The quay of a dock, on land beside the water.</summary>
+        Dock,
+        ShipDepot,
+        Lock,
+        Airport,
     }
 
     /// <summary>Owns what is on every tile.</summary>
@@ -31,6 +39,8 @@ namespace UnityTTD.Core
             tiles = new TileType[size * size];
             track = new TrackPieces[size * size];
             heights = new int[(size + 1) * (size + 1)];
+            tram = new bool[size * size];
+            canal = new bool[size * size];
         }
 
         public bool Contains(TileCoord c) => c.X >= 0 && c.Y >= 0 && c.X < Size && c.Y < Size;

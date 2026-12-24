@@ -87,6 +87,7 @@ namespace UnityTTD.Core
                 truck.ToSave(saved);
                 return saved;
             });
+            SaveTransport(node, Part);
             node.SetNodes("curves", curves, c => c.ToSave());
             var spanList = new List<Span>(Map.Spans);
             node.SetNodes("trains", trains, t => t.ToSave(spanList));
@@ -147,6 +148,7 @@ namespace UnityTTD.Core
                 truckStops.Add(new TruckStop(Cargo.Stations[Convert.ToInt32(index)]));
             }
 
+            RestoreTransport(node, towns, Restore);
             roadDepots.AddRange(node.GetTiles("roadDepots"));
             foreach (var saved in node.GetNodes("railDepots")) depots.Add(saved.GetTile("tile"), saved.GetEnum<Side>("door"));
             foreach (var saved in node.GetNodes("signals"))
@@ -215,6 +217,8 @@ namespace UnityTTD.Core
                 pieces[i] = (byte)track[i];
             }
             node.Set("tiles", types);
+            node.Set("tram", Array.ConvertAll(tram, there => there ? (byte)1 : (byte)0));
+            node.Set("canal", Array.ConvertAll(canal, there => there ? (byte)1 : (byte)0));
             node.Set("track", pieces);
 
             // One byte for each corner.
@@ -246,6 +250,14 @@ namespace UnityTTD.Core
             {
                 map.tiles[i] = (TileType)Enum.Parse(typeof(TileType), (string)names[types[i]]);
                 map.track[i] = (TrackPieces)pieces[i];
+            }
+
+            var rails = node.GetBytes("tram");
+            var dug = node.GetBytes("canal");
+            for (int i = 0; i < map.tiles.Length; i++)
+            {
+                map.tram[i] = rails != null && rails[i] != 0;
+                map.canal[i] = dug != null && dug[i] != 0;
             }
 
             // A save from before there were hills has neither, and is flat.

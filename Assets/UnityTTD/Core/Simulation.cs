@@ -56,6 +56,8 @@ namespace UnityTTD.Core
             if (Calendar.Step())
             {
                 foreach (var vehicle in RoadVehicles) vehicle.AgeOneDay();
+                foreach (var ship in ships) ship.AgeOneDay();
+                foreach (var plane in aircraft) plane.AgeOneDay();
                 if (Calendar.Date.Day == 1) StartMonth();
             }
 
@@ -75,7 +77,10 @@ namespace UnityTTD.Core
                 Company.Earn(bus.Value, FinanceCategory.Vehicles);
             }
 
+            StepTrams();
             StepTrains();
+            StepShips();
+            StepAircraft();
             StepCargo();
             StepTowns();
         }
@@ -94,13 +99,15 @@ namespace UnityTTD.Core
                     return CommandResult.Fail("Road can only cross straight track at a right angle.");
                 }
             }
-            else if (type != TileType.Grass && type != TileType.Trees) return CommandResult.Fail("You can only build road on open ground.");
+            else if (type != TileType.Grass && type != TileType.Trees && type != TileType.Tramway) return CommandResult.Fail("You can only build road on open ground.");
+            if (crossing && Map.HasTram(tile)) return CommandResult.Fail("Tramway cannot cross a railway.");
             if (crossing && !Map.IsFlat(tile)) return CommandResult.Fail(NeedsFlat);
             if (!RoadFitsSlopes(tile, added: tile)) return CommandResult.Fail(WrongSlope);
             if (JoinsCrossingAlongTrack(tile)) return CommandResult.Fail("Road cannot run along the track at a level crossing.");
             if (BendsIntoCrossing(tile, added: tile)) return CommandResult.Fail("Road can only cross track straight, not diagonally.");
             if (StopBends(added: tile)) return CommandResult.Fail("A drive-through stop needs straight road.");
-            var result = Pay(Settings.roadCost + (type == TileType.Trees ? Settings.clearTreesCost : Settings.clearGrassCost));
+            var result = Pay(Settings.roadCost + (type == TileType.Trees ? Settings.clearTreesCost
+                : type == TileType.Tramway ? 0 : Settings.clearGrassCost));
             if (!result.Ok) return result;
             if (type == TileType.Trees) TreesCleared(tile);
             Map[tile] = TileType.Road;
@@ -127,16 +134,20 @@ namespace UnityTTD.Core
             if (!result.Ok) return result;
             owner?.ChangeRating(links > 1 ? -50 : -18, -100);
             townRoads.Remove(tile);
-            Map[tile] = Map.TrackAt(tile) == TrackPieces.None ? TileType.Grass : TileType.Rail;
+            Map[tile] = Map.HasTram(tile) ? TileType.Tramway
+                : Map.TrackAt(tile) == TrackPieces.None ? TileType.Grass : TileType.Rail;
             return result;
         }
 
         public CommandResult BuildStop(TileCoord tile)
         {
-            if (!Map.Contains(tile) || Map[tile] != TileType.Road) return CommandResult.Fail("A bus stop has to be on a road.");
+            if (!Map.Contains(tile) || (Map[tile] != TileType.Road && Map[tile] != TileType.Tramway))
+            {
+                return CommandResult.Fail("A bus stop has to be on a road or tramway.");
+            }
             if (StopAt(tile) != null || TruckStopAt(tile) != null) return CommandResult.Fail("There is already a stop there.");
             if (Map.TrackAt(tile) != TrackPieces.None) return CommandResult.Fail("A stop cannot go on a level crossing.");
-            if (!Map.IsStraightRoad(tile)) return CommandResult.Fail("A stop cannot go on a corner or junction.");
+            if ((Map[tile] == TileType.Road && !Map.IsStraightRoad(tile)) || (Map.HasTram(tile) && !Map.IsStraightTram(tile))) return CommandResult.Fail("A stop cannot go on a corner or junction.");
             if (!Map.IsFlat(tile)) return CommandResult.Fail(NeedsFlat);
             if (Map.SpanAt(tile) != null || Map.UnderBridge(tile)) return CommandResult.Fail("A bridge or tunnel is in the way.");
             var allowed = AllowsNewStation(tile);
@@ -149,6 +160,7 @@ namespace UnityTTD.Core
         public CommandResult BuyBus(BusStop from, BusStop to)
         {
             if (from == null || to == null || from == to) return CommandResult.Fail("Pick two different stops.");
+            if (Map[from.Tile] != TileType.Road || Map[to.Tile] != TileType.Road) return CommandResult.Fail("Buses only call at stops on a road.");
             var route = PathFinder.FindRoad(Map, from.Tile, to.Tile);
             if (route == null) return CommandResult.Fail("No road connects those stops.");
             var lead = PathFromDepot(from.Tile);
@@ -212,7 +224,7 @@ namespace UnityTTD.Core
 
         /// <summary>Whether adding or removing this road tile would put any bus or truck stop on a bend.</summary>
         private bool StopBends(TileCoord? added = null, TileCoord? removed = null) =>
-            stops.Exists(s => !Map.IsStraightRoad(s.Tile, added, removed)) ||
+            stops.Exists(s => Map[s.Tile] == TileType.Road && !Map.IsStraightRoad(s.Tile, added, removed)) ||
             truckStops.Exists(s => !Map.IsStraightRoad(s.Tile, added, removed));
 
         private CommandResult Pay(int cost, FinanceCategory category = FinanceCategory.Construction)
@@ -250,6 +262,8 @@ namespace UnityTTD.Core
         {
             foreach (var stop in stops) yield return stop;
             foreach (var station in railStations) yield return station;
+            foreach (var dock in docks) yield return dock;
+            foreach (var airport in airports) yield return airport;
         }
 
         private void TickStations()
@@ -264,13 +278,15 @@ namespace UnityTTD.Core
             {
                 foreach (var next in Map.Neighbours(tile))
                 {
-                    Station beside = (Station)StopAt(next) ?? RailStationAt(next);
+                    Station beside = (Station)StopAt(next) ?? (Station)RailStationAt(next) ?? (Station)DockOn(next) ?? AirportAt(next);
                     if (beside == null || beside == built) continue;
                     built.Join(beside);
                     return;
                 }
             }
         }
+
+        private Dock DockOn(TileCoord tile) => docks.Find(d => d.Tile.Equals(tile));
 
         private Town NearestTown(TileCoord tile)
         {

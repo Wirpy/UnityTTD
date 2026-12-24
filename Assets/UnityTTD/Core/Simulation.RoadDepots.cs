@@ -17,6 +17,7 @@ namespace UnityTTD.Core
             {
                 foreach (var bus in buses) yield return bus;
                 foreach (var truck in trucks) yield return truck;
+                foreach (var tram in trams) yield return tram;
             }
         }
 
@@ -134,8 +135,8 @@ namespace UnityTTD.Core
         private List<TileCoord> WayToDepot(RoadVehicle vehicle, out float fraction)
         {
             vehicle.GetSegment(out var from, out var to, out fraction);
-            var way = PathFromDepot(to);
-            if (Map[from] == TileType.RoadDepot)
+            var way = vehicle is Tram ? PathFromTramDepot(to) : PathFromDepot(to);
+            if (Map[from] == TileType.RoadDepot || Map[from] == TileType.TramDepot)
             {
                 // Still in the depot doorway: turn straight back.
                 fraction = 1f - fraction;

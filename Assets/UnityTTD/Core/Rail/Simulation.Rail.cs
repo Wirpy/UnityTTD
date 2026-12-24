@@ -26,7 +26,7 @@ namespace UnityTTD.Core
 
             if (type == TileType.Road)
             {
-                if (existing != TrackPieces.None || StopAt(tile) != null || !CanCross(tile, piece))
+                if (existing != TrackPieces.None || StopAt(tile) != null || Map.HasTram(tile) || !CanCross(tile, piece))
                 {
                     return CommandResult.Fail("Track can only cross a straight road at a right angle.");
                 }

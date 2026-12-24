@@ -88,6 +88,30 @@ namespace UnityTTD.Core
         public float trainLoadStepSeconds = 0.54f;
         /// <summary>Road traffic stops when a train is this close to a level crossing.</summary>
         public int crossingClosesTilesAhead = 4;
+        public int tramCost = 100;
+        public int removeTramCost = 60;
+        public int tramDepotCost = 375;
+        public int tramVehicleCost = 7500;
+        public int tramRunningCostPerYear = 600;
+        public int tramCapacity = 45;
+        public float tramTilesPerSecond = 1.2f;
+        public int canalCost = 450;
+        public int removeCanalCost = 300;
+        public int lockCost = 560;
+        public int removeLockCost = 225;
+        public int dockCost = 560;
+        public int removeDockCost = 225;
+        public int shipDepotCost = 560;
+        public int removeShipDepotCost = 225;
+        public int buoyCost = 100;
+        public int dockCatchmentTiles = 5;
+        /// <summary>For each tile an airport covers.</summary>
+        public int airportTileCost = 420;
+        public int removeAirportTileCost = 120;
+        /// <summary>As in OpenTTD with noise control off, a town takes no more than this many airports.</summary>
+        public int airportsPerTown = 2;
+        public CraftType[] ships = CraftType.Ships();
+        public CraftType[] planes = CraftType.Planes();
         public EngineType[] engines = EngineType.Defaults();
     }
 }

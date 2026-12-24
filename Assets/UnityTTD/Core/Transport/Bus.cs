@@ -27,6 +27,8 @@ namespace UnityTTD.Core
 
         protected override float TilesPerSecond(GameSettings settings) => settings.busTilesPerSecond;
 
+        protected virtual int Capacity(GameSettings settings) => settings.busCapacity;
+
         protected override void Age(float seconds)
         {
             age += seconds;
@@ -44,12 +46,12 @@ namespace UnityTTD.Core
 
             var stop = atFar ? last : first;
             int years = (int)(age / (settings.daySeconds * 365f));
-            int boarded = stop.Board(Math.Min(settings.busLoadAmount, settings.busCapacity - Passengers), years,
-                (int)Math.Min(255f, settings.busTilesPerSecond * settings.speedPerTilePerSecond));
+            int boarded = stop.Board(Math.Min(settings.busLoadAmount, Capacity(settings) - Passengers), years,
+                (int)Math.Min(255f, TilesPerSecond(settings) * settings.speedPerTilePerSecond));
             if (Passengers == 0) aboard = 0f;
             Passengers += boarded;
 
-            if (Passengers >= settings.busCapacity || stop.Waiting == 0) atStop = false;
+            if (Passengers >= Capacity(settings) || stop.Waiting == 0) atStop = false;
             return true;
         }
 
