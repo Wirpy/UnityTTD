@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System;
 
 namespace UnityTTD.Core
@@ -86,6 +87,24 @@ namespace UnityTTD.Core
 
         private protected override CommandResult Run(Simulation game, IVehicle vehicle) =>
             vehicle is Truck truck ? game.RefitTruck(truck, Cargo) : CommandResult.Fail("Only trucks can be refitted.");
+    }
+
+    public sealed class RefitTrainCommand : FleetCommand
+    {
+        /// <summary>The cargo of each car, an empty name for passengers.</summary>
+        public List<string> Wagons;
+
+        public RefitTrainCommand()
+        {
+        }
+
+        public RefitTrainCommand(Train train, IEnumerable<string> wagons) : base(train)
+        {
+            Wagons = new List<string>(wagons);
+        }
+
+        private protected override CommandResult Run(Simulation game, IVehicle vehicle) =>
+            vehicle is Train train ? game.RefitTrain(train, Wagons) : CommandResult.Fail("Only trains are refitted car by car.");
     }
 
     public sealed class CreateGroupCommand : Command

@@ -95,7 +95,7 @@ It works the way OpenTTD does, in our own code:
 
 ## Trams, ships and aircraft
 
-- **Tramway**: click or drag, on roads or open ground. **Tram depot** beside it, a **Bus stop** on a straight piece, then **Tram** and click two stops. Trams carry 45 and are faster than buses.
+- **Tramway**: click or drag, on roads or open ground. Click the end of a road bridge or tunnel to carry it over or through, or lay it straight across a railway for a level crossing. **Tram depot** beside it, a **Bus stop** on a straight piece, then **Tram** and click two stops. Trams carry 45 and are faster than buses.
 - **Canal**: dig water on flat ground, at any height. **Lock**: click a slope that rises one way, to take ships up or down a level.
 - **Dock**: click land beside water. **Ship depot** and **Buoy**: click water.
 - **Ship**: click a ship depot and buy a ferry or freighter, fitted for passengers or one cargo. **Add orders**, click docks, buoys or depots, then **Start**.
@@ -103,7 +103,11 @@ It works the way OpenTTD does, in our own code:
 - **Aircraft**: click an airport to buy one, give it orders and start it. Planes share one runway and circle while it or the gates are busy. Only helicopters use a heliport.
 - An industry with the id `oil_rig` gets a dock of its own in the water beside it.
 
-Not done yet: trams on bridges, tunnels or level crossings, ship and aircraft breakdowns, plane crashes, and airport noise limits.
+- Ships and aircraft lose reliability like other vehicles. A broken down ship lies still until it is repaired. An aircraft with a fault flies at half speed to the next airport and into its hangar. Ships go to a depot for servicing when they can reach one.
+- Planes can crash on landing, which destroys the plane and whatever was waiting at the airport. `planeCrashes` in `settings.json` is 0 (never), 1 (reduced) or 2 (normal). Jets landing at a small airfield or commuter airport are in far greater danger, whatever the setting.
+- A train in a depot can have its carriages and wagons refitted to another cargo, for an eighth of the price of each new car.
+
+Not done yet: airport noise limits.
 
 ## Destinations
 

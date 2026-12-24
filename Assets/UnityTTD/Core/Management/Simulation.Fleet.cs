@@ -235,6 +235,41 @@ namespace UnityTTD.Core
         }
 
         /// <summary>Has trains with one engine replaced by another when they next visit a depot.</summary>
+        /// <summary>
+        /// What it costs to turn a train's cars into these: an eighth of the new price of each
+        /// car that changes.
+        /// </summary>
+        public int TrainRefitPrice(Train train, IReadOnlyList<string> wagons)
+        {
+            int price = 0;
+            for (int i = 0; i < Math.Min(wagons.Count, train.Carriages); i++)
+            {
+                if ((wagons[i] ?? "") == train.Wagons[i].CargoId) continue;
+                price += string.IsNullOrEmpty(wagons[i]) ? Settings.carriagePrice : Cargo.Content.Cargo(wagons[i])?.wagonCost ?? 0;
+            }
+            return price / 8;
+        }
+
+        /// <summary>
+        /// Changes what the carriages and wagons of a train in a depot carry, naming each from
+        /// the engine backwards as when buying. Whatever a changed car had aboard is lost.
+        /// </summary>
+        public CommandResult RefitTrain(Train train, IReadOnlyList<string> wagons)
+        {
+            if (train.State != TrainState.InDepot) return CommandResult.Fail("A train is refitted in a depot.");
+            if (wagons == null || wagons.Count != train.Carriages) return CommandResult.Fail("Refitting keeps the number of cars.");
+            bool changes = false;
+            for (int i = 0; i < wagons.Count; i++)
+            {
+                if (!string.IsNullOrEmpty(wagons[i]) && Cargo.Content.Cargo(wagons[i]) == null) return CommandResult.Fail("There is no wagon for that cargo.");
+                changes |= (wagons[i] ?? "") != train.Wagons[i].CargoId;
+            }
+            if (!changes) return CommandResult.Fail("It is fitted like that already.");
+            var result = Pay(TrainRefitPrice(train, wagons), FinanceCategory.Vehicles);
+            if (result.Ok) train.Refit(wagons, Settings.carriageCapacity);
+            return result;
+        }
+
         public CommandResult SetReplacement(string from, string to, int groupId = 0)
         {
             var oldShip = Array.Find(Settings.ships, t => t.name == from);
