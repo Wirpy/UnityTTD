@@ -8,7 +8,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy
 from mathutils import Vector
 from PIL import Image, ImageDraw, ImageFont
-import kit, textures
+import headquarters, kit, textures
 from build import MODELS
 
 GFX = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../Assets/Resources/OpenGFX/')
@@ -95,6 +95,22 @@ def shoot(s, middle, turn, size, path):
     bpy.ops.render.render(write_still=True)
 
 
+def cut(entry):
+    x, y, w, h = entry['rect']
+    return Image.open(GFX + f"atlas{entry['atlas']}.png").convert('RGBA').crop((x, y, x + w, y + h))
+
+
+def whole(data, number):
+    """A headquarters, put together from the sprites of its four tiles."""
+    picture = Image.new('RGBA', (140, 130))
+    for ground, walls, dx, dy in headquarters.SPRITES[number]:
+        for part in (ground, walls):
+            if part:
+                x, y = data[part]['offset']
+                picture.alpha_composite(cut(data[part]), (70 + dx + x, 50 + dy + y))
+    return picture
+
+
 def lawn(s):
     m = kit.Model()
     m.face([(-900, -900, -.02), (900, -900, -.02), (900, 900, -.02), (-900, 900, -.02)], '#6a9a48')
@@ -126,9 +142,7 @@ def main(out, numbers, behind, check):
         view = number if number in data else number - 300000             # transport.OWN
         if number < 4000 and number > 2700:                      # a vehicle driving to the lower left
             view = number + 5 if number in first and number not in (2929, 2933) and not 2733 <= number < 2905 else number + 1
-        entry = data[view]
-        x, y, w, h = entry['rect']
-        sprite = Image.open(GFX + f"atlas{entry['atlas']}.png").convert('RGBA').crop((x, y, x + w, y + h))
+        sprite = whole(data, view) if number in headquarters.MODELS else cut(data[view])
         sprite = sprite.crop(sprite.getbbox())
         k = SIZE / size
         sprite = sprite.resize((max(1, round(sprite.width * k)), max(1, round(sprite.height * k))), 0)

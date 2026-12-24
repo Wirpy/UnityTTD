@@ -11,19 +11,22 @@ company colour in both, 0 is see-through and everything else is 255.
 """
 import math, os, struct
 from PIL import Image
-import buildings, industries, textures, transport, trees, vehicles
+import bridges, buildings, headquarters, industries, textures, transport, trees, vehicles
 from kit import TILE
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../Assets/Resources/Models')
 CELLS = 16
-MODELS = {**buildings.MODELS, **industries.MODELS, **vehicles.MODELS, **transport.MODELS, **trees.MODELS}
+MODELS = {**buildings.MODELS, **industries.MODELS, **vehicles.MODELS, **transport.MODELS, **bridges.MODELS,
+          **headquarters.MODELS, **trees.MODELS}
 
 
 def place(number, point):
     """From the kit's axes to a model's place in Unity, where vehicles, roads and track run along z."""
     x, y, z = (v / TILE for v in point)
-    if number in vehicles.MODELS or number in transport.MODELS:
+    if number in vehicles.MODELS or number in transport.MODELS or number in bridges.MODELS:
         return -y, z, x
+    if number in headquarters.MODELS:                             # two tiles by two, round their shared corner
+        return y - 1, z, 1 - x
     if number in trees.MODELS:
         return y, z, -x
     return y - .5, z, .5 - x
