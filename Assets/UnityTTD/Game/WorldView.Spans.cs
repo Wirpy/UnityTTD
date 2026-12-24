@@ -76,6 +76,8 @@ namespace UnityTTD.Game
             var across = new Vector3(inward.z, 0f, inward.x);
             float deck = span.Level * LevelHeight;
 
+            if (DrawSpanEndModel(tile, span, inward)) return;
+
             if (span.Tunnel)
             {
                 var floor = at + Vector3.up * deck;
@@ -108,6 +110,7 @@ namespace UnityTTD.Game
                     if (!between.Equals(tile)) continue;
                     var at = Centre(tile) + Vector3.up * (span.Level * LevelHeight);
                     var along = Edge(span.Inward(span.A));
+                    if (DrawBridgeModel(tile, span, at)) break;
                     Deck(at - along, at + along, span);
                     // A pillar at one side, so that it does not block what is underneath.
                     var foot = Centre(tile) + new Vector3(along.z, 0f, along.x) * 0.8f;

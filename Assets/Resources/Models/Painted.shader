@@ -7,7 +7,7 @@ Shader "UnityTTD/Painted"
     {
         _MainTex ("Textures", 2D) = "white" {}
         _Averages ("Average colour of each texture", 2D) = "white" {}
-        _Cells ("Textures along a side", Float) = 16
+        _Cells ("Textures along a side", Float) = 32
         _Size ("Pixels along a texture", Float) = 32
         _Fill ("Light on shaded sides", Range(0, 1)) = 0.12
     }

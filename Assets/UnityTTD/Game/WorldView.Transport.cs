@@ -1,0 +1,262 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityTTD.Core;
+
+namespace UnityTTD.Game
+{
+    /// <summary>
+    /// Places the models of roads, track, stations, stops, depots, signals, bridges and tunnels,
+    /// which tools/models/transport.py makes. Each stands at the middle of a tile and is turned to
+    /// face a way. Everything here returns false without the models, and plain shapes are used.
+    /// </summary>
+    public partial class WorldView
+    {
+        // OpenTTD sprite numbers, or with Own added, pieces it has no single sprite for.
+        private const int Own = 300000;
+        private const int StraightRoad = 1333, RoadMiddle = 1334, RoadBend = 1339, RoadArm = 1347;
+        private const int DiagonalArm = Own + 1347, Paving = 1313, StreetLamp = 1406;
+        private const int StraightTrack = 1012, TrackLength = 1005;
+        private const int OpenPlatforms = 1069, StationHouse = 1073, PlatformArches = 1075;
+        private const int BusStopModel = 2700, BusSign = 2704, TruckStopModel = 2716, TruckSign = 2720;
+        private const int RailDepot = 1066, RoadDepot = 1411;
+        private const int RedSignal = 1275, GreenSignal = 1276;
+        private const int RailRamp = 2443, RoadRamp = 2451, BridgePillar = 2505;
+        private const int RailGirders = 2553, RoadGirders = 2555;
+        private const int RailTunnel = 2365, RoadTunnel = 2389;
+
+        /// <summary>How long the short length of track is.</summary>
+        private const float TrackLengthTiles = 0.25f;
+
+        /// <summary>Lifts road or track clear of the deck or floor it lies on.</summary>
+        private const float OnDeck = 0.003f;
+
+        private readonly Dictionary<TileCoord, SignalLamps> lamps = new Dictionary<TileCoord, SignalLamps>();
+
+        private struct SignalLamps
+        {
+            public GameObject Red, Green;
+            public Side Facing;
+        }
+
+        /// <summary>Places a model facing a way, stretched along it to <paramref name="length"/> times its own.</summary>
+        private Transform Put(int number, Vector3 at, Vector3 facing, float length = 1f)
+        {
+            var model = models.Add(number, parent, Vector3.zero);
+            model.position = at;
+            model.rotation = Quaternion.LookRotation(facing);
+            model.localScale = new Vector3(1f, 1f, length);
+            return model;
+        }
+
+        private bool HasModel(int number) => models != null && models.Has(number);
+
+        private bool DrawRoadModels(TileCoord tile, Vector3 at)
+        {
+            if (!HasModel(StraightRoad)) return false;
+            bool town = false;
+            for (int i = 0; i < 9; i++)
+            {
+                var near = tile.Offset(i % 3 - 1, i / 3 - 1);
+                town |= simulation.Map.Contains(near) && simulation.Map[near] == TileType.House;
+            }
+            if (town) Put(Paving, at, Vector3.forward);
+            foreach (var next in simulation.Map.Neighbours(tile))
+            {
+                if (simulation.Map[next] != TileType.RoadDepot || !simulation.RoadDepotEntrance(next, out var road) || !road.Equals(tile)) continue;
+                Put(RoadArm, at, Centre(next) - at);
+            }
+
+            if (StraightThrough(tile, out var along))
+            {
+                Put(StraightRoad, at, along);
+                bool stop = simulation.StopAt(tile) != null || simulation.TruckStopAt(tile) != null;
+                bool crossing = simulation.Map.TrackAt(tile) != TrackPieces.None;
+                if (town && !stop && !crossing && (tile.X + tile.Y) % 2 == 0) Put(StreetLamp, at, along);
+                return true;
+            }
+
+            var ways = new List<Vector3>();
+            bool diagonal = false;
+            foreach (var next in simulation.Map.RoadLinks(tile))
+            {
+                ways.Add(Centre(next) - at);
+                diagonal |= next.X != tile.X && next.Y != tile.Y;
+            }
+            if (ways.Count == 2 && !diagonal)
+            {
+                // The bend joins the way it faces to the one on its right.
+                bool turned = Vector3.Dot(Vector3.Cross(Vector3.up, ways[0]), ways[1]) < 0f;
+                Put(RoadBend, at, turned ? ways[1] : ways[0]);
+                return true;
+            }
+            Put(RoadMiddle, at, Vector3.forward);
+            for (int i = 0; i < ways.Count; i++)
+            {
+                // Diagonal arms lie partly over the others, so each a hair higher.
+                if (ways[i].x != 0f && ways[i].z != 0f) Put(DiagonalArm, at + Vector3.up * (0.0004f * (i + 1)), ways[i]);
+                else Put(RoadArm, at, ways[i]);
+            }
+            return true;
+        }
+
+        /// <summary>Whether the road runs straight across a tile from side to side, and which way.</summary>
+        private bool StraightThrough(TileCoord tile, out Vector3 along)
+        {
+            along = Vector3.forward;
+            int count = 0;
+            var sum = Vector3.zero;
+            foreach (var next in simulation.Map.RoadLinks(tile))
+            {
+                var way = Centre(next) - Centre(tile);
+                if (way.x != 0f && way.z != 0f) return false;
+                count++;
+                sum += way;
+                along = way;
+            }
+            return count == 2 && sum == Vector3.zero;
+        }
+
+        /// <summary>One model for track that runs straight from side to side, as most does.</summary>
+        private bool DrawStraightTrack(TileCoord tile, RailLeg leg, Vector3 at)
+        {
+            if (!HasModel(StraightTrack) || leg.Out != Track.Opposite(leg.In)) return false;
+            foreach (float t in new[] { 0.25f, 0.75f })
+            {
+                // Next to a bend the track leans into it.
+                simulation.TrackPoint(leg, t, out float x, out float y, out _, out _);
+                var off = new Vector3(x + 0.5f, 0f, y + 0.5f) - Vector3.Lerp(at + Edge(leg.In), at + Edge(leg.Out), t);
+                if (off.sqrMagnitude > 0.00001f) return false;
+            }
+            bool east = leg.In == Side.East || leg.In == Side.West;
+            Put(StraightTrack, at + Vector3.up * (east ? 0.0004f : 0f), Edge(leg.Out)); // apart where two cross
+            return true;
+        }
+
+        private bool DrawDepotModel(TileCoord tile, Vector3 at, Side door)
+        {
+            if (!HasModel(RailDepot)) return false;
+            Put(RailDepot, at, Edge(door));
+            if (simulation.Map.TrackAt(tile) == TrackPieces.None && models.Has(StraightTrack)) Put(StraightTrack, at + Vector3.up * OnDeck, Edge(door));
+            return true;
+        }
+
+        private bool DrawRoadDepotModel(TileCoord tile, Vector3 at)
+        {
+            if (!HasModel(RoadDepot)) return false;
+            var facing = simulation.RoadDepotEntrance(tile, out var road) ? Centre(road) - at : Vector3.back;
+            if (models.Has(RoadArm)) Put(RoadArm, at + Vector3.up * OnDeck, facing);
+            Put(RoadDepot, at, facing);
+            return true;
+        }
+
+        /// <summary>The station building half way along each platform, and other kinds of platform beside it.</summary>
+        private bool DrawStationModel(TileCoord tile, Vector3 at)
+        {
+            if (!HasModel(StationHouse)) return false;
+            var station = simulation.RailStationAt(tile);
+            bool east = (simulation.Map.TrackAt(tile) & TrackPieces.WestEast) != 0;
+            var back = east ? Side.West : Side.South;
+            int place = 0, length = station.PlatformLength(tile);
+            for (var next = Track.Next(tile, back); place < length - 1 && station.Covers(next); next = Track.Next(next, back)) place++;
+
+            int middle = length / 2;
+            int number = place == middle ? StationHouse : place > 0 && place < length - 1 && (place - middle) % 2 != 0 ? PlatformArches : OpenPlatforms;
+            Put(number, at, east ? Vector3.right : Vector3.forward);
+            return true;
+        }
+
+        private bool DrawBusStopModel(TileCoord tile, Vector3 at) => DrawStopModel(tile, at, BusStopModel, BusSign, Vector3.forward);
+
+        private bool DrawTruckStopModel(TileCoord tile, Vector3 at) => DrawStopModel(tile, at, TruckStopModel, TruckSign, Vector3.back);
+
+        /// <summary>Shelters beside a straight road. Where roads meet there is only room for a sign in a corner.</summary>
+        private bool DrawStopModel(TileCoord tile, Vector3 at, int stop, int sign, Vector3 corner)
+        {
+            if (!HasModel(stop) || !models.Has(sign)) return false;
+            if (StraightThrough(tile, out var along)) Put(stop, at, along);
+            else Put(sign, at, corner);
+            return true;
+        }
+
+        private bool DrawSignalModel(TileCoord tile, Signal signal)
+        {
+            if (!HasModel(RedSignal)) return false;
+            // Beside the middle of the track, which may cut across a corner of the tile.
+            var at = Centre(tile);
+            var facing = Edge(signal.Facing);
+            foreach (var piece in Track.All)
+            {
+                if ((simulation.Map.TrackAt(tile) & piece) == 0) continue;
+                Track.Ends(piece, out var a, out var b);
+                if (a != signal.Facing && b != signal.Facing) continue;
+                var entry = a == signal.Facing ? b : a;
+                simulation.TrackPoint(new RailLeg(tile, entry, signal.Facing), 0.5f, out float x, out float y, out float alongX, out float alongY);
+                at = new Vector3(x + 0.5f, 0f, y + 0.5f);
+                facing = new Vector3(alongX, 0f, alongY);
+                break;
+            }
+            int kind = signal.OneWay ? Own : 0;
+            var shown = new SignalLamps
+            {
+                Red = Put(kind + RedSignal, at, facing).gameObject,
+                Green = Put(kind + GreenSignal, at, facing).gameObject,
+                Facing = signal.Facing,
+            };
+            shown.Green.SetActive(false);
+            lamps[tile] = shown;
+            return true;
+        }
+
+        /// <summary>A signal is green while a train has a path reserved past it, and red otherwise.</summary>
+        private void RefreshSignals()
+        {
+            foreach (var pair in lamps)
+            {
+                bool green = false;
+                foreach (var train in simulation.Trains) green |= train.WillPass(pair.Key, pair.Value.Facing);
+                if (pair.Value.Green.activeSelf == green) continue;
+                pair.Value.Green.SetActive(green);
+                pair.Value.Red.SetActive(!green);
+            }
+        }
+
+        /// <summary>The stretch of a bridge over one tile, on pillars that leave the middle below free.</summary>
+        private bool DrawBridgeModel(TileCoord tile, Span span, Vector3 deck)
+        {
+            int number = span.Road ? RoadGirders : RailGirders;
+            if (!HasModel(number)) return false;
+            var along = Edge(span.Inward(span.A));
+            Put(number, deck, along);
+            Put(span.Road ? StraightRoad : StraightTrack, deck + Vector3.up * OnDeck, along);
+
+            foreach (float side in new[] { -0.5f, 0.5f })
+            {
+                var top = deck - along * 0.92f + new Vector3(along.z, 0f, along.x) * side + Vector3.down * 0.08f;
+                float ground = GroundHeight(top);
+                for (; top.y > ground; top += Vector3.down * LevelHeight) Put(BridgePillar, top, along);
+            }
+            return true;
+        }
+
+        private bool DrawSpanEndModel(TileCoord tile, Span span, Vector3 inward)
+        {
+            if (!HasModel(RoadTunnel)) return false;
+            var at = Centre(tile);
+            float deck = span.Level * LevelHeight;
+            var way = inward;
+            float low = deck;
+            if (span.Tunnel) Put(span.Road ? RoadTunnel : RailTunnel, at + Vector3.up * deck, inward);
+            else
+            {
+                int ramp = span.Road ? RoadRamp : RailRamp;
+                low = GroundHeight(at - inward);
+                bool climbs = deck - low > 0.01f;
+                // From the top of a slope the deck starts level, on a solid footing.
+                Put(climbs ? ramp : Own + ramp, at + Vector3.up * low, inward);
+                way = inward * 2f + Vector3.up * (deck - low);
+            }
+            Put(span.Road ? StraightRoad : StraightTrack, at + Vector3.up * ((low + deck) / 2f + OnDeck), way, way.magnitude * 1.01f);
+            return true;
+        }
+    }
+}

@@ -42,6 +42,7 @@ namespace UnityTTD.Game
             tiles[index] = new GameObject("Tile").transform;
             tiles[index].SetParent(transform, false);
             parent = tiles[index];
+            lamps.Remove(tile);
 
             var at = Centre(tile);
             var type = map[tile];
@@ -51,7 +52,7 @@ namespace UnityTTD.Game
                 : ClimateGround(tile);
 
             var span = map.SpanAt(tile);
-            if (type == TileType.Road && span == null) DrawRoad(tile, at);
+            if (type == TileType.Road && span == null && !DrawRoadModels(tile, at)) DrawRoad(tile, at);
 
             if (type == TileType.House && !DrawHouseModel(tile, at))
             {
@@ -64,23 +65,25 @@ namespace UnityTTD.Game
                 Shape(PrimitiveType.Sphere, at + Vector3.up * 0.3f, new Vector3(0.5f, 0.6f, 0.5f), new Color(0.15f, 0.36f, 0.16f));
             }
 
-            if (type == TileType.RoadDepot) DrawRoadDepot(tile, at);
+            if (type == TileType.RoadDepot && !DrawRoadDepotModel(tile, at)) DrawRoadDepot(tile, at);
             if (type == TileType.Statue) DrawStatue(at);
             DrawTransport(tile, at);
             if (span == null) DrawTrack(tile, at);
 
-            if (simulation.Depots.TryGetValue(tile, out var door)) DrawDepot(at, door);
-            if (simulation.Signals.TryGetValue(tile, out var signal)) DrawSignal(at, signal);
+            if (simulation.Depots.TryGetValue(tile, out var door) && !DrawDepotModel(tile, at, door)) DrawDepot(at, door);
+            // The signal models show path signals; the other kinds keep their own colours.
+            if (simulation.Signals.TryGetValue(tile, out var signal) && (signal.IsBlock || !DrawSignalModel(tile, signal))) DrawSignal(at, signal);
             if (simulation.IsRailWaypoint(tile) || simulation.IsRoadWaypoint(tile)) DrawWaypoint(at);
             if (map.OneWayRoads.TryGetValue(tile, out var way)) DrawOneWay(at, way);
 
-            if (simulation.RailStationAt(tile) != null)
+            if (simulation.RailStationAt(tile) != null && !DrawStationModel(tile, at))
             {
                 Shape(PrimitiveType.Cube, at + new Vector3(0.38f, 0.06f, 0.38f), new Vector3(0.24f, 0.12f, 0.24f), Color.gray);
                 Shape(PrimitiveType.Cube, at + new Vector3(0.38f, 0.3f, 0.38f), new Vector3(0.22f, 0.36f, 0.22f), new Color(0.2f, 0.35f, 0.7f));
             }
 
-            if (simulation.StopAt(tile) != null)
+            if (simulation.TruckStopAt(tile) != null) DrawTruckStopModel(tile, at);
+            if (simulation.StopAt(tile) != null && !DrawBusStopModel(tile, at))
             {
                 var post = at + new Vector3(0.4f, 0f, 0.4f);
                 Shape(PrimitiveType.Cylinder, post + Vector3.up * 0.4f, new Vector3(0.08f, 0.4f, 0.08f), Color.white);
@@ -133,7 +136,9 @@ namespace UnityTTD.Game
                 if ((simulation.Map.TrackAt(tile) & piece) == 0 || simulation.IsCurveTrack(tile, piece)) continue;
                 Track.Ends(piece, out var a, out var b);
                 var leg = new RailLeg(tile, a, b);
-                DrawRun(simulation.Map.RailTypeAt(tile), t =>
+                var kind = simulation.Map.RailTypeAt(tile);
+                if (kind == RailType.Rail && DrawStraightTrack(tile, leg, at)) continue;
+                DrawRun(kind, t =>
                 {
                     simulation.TrackPoint(leg, t, out float x, out float y, out _, out _);
                     return new Vector3(x + 0.5f, 0f, y + 0.5f);
@@ -190,6 +195,7 @@ namespace UnityTTD.Game
         {
             var sleeper = new Color(0.35f, 0.25f, 0.18f);
             var steel = new Color(0.72f, 0.72f, 0.76f);
+            bool modelled = models != null && models.Has(TrackLength);
             for (int i = 0; i < steps; i++)
             {
                 var start = point(i / (float)steps);
@@ -198,6 +204,12 @@ namespace UnityTTD.Game
                 var across = Vector3.Cross(Vector3.up, along.normalized);
                 var middle = Vector3.Lerp(start, end, 0.5f);
 
+                if (modelled && kind == RailType.Rail)
+                {
+                    // Slightly long, so that bends have no gaps, and every other one a hair higher.
+                    Put(TrackLength, middle + Vector3.up * (i % 2 * 0.0008f), along, along.magnitude * 1.06f / TrackLengthTiles);
+                    continue;
+                }
                 if (kind == RailType.Monorail)
                 {
                     Bar(middle + Vector3.up * 0.04f, along, new Vector3(0.12f, 0.08f, along.magnitude * 1.15f), Concrete);
@@ -420,6 +432,7 @@ namespace UnityTTD.Game
 
             RefreshCurves();
             RefreshTrains();
+            RefreshSignals();
             RefreshCargo();
             RefreshTransport();
             TintVehicles();

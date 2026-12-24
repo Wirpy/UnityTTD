@@ -16,8 +16,11 @@ designs do not go into the game in place of OpenGFX's.
 
 wirpy chose textured models over plain colours: small, sharp pixel textures in the sprite's own colours.
 They are built by the scripts in `tools/models`. `kit.py` has the shapes, `textures.py` the patterns, and
-`buildings.py`, `industries.py`, `vehicles.py` and `trees.py` the models. `build.py` writes what the game reads.
+`buildings.py`, `industries.py`, `vehicles.py`, `trees.py`, `transport.py`, `bridges.py` and `headquarters.py` the models. `build.py` writes what the game reads.
 What a truck or wagon carries is always a separate model.
+
+OpenGFX's six company blues are marked in the textures with alpha 192, so that the game can recolour them.
+Use those blues only for things that should take the company's colour.
 
 ## What we could reuse
 

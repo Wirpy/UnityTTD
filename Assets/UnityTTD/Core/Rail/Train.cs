@@ -108,6 +108,16 @@ namespace UnityTTD.Core
         /// <summary>Whether the train stands on this tile or has reserved it.</summary>
         public bool Uses(TileCoord tile) => Path.Exists(leg => leg.Span == null && leg.Tile.Equals(tile));
 
+        /// <summary>Whether the train has yet to pass this tile, going this way, on the path it has reserved.</summary>
+        public bool WillPass(TileCoord tile, Side going)
+        {
+            for (int i = Math.Max(0, (int)(Head + 0.5f)); i < Path.Count; i++)
+            {
+                if (Path[i].Span == null && Path[i].Out == going && Path[i].Tile.Equals(tile)) return true;
+            }
+            return false;
+        }
+
         /// <summary>Whether the train is on this tile or about to reach it.</summary>
         internal bool IsNear(TileCoord tile, int tilesAhead)
         {

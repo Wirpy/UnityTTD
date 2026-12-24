@@ -65,14 +65,20 @@ namespace UnityTTD.Game
         private void RefreshCargo()
         {
             UpdateIndustries();
-            parent = transform;
             for (; truckStopsDrawn < simulation.TruckStops.Count; truckStopsDrawn++)
             {
+                if (models != null && models.Has(TruckStopModel))
+                {
+                    DrawTile(simulation.TruckStops[truckStopsDrawn].Tile);
+                    continue;
+                }
+                parent = transform;
                 var post = OnGround(Centre(simulation.TruckStops[truckStopsDrawn].Tile)) + new Vector3(-0.4f, 0f, -0.4f);
                 Shape(PrimitiveType.Cylinder, post + Vector3.up * 0.4f, new Vector3(0.08f, 0.4f, 0.08f), Color.white);
                 Shape(PrimitiveType.Cube, post + Vector3.up * 0.9f, new Vector3(0.35f, 0.25f, 0.1f), Color.cyan);
             }
 
+            parent = transform;
             while (trucks.Count < simulation.Trucks.Count)
             {
                 trucks.Add(TruckModel(simulation.Trucks[trucks.Count].CargoId, 0.16f)
