@@ -215,7 +215,7 @@ In `settings.json`, `townGrowthRate` is 0 (none), 1 (slow), 2 (normal), 3 (fast)
 
 One player hosts: start or load a game, press **Esc**, pick **Multiplayer** and **Open this game to others**. The others pick **Multiplayer** on the start menu and give the host's address (port 3990 unless changed). **Play together** helps run the host's company; **Compete** starts a company of your own, and coming back under the same name takes it up again. Over the internet the host has to forward the port. The connection is not encrypted, so use a password you use nowhere else.
 
-The host's computer runs the game and sends the others what happens in it (`Core/Network`). The host alone sets the speed, and the game goes on while anyone's menu is open. Computers of the same kind work out the same result; if two ever differ, the game notices within a few seconds and sends a fresh copy.
+The host's computer runs the game and sends the others what happens in it (`Core/Network`). The host alone sets the speed, and the game goes on while anyone's menu is open. Windows PCs running the same copy of the game work out the same result (PC against Mac may not); if two ever differ, the game notices within a few seconds and sends a fresh copy. Both players should use the same build, or both the Unity editor. In game logic use `DeterministicMath` instead of `Math.Sin`, `Math.Pow` and the like, which differ between processors; a test checks this.
 
 ## Commands and companies
 

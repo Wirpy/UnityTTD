@@ -451,8 +451,8 @@ namespace UnityTTD.Core
                         return;
                     }
                     plane.Circle += speed * 0.5f * StepSeconds / HoldingRadius;
-                    Move(plane, x + HoldingRadius * (float)Math.Sin(plane.Circle),
-                        y + HoldingRadius * (1f - (float)Math.Cos(plane.Circle)), altitude, speed);
+                    Move(plane, x + HoldingRadius * (float)DeterministicMath.Sin(plane.Circle),
+                        y + HoldingRadius * (1f - (float)DeterministicMath.Cos(plane.Circle)), altitude, speed);
                     return;
 
                 case FlightPhase.Landing:

@@ -98,7 +98,7 @@ namespace UnityTTD.Core
                 connection = new NetConnection(socket, NetProtocol.LargestFromHost);
                 connection.Send(NetMessage.Hello, w =>
                 {
-                    w.Write(NetProtocol.Version);
+                    w.Write(NetProtocol.Fingerprint);
                     w.Write(password);
                     w.Write(name);
                     w.Write(ownCompany);

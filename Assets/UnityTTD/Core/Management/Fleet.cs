@@ -134,7 +134,7 @@ namespace UnityTTD.Core
         public int GroupId { get; internal set; }
         public double ProfitThisYear { get; internal set; }
         public double ProfitLastYear { get; internal set; }
-        public double Value => Price * System.Math.Pow(0.85, (int)(Age / yearSeconds));
+        public double Value => Price * DeterministicMath.Pow(0.85, (int)(Age / yearSeconds));
         /// <summary>One game year in seconds, so that the value can be worked out without the settings.</summary>
         internal float yearSeconds = 730f;
     }

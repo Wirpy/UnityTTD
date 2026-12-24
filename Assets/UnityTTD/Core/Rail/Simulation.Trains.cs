@@ -146,7 +146,7 @@ namespace UnityTTD.Core
         {
             if (train.State != TrainState.InDepot) return CommandResult.Fail("A train has to be in a depot to be sold.");
             trains.Remove(train);
-            Company.Earn(train.Price * Math.Pow(0.85, train.AgeYears(Settings)), FinanceCategory.Vehicles);
+            Company.Earn(train.Price * DeterministicMath.Pow(0.85, train.AgeYears(Settings)), FinanceCategory.Vehicles);
             return CommandResult.Success;
         }
 
