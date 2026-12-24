@@ -11,15 +11,15 @@ namespace UnityTTD.Core
         private const int ShortestVoyage = 14;
         private const int MostShipsPerRoute = 4;
 
-        /// <summary>The ship or aircraft that carries the most for its price and running cost.</summary>
-        private CraftType RivalCraft(CraftType[] types, Predicate<CraftType> suits, bool people)
+        /// <summary>The ship or aircraft that carries the most of this (null for people) for its price and running cost.</summary>
+        private CraftType RivalCraft(CraftType[] types, Predicate<CraftType> suits, string cargo)
         {
             CraftType choice = null;
             float best = 0f;
             foreach (var type in types)
             {
-                int capacity = people ? type.passengers : type.cargo;
-                if (!CanBuy(type) || capacity <= 0 || !suits(type)) continue;
+                if (!CanBuy(type) || !type.Carries(cargo) || !suits(type)) continue;
+                int capacity = cargo == null ? type.passengers : type.cargo;
                 // Ten years of running it.
                 float worth = capacity * type.tilesPerSecond / (type.price + 10f * type.runningCostPerYear);
                 if (worth <= best) continue;
@@ -43,7 +43,7 @@ namespace UnityTTD.Core
                 if (CanBuild(type) && !type.HelicoptersOnly && (field == null || type.Width * type.Depth < field.Width * field.Depth)) field = type;
             }
             if (field == null) return false;
-            var craft = RivalCraft(Settings.planes, t => !(t.jet && field.ShortRunway), true);
+            var craft = RivalCraft(Settings.planes, t => !(t.jet && field.ShortRunway), null);
             if (craft == null) return false;
             int cost = craft.price + 2 * AirportPrice(field);
             if (Company.Money + MaxLoan - Company.Loan < Price(cost) * 1.1) return false;
@@ -180,7 +180,7 @@ namespace UnityTTD.Core
         /// <summary>Two docks on the same water, a depot near the first and a ship; for people if the cargo is null.</summary>
         private bool BuildShipRoute(Predicate<TileCoord> atStart, Predicate<TileCoord> atEnd, string cargo)
         {
-            var craft = RivalCraft(Settings.ships, t => true, cargo == null);
+            var craft = RivalCraft(Settings.ships, t => true, cargo);
             if (craft == null) return false;
             int cost = craft.price + 2 * Settings.dockCost + Settings.shipDepotCost;
             if (Company.Money + MaxLoan - Company.Loan < Price(cost) * 1.1) return false;

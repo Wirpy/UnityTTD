@@ -16,6 +16,7 @@ BRICK = paint('brick', '#8c3c28', '#9c4830', '#7c3420')
 STRIPE = paint('tiles', '#3878bc', '#4898d8', '#285ca4')
 METAL = paint('ribs', '#b8bcc4', '#a8acb4', '#c8ccd4')
 GREEN = '#2c5c30'
+ORANGE = '#e08018'
 
 
 def hull(m, length, half, depth, colour, rim, deck, bow=8):
@@ -47,49 +48,71 @@ def cabin(m, x0, x1, half, z0, z1, colour, roof, window=GLASS):
 
 
 def ferry():
+    """Blue hull, a long white house with a red band and the bridge forward of the funnel."""
     m = Model()
-    hull(m, 30, 5.6, 2.6, RED, WHITE, DECK)
-    cabin(m, -12, 6, 4.3, 3.3, 6.6, WHITE, CREAM)
-    cabin(m, -8, 3, 3.3, 6.6, 9.4, WHITE, SHADE)
-    funnel(m, -5, 9.4, 4.5, WHITE, RED)
-    for x in (-13.5, 8):
-        m.tube('z', (x, 0), 3.3, 7.5, .3, STEEL, 6)
+    hull(m, 30, 5.6, 2.6, DARK, MID, DECK)
+    cabin(m, -10, 7, 4.3, 3.3, 6.6, WHITE, CREAM)
+    for s in (1, -1):
+        m.side(s, 4.45, -10, 7, 3.4, 4.2, RED)
+    cabin(m, 0, 5, 3.3, 6.6, 9.4, WHITE, SHADE)
+    funnel(m, -4, 6.6, 6, WHITE, MID)
+    for x in (-13.5, 10):
+        m.tube('z', (x, 0), 3.3, 9, .3, STEEL, 6)
     return m
 
 
-def coaster():
+def cargo_ship():
+    """Open holds, orange cranes between them and the house at the stern."""
     m = Model()
-    hull(m, 34, 5.4, 3.4, HULL, REDDARK, CONCRETE)
-    cabin(m, -15.5, -8, 4.2, 4.1, 7.6, WHITE, SHADE)
-    cabin(m, -14, -10, 2.8, 7.6, 10, WHITE, SHADE)
-    funnel(m, -14.6, 7.6, 5, IRON, RED, 1.2)
-    for x0 in (-6, .5, 7):
-        m.box(x0, x0 + 5, -3.4, 3.4, 4.1, 5.2, GREEN, '#3c7440')
-    m.tube('z', (13, 0), 4.1, 10, .35, STEEL, 6)
+    hull(m, 36, 5.6, 3.4, DARK, MID, DECK)
+    cabin(m, -16.5, -9, 4.4, 4.1, 8, WHITE, SHADE)
+    cabin(m, -15, -11, 3, 8, 10.6, WHITE, SHADE)
+    funnel(m, -15.5, 8, 4.6, WHITE, MID, 1.2)
+    for x0 in (-7, 2):
+        m.box(x0, x0 + 7.6, -3.8, 3.8, 4.1, 4.5, SOOT, SOOT)
+        for s in (1, -1):
+            m.box(x0 - .3, x0 + 7.9, s * 3.8, s * 4.2, 4.1, 5.1, STEEL)
+    for x in (-8, 1, 11):
+        m.tube('z', (x, 0), 4.1, 10, .4, ORANGE, 6)
+        m.box(x - .3, x + 4, -.3, .3, 9.4, 10, ORANGE)
+    return m
+
+
+def tanker():
+    """A long flat deck of pipes and tanks, with the house at the stern."""
+    m = Model()
+    hull(m, 38, 5.6, 3.2, DARK, MID, DECK)
+    cabin(m, -17.5, -10, 4.4, 3.9, 7.8, WHITE, SHADE)
+    cabin(m, -16, -12, 3, 7.8, 10.4, WHITE, SHADE)
+    funnel(m, -16.4, 7.8, 4.4, WHITE, MID, 1.2)
+    m.box(-9.5, 15, -.5, .5, 4.3, 4.9, PALE)
+    for x in (-6, 0, 6):
+        for y in (-2.4, 2.4):
+            m.tube('x', (y, 4.6), x - 2, x + 2, .8, SHADE, 8, cap=GREY, base=GREY)
+    for x in (-3, 9):
+        m.box(x - .3, x + .3, -4, 4, 4.9, 5.4, STEEL)
+    for y in (-2, 2):
+        m.tube('z', (11.5, y), 3.9, 6.6, 1.5, MID, 10, cap=HIGH)
+    m.tube('z', (15.5, 0), 3.9, 10, .35, STEEL, 6)
     return m
 
 
 def hovercraft():
+    """A black skirt, white sides with a blue band, a flat grey roof with red fans."""
     m = Model()
-    shell(m, -13, 13, 6.4, [(.1, 1.2, 1.2, SOOT), (1.6, 0, 0, IRON), (2.6, .6, .6, SOOT)], 2.6)
-    shell(m, -9, 9, 4.4, [(2.6, 0, 0, WHITE), (4, .1, .1, PANE), (5.6, .5, .4, WHITE), (6.3, 1.6, 1.2, CREAM)], 1.6)
-    for y in (-3, 3):
-        m.box(-12, -10.4, y - .4, y + .4, 2.6, 7, SHADE)
-        m.tube('x', (y, 8), -12.2, -10, 2.3, IRON, 12, cap=GREY, base=GREY)
-        m.box(-9.9, -9.7, y - 2, y + 2, 7.8, 8.2, PALE)
-    return m
-
-
-def freighter():
-    m = Model()
-    hull(m, 40, 6.2, 4, REDDARK, HULL, '#8c3c28')
-    cabin(m, -19, -11, 5, 4.7, 9, WHITE, SHADE)
-    cabin(m, -17.5, -13, 3.4, 9, 11.8, WHITE, SHADE)
-    funnel(m, -17.8, 9, 5.4, DARK, WHITE, 1.4)
-    for x in (-6, 2, 10):
-        m.tube('z', (x, 0), 4.7, 6.1, 3, SHADE, 12, cap=CREAM)
-    m.box(-9, 16, -.5, .5, 6.1, 6.6, PALE)
-    m.tube('z', (15, 0), 4.7, 11, .35, STEEL, 6)
+    shell(m, -14, 14, 7, [(.1, 1.2, 1.2, SOOT), (1.8, 0, 0, IRON), (2.6, .6, .6, SOOT)], 2.6)
+    shell(m, -12, 12, 5.8, [(2.6, 0, 0, MID), (3.6, 0, 0, WHITE), (6.4, .5, .4, GREY)], 1.8)
+    for s in (1, -1):
+        x = -9
+        while x < 8:
+            m.side(s, 5.85, x, x + 1.2, 4, 5.2, GLASS)
+            x += 2.4
+    for x in (-8, 4):
+        for y in (-4, 4):
+            m.tube('z', (x, y), 6.4, 9.4, .4, REDDARK, 6)
+            m.box(x - 1.6, x + 1.6, y - .2, y + .2, 8.8, 9.4, RED)
+            m.box(x - .2, x + .2, y - 1.6, y + 1.6, 8.8, 9.4, RED)
+    cabin(m, 7, 10, 2.4, 6.4, 8.4, WHITE, CREAM)
     return m
 
 
@@ -141,75 +164,265 @@ def propeller(m, x, y, z, r):
     m.box(x + .5, x + .65, y - r, y + r, z - .18, z + .18, SOOT)
 
 
-def twin_prop():
+def plane(length, r, span, chord=5, sweep=3, engines=(), props=0, tail='low', colour=WHITE, belly=SHADE,
+          wings=SHADE, fin_colour=MID, stripe=None, tips=None, rear_jets=None, window=True, engine_colour=CREAM):
+    """One airliner. `engines`: how far out under each wing jets hang; `props`: propellers in all;
+    `rear_jets`: the paint of a pair of engines beside the tail."""
     m = Model()
-    z = 3.8
-    body(m, -10, 10, 2, z, MID, PALE)
-    wing(m, 3, 5, 1, 2.6, 13, z - .8, CREAM, lift=.7)
-    wing(m, -7, 3, -8.4, 1.6, 5, z + .2, CREAM)
-    fin(m, -10, 3.6, 4.4, z + .8, MID)
-    for y in (-4.6, 4.6):
-        m.tube('x', (y, z - .5), .2, 4.6, 1.1, MID, 10)
-        propeller(m, 4.6, y, z - .5, 2.1)
-    windows(m, -5, 4, 2, z)
-    m.box(7.2, 8, -1.3, 1.3, z + .5, z + 1.3, GLASS)
-    wheels(m, 2.4, 4.6, z - 1, .9)
+    rear, nose = -length / 2, length / 2
+    z = r + 2.2
+    body(m, rear, nose, r, z, colour, belly)
+    half, root = span / 2, chord * .6
+    wing(m, root, chord, root - sweep, chord * .4, half, z - r * .5, wings, lift=.9)
+    tail_z = z + .3
+    if tail == 'T':
+        tail_z = z + r * .6 + r * 2.1
+    wing(m, rear + chord * .75, chord * .55, rear + chord * .75 - sweep * .5 - (1.2 if tail == 'T' else 0), chord * .3,
+         half * .4, tail_z, wings)
+    fin(m, rear, chord * .95, r * 2.3, z + r * .5, fin_colour)
+    if tips:
+        for s in (1, -1):
+            x = root - sweep
+            m.box(x - chord * .4, x, s * half - .25, s * half + .25, z - r * .5 + .9, z - r * .5 + 3, tips)
+    for out in engines:
+        x = root - sweep * out / half
+        for s in (1, -1):
+            m.tube('x', (s * out, z - r * .5 - 1), x - 2.6, x + 1.4, r * .42, engine_colour, 8, cap=SOOT, base=IRON)
+    if rear_jets:
+        for s in (1, -1):
+            m.tube('x', (s * (r + .9), z + r * .25), rear + chord * .7, rear + chord * 1.6, r * .45, rear_jets, 8,
+                   cap=SOOT, base=IRON)
+            m.box(rear + chord * .9, rear + chord * 1.3, s * r * .7, s * (r + .7), z + r * .2, z + r * .35, rear_jets)
+    for i in range(props):
+        y = (i // 2 + 1) * half * (.52 if props == 2 else .33) * (1 if i % 2 else -1)
+        x = root - sweep * abs(y) / half
+        m.tube('x', (y, z - r * .5 + .2), x - 2.2, x + 1.2, r * .42, engine_colour, 8)
+        propeller(m, x + 1.2, y, z - r * .5 + .2, r * .85)
+    if props == 3:
+        propeller(m, nose, 0, z - r * .25, r)
+    if stripe:
+        for s in (1, -1):
+            m.side(s, r + .05, rear + length * .2, nose - length * .12, z - r * .35, z - r * .1, stripe)
+    if window:
+        windows(m, rear + length * .3, nose - length * .2, r, z + r * .15)
+    m.box(nose - length * .14, nose - length * .09, -r * .62, r * .62, z + r * .2, z + r * .62, GLASS)
+    wheels(m, 0, max(r + .6, engines[0] * .6 if engines else half * .3), z - r * .6, .9)
     return m
 
 
-def airliner():
+def coleman_count():
+    return plane(21, 2.1, 30, 4.6, 1.5, props=4, colour=WHITE, belly=MID, stripe=MID, fin_colour=WHITE)
+
+
+def sampson_u52():
+    m = plane(16, 1.9, 24, 4.6, 1.6, props=2, colour=MID, belly=DEEP, wings=CREAM)
+    propeller(m, 8, 0, 3.6, 1.8)
+    return m
+
+
+def dart():
+    return plane(27, 2, 27, 5.5, 6, tail='T', colour=MID, belly=DARK, rear_jets=LOW)
+
+
+def luckett_lb10():
+    return plane(31, 2.9, 33, 7, 8, engines=(7,), colour=MID, belly=DARK, engine_colour=WHITE)
+
+
+def darwin_400():
+    return plane(31, 2.6, 33, 6.5, 8, engines=(7,), colour=WHITE, stripe=MID, tips=MID, engine_colour=MID)
+
+
+def cotswald():
+    return plane(19, 1.9, 24, 4.2, 3, engines=(4.6,), colour=MID, belly=DARK, tips=LIGHT, engine_colour=SHADE)
+
+
+def luckett_lb8():
+    return plane(21, 2.1, 23, 4.8, 4.5, tail='T', colour=MID, belly=DARK, fin_colour=WHITE, rear_jets=WHITE)
+
+
+def darwin_300():
+    m = plane(34, 3, 36, 8, 10, engines=(6.5, 11.5), colour=MID, belly=DARK, stripe=WHITE, engine_colour=LOW)
+    shell(m, 4, 12.5, 2.1, [(7, 0, 0, MID), (8.4, .5, .4, HIGH), (9.2, 1.5, 1, HIGH)], 1.2)
+    return m
+
+
+def haugan():
+    """A long needle of a nose and one great triangle of a wing."""
     m = Model()
     z = 4.4
-    body(m, -13.5, 13.5, 2.5, z)
-    wing(m, 3, 6, .5, 2.6, 17, z - 1, SHADE, lift=1)
-    wing(m, -9.5, 3.6, -11.2, 1.8, 6.5, z + .5, SHADE)
-    fin(m, -13.5, 4.6, 6, z + 1.2, MID)
-    for y in (-9.5, -4.8, 4.8, 9.5):
-        m.tube('x', (y, z - .6), 0, 3.8, .95, CREAM, 8)
-        propeller(m, 3.8, y, z - .6, 1.9)
+    body(m, -18, 21, 1.6, z, WHITE, SHADE)
     for s in (1, -1):
-        m.side(s, 2.55, -10, 10.5, z - .9, z - .4, MID)
-    windows(m, -8, 8, 2.5, z + .3)
-    m.box(10.4, 11.4, -1.6, 1.6, z + .6, z + 1.5, GLASS)
-    wheels(m, 1, 4.8, z - 1.4, 1)
+        ring = [(9, 0, z - 1), (-13, s * 13, z - 1), (-16, s * 13, z - 1), (-16, 0, z - 1)]
+        if s < 0:
+            ring.reverse()
+        m.solid(ring, [(x, y, h + .4) for x, y, h in ring], WHITE, WHITE, SHADE)
+        m.side(s, 1.65, -13, 17, z - .3, z + .2, MID)
+        m.box(-16.5, -10, s * 3, s * 5.4, z - 2.6, z - 1.1, IRON)
+    fin(m, -18, 7, 5.6, z + 1, MID)
+    windows(m, -9, 12, 1.6, z + .5)
+    m.box(15, 16.6, -.9, .9, z + .7, z + 1.4, GLASS)
+    wheels(m, -6, 3.4, z - 1.2, 1)
     return m
 
 
-def jet():
+def rotorcraft(length, r, colour, belly, blades):
     m = Model()
-    z = 5
-    body(m, -16, 17, 2.9, z, WHITE, MID)
-    wing(m, 5, 8, -6, 2.6, 17, z - 1.2, MID, lift=1.4)
-    wing(m, -10, 4.6, -15, 1.8, 7.5, z + .6, MID)
-    fin(m, -16, 6.4, 7.6, z + 1.4, MID)
-    for s in (1, -1):
-        for y, x in ((5.6, .2), (10.4, -3.6)):
-            m.tube('x', (s * y, z - 2), x - 2, x + 3, 1.15, CREAM, 10, cap=SOOT, base=IRON)
-        m.side(s, 2.95, -12, 13, z - .5, z, HIGH)
-    windows(m, -10, 11, 2.9, z + .5)
-    m.box(13.4, 14.4, -1.7, 1.7, z + .9, z + 1.8, GLASS)
-    wheels(m, -1, 3, z - 2.2, 1.1)
-    return m
-
-
-def helicopter():
-    m = Model()
-    z = 4.4
-    body(m, -5.5, 8, 2.6, z, WHITE, MID)
-    m.box(-13, -4.6, -.55, .55, z + .2, z + 1.4, MID)
-    fin(m, -13, 2.2, 3.2, z + 1, MID)
-    m.box(-12.8, -12.2, .7, .9, z - .4, z + 3.6, SOOT)
-    m.box(5.6, 7, -2.1, 2.1, z - .1, z + 1.5, PANE)
-    windows(m, -2, 4, 2.6, z + .3)
-    m.tube('z', (1, 0), z + 2.5, z + 3.9, .5, GREY, 8)
-    for turn in (0, math.pi / 2):
-        c, s = math.cos(turn + .4), math.sin(turn + .4)
-        ring = [(1 + a * c - b * s, a * s + b * c, z + 3.9 + turn * .05) for a, b in ((-12, -.45), (12, -.45), (12, .45), (-12, .45))]
+    z = r + 1.8
+    nose, rear = length * .4, -length * .25
+    body(m, rear, nose, r, z, colour, belly)
+    m.box(rear - length * .35, rear + 1, -.5, .5, z + .2, z + 1.3, colour)
+    fin(m, rear - length * .35, 2.2, 3, z + 1, belly)
+    m.box(rear - length * .34, rear - length * .29, .7, .9, z - .4, z + 3.4, SOOT)
+    m.box(nose - 2.4, nose - 1, -r * .8, r * .8, z - .1, z + r * .6, PANE)
+    windows(m, rear + 2, nose - 3, r, z + .2)
+    m.tube('z', (.5, 0), z + r - .1, z + r + 1.3, .5, GREY, 8)
+    for i in range(blades):
+        turn = math.pi * i / blades + .4
+        c, s = math.cos(turn), math.sin(turn)
+        ring = [(.5 + a * c - b * s, a * s + b * c, z + r + 1.3 + i * .08)
+                for a, b in ((-length * .56, -.4), (length * .56, -.4), (length * .56, .4), (-length * .56, .4))]
         m.solid(ring, [(x, y, h + .12) for x, y, h in ring], SOOT, SOOT, SOOT)
-    for y in (-2, 2):
-        m.box(-4, 6, y - .25, y + .25, .2, .6, IRON)
-        for x in (-2, 3.5):
-            m.box(x, x + .4, y - .2, y + .2, .6, z - 1.6, STEEL)
+    for y in (-r * .8, r * .8):
+        m.box(rear + 1, nose - 1, y - .25, y + .25, .2, .6, IRON)
+        for x in (rear + 2.5, nose - 3):
+            m.box(x, x + .4, y - .2, y + .2, .6, z - r * .6, STEEL)
+    return m
+
+
+def tricario():
+    return rotorcraft(19, 2.2, WHITE, MID, 2)
+
+
+def guru_x2():
+    return rotorcraft(23, 2.7, MID, DARK, 3)
+
+
+# The craft of the years to come have blunter shapes, as their sprites do.
+
+def pod(m, rear, nose, half, height, z, colour, roof):
+    """A rounded hull from `rear` to `nose`."""
+    shell(m, rear, nose, half, [(z - height * .5, 2.2, half * .45, colour), (z - height * .15, 0, 0, colour),
+                                (z + height * .2, .2, .15, roof), (z + height * .5, 3, half * .5, roof)], half * .4)
+
+
+def slab(m, corners, z, colour, thick=.6):
+    """A wing from one side's outline [(x, y)...], mirrored."""
+    for s in (1, -1):
+        ring = [(x, s * y, z) for x, y in corners]
+        if s < 0:
+            ring.reverse()
+        m.solid(ring, [(x, y, h + thick) for x, y, h in ring], colour, colour, colour)
+
+
+def z_shuttle():
+    m = Model()
+    slab(m, [(8, 0), (-10, 12), (-15, 12), (-13, 0)], 3, MID, .9)
+    pod(m, -14, 14, 5, 5.4, 5, CREAM, WHITE)
+    for s in (1, -1):
+        m.side(s, 5.05, -9, 9, 4.8, 5.9, SOOT)
+        m.tube('x', (s * 7.6, 4.4), -13, -5, 1.5, WHITE, 10, cap=IRON, base=SOOT)
+    m.box(-4, 8, -.6, .6, 7.6, 8.4, MID)
+    wheels(m, 0, 4, 3, 1)
+    return m
+
+
+def a34():
+    m = Model()
+    slab(m, [(2, 0), (-1, 11), (-9, 17), (-15, 18), (-8, 11), (-9, 0)], 4.2, MID, .9)
+    pod(m, -15, 17, 5.2, 6.4, 5.4, DARK, MID)
+    for s in (1, -1):
+        m.side(s, 5.25, -6, 11, 5.4, 6.6, SOOT)
+        m.tube('x', (s * 8, 4.6), -10, -3, 1.2, WHITE, 8, cap=IRON, base=SOOT)
+    fin(m, -15, 7, 5, 7.4, HIGH)
+    wheels(m, 0, 4, 3, 1)
+    return m
+
+
+def kelling_k1():
+    m = plane(27, 2.4, 34, 8, 5, tail='T', colour=MID, belly=DARK, wings=CREAM, engine_colour=WHITE, engines=(6, 10.5))
+    for s in (1, -1):
+        m.tube('x', (s * 6.8, 11), -14, -9, .7, WHITE, 8)
+    return m
+
+
+def fat_body(nose_colour):
+    m = Model()
+    slab(m, [(3, 0), (-9, 10), (-14, 10), (-12, 0)], 2.8, MID, .8)
+    pod(m, -15, 8, 5, 6.4, 5.2, SHADE, CREAM)
+    pod(m, 3, 15, 4.2, 5, 4.6, nose_colour, WHITE)
+    for s in (1, -1):
+        m.side(s, 5.05, -11, 3, 4.4, 5.4, SOOT)
+        m.side(s, 5.05, -11, 3, 6, 6.6, MID)
+        for y in (6.2, 8):
+            m.tube('x', (s * y, 2.2), -12, -7, .8, CREAM, 8, cap=SOOT, base=IRON)
+    fin(m, -15, 7, 5.4, 7.6, MID)
+    wheels(m, -1, 3.5, 2.4, 1)
+    return m
+
+
+def kelling_k6():
+    m = fat_body(CREAM)
+    m.box(-4, 12, -.6, .6, 7.4, 8, MID)
+    return m
+
+
+def kelling_k7():
+    m = fat_body(WHITE)
+    for y in (-2.6, 2.6):
+        m.box(-2, 6, y - .4, y + .4, 8, 8.6, HIGH)
+    return m
+
+
+def darwin_700():
+    """A flying wing: one white crescent with a blue spine."""
+    m = Model()
+    slab(m, [(13, 0), (10, 8), (3, 15), (-9, 18), (-5, 10), (-11, 0)], 3.2, CREAM, 1.1)
+    pod(m, -12, 15, 2.8, 4.2, 4.8, MID, HIGH)
+    m.box(7, 11, -1.4, 1.4, 6.8, 7.3, GLASS)
+    for s in (1, -1):
+        m.box(-9, -5, s * 3.6, s * 5.6, 2.2, 3.2, IRON)
+    wheels(m, 0, 3.5, 3.2, 1)
+    return m
+
+
+def hyperdart():
+    m = Model()
+    slab(m, [(4, 0), (-10, 13), (-14, 12), (-10, 0)], 3.4, WHITE, .7)
+    pod(m, -12, 3, 3.8, 5.6, 5, SHADE, CREAM)
+    pod(m, -1, 14, 3.4, 5, 4.8, MID, HIGH)
+    m.box(8, 10.6, -2, 2, 6.4, 7.4, GLASS)
+    fin(m, -12, 5, 4.6, 6.8, CREAM)
+    slab(m, [(-10, 0), (-13, 5.5), (-15, 5.5), (-13, 0)], 11, CREAM, .5)
+    wheels(m, 0, 3, 3, 1)
+    return m
+
+
+def dinger_200():
+    """Three round blue hulls abreast and a frame for a tail."""
+    m = Model()
+    slab(m, [(1, 0), (-7, 14), (-11, 14), (-7, 0)], 3, CREAM, .7)
+    pod(m, -8, 15, 3.2, 6, 5.6, DARK, MID)
+    for y in (-4.6, 4.6):
+        m.tube('x', (y, 4.4), -7, 7, 2.8, DARK, 10, cap=MID, base=IRON)
+        m.tube('x', (y, 4.4), 7, 9.4, 2.8, MID, 10, r1=1.2, cap=HIGH)
+    for y in (-3, 3):
+        m.box(-15, -5, y - .4, y + .4, 6.4, 7, DARK)
+        m.box(-15, -13.8, y - .4, y + .4, 7, 11, DARK)
+    m.box(-15, -13.8, -3.4, 3.4, 10.4, 11.2, MID)
+    wheels(m, 0, 4.6, 2, .9)
+    return m
+
+
+def dinger_1000():
+    """Three long needles over a swept white wing."""
+    m = Model()
+    slab(m, [(3, 0), (-11, 16), (-15, 15), (-11, 0)], 3.2, WHITE, .7)
+    for y, ahead, z in ((0, 4, 5.4), (-5.6, 0, 4.4), (5.6, 0, 4.4)):
+        m.tube('x', (y, z), -14 + ahead, 10 + ahead, 1.8, DARK, 10, cap=MID, base=IRON)
+        m.tube('x', (y, z), 10 + ahead, 18 + ahead, 1.8, MID, 10, r1=.2)
+        fin(m, -15 + ahead, 6, 4.4, z + 1.4, DARK)
+    m.box(9, 12, -1, 1, 6.9, 7.6, GLASS)
+    wheels(m, -2, 5.6, 2.8, 1)
     return m
 
 
@@ -374,7 +587,11 @@ def buoy():
 
 
 # Numbers of the sprites the vehicles follow; the tram and the buildings have their own.
-VEHICLES = {300001: tram, 3669: ferry, 3677: coaster, 3685: hovercraft, 3693: freighter,
-            3733: twin_prop, 3741: airliner, 3749: jet, 3805: helicopter}
+VEHICLES = {300001: tram,
+            3669: tanker, 3677: cargo_ship, 3685: ferry, 3693: hovercraft,
+            3741: luckett_lb8, 3749: darwin_300, 3757: haugan, 3765: coleman_count, 3773: sampson_u52,
+            3781: dart, 3789: luckett_lb10, 3797: darwin_400, 3805: cotswald, 3813: tricario,
+            3821: hyperdart, 3829: dinger_200, 3837: dinger_1000, 3845: z_shuttle, 3853: a34,
+            3861: kelling_k1, 3869: kelling_k6, 3877: kelling_k7, 3885: darwin_700, 3893: guru_x2}
 THINGS = {300010: hangar, 300011: terminal, 300012: control_tower, 300013: helipad, 300014: quay,
           300015: ship_depot, 300016: tram_depot, 300017: lock, 300018: buoy}

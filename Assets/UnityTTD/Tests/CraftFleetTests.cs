@@ -70,10 +70,11 @@ namespace UnityTTD.Tests
             var (simulation, ship, _, _) = Ferry();
             var ships = simulation.Settings.ships;
             Run(simulation, 5f);
-            ships[2].year = simulation.Calendar.Date.Year;
-            Ok(simulation.SetReplacement(ship.Type.name, ships[2].name));
+            var next = ships.First(t => t.name == "Bakewell 300 Hovercraft");
+            next.year = simulation.Calendar.Date.Year;
+            Ok(simulation.SetReplacement(ship.Type.name, next.name));
             Run(simulation, 62f * 4);
-            Assert.AreEqual(ships[2].name, ship.Type.name);
+            Assert.AreEqual(next.name, ship.Type.name);
             Assert.IsTrue(ship.Started);
         }
 

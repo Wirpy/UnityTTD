@@ -182,6 +182,8 @@ namespace UnityTTD.Core
             Settings = SaveFields.Read<GameSettings>(node.GetNode("settings"));
             // A save from before there were kinds of rail lists the engines without their weight or power.
             if (!node.GetNode("map").Has("railTypes")) Settings.engines = WithNewEngines(Settings.engines);
+            Settings.ships = CraftType.UpToDate(Settings.ships, CraftType.Ships());
+            Settings.planes = CraftType.UpToDate(Settings.planes, CraftType.Planes());
             Map = GameMap.FromSave(node.GetNode("map"));
             Calendar = new Calendar(Settings.startYear, Settings.daySeconds);
             Calendar.Restore(node.GetNode("calendar"));
