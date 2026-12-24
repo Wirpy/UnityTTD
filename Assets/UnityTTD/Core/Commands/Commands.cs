@@ -413,6 +413,171 @@ namespace UnityTTD.Core
         }
     }
 
+    /// <summary>Buys a carriage or wagon, onto a train or, with no train, loose into a depot.</summary>
+    public sealed class BuyWagonCommand : Command
+    {
+        public TileCoord Depot;
+        /// <summary>Empty for a passenger carriage.</summary>
+        public string Cargo;
+        public int Train;
+
+        public BuyWagonCommand()
+        {
+        }
+
+        public BuyWagonCommand(TileCoord depot, string cargo, int train = 0)
+        {
+            Depot = depot;
+            Cargo = cargo;
+            Train = train;
+        }
+
+        protected internal override CommandResult Run(Simulation game) => Train == 0
+            ? game.BuyLooseWagon(Depot, Cargo)
+            : TrainCommand.OnTrain(game, Train, t => game.BuyWagon(t, Cargo));
+    }
+
+    /// <summary>Buys a further engine onto the end of a train.</summary>
+    public sealed class BuyExtraEngineCommand : Command
+    {
+        public int Train;
+        public string Engine;
+
+        public BuyExtraEngineCommand()
+        {
+        }
+
+        public BuyExtraEngineCommand(int train, string engine)
+        {
+            Train = train;
+            Engine = engine;
+        }
+
+        protected internal override CommandResult Run(Simulation game) => TrainCommand.OnTrain(game, Train,
+            t => game.BuyExtraEngine(t, Array.Find(game.Settings.engines, e => e.name == Engine)));
+    }
+
+    /// <summary>Moves one vehicle to another place in its train; 0 is the front.</summary>
+    public sealed class MoveVehicleCommand : Command
+    {
+        public int Train, From, To;
+
+        public MoveVehicleCommand()
+        {
+        }
+
+        public MoveVehicleCommand(int train, int from, int to)
+        {
+            Train = train;
+            From = from;
+            To = to;
+        }
+
+        protected internal override CommandResult Run(Simulation game) =>
+            TrainCommand.OnTrain(game, Train, t => game.MoveVehicle(t, From, To));
+    }
+
+    /// <summary>Takes a vehicle off a train, or with Chain it and all behind it.</summary>
+    public sealed class DetachVehiclesCommand : Command
+    {
+        public int Train, Index;
+        public bool Chain;
+
+        public DetachVehiclesCommand()
+        {
+        }
+
+        public DetachVehiclesCommand(int train, int index, bool chain = false)
+        {
+            Train = train;
+            Index = index;
+            Chain = chain;
+        }
+
+        protected internal override CommandResult Run(Simulation game) =>
+            TrainCommand.OnTrain(game, Train, t => game.DetachVehicles(t, Index, Chain));
+    }
+
+    public sealed class SellVehiclesOfTrainCommand : Command
+    {
+        public int Train, Index;
+        public bool Chain;
+
+        public SellVehiclesOfTrainCommand()
+        {
+        }
+
+        public SellVehiclesOfTrainCommand(int train, int index, bool chain = false)
+        {
+            Train = train;
+            Index = index;
+            Chain = chain;
+        }
+
+        protected internal override CommandResult Run(Simulation game) =>
+            TrainCommand.OnTrain(game, Train, t => game.SellVehiclesOfTrain(t, Index, Chain));
+    }
+
+    /// <summary>Puts a loose vehicle on the end of a train, or with All every one in its depot.</summary>
+    public sealed class AttachLooseCommand : Command
+    {
+        public int Train, Index;
+        public bool All;
+
+        public AttachLooseCommand()
+        {
+        }
+
+        public AttachLooseCommand(int train, int index, bool all = false)
+        {
+            Train = train;
+            Index = index;
+            All = all;
+        }
+
+        protected internal override CommandResult Run(Simulation game) =>
+            TrainCommand.OnTrain(game, Train, t => game.AttachLoose(t, Index, All));
+    }
+
+    /// <summary>Puts the whole of another train in the same depot on the end of this one.</summary>
+    public sealed class JoinTrainsCommand : Command
+    {
+        public int Train, Other;
+
+        public JoinTrainsCommand()
+        {
+        }
+
+        public JoinTrainsCommand(int train, int other)
+        {
+            Train = train;
+            Other = other;
+        }
+
+        protected internal override CommandResult Run(Simulation game) =>
+            TrainCommand.OnTrain(game, Train, t => TrainCommand.OnTrain(game, Other, o => game.JoinTrains(t, o)));
+    }
+
+    public sealed class SellLooseCommand : Command
+    {
+        public TileCoord Depot;
+        public int Index;
+        public bool All;
+
+        public SellLooseCommand()
+        {
+        }
+
+        public SellLooseCommand(TileCoord depot, int index, bool all = false)
+        {
+            Depot = depot;
+            Index = index;
+            All = all;
+        }
+
+        protected internal override CommandResult Run(Simulation game) => game.SellLoose(Depot, Index, All);
+    }
+
     public sealed class SellTrainCommand : Command
     {
         public int Train;

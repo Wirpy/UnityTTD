@@ -95,6 +95,13 @@ namespace UnityTTD.Core
             node.SetNodes("curves", curves, c => c.ToSave());
             var spanList = new List<Span>(Map.Spans);
             node.SetNodes("trains", trains, t => t.ToSave(spanList));
+            node.SetNodes("looseWagons", loose, pair =>
+            {
+                var saved = new SaveNode();
+                saved.Set("tile", pair.Key);
+                saved.SetNodes("wagons", pair.Value, w => w.ToSave());
+                return saved;
+            });
 
             node.SetNodes("signs", signs, sign =>
             {
@@ -297,6 +304,12 @@ namespace UnityTTD.Core
                 // A save from before trains had ids numbers them in order.
                 if (train.Id == 0) train.Id = trains.Count + 1;
                 trains.Add(train);
+            }
+            foreach (var saved in node.GetNodes("looseWagons"))
+            {
+                var vehicles = new List<Wagon>();
+                foreach (var wagon in saved.GetNodes("wagons")) vehicles.Add(Wagon.FromSave(wagon, Settings, 0, 0f));
+                loose.Add(saved.GetTile("tile"), vehicles);
             }
             nextVehicleId = node.GetInt("nextVehicleId", trains.Count + 1);
             // A save from before road vehicles had ids numbers them after the trains.
@@ -1101,15 +1114,7 @@ namespace UnityTTD.Core
             node.Set("id", Id);
             node.Set("owner", Owner);
             node.Set("carriages", Carriages);
-            node.SetNodes("wagons", wagons, w =>
-            {
-                var saved = new SaveNode();
-                saved.Set("cargo", w.CargoId);
-                saved.SetPackets("aboard", w.Aboard);
-                saved.Set("unloading", w.Unloading);
-                saved.Set("transferred", w.Transferred);
-                return saved;
-            });
+            node.SetNodes("wagons", wagons, w => w.ToSave());
             node.Set("price", Price);
             node.Set("depot", Depot);
             node.Set("state", State.ToString());
@@ -1145,14 +1150,21 @@ namespace UnityTTD.Core
 
         internal static Train FromSave(SaveNode node, GameSettings settings, IReadOnlyList<Span> spans)
         {
-            // The engine in the game's list, or the saved copy if the list no longer has it.
-            var saved = SaveFields.Read<EngineType>(node.GetNode("engine"));
-            var engine = Array.Find(settings.engines, e => e.name == saved.name) ?? saved;
+            var engine = Wagon.ReadEngine(node.GetNode("engine"), settings);
             // Before trains carried cargo, every car was a passenger carriage.
             var wagons = node.Has("wagons") ? new List<SaveNode>(node.GetNodes("wagons")) : new List<SaveNode>();
-            var cargo = new List<string>();
-            for (int i = 0; i < node.GetInt("carriages"); i++) cargo.Add(i < wagons.Count ? wagons[i].GetString("cargo") : "");
-            var train = new Train(engine, cargo, node.GetInt("price"), node.GetTile("depot"))
+            int cars = node.GetInt("carriages");
+            int total = node.GetInt("price"), rest = total;
+            // A save from before each car had its own price shares the train's out.
+            int share = Math.Min(settings.carriagePrice, total / (cars + 1));
+            var behind = new List<Wagon>();
+            for (int i = 0; i < cars; i++)
+            {
+                var wagon = i < wagons.Count ? Wagon.FromSave(wagons[i], settings, share, node.GetFloat("age")) : new Wagon("", share) { Age = node.GetFloat("age") };
+                rest -= wagon.Price;
+                behind.Add(wagon);
+            }
+            var train = new Train(engine, rest, node.GetTile("depot"))
             {
                 Id = node.GetInt("id"),
                 Owner = node.GetInt("owner"),
@@ -1177,20 +1189,51 @@ namespace UnityTTD.Core
             train.Upkeep.Restore(node);
             if (node.Has("riding")) node.GetPackets("riding", train.Riding);
             else CargoPacket.Add(train.Riding, node.GetInt("passengers"), node.GetTile("loadedAt"), node.GetFloat("aboard"));
-            for (int i = 0; i < wagons.Count; i++)
-            {
-                var wagon = train.wagons[i];
-                wagon.Unloading = wagons[i].GetBool("unloading");
-                wagon.Transferred = wagons[i].GetBool("transferred");
-                if (wagons[i].Has("aboard")) wagons[i].GetPackets("aboard", wagon.Aboard);
-                else CargoPacket.Add(wagon.Aboard, wagons[i].GetInt("load"), wagons[i].GetTile("from"), wagons[i].GetFloat("seconds"));
-            }
+            foreach (var wagon in behind) train.Add(wagon);
             foreach (var leg in node.GetNodes("path"))
             {
                 var span = leg.Has("span") ? spans[leg.GetInt("span")] : null;
                 train.Path.Add(new RailLeg(leg.GetTile("tile"), leg.GetEnum<Side>("in"), leg.GetEnum<Side>("out"), span));
             }
             return train;
+        }
+    }
+
+    public partial class Wagon
+    {
+        internal SaveNode ToSave()
+        {
+            var saved = new SaveNode();
+            saved.Set("cargo", CargoId);
+            if (IsEngine) saved.Set("engine", SaveFields.Write(Engine));
+            saved.Set("price", Price);
+            saved.Set("age", Age);
+            saved.SetPackets("aboard", Aboard);
+            saved.Set("unloading", Unloading);
+            saved.Set("transferred", Transferred);
+            return saved;
+        }
+
+        /// <summary>A save from before each vehicle had its own price and age gives these instead.</summary>
+        internal static Wagon FromSave(SaveNode node, GameSettings settings, int price, float age)
+        {
+            var wagon = new Wagon(node.Has("engine") ? ReadEngine(node.GetNode("engine"), settings) : null,
+                node.GetString("cargo"), node.GetInt("price", price))
+            {
+                Age = node.GetFloat("age", age),
+                Unloading = node.GetBool("unloading"),
+                Transferred = node.GetBool("transferred"),
+            };
+            if (node.Has("aboard")) node.GetPackets("aboard", wagon.Aboard);
+            else CargoPacket.Add(wagon.Aboard, node.GetInt("load"), node.GetTile("from"), node.GetFloat("seconds"));
+            return wagon;
+        }
+
+        /// <summary>The engine in the game's list, or the saved copy if the list no longer has it.</summary>
+        internal static EngineType ReadEngine(SaveNode node, GameSettings settings)
+        {
+            var saved = SaveFields.Read<EngineType>(node);
+            return Array.Find(settings.engines, e => e.name == saved.name) ?? saved;
         }
     }
 

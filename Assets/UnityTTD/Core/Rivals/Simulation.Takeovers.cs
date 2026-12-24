@@ -20,6 +20,11 @@ namespace UnityTTD.Core
         {
             double value = company.Money - company.Loan;
             foreach (var vehicle in Vehicles) value += vehicle.Owner == company.Id ? vehicle.Value : 0;
+            foreach (var pair in loose)
+            {
+                if (Map.OwnerAt(pair.Key) != company.Id) continue;
+                foreach (var wagon in pair.Value) value += LooseValue(wagon);
+            }
             foreach (var station in Stations) value += station.Owner == company.Id ? Price(StationWorth) : 0;
             foreach (var stop in truckStops) value += stop.Owner == company.Id ? Price(StationWorth) : 0;
             return value;
@@ -61,6 +66,14 @@ namespace UnityTTD.Core
         /// <summary>Gives everything one company owns to another, or to nobody.</summary>
         private void PassOn(int from, int to)
         {
+            // Loose vehicles go with their depots, or with the company that owned them.
+            if (to == Nobody)
+            {
+                foreach (var tile in new List<TileCoord>(loose.Keys))
+                {
+                    if (Map.OwnerAt(tile) == from) loose.Remove(tile);
+                }
+            }
             for (int y = 0; y < Map.Size; y++)
             {
                 for (int x = 0; x < Map.Size; x++)
