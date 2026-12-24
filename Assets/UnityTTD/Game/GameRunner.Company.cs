@@ -259,7 +259,15 @@ namespace UnityTTD.Game
             foreach (var vehicle in simulation.Vehicles)
             {
                 if (vehicle.Kind != listKind || vehicle.Owner != localCompany || (listGroup != 0 && vehicle.GroupId != listGroup)) continue;
-                var name = vehicle is Train train ? train.Engine.name : ((Craft)vehicle).Type.name;
+                if (vehicle is Train train)
+                {
+                    foreach (var engine in train.Engines)
+                    {
+                        if (!used.Contains(engine.name)) used.Add(engine.name);
+                    }
+                    continue;
+                }
+                var name = ((Craft)vehicle).Type.name;
                 if (!used.Contains(name)) used.Add(name);
             }
 
