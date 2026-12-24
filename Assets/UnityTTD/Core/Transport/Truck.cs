@@ -46,9 +46,10 @@ namespace UnityTTD.Core
             if (station == null) return false;
             if (!unloading)
             {
+                if (order.Refit.Length > 0) RefitAt(station, order.Refit);
                 if (order.Load == LoadChoice.None || Load >= settings.truckCapacity) return false;
                 // Nothing to wait for where the cargo never comes from.
-                if (order.Load != LoadChoice.Full && station.Waiting(CargoId) == 0 && !cargo.Supplies(station, CargoId)) return false;
+                if (!order.FullLoad && station.Waiting(CargoId) == 0 && !cargo.Supplies(station, CargoId)) return false;
             }
 
             untilSlice -= seconds;
@@ -67,8 +68,22 @@ namespace UnityTTD.Core
             int got = station.Load(CargoId, aboard, wanted, ageSeconds / (365f * daySeconds), transfersToo, boards: plan.Boards);
 
             if (Load >= settings.truckCapacity) return false;
-            if (order.Load == LoadChoice.Full) return true;
+            if (order.FullLoad) return true;
             return got == wanted; // More is waiting.
+        }
+
+        /// <summary>Changes what an empty truck carries, at a stop whose order says so.</summary>
+        private void RefitAt(CargoStation station, string wanted)
+        {
+            if (Load > 0) return;
+            if (wanted == Order.AnyCargo)
+            {
+                // Keep what it has while there is some of that to take.
+                if (station.Waiting(CargoId) > 0) return;
+                wanted = cargo.MostWaiting(station) ?? CargoId;
+            }
+            if (wanted == CargoId || cargo.Content.Cargo(wanted) == null) return;
+            CargoId = wanted;
         }
 
         private double Unload(CargoStation station, Order order, GameSettings settings)
@@ -98,6 +113,13 @@ namespace UnityTTD.Core
                 income += paid;
             }
             return income;
+        }
+
+        protected override void RefitInDepot(Order order)
+        {
+            if (order.Refit == CargoId || cargo.Content.Cargo(order.Refit) == null) return;
+            aboard.Clear();
+            CargoId = order.Refit;
         }
 
         protected override double Arrive(Order order, GameSettings settings)

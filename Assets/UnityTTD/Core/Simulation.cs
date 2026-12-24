@@ -103,6 +103,7 @@ namespace UnityTTD.Core
                 foreach (var vehicle in RoadVehicles) vehicle.AgeOneDay();
                 foreach (var ship in ships) ship.AgeOneDay();
                 foreach (var plane in aircraft) plane.AgeOneDay();
+                foreach (var vehicle in Vehicles) ((IHasOrders)vehicle).Orders.DayPassed();
                 if (Calendar.Date.Day == 1)
                 {
                     StartMonth();

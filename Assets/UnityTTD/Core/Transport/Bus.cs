@@ -42,7 +42,7 @@ namespace UnityTTD.Core
         {
             var stop = stopAt(order.Tile);
             if (stop == null || order.Load == LoadChoice.None) return false;
-            bool full = order.Load == LoadChoice.Full;
+            bool full = order.FullLoad;
             if (untilLoad < 0f) return false;
 
             untilLoad -= seconds;

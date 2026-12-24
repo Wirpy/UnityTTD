@@ -75,6 +75,21 @@ namespace UnityTTD.Core
 
         public CargoStation StationAt(TileCoord tile) => stations.Find(s => s.Tile.Equals(tile));
 
+        /// <summary>The cargo there is most of at a station, or null if nothing waits.</summary>
+        internal string MostWaiting(CargoStation station)
+        {
+            string best = null;
+            int most = 0;
+            foreach (var type in Content.cargo)
+            {
+                int waiting = station.Waiting(type.id);
+                if (waiting <= most) continue;
+                most = waiting;
+                best = type.id;
+            }
+            return best;
+        }
+
         /// <summary>Whether anything in reach of the station, an industry or a house, makes this cargo.</summary>
         public bool Supplies(CargoStation station, string cargoId)
         {

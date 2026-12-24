@@ -23,6 +23,9 @@ namespace UnityTTD.Core
         private float repairTime;
         private float brokenFor;
 
+        /// <summary>What a service brings reliability back to, 0 to 100. Every vehicle type has the same.</summary>
+        internal static int BestPercent => NewReliability * 100 / FullReliability;
+
         public bool BrokenDown => brokenFor > 0f;
         /// <summary>0 to 100.</summary>
         public int ReliabilityPercent => reliability * 100 / FullReliability;

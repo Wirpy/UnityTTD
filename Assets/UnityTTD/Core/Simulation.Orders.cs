@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace UnityTTD.Core
 {
@@ -74,6 +75,7 @@ namespace UnityTTD.Core
             if (!HasOrder(vehicle, index) || !vehicle.Orders.All[index].IsDepot || !Enum.IsDefined(typeof(DepotChoice), choice)) return NoSuchOrder();
             if (vehicle is Craft && choice == DepotChoice.ServiceIfNeeded) return CommandResult.Fail("Ships and aircraft need no service.");
             vehicle.Orders.All[index].Depot = choice;
+            Changed(vehicle);
             return CommandResult.Success;
         }
 
@@ -113,7 +115,7 @@ namespace UnityTTD.Core
         {
             for (int i = before - 1; i >= 0; i--)
             {
-                if (orders.All[i].Kind != OrderKind.Conditional) return orders.All[i].Tile;
+                if (orders.All[i].Kind != OrderKind.Conditional && !orders.All[i].Nearest) return orders.All[i].Tile;
             }
             return null;
         }
@@ -159,7 +161,7 @@ namespace UnityTTD.Core
         /// <summary>Adds an order that jumps to another when a condition holds.</summary>
         public CommandResult AddConditionalOrder(IHasOrders vehicle)
         {
-            if (LastPlace(vehicle.Orders, vehicle.Orders.All.Count) == null) return CommandResult.Fail("Give it somewhere to go first.");
+            if (!vehicle.Orders.All.Any(o => o.Kind != OrderKind.Conditional)) return CommandResult.Fail("Give it somewhere to go first.");
             vehicle.Orders.Add(new Order(default, OrderKind.Conditional) { Compare = Comparator.MoreOrEqual, Value = 50 });
             Changed(vehicle);
             return CommandResult.Success;
@@ -194,6 +196,9 @@ namespace UnityTTD.Core
             // Ships and aircraft never break down.
             if (order.Variable == ConditionVariable.Reliability) actual = road != null ? road.ReliabilityPercent : train != null ? train.Upkeep.ReliabilityPercent : 100;
             else if (order.Variable == ConditionVariable.AgeYears) actual = road != null ? road.AgeDays / 365 : train != null ? train.AgeYears(Settings) : ((Craft)vehicle).AgeDays / 365;
+            else if (order.Variable == ConditionVariable.MaxSpeed) actual = TopSpeed(vehicle);
+            else if (order.Variable == ConditionVariable.RemainingLifetime) actual = RemainingLifetime(vehicle);
+            else if (order.Variable == ConditionVariable.MaxReliability) actual = Upkeep.BestPercent;
             else actual = LoadPercentage(vehicle);
 
             switch (order.Compare)
@@ -242,7 +247,7 @@ namespace UnityTTD.Core
         /// <summary>Times the vehicle's next round to fill in the timetable, or gives that up.</summary>
         public CommandResult AutofillTimetable(IHasOrders vehicle, bool on)
         {
-            if (on && LastPlace(vehicle.Orders, vehicle.Orders.All.Count) == null) return CommandResult.Fail("Give it orders first.");
+            if (on && !vehicle.Orders.All.Any(o => o.Kind != OrderKind.Conditional)) return CommandResult.Fail("Give it orders first.");
             if (on) vehicle.Orders.StartAutofill();
             else vehicle.Orders.StopAutofill();
             return CommandResult.Success;

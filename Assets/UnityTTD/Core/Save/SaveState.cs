@@ -866,6 +866,7 @@ namespace UnityTTD.Core
         {
             node.SetTiles("path", path);
             node.Set("orders", Orders.ToSave());
+            if (passing.HasValue) node.Set("passing", passing.Value);
             node.Set("phase", phase.ToString());
             node.Set("position", Position);
             node.Set("stopped", Stopped);
@@ -913,6 +914,7 @@ namespace UnityTTD.Core
                 servicing = node.GetBool("servicing");
                 replan = node.GetBool("replan");
                 retry = node.GetFloat("retry");
+                passing = node.Has("passing") ? node.GetTile("passing") : (TileCoord?)null;
             }
             else RestoreWithoutOrders(node);
             RestoreMore(node);
@@ -1048,6 +1050,9 @@ namespace UnityTTD.Core
             node.Set("late", LateSeconds);
             node.Set("elapsed", elapsed);
             node.Set("autofill", autofill);
+            if (nearest.HasValue) node.Set("nearestDepot", nearest.Value);
+            node.Set("startPending", startPending);
+            node.Set("startIn", startIn);
             node.SetNodes("orders", orders, order =>
             {
                 var saved = new SaveNode();
@@ -1062,6 +1067,11 @@ namespace UnityTTD.Core
                 saved.Set("jumpTo", order.JumpTo);
                 saved.Set("waitDays", order.WaitDays);
                 saved.Set("travelDays", order.TravelDays);
+                saved.Set("nearest", order.Nearest);
+                saved.Set("refit", order.Refit);
+                saved.Set("onTheWay", order.CallsOnTheWay);
+                saved.Set("stopAt", order.StopAt.ToString());
+                saved.Set("speedLimit", order.SpeedLimit);
                 return saved;
             });
             return node;
@@ -1083,12 +1093,20 @@ namespace UnityTTD.Core
                     JumpTo = saved.GetInt("jumpTo"),
                     WaitDays = saved.GetInt("waitDays"),
                     TravelDays = saved.GetInt("travelDays"),
+                    Nearest = saved.GetBool("nearest"),
+                    Refit = saved.Has("refit") ? saved.GetString("refit") : "",
+                    CallsOnTheWay = saved.GetBool("onTheWay"),
+                    StopAt = saved.GetEnum("stopAt", PlatformStop.FarEnd),
+                    SpeedLimit = saved.GetInt("speedLimit"),
                 });
             }
             Index = node.GetInt("index");
             LateSeconds = node.GetFloat("late");
             elapsed = node.GetFloat("elapsed");
             autofill = node.GetInt("autofill");
+            nearest = node.Has("nearestDepot") ? node.GetTile("nearestDepot") : (TileCoord?)null;
+            startPending = node.GetBool("startPending");
+            startIn = node.GetInt("startIn");
         }
     }
 
@@ -1126,6 +1144,8 @@ namespace UnityTTD.Core
             node.Set("wreck", Wreck);
             Upkeep.ToSave(node);
             if (HeadingToDepot.HasValue) node.Set("headingToDepot", HeadingToDepot.Value);
+            if (CalledAt.HasValue) node.Set("calledAt", CalledAt.Value);
+            node.Set("onTheWayCall", OnTheWayCall);
             node.Set("orders", Orders.ToSave());
             node.Set("number", Number);
             node.Set("group", GroupId);
@@ -1168,6 +1188,8 @@ namespace UnityTTD.Core
                 Servicing = node.GetBool("servicing"),
                 Wreck = node.GetFloat("wreck"),
                 HeadingToDepot = node.Has("headingToDepot") ? node.GetTile("headingToDepot") : (TileCoord?)null,
+                CalledAt = node.Has("calledAt") ? node.GetTile("calledAt") : (TileCoord?)null,
+                OnTheWayCall = node.GetBool("onTheWayCall"),
             };
             train.Orders.Restore(node.GetNode("orders"));
             train.Number = node.GetInt("number");

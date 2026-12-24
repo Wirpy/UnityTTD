@@ -26,6 +26,12 @@ namespace UnityTTD.Core
         RequiresService,
         /// <summary>Jumps every time.</summary>
         Always,
+        /// <summary>In the game's km/h.</summary>
+        MaxSpeed,
+        /// <summary>Years of its design life still to run.</summary>
+        RemainingLifetime,
+        /// <summary>The reliability a service puts it back to, 0 to 100.</summary>
+        MaxReliability,
     }
 
     public enum Comparator { Equal, NotEqual, Less, LessOrEqual, More, MoreOrEqual }
@@ -37,6 +43,16 @@ namespace UnityTTD.Core
         /// <summary>Wait until the vehicle is full.</summary>
         Full,
         None,
+        /// <summary>Wait until any one of the cargoes it carries is full.</summary>
+        FullAny,
+    }
+
+    /// <summary>Where along a platform a train comes to a stop.</summary>
+    public enum PlatformStop
+    {
+        FarEnd,
+        Middle,
+        NearEnd,
     }
 
     /// <summary>What to put off at a stop.</summary>
@@ -66,11 +82,22 @@ namespace UnityTTD.Core
     public class Order
     {
         /// <summary>A tile of the station, stop, depot or waypoint to go to.</summary>
-        public TileCoord Tile { get; }
+        public TileCoord Tile { get; private set; }
         public OrderKind Kind { get; }
         public LoadChoice Load { get; set; }
         public UnloadChoice Unload { get; set; }
         public DepotChoice Depot { get; set; }
+        /// <summary>For a depot order: whichever depot is nearest when the vehicle sets out, not one in particular.</summary>
+        public bool Nearest { get; set; }
+        /// <summary>A cargo to refit to here, <see cref="AnyCargo"/> for whatever waits, or empty to leave it.</summary>
+        public string Refit { get; set; } = "";
+        public const string AnyCargo = "any";
+        /// <summary>Calls at every station or stop passed on the way here.</summary>
+        public bool CallsOnTheWay { get; set; }
+        /// <summary>For a train's call at a station.</summary>
+        public PlatformStop StopAt { get; set; }
+        /// <summary>The most it may do on the way here, in km/h. Zero is no limit.</summary>
+        public int SpeedLimit { get; set; }
 
         // For a conditional order.
         public ConditionVariable Variable { get; set; }
@@ -87,10 +114,10 @@ namespace UnityTTD.Core
 
         public bool IsDepot => Kind == OrderKind.Depot;
 
-        /// <summary>Shorthand for <see cref="Load"/> being a full load.</summary>
+        /// <summary>Shorthand for <see cref="Load"/> being a full load of either sort.</summary>
         public bool FullLoad
         {
-            get => Load == LoadChoice.Full;
+            get => Load == LoadChoice.Full || Load == LoadChoice.FullAny;
             set => Load = value ? LoadChoice.Full : LoadChoice.IfPossible;
         }
 
@@ -101,6 +128,13 @@ namespace UnityTTD.Core
         }
 
         internal Order Copy() => (Order)MemberwiseClone();
+
+        internal Order At(TileCoord tile)
+        {
+            var copy = Copy();
+            copy.Tile = tile;
+            return copy;
+        }
     }
 
     /// <summary>
@@ -113,7 +147,33 @@ namespace UnityTTD.Core
 
         public IReadOnlyList<Order> All => orders;
         public int Index { get; private set; }
-        public Order Current => orders.Count == 0 ? null : orders[Index];
+        /// <summary>The order being followed. One for the nearest depot names the depot picked, once it is.</summary>
+        public Order Current
+        {
+            get
+            {
+                if (orders.Count == 0) return null;
+                var order = orders[Index];
+                return order.Nearest && nearest.HasValue ? order.At(nearest.Value) : order;
+            }
+        }
+
+        /// <summary>The depot this vehicle picked for a nearest depot order it is following.</summary>
+        private TileCoord? nearest;
+
+        /// <summary>
+        /// Picks the depot for a nearest depot order. False if the current order is one and none
+        /// can be reached; true for any other order.
+        /// </summary>
+        internal bool Settle(Func<TileCoord?> find)
+        {
+            if (orders.Count == 0 || !orders[Index].Nearest || nearest.HasValue) return true;
+            nearest = find?.Invoke();
+            return nearest.HasValue;
+        }
+
+        /// <summary>Forgets the depot picked, as when it has gone.</summary>
+        internal void Unsettle() => nearest = null;
 
         public void Add(Order order) => orders.Add(order);
 
@@ -133,20 +193,48 @@ namespace UnityTTD.Core
         /// <summary>Keeps this vehicle's place after an order it shares was removed.</summary>
         internal void Removed(int index)
         {
+            if (index == Index) nearest = null;
             if (index < Index) Index--;
             if (Index >= orders.Count || Index < 0) Index = 0;
         }
+
+        /// <summary>Where the order in one place goes to when another is moved.</summary>
+        private static int MovedPlace(int place, int from, int to)
+        {
+            if (place == from) return to;
+            if (from < place && place <= to) return place - 1;
+            if (to <= place && place < from) return place + 1;
+            return place;
+        }
+
+        /// <summary>Moves an order to another place in the list.</summary>
+        internal void Move(int from, int to)
+        {
+            var order = orders[from];
+            orders.RemoveAt(from);
+            orders.Insert(to, order);
+            foreach (var other in orders)
+            {
+                if (other.Kind == OrderKind.Conditional) other.JumpTo = MovedPlace(other.JumpTo, from, to);
+            }
+        }
+
+        /// <summary>Keeps this vehicle on the same order after one it shares was moved.</summary>
+        internal void Moved(int from, int to) => Index = MovedPlace(Index, from, to);
 
         /// <summary>Moves on to the next order.</summary>
         public void Advance()
         {
             if (orders.Count > 0) Index = (Index + 1) % orders.Count;
+            nearest = null;
         }
 
         /// <summary>Makes this order the one being followed.</summary>
         public void SkipTo(int index)
         {
-            if (index >= 0 && index < orders.Count) Index = index;
+            if (index < 0 || index >= orders.Count) return;
+            Index = index;
+            nearest = null;
         }
 
         /// <summary>Works through conditional orders until the current one is a place to go.</summary>
@@ -166,6 +254,7 @@ namespace UnityTTD.Core
         internal void ShareWith(OrderList other, bool keepPlace = false)
         {
             orders = other.orders;
+            nearest = null;
             if (!keepPlace || Index >= orders.Count) Index = 0;
         }
 
@@ -174,6 +263,7 @@ namespace UnityTTD.Core
         {
             orders = other.orders.ConvertAll(o => o.Copy());
             Index = 0;
+            nearest = null;
         }
 
         /// <summary>Stops sharing, keeping a copy of the orders and the place in them.</summary>
@@ -189,6 +279,23 @@ namespace UnityTTD.Core
         private int autofill;
 
         public bool Autofilling => autofill > 0;
+
+        /// <summary>Days until the timetable starts, or null if no start date is set.</summary>
+        public int? StartsInDays => startPending ? startIn : (int?)null;
+        private bool startPending;
+        private int startIn;
+
+        /// <summary>Holds the vehicle at its next stop until this many days from now.</summary>
+        internal void StartOn(int days)
+        {
+            startPending = days > 0;
+            startIn = days;
+        }
+
+        internal void DayPassed()
+        {
+            if (startPending) startIn--;
+        }
 
         internal void Clock(float seconds) => elapsed += seconds;
 
@@ -220,7 +327,7 @@ namespace UnityTTD.Core
         {
             var order = Current;
             if (order == null) return;
-            if (autofill > 0) order.TravelDays = Days(elapsed, daySeconds);
+            if (autofill > 0) orders[Index].TravelDays = Days(elapsed, daySeconds);
             else if (order.TravelDays > 0) LateSeconds += elapsed - order.TravelDays * daySeconds;
             elapsed = 0f;
         }
@@ -229,7 +336,9 @@ namespace UnityTTD.Core
         internal bool MayLeave(float daySeconds)
         {
             var order = Current;
-            if (order == null || autofill > 0 || (order.WaitDays <= 0 && order.TravelDays <= 0)) return true;
+            if (order == null) return true;
+            if (startPending && startIn > 0 && order.Kind == OrderKind.Station) return false;
+            if (autofill > 0 || (order.WaitDays <= 0 && order.TravelDays <= 0)) return true;
             return elapsed >= order.WaitDays * daySeconds - LateSeconds;
         }
 
@@ -238,8 +347,21 @@ namespace UnityTTD.Core
         {
             var order = Current;
             if (order == null) return;
+            if (startPending && order.Kind == OrderKind.Station)
+            {
+                // The timetable counts from here. Leaving after the date is running late.
+                startPending = false;
+                LateSeconds = Math.Max(0, -startIn) * daySeconds;
+                if (autofill == 0)
+                {
+                    elapsed = 0f;
+                    return;
+                }
+            }
             if (autofill > 0)
             {
+                // Current may be a copy naming the nearest depot; the times go in the list.
+                order = orders[Index];
                 order.WaitDays = order.Kind == OrderKind.Station ? Days(elapsed, daySeconds) : 0;
                 if (--autofill == 0) LateSeconds = 0f;
             }
