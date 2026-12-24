@@ -115,6 +115,9 @@ namespace UnityTTD.Core
 
         internal delegate void Chooser(List<CargoPacket> waiting, ref float fresh);
 
+        /// <summary>Those waiting as packets: put off here, or with a destination.</summary>
+        internal IReadOnlyList<CargoPacket> Transfers => queue.Transfers;
+
         /// <summary>Lets those waiting pick destinations. They all wait as packets from then on.</summary>
         internal void ChooseDestinations(Chooser choose) => choose(queue.Transfers, ref queue.Waiting);
 

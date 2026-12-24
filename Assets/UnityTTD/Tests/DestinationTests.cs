@@ -11,9 +11,9 @@ namespace UnityTTD.Tests
         /// The two towns' stops with one in open country between them, a bus on each half and
         /// none going the whole way.
         /// </summary>
-        private static Simulation Chain(string destinations, out BusStop west, out BusStop middle, out BusStop east)
+        private static Simulation Chain(bool destinations, out BusStop west, out BusStop middle, out BusStop east)
         {
-            var simulation = new Simulation(new GameSettings { destinations = destinations, startMoney = 1000000, mapSize = 64 });
+            var simulation = new Simulation(new GameSettings { passengerDestinations = destinations, cargoDestinations = destinations, startMoney = 1000000, mapSize = 64 });
             var a = west = simulation.Stops[0];
             var c = east = simulation.Stops[1];
             var road = PathFinder.Find(simulation.Map, a.Tile, c.Tile, t => simulation.Map[t] == TileType.Road);
@@ -50,7 +50,7 @@ namespace UnityTTD.Tests
         [Test]
         public void PeopleChangeBusesToReachTheOtherTown()
         {
-            var simulation = Chain("passengers", out var west, out var middle, out _);
+            var simulation = Chain(true, out var west, out var middle, out _);
             Assert.Greater(MostAtMiddle(simulation, middle), 0);
             Assert.Greater(simulation.Company.ThisYear[FinanceCategory.TransportIncome] + simulation.Company.TotalEarned, 0);
         }
@@ -58,14 +58,52 @@ namespace UnityTTD.Tests
         [Test]
         public void WithoutDestinationsNobodyWaitsToChange()
         {
-            var simulation = Chain("off", out _, out var middle, out _);
+            var simulation = Chain(false, out _, out var middle, out _);
             Assert.AreEqual(0, MostAtMiddle(simulation, middle));
+        }
+
+        [Test]
+        public void TheStationSaysWhereThoseWaitingAreGoing()
+        {
+            var simulation = Chain(true, out var west, out var middle, out var east);
+            bool named = false;
+            for (int i = 0; i < (int)(600f / Simulation.StepSeconds) && !named; i++)
+            {
+                simulation.Step();
+                named = simulation.PassengersBoundFor(west).Any(b => b.Place == simulation.StationName(east));
+            }
+            Assert.IsTrue(named);
+        }
+
+        /// <summary>A stop with two places to go, one of which gets far more buses.</summary>
+        [Test]
+        public void MorePeoplePickTheWayWithMoreRoom()
+        {
+            var simulation = Chain(true, out var west, out var middle, out var east);
+            float Share()
+            {
+                simulation.Step();
+                var draws = simulation.Destinations(Delivery.Passengers, middle.Tile);
+                return draws.Find(d => d.Key.Equals(east.Tile)).Value / draws.Find(d => d.Key.Equals(west.Tile)).Value;
+            }
+            float before = Share();
+            for (int i = 0; i < 3; i++) Assert.IsTrue(simulation.BuyBus(middle, east).Ok);
+            Assert.Greater(Share(), before * 1.5f);
+        }
+
+        [Test]
+        public void MailHasItsOwnSetting()
+        {
+            var simulation = new Simulation(new GameSettings { mailDestinations = true });
+            Assert.IsTrue(simulation.HasDestinations("mail"));
+            Assert.IsFalse(simulation.HasDestinations("coal"));
+            Assert.IsFalse(simulation.HasDestinations(Delivery.Passengers));
         }
 
         [Test]
         public void ALoadedGameWithDestinationsCarriesOnTheSame()
         {
-            var original = Chain("everything", out _, out var middle, out _);
+            var original = Chain(true, out _, out var middle, out _);
             MostAtMiddle(original, middle);
             var loaded = SaveGame.Read(SaveGame.Write(original));
             SaveTests.AssertSame(original, loaded);

@@ -114,11 +114,11 @@ It works the way OpenTTD does, in our own code:
 
 ## Destinations
 
-The new game screen has **Destinations**: off (the default), passengers, or everything. OpenTTD calls this cargo distribution.
+The new game screen has three **Destinations** switches, all off by default: passengers, mail, and other cargo. OpenTTD calls this cargo distribution.
 
-With it on, people and cargo waiting at a station each pick somewhere to go among the places your vehicles' orders lead to. Passengers favour bigger and nearer places; cargo goes where it is accepted. They board only vehicles that bring them closer, change vehicles where no one goes the whole way, and pay for the whole trip when they arrive. You need no transfer orders for this, but an explicit transfer order still works.
+With one on, whatever waits at a station picks somewhere to go among the places your vehicles' orders lead to. Passengers favour bigger and nearer places; cargo goes where it is accepted. A way that your vehicles can move more along draws more. They board only vehicles that bring them closer, change vehicles where no one goes the whole way, and pay for the whole trip when they arrive. You need no transfer orders for this, but an explicit transfer order still works.
 
-Not done yet: the station window does not show where those waiting are headed, mail is set together with cargo, and destinations follow the shape of your routes but not how much each can carry.
+The **Stations** list shows where those waiting are going.
 
 ## Compared with OpenTTD
 

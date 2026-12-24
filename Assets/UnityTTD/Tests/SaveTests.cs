@@ -59,9 +59,9 @@ namespace UnityTTD.Tests
         }
 
         /// <summary>A game with a bit of everything going on: buses, trucks, trains, signals and breakdowns.</summary>
-        internal static Simulation Busy(string destinations = "off")
+        internal static Simulation Busy(bool destinations = false)
         {
-            var settings = new GameSettings { destinations = destinations, startMoney = 1000000, vehicleBreakdowns = 2, serviceIntervalDays = 30 };
+            var settings = new GameSettings { passengerDestinations = destinations, mailDestinations = destinations, cargoDestinations = destinations, startMoney = 1000000, vehicleBreakdowns = 2, serviceIntervalDays = 30 };
             var simulation = new Simulation(settings, CargoTests.TestContent());
 
             var (from, to) = CargoTests.Connect(simulation, CargoTests.Named(simulation, "mine"), CargoTests.Named(simulation, "plant"));
@@ -83,7 +83,7 @@ namespace UnityTTD.Tests
         [Test]
         public void TrucksAndTrainsStillEarnWhenCargoChoosesDestinations()
         {
-            var original = Busy("everything");
+            var original = Busy(true);
             Run(original, 600f);
             Assert.Greater(original.Company.TotalEarned, 0);
             var loaded = SaveGame.Read(SaveGame.Write(original));

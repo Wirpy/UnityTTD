@@ -217,6 +217,7 @@ namespace UnityTTD.Core
         }
 
         protected abstract float TilesPerSecond(GameSettings settings);
+        internal float CruiseSpeed(GameSettings settings) => TilesPerSecond(settings);
 
         /// <summary>Has just driven up to the stop of this order. Returns the money earned.</summary>
         protected abstract double Arrive(Order order, GameSettings settings);
