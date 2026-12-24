@@ -34,7 +34,13 @@ namespace UnityTTD.Game
             trainScroll = GUILayout.BeginScrollView(trainScroll);
             DrawDepot();
 
-            var trains = simulation.Trains;
+            var trains = new List<Train>();
+            foreach (var other in simulation.Trains)
+            {
+                if (other.Owner == localCompany) trains.Add(other);
+            }
+            // Sold, perhaps by another player of the same company.
+            if (train != null && !trains.Contains(train)) train = null;
             var names = new string[trains.Count];
             int selected = -1;
             for (int i = 0; i < trains.Count; i++)
@@ -78,9 +84,11 @@ namespace UnityTTD.Game
             var choice = engines[Mathf.Min(engine, engines.Length - 1)];
             if (GUILayout.Button($"Buy for {simulation.TrainPrice(choice, consist):N0}"))
             {
-                var result = simulation.BuyTrain(depot.Value, choice, consist);
-                message = result.Error ?? "Give the train orders, then start it.";
-                if (result.Ok) train = simulation.Trains[simulation.Trains.Count - 1];
+                Do(new BuyTrainCommand(depot.Value, choice.name, consist), result =>
+                {
+                    message = result.Error ?? "Give the train orders, then start it.";
+                    if (result.Ok) train = simulation.Trains[simulation.Trains.Count - 1];
+                });
             }
         }
 
@@ -152,11 +160,11 @@ namespace UnityTTD.Game
                 string place = order.IsDepot ? "Depot" : station != null ? station.Town.Name : "(removed)";
                 GUILayout.BeginHorizontal();
                 GUILayout.Label($"{(i == train.Orders.Index ? "> " : "")}{i + 1}. {place} {order.Tile}");
-                if (!order.IsDepot && GUILayout.Button(order.FullLoad ? "Full load" : "Load")) order.FullLoad = !order.FullLoad;
+                if (!order.IsDepot && GUILayout.Button(order.FullLoad ? "Full load" : "Load")) Do(new SetFullLoadCommand(train.Id, i, !order.FullLoad));
                 if (GUILayout.Button("x")) remove = i;
                 GUILayout.EndHorizontal();
             }
-            train.Orders.Remove(remove);
+            if (remove >= 0) Do(new RemoveOrderCommand(train.Id, remove));
 
             if (GUILayout.Button(addingOrders ? "Done adding orders" : "Add orders"))
             {
@@ -164,14 +172,9 @@ namespace UnityTTD.Game
                 message = addingOrders ? "Click stations or depots in order." : "";
             }
             GUILayout.BeginHorizontal();
-            if (GUILayout.Button(train.Started ? "Stop" : "Start")) message = simulation.StartStopTrain(train).Error ?? "";
-            if (GUILayout.Button("Go to depot")) message = simulation.SendToDepot(train).Error ?? "On its way.";
-            if (GUILayout.Button("Sell"))
-            {
-                var result = simulation.SellTrain(train);
-                message = result.Error ?? "Train sold.";
-                if (result.Ok) train = null;
-            }
+            if (GUILayout.Button(train.Started ? "Stop" : "Start")) Do(new StartStopTrainCommand(train.Id), r => message = r.Error ?? "");
+            if (GUILayout.Button("Go to depot")) Do(new SendToDepotCommand(train.Id), r => message = r.Error ?? "On its way.");
+            if (GUILayout.Button("Sell")) Do(new SellTrainCommand(train.Id), r => message = r.Error ?? "Train sold.");
             GUILayout.EndHorizontal();
         }
 
@@ -179,7 +182,7 @@ namespace UnityTTD.Game
         {
             if (addingOrders && train != null)
             {
-                message = simulation.AddOrder(train, tile).Error ?? "Order added.";
+                Do(new AddOrderCommand(train.Id, tile), r => message = r.Error ?? "Order added.");
                 return;
             }
             if (simulation.IsDepot(tile)) depot = tile;

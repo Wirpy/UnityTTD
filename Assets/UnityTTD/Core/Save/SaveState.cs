@@ -15,7 +15,9 @@ namespace UnityTTD.Core
             node.Set("content", SaveFields.Write(Cargo.Content));
             node.Set("map", Map.ToSave());
             node.Set("calendar", Calendar.ToSave());
-            node.Set("company", Company.ToSave());
+            node.Set("company", companies[0].ToSave());
+            node.SetNodes("otherCompanies", companies.GetRange(1, companies.Count - 1), c => c.ToSave());
+            node.Set("nextTrainId", nextTrainId);
             node.SetNodes("towns", Towns, t => t.ToSave());
             var townList = new List<Town>(Towns);
 
@@ -28,6 +30,7 @@ namespace UnityTTD.Core
                 var part = new SaveNode();
                 part.Set("town", townList.IndexOf(s.Town));
                 part.Set("tile", s.Tile);
+                part.Set("owner", s.Owner);
                 part.Set("station", groups.FindIndex(s.SameStationAs));
                 return part;
             }
@@ -52,6 +55,7 @@ namespace UnityTTD.Core
 
             node.Set("cargo", Cargo.ToSave());
             node.SetList("truckStops", truckStops, s => (object)(long)cargoStations.IndexOf(s.Cargo));
+            node.SetList("truckStopOwners", truckStops, s => (object)(long)s.Owner);
 
             node.SetTiles("roadDepots", roadDepots);
             node.SetNodes("railDepots", depots, pair =>
@@ -106,8 +110,15 @@ namespace UnityTTD.Core
             Map = GameMap.FromSave(node.GetNode("map"));
             Calendar = new Calendar(Settings.startYear, Settings.daySeconds);
             Calendar.Restore(node.GetNode("calendar"));
-            Company = new Company(0);
-            Company.Restore(node.GetNode("company"));
+            acting = new Company(0);
+            acting.Restore(node.GetNode("company"));
+            companies.Add(acting);
+            foreach (var saved in node.GetNodes("otherCompanies"))
+            {
+                var company = new Company(0) { Id = companies.Count };
+                company.Restore(saved);
+                companies.Add(company);
+            }
 
             var towns = new List<Town>();
             foreach (var saved in node.GetNodes("towns")) towns.Add(Town.FromSave(saved));
@@ -129,6 +140,7 @@ namespace UnityTTD.Core
             foreach (var saved in node.GetNodes("busStops"))
             {
                 var stop = new BusStop(towns[saved.GetInt("town")], saved.GetTile("tile"));
+                stop.Owner = saved.GetInt("owner");
                 Restore(stop, saved);
                 stops.Add(stop);
             }
@@ -136,6 +148,7 @@ namespace UnityTTD.Core
             {
                 var station = new RailStation(towns[saved.GetInt("town")], saved.GetTile("tile"));
                 station.RestorePlatforms(saved);
+                station.Owner = saved.GetInt("owner");
                 Restore(station, saved);
                 railStations.Add(station);
             }
@@ -147,6 +160,8 @@ namespace UnityTTD.Core
             {
                 truckStops.Add(new TruckStop(Cargo.Stations[Convert.ToInt32(index)]));
             }
+            var stopOwners = node.GetList("truckStopOwners");
+            for (int i = 0; i < stopOwners.Count; i++) truckStops[i].Owner = Convert.ToInt32(stopOwners[i]);
             int rail = 0;
             foreach (var saved in node.GetNodes("railStations"))
             {
@@ -182,7 +197,14 @@ namespace UnityTTD.Core
                 truck.Restore(saved);
                 trucks.Add(truck);
             }
-            foreach (var saved in node.GetNodes("trains")) trains.Add(Train.FromSave(saved, Settings, Map.Spans));
+            foreach (var saved in node.GetNodes("trains"))
+            {
+                var train = Train.FromSave(saved, Settings, Map.Spans);
+                // A save from before trains had ids numbers them in order.
+                if (train.Id == 0) train.Id = trains.Count + 1;
+                trains.Add(train);
+            }
+            nextTrainId = node.GetInt("nextTrainId", trains.Count + 1);
 
             wantedIndustries = node.GetFloat("wantedIndustries", Cargo.Industries.Count);
             builder = new GameRandom(0) { State = unchecked((ulong)node.GetLong("builderRandom")) };
@@ -228,6 +250,8 @@ namespace UnityTTD.Core
                 pieces[i] = (byte)track[i];
             }
             node.Set("tiles", types);
+            node.Set("owner", owner);
+            node.Set("roadOwner", roadOwner);
             node.Set("track", pieces);
 
             // One byte for each corner.
@@ -259,6 +283,16 @@ namespace UnityTTD.Core
             {
                 map.tiles[i] = (TileType)Enum.Parse(typeof(TileType), (string)names[types[i]]);
                 map.track[i] = (TrackPieces)pieces[i];
+            }
+
+            // A save from before there were companies to tell apart: all that was built is the first one's.
+            var owners = node.GetBytes("owner");
+            var roadOwners = node.GetBytes("roadOwner");
+            for (int i = 0; i < map.tiles.Length; i++)
+            {
+                if (owners != null) map.owner[i] = owners[i];
+                else if (map.track[i] != TrackPieces.None || map.tiles[i] == TileType.RoadDepot || map.tiles[i] == TileType.RailDepot) map.owner[i] = 1;
+                if (roadOwners != null) map.roadOwner[i] = roadOwners[i];
             }
 
             // A save from before there were hills has neither, and is flat.
@@ -313,19 +347,25 @@ namespace UnityTTD.Core
             node.Set("centre", Centre);
             node.Set("houses", Houses);
             node.Set("rating", Rating);
+            node.SetList("otherRatings", new ArraySegment<int>(ratings, 1, ratings.Length - 1), r => (object)(long)r);
             node.Set("growing", Growing);
             node.Set("progress", Progress);
             return node;
         }
 
-        internal static Town FromSave(SaveNode node) =>
-            new Town(node.GetString("name"), node.GetTile("centre"))
+        internal static Town FromSave(SaveNode node)
+        {
+            var town = new Town(node.GetString("name"), node.GetTile("centre"))
             {
                 Houses = node.GetInt("houses"),
                 Rating = node.GetInt("rating", InitialRating),
                 Growing = node.GetBool("growing"),
                 Progress = node.GetFloat("progress"),
             };
+            var others = node.GetList("otherRatings");
+            for (int i = 0; i < others.Count && i + 1 < town.ratings.Length; i++) town.ratings[i + 1] = Convert.ToInt32(others[i]);
+            return town;
+        }
     }
 
     public partial class Calendar
@@ -350,6 +390,7 @@ namespace UnityTTD.Core
         internal SaveNode ToSave()
         {
             var node = new SaveNode();
+            node.Set("name", Name);
             node.Set("money", Money);
             node.Set("loan", Loan);
             node.Set("totalEarned", TotalEarned);
@@ -361,6 +402,7 @@ namespace UnityTTD.Core
 
         internal void Restore(SaveNode node)
         {
+            Name = node.GetString("name", Name);
             Money = node.GetDouble("money");
             Loan = node.GetDouble("loan");
             TotalEarned = node.GetDouble("totalEarned");
@@ -578,6 +620,7 @@ namespace UnityTTD.Core
             node.Set("position", Position);
             node.Set("stopped", Stopped);
             node.Set("value", Value);
+            node.Set("owner", Owner);
             node.Set("forward", forward);
             node.Set("blocked", blocked);
             node.Set("held", held);
@@ -602,6 +645,7 @@ namespace UnityTTD.Core
             Position = node.GetFloat("position");
             Stopped = node.GetBool("stopped");
             Value = node.GetDouble("value");
+            Owner = node.GetInt("owner");
             forward = node.GetBool("forward", true);
             blocked = node.GetFloat("blocked");
             held = node.GetBool("held");
@@ -702,6 +746,8 @@ namespace UnityTTD.Core
         {
             var node = new SaveNode();
             node.Set("engine", SaveFields.Write(Engine));
+            node.Set("id", Id);
+            node.Set("owner", Owner);
             node.Set("carriages", Carriages);
             node.SetNodes("wagons", wagons, w =>
             {
@@ -748,6 +794,8 @@ namespace UnityTTD.Core
             for (int i = 0; i < node.GetInt("carriages"); i++) cargo.Add(i < wagons.Count ? wagons[i].GetString("cargo") : "");
             var train = new Train(engine, cargo, node.GetInt("price"), node.GetTile("depot"))
             {
+                Id = node.GetInt("id"),
+                Owner = node.GetInt("owner"),
                 State = node.GetEnum("state", TrainState.InDepot),
                 Started = node.GetBool("started"),
                 Passengers = node.GetInt("passengers"),

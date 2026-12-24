@@ -56,7 +56,7 @@ namespace UnityTTD.Game
 
         private void BuyTruckFor(TruckStop to, string cargoId)
         {
-            message = simulation.BuyTruck(truckFrom, to, fullLoad, cargoId).Error ?? "Truck bought.";
+            Do(new BuyTruckCommand(truckFrom.Tile, to.Tile, fullLoad, cargoId), r => message = r.Error ?? "Truck bought.");
             truckFrom = null;
             truckTo = null;
         }

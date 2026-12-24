@@ -20,9 +20,9 @@ Pick a tool in the panel, then click the map:
 - **Station**: drag a line for one platform (up to 12 tiles), or a rectangle for several side by side. A stop or platform built right beside another is the same station. A train loads much more slowly at a platform shorter than it is. **Remove** takes a whole station with its track.
 - **Rail depot**: click next to the end of a track.
 - **Signal**: click plain track. Click again to turn it; yellow is one-way, white two-way.
-- **Train**: click a depot, pick an engine and carriages and buy. Press **Add orders** and click stations or depots, then **Start**. Trains cannot turn 90 degrees. Without signals a whole line between stations takes one train at a time.
+- **Train**: click a depot, pick an engine, add passenger carriages and cargo wagons, and buy. Press **Add orders** and click stations or depots, then **Start**. Trains cannot turn 90 degrees. Without signals a whole line between stations takes one train at a time.
 - **Truck stop**: click a road within 3 tiles of an industry or houses.
-- **Truck**: click the stop to load at, then the stop to deliver to.
+- **Truck**: click the stop to load at, then the stop to deliver to. If both can trade several cargoes, pick one in the panel.
 - **Road depot**: click open ground next to a road. Buying a bus or truck needs a depot connected by road; one is there from the start.
 
 ## Menu and sound
@@ -42,6 +42,17 @@ When adding something to the game, save it in `Assets/UnityTTD/Core/Save/SaveSta
 ## Cargo and industries
 
 Trucks take coal from the coal mine to the power station, wood from the forest to the sawmill, and goods from the sawmill to a town. The sawmill only makes goods from wood you deliver.
+
+Trains carry cargo too. A train station takes and receives whatever is within 4 tiles of it, and a wagon holds one kind of cargo.
+
+Other chains, as in OpenTTD's temperate climate:
+
+- Oil wells (none open after 1950) and oil rigs (from 1960, at sea) send oil to the refinery, which makes goods.
+- Farms make grain and livestock, and the iron ore mine feeds the steel mill. The factory turns grain, livestock and steel into goods.
+- Banks in towns send valuables to each other.
+- Houses send mail to stations that have been visited, and take it from them.
+
+The oil rig's oil can only be collected by ship.
 
 It works the way OpenTTD does, in our own code:
 
@@ -110,6 +121,12 @@ Each council rates you. Busy stations please it; neglected stations, felling tre
 
 In `settings.json`, `townGrowthRate` is 0 (none), 1 (slow), 2 (normal), 3 (fast) or 4 (very fast), and `townCouncilTolerance` is 0 (lenient), 1 (neutral), 2 (hostile) or 3 (they allow everything).
 
+## Commands and companies
+
+Every change a player makes is a command (`Core/Commands`), run with `Simulation.Execute`; on screen it goes through `GameRunner.Do`. That is what lets a game be played over a network. To add an action, write the `Simulation` method, then a command class that calls it (see `Core/Commands/Command.cs`). Do not change the game from `Game/` any other way.
+
+There can be up to 15 companies. Stops, stations, track, depots, roads and vehicles belong to the company that built them; town streets belong to nobody. As in OpenTTD, a company cannot change another's things, trains run only on their own company's track, and road vehicles drive on any road. Inside a command or a vehicle's step, `Simulation.Company` is the company it is for, so charge it through `Pay`, check `MayChange` before touching what exists, and set the owner of what you build.
+
 ## Change numbers without code
 
 Edit `Assets/Resources/settings.json` (bus speed, fares, loan interest, map seed and so on), then press Play again.
@@ -117,7 +134,7 @@ Edit `Assets/Resources/settings.json` (bus speed, fares, loan interest, map seed
 Edit `Assets/Resources/content.json` to change cargo and industries, or to add your own:
 
 - To add a **cargo**, copy a line in `cargo` and give it a new `id`, `name` and `basePayment` (higher pays more).
-- To add an **industry**, copy a line in `industries`. `produces` is a cargo id or `""`. `accepts` is a list of cargo ids. An industry with both turns deliveries into its product. `unitsPerBatch` is how much it makes about every 7 seconds. `shapes` lists its possible ground plans: rows separated by `/`, with `X` for building and `.` for open ground. `count` is how many appear on the map.
+- To add an **industry**, copy a line in `industries`. `produces` is a cargo id or `""`; `producesAlso` and `unitsPerBatchAlso` add a second one. `keeps`, `declines`, `firstYear`, `lastYear` and `place` (`town`, `edge` or `sea`) are for industries like the bank, oil wells and oil rig. `accepts` is a list of cargo ids. An industry with both turns deliveries into its product. `unitsPerBatch` is how much it makes about every 7 seconds. `shapes` lists its possible ground plans: rows separated by `/`, with `X` for building and `.` for open ground. `count` is how many appear on the map.
 
 If the file has a mistake, the game says what is wrong in the panel.
 
@@ -137,7 +154,7 @@ Unity creates `.meta` files the first time it opens the project. Commit them.
 
 `Assets/Resources/OpenGFX` holds the temperate OpenGFX sprites and the 3D models built from them. The ground is drawn with these; see `tools/gfx`.
 
-`Assets/Resources/Models` holds the textured 3D models of the houses, trees, road vehicles, trains and the coal mine, power station, forest and sawmill, each designed after its OpenGFX sprite. They are written as Python in `tools/models`: change one there, look at it beside its sprite with `preview.py`, then run `build.py`. Where a sprite number has no such model, the game falls back to the one cut from the sprite.
+`Assets/Resources/Models` holds the textured 3D models of the houses, trees, road vehicles, trains and every industry, each designed after its OpenGFX sprite. They are written as Python in `tools/models`: change one there, look at it beside its sprite with `preview.py`, then run `build.py`. Where a sprite number has no such model, the game falls back to the one cut from the sprite.
 
 [docs/GRAPHICS.md](docs/GRAPHICS.md) has the rules and lessons for making models, mostly learned from SovietGFX.
 

@@ -1,0 +1,4 @@
+<linker>
+  <!-- Commands are made by name when they arrive over the network, so stripping must keep them. -->
+  <assembly fullname="UnityTTD.Core" preserve="all"/>
+</linker>

@@ -97,6 +97,18 @@ namespace UnityTTD.Tests
         }
 
         [Test]
+        public void CargoTrainsAndTrucksAreBoughtByCommand()
+        {
+            var simulation = Farmed(out var line, out _);
+            var engine = simulation.Settings.engines[0];
+            var sent = new BuyTrainCommand(line[0].Offset(-1, 0), engine.name, new[] { "grain", "" });
+            Assert.IsTrue(simulation.Execute(Command.Read(sent.Write())).Ok);
+            var train = simulation.Trains[0];
+            Assert.AreEqual("grain", train.Wagons[0].CargoId);
+            Assert.AreEqual(1, train.PassengerCarriages);
+        }
+
+        [Test]
         public void CargoAboardSurvivesASave()
         {
             var simulation = Farmed(out var line, out _);
