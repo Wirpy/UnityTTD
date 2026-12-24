@@ -14,8 +14,10 @@ namespace UnityTTD.Core
         /// <summary>Rivers on a new map: 0 none, 1 few, 2 many.</summary>
         public int rivers = 0;
         /// <summary>Prices and payments creep up from 1920 to 2090.</summary>
-        /// <summary>Which cargo travels to chosen destinations: "off", "passengers" or "everything".</summary>
-        public string destinations = "off";
+        /// <summary>Whether people, mail and other cargo travel to chosen destinations.</summary>
+        public bool passengerDestinations;
+        public bool mailDestinations;
+        public bool cargoDestinations;
         public bool inflation;
         /// <summary>Now and then a year of recession halves what industries send out.</summary>
         public bool recessions;

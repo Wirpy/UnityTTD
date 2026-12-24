@@ -133,6 +133,9 @@ namespace UnityTTD.Core
             return moved + fresh;
         }
 
+        internal IReadOnlyList<CargoPacket> Transfers(string cargoId) =>
+            goods.TryGetValue(cargoId, out var g) ? g.Transfers : (IReadOnlyList<CargoPacket>)Array.Empty<CargoPacket>();
+
         internal delegate void Chooser(List<CargoPacket> waiting, ref float fresh, float freshSeconds);
 
         /// <summary>Lets what waits here pick destinations. It all waits as packets from then on.</summary>

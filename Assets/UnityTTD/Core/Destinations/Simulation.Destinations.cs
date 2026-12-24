@@ -29,10 +29,15 @@ namespace UnityTTD.Core
             public readonly List<TileCoord> Places = new List<TileCoord>();
             public readonly Dictionary<TileCoord, List<TileCoord>> Legs = new Dictionary<TileCoord, List<TileCoord>>();
             private readonly Dictionary<TileCoord, Dictionary<TileCoord, int>> distances = new Dictionary<TileCoord, Dictionary<TileCoord, int>>();
+            private readonly Dictionary<TileCoord, Dictionary<TileCoord, float>> widths = new Dictionary<TileCoord, Dictionary<TileCoord, float>>();
+            /// <summary>How many units a second the vehicles on each leg can move.</summary>
+            private readonly Dictionary<(TileCoord, TileCoord), float> capacities = new Dictionary<(TileCoord, TileCoord), float>();
 
-            public void Add(TileCoord from, TileCoord to)
+            public void Add(TileCoord from, TileCoord to, float capacity)
             {
                 if (from.Equals(to)) return;
+                capacities.TryGetValue((from, to), out float had);
+                capacities[(from, to)] = had + capacity;
                 if (!Legs.TryGetValue(from, out var next))
                 {
                     Legs[from] = next = new List<TileCoord>();
@@ -46,6 +51,7 @@ namespace UnityTTD.Core
             {
                 if (distances.TryGetValue(start, out var found)) return found;
                 found = distances[start] = new Dictionary<TileCoord, int> { { start, 0 } };
+                var width = widths[start] = new Dictionary<TileCoord, float> { { start, float.MaxValue } };
                 var open = new List<TileCoord> { start };
                 while (open.Count > 0)
                 {
@@ -60,17 +66,36 @@ namespace UnityTTD.Core
                     foreach (var to in next)
                     {
                         int distance = found[place] + place.ManhattanDistance(to);
-                        if (found.TryGetValue(to, out var known) && known <= distance) continue;
+                        float through = Math.Min(width[place], capacities[(place, to)]);
+                        if (found.TryGetValue(to, out var known) && known <= distance)
+                        {
+                            // Of two ways as short, the roomier counts.
+                            if (known == distance && through > width[to]) width[to] = through;
+                            continue;
+                        }
+                        width[to] = through;
                         found[to] = distance;
                         if (!open.Contains(to)) open.Add(to);
                     }
                 }
                 return found;
             }
+
+            /// <summary>What the narrowest leg of the shortest way there can move.</summary>
+            public float Width(TileCoord start, TileCoord end)
+            {
+                From(start);
+                return widths[start][end];
+            }
         }
 
+        private const string Mail = "mail";
+        /// <summary>A destination with next to no room still draws this much of what it would.</summary>
+        private const float LeastDraw = 0.25f;
+
         public bool HasDestinations(string cargoId) =>
-            Settings.destinations == "everything" || (Settings.destinations == "passengers" && cargoId == Delivery.Passengers);
+            cargoId == Delivery.Passengers ? Settings.passengerDestinations :
+            cargoId == Mail ? Settings.mailDestinations : Settings.cargoDestinations;
 
         /// <summary>The station a bus stop or platform belongs to, named by its first part.</summary>
         private TileCoord PlaceOf(Station station)
@@ -118,7 +143,8 @@ namespace UnityTTD.Core
             map = routes[cargoId] = new RouteMap();
             bool people = cargoId == Delivery.Passengers;
 
-            void Follow(object vehicle, OrderList orders)
+            // The capacity of a leg is what its vehicles can carry, as often as they come round.
+            void Follow(object vehicle, OrderList orders, int capacity, float speed)
             {
                 var calls = new List<TileCoord>();
                 foreach (var order in orders.All)
@@ -127,44 +153,57 @@ namespace UnityTTD.Core
                     var place = PlaceAt(vehicle, order.Tile, cargoId);
                     if (place.HasValue) calls.Add(place.Value);
                 }
-                for (int i = 0; i < calls.Count; i++) map.Add(calls[i], calls[(i + 1) % calls.Count]);
+                int round = 0;
+                for (int i = 0; i < calls.Count; i++) round += calls[i].ManhattanDistance(calls[(i + 1) % calls.Count]);
+                if (round == 0) return;
+                for (int i = 0; i < calls.Count; i++) map.Add(calls[i], calls[(i + 1) % calls.Count], capacity * speed / round);
             }
 
             if (people)
             {
-                foreach (var bus in buses) Follow(bus, bus.Orders);
-                foreach (var tram in trams) Follow(tram, tram.Orders);
+                foreach (var bus in buses) FollowRoad(bus, bus.Capacity(Settings));
+                foreach (var tram in trams) FollowRoad(tram, tram.Capacity(Settings));
             }
             else
             {
                 foreach (var truck in trucks)
                 {
-                    if (truck.CargoId == cargoId) Follow(truck, truck.Orders);
+                    if (truck.CargoId == cargoId) FollowRoad(truck, Settings.truckCapacity);
                 }
+            }
+            void FollowRoad(RoadVehicle vehicle, int capacity)
+            {
+                // A vehicle stopped in a depot carries nobody anywhere.
+                if (!vehicle.Parked) Follow(vehicle, vehicle.Orders, capacity, vehicle.CruiseSpeed(Settings));
             }
             foreach (var train in trains)
             {
                 if (!train.Started) continue;
-                bool carries = people ? train.PassengerCarriages > 0 : train.Wagons.Any(w => !w.IsCarriage && w.CargoId == cargoId);
-                if (carries) Follow(train, train.Orders);
+                int capacity = 0;
+                foreach (var wagon in train.Wagons)
+                {
+                    if (people ? wagon.IsCarriage : !wagon.IsCarriage && wagon.CargoId == cargoId) capacity += WagonCapacity(wagon);
+                }
+                if (capacity > 0) Follow(train, train.Orders, capacity, train.Engine.tilesPerSecond);
             }
             string held = people ? null : cargoId;
             foreach (var ship in ships)
             {
-                if (ship.Started && ship.CargoId == held) Follow(ship, ship.Orders);
+                if (ship.Started && ship.CargoId == held) Follow(ship, ship.Orders, ship.Capacity, ship.Type.tilesPerSecond);
             }
             foreach (var plane in aircraft)
             {
-                if (plane.Started && plane.CargoId == held) Follow(plane, plane.Orders);
+                if (plane.Started && plane.CargoId == held) Follow(plane, plane.Orders, plane.Capacity, plane.Type.tilesPerSecond);
             }
             return map;
         }
 
         /// <summary>
         /// Where cargo waiting at a place might go, with how much each draws. People go to where
-        /// more houses are; other cargo goes to whatever takes it. Nearer draws more.
+        /// more houses are; other cargo goes to whatever takes it. Nearer draws more, and so does a
+        /// way there with more room.
         /// </summary>
-        private List<KeyValuePair<TileCoord, float>> Destinations(string cargoId, TileCoord here)
+        internal List<KeyValuePair<TileCoord, float>> Destinations(string cargoId, TileCoord here)
         {
             var map = Routes(cargoId);
             var result = new List<KeyValuePair<TileCoord, float>>();
@@ -186,6 +225,14 @@ namespace UnityTTD.Core
                     if (station == null || !Cargo.Accepts(station, cargoId)) continue;
                 }
                 result.Add(new KeyValuePair<TileCoord, float>(place, size / (1f + distance / HalfDistance)));
+            }
+            float roomiest = 0f;
+            foreach (var destination in result) roomiest = Math.Max(roomiest, map.Width(here, destination.Key));
+            for (int i = 0; i < result.Count; i++)
+            {
+                var place = result[i].Key;
+                float draw = LeastDraw + (1f - LeastDraw) * map.Width(here, place) / roomiest;
+                result[i] = new KeyValuePair<TileCoord, float>(place, result[i].Value * draw);
             }
             return result;
         }

@@ -53,11 +53,11 @@ namespace UnityTTD.Game
         {
             // Larger on tall screens, so that it stays readable.
             // The new game screen is the tallest.
-            float scale = screen == Screens.NewGame ? Screen.height / 1000f : Mathf.Max(1f, Screen.height / 720f);
+            float scale = screen == Screens.NewGame ? Screen.height / 1070f : Mathf.Max(1f, Screen.height / 720f);
             var matrix = GUI.matrix;
             GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1f));
             // Pausing has the most buttons.
-            float height = screen == Screens.NewGame ? 980f : screen == Screens.Load || screen == Screens.Save ? 520f : screen == Screens.Pause ? 570f
+            float height = screen == Screens.NewGame ? 1050f : screen == Screens.Load || screen == Screens.Save ? 520f : screen == Screens.Pause ? 570f
                 : screen == Screens.Options ? 700f : screen == Screens.Multiplayer || screen == Screens.Rules ? 560f : 540f;
             GUILayout.BeginArea(new Rect((Screen.width / scale - MenuWidth) / 2f, Mathf.Max(0f, (Screen.height / scale - height) / 2f), MenuWidth, height), GUI.skin.box);
             var title = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 32, fontStyle = FontStyle.Bold };
@@ -148,7 +148,10 @@ namespace UnityTTD.Game
 
             GUILayout.BeginHorizontal();
             choices.Inflation = GUILayout.Toggle(choices.Inflation, "Inflation");
-            choices.Destinations = Choice("Destinations", choices.Destinations, NewGameChoices.DestinationNames);
+            GUILayout.Label("Destinations (cargo picks where to go)");
+            choices.PassengerDestinations = GUILayout.Toggle(choices.PassengerDestinations, "Passengers");
+            choices.MailDestinations = GUILayout.Toggle(choices.MailDestinations, "Mail");
+            choices.CargoDestinations = GUILayout.Toggle(choices.CargoDestinations, "Other cargo");
             choices.Recessions = GUILayout.Toggle(choices.Recessions, "Recessions");
             choices.Disasters = GUILayout.Toggle(choices.Disasters, "Disasters");
             GUILayout.EndHorizontal();
