@@ -121,6 +121,12 @@ Each council rates you. Busy stations please it; neglected stations, felling tre
 
 In `settings.json`, `townGrowthRate` is 0 (none), 1 (slow), 2 (normal), 3 (fast) or 4 (very fast), and `townCouncilTolerance` is 0 (lenient), 1 (neutral), 2 (hostile) or 3 (they allow everything).
 
+## Multiplayer
+
+One player hosts: start or load a game, press **Esc**, pick **Multiplayer** and **Open this game to others**. The others pick **Multiplayer** on the start menu and give the host's address (port 3990 unless changed). **Play together** helps run the host's company; **Compete** starts a company of your own, and coming back under the same name takes it up again. Over the internet the host has to forward the port. The connection is not encrypted, so use a password you use nowhere else.
+
+The host's computer runs the game and sends the others what happens in it (`Core/Network`). The host alone sets the speed, and the game goes on while anyone's menu is open. Computers of the same kind work out the same result; if two ever differ, the game notices within a few seconds and sends a fresh copy.
+
 ## Commands and companies
 
 Every change a player makes is a command (`Core/Commands`), run with `Simulation.Execute`; on screen it goes through `GameRunner.Do`. That is what lets a game be played over a network. To add an action, write the `Simulation` method, then a command class that calls it (see `Core/Commands/Command.cs`). Do not change the game from `Game/` any other way.

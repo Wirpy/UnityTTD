@@ -26,6 +26,9 @@ namespace UnityTTD.Core
         // One more than the owning company's id, so that zero means nobody.
         private readonly byte[] owner, roadOwner;
 
+        /// <summary>Tiles changed since the view last asked. It is not part of the game and is not saved.</summary>
+        internal readonly HashSet<TileCoord> changedTiles = new HashSet<TileCoord>();
+
         public int Size { get; }
 
         /// <summary>The company that owns the track or depot on a tile, or Simulation.Nobody.</summary>
@@ -53,7 +56,11 @@ namespace UnityTTD.Core
         public TileType this[TileCoord c]
         {
             get => tiles[c.Y * Size + c.X];
-            set => tiles[c.Y * Size + c.X] = value;
+            set
+            {
+                tiles[c.Y * Size + c.X] = value;
+                changedTiles.Add(c);
+            }
         }
 
         /// <summary>
@@ -110,7 +117,11 @@ namespace UnityTTD.Core
         /// <summary>Track on a tile. A road tile with track on it is a level crossing.</summary>
         public TrackPieces TrackAt(TileCoord c) => track[c.Y * Size + c.X];
 
-        internal void SetTrack(TileCoord c, TrackPieces pieces) => track[c.Y * Size + c.X] = pieces;
+        internal void SetTrack(TileCoord c, TrackPieces pieces)
+        {
+            track[c.Y * Size + c.X] = pieces;
+            changedTiles.Add(c);
+        }
 
         /// <summary>The kind of rail on a tile with track or a depot.</summary>
         public RailType RailTypeAt(TileCoord c) => (RailType)railTypes[c.Y * Size + c.X];

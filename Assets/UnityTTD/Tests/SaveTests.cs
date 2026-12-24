@@ -17,7 +17,7 @@ namespace UnityTTD.Tests
         }
 
         /// <summary>A game with a bit of everything going on: buses, trucks, trains, signals and breakdowns.</summary>
-        private static Simulation Busy()
+        internal static Simulation Busy()
         {
             var settings = new GameSettings { startMoney = 1000000, vehicleBreakdowns = 2, serviceIntervalDays = 30 };
             var simulation = new Simulation(settings, CargoTests.TestContent());
@@ -240,7 +240,7 @@ namespace UnityTTD.Tests
         private static readonly Dictionary<string, string> Accounted = new Dictionary<string, string>
         {
             { "Simulation", "Settings Map companies acting nextVehicleId Calendar Towns Cargo stops buses houseStops roadDepots breakdownRandom railStations trains depots signals truckStops trucks wantedIndustries builder curves townRoads changedTiles growth signalledSpans railWaypoints roadWaypoints" },
-            { "GameMap", "Size tiles track owner roadOwner heights layers spans ends railTypes oneWay" },
+            { "GameMap", "Size tiles track owner roadOwner changedTiles heights layers spans ends railTypes oneWay" },
             { "Span", "A B Tunnel Road Level" },
             { "TrackCurve", "Legs Size Heading Left Added" },
             { "Calendar", "stepsPerDay stepsToday Date" },
