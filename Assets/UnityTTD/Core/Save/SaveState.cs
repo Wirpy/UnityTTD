@@ -110,6 +110,7 @@ namespace UnityTTD.Core
             node.Set("breakdownRandom", unchecked((long)breakdownRandom.State));
             ManagementToSave(node);
             node.Set("rivalRandom", unchecked((long)rivalRandom.State));
+            node.Set("routingRandom", unchecked((long)routingRandom.State));
             node.Set("economy", Economy.ToSave());
             node.SetList("goalStates", goalStates, state => (object)(long)state);
             node.Set("daysToDisaster", daysToDisaster);
@@ -277,6 +278,8 @@ namespace UnityTTD.Core
             StartGoals();
             // The companies themselves were restored above.
             rivalRandom = new GameRandom(0) { State = unchecked((ulong)node.GetLong("rivalRandom")) };
+            routingRandom = new GameRandom(unchecked(Settings.seed * 149 + 31));
+            if (node.Has("routingRandom")) routingRandom.State = unchecked((ulong)node.GetLong("routingRandom"));
             var states = node.GetList("goalStates");
             for (int i = 0; i < goalStates.Length && i < states.Count; i++) goalStates[i] = (GoalState)Convert.ToInt32(states[i]);
             if (node.Has("disasterRandom"))
@@ -1118,6 +1121,7 @@ namespace UnityTTD.Core
             saved.Set("units", packet.Units);
             saved.Set("origin", packet.Origin);
             saved.Set("seconds", packet.Seconds);
+            if (packet.Bound) saved.Set("destination", packet.Destination);
             return saved;
         });
 
@@ -1126,7 +1130,12 @@ namespace UnityTTD.Core
             if (!node.Has(name)) return;
             foreach (var saved in node.GetNodes(name))
             {
-                packets.Add(new CargoPacket(saved.GetFloat("units"), saved.GetTile("origin"), saved.GetFloat("seconds")));
+                {
+                    var packet = new CargoPacket(saved.GetFloat("units"), saved.GetTile("origin"), saved.GetFloat("seconds"));
+                    packet.Bound = saved.Has("destination");
+                    if (packet.Bound) packet.Destination = saved.GetTile("destination");
+                    packets.Add(packet);
+                }
             }
         }
     }

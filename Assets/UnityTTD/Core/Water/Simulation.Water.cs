@@ -391,7 +391,8 @@ namespace UnityTTD.Core
                 if (dock == null || !dock.Berth.Equals(ship.Tile)) ship.State = CraftState.Moving;
                 else
                 {
-                    bool done = ship.Serve(StepSeconds, dock, Cargo, Settings, ref earned);
+                    var plan = ship.CargoId == null ? PassengerCall(ship, ship.Orders, dock) : CargoCall(ship, ship.Orders, dock.Cargo, ship.CargoId);
+                    bool done = ship.Serve(StepSeconds, dock, Cargo, Settings, plan, ref earned);
                     Company.Earn(earned * Economy.PaymentFactor);
                     if (!done) return;
                     ship.Orders.Advance();
