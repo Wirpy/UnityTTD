@@ -435,7 +435,7 @@ namespace UnityTTD.Core
             {
                 map.AddSpan(new Span(saved.GetTile("a"), saved.GetTile("b"), saved.GetBool("tunnel"), saved.GetBool("road"), saved.GetInt("level"),
                     // Bridges saved before there were kinds never slowed anyone, so they stay fast.
-                    saved.GetEnum("bridge", BridgeKind.FastCantilever)));
+                    saved.GetEnum("bridge", saved.GetBool("tunnel") ? BridgeKind.Wooden : BridgeKind.FastCantilever)));
             }
             foreach (var tile in node.GetTiles("foundations")) map.SetFoundation(tile, true);
             return map;
@@ -507,6 +507,10 @@ namespace UnityTTD.Core
             };
             var others = node.GetList("otherRatings");
             for (int i = 0; i < others.Count && i + 1 < town.ratings.Length; i++) town.ratings[i + 1] = Convert.ToInt32(others[i]);
+            var built = node.GetList("statues");
+            for (int i = 0; i < built.Count && i < town.statues.Length; i++) town.statues[i] = (bool)built[i];
+            var shunned = node.GetList("unwanted");
+            for (int i = 0; i < shunned.Count && i < town.unwanted.Length; i++) town.unwanted[i] = Convert.ToInt32(shunned[i]);
             foreach (var saved in node.GetNodes("supplied")) town.Supplied[saved.GetString("cargo")] = saved.GetInt("month");
             return town;
         }

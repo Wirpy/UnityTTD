@@ -16,6 +16,20 @@ namespace UnityTTD.Tests
             for (int i = 0; i < (int)(seconds / Simulation.StepSeconds); i++) simulation.Step();
         }
 
+        [Test]
+        public void StatuesAndAngryTownsSurviveSaving()
+        {
+            var simulation = new Simulation(new GameSettings(), CargoTests.TestContent());
+            var town = simulation.Towns[0];
+            var flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            ((bool[])typeof(Town).GetField("statues", flags).GetValue(town))[0] = true;
+            ((int[])typeof(Town).GetField("unwanted", flags).GetValue(town))[0] = 4;
+
+            var loaded = SaveGame.Read(SaveGame.Write(simulation)).Towns[0];
+            Assert.IsTrue(loaded.HasStatue(0));
+            Assert.AreEqual(4, loaded.UnwantedMonths(0));
+        }
+
         /// <summary>A game with a bit of everything going on: buses, trucks, trains, signals and breakdowns.</summary>
         internal static Simulation Busy()
         {
