@@ -88,6 +88,8 @@ namespace UnityTTD.Core
             foreach (var end in new[] { span.A, span.B })
             {
                 if (Map[end] == TileType.Trees) TreesCleared(end);
+                if (span.Road) Map.SetRoadOwner(end, acting.Id);
+                else Map.SetOwner(end, acting.Id);
                 Map[end] = span.Road ? TileType.Road : TileType.Rail;
                 if (!span.Road)
                 {
@@ -108,6 +110,8 @@ namespace UnityTTD.Core
                 if (span.Road && BendsIntoCrossing(end, removed: end)) return CommandResult.Fail("That would bend the road into a level crossing.");
             }
             if (trains.Exists(t => t.Path.Exists(leg => leg.Span == span))) return CommandResult.Fail("A train uses it.");
+            var allowed = MayChange(span.Road ? Map.RoadOwnerAt(span.A) : Map.OwnerAt(span.A));
+            if (!allowed.Ok) return allowed;
 
             var result = Pay(Settings.removeRoadCost * (span.Length + 1));
             if (!result.Ok) return result;
@@ -117,6 +121,8 @@ namespace UnityTTD.Core
             {
                 Map.SetTrack(end, TrackPieces.None);
                 Map.SetRailType(end, RailType.Rail);
+                Map.SetOwner(end, Nobody);
+                Map.SetRoadOwner(end, Nobody);
                 Map[end] = TileType.Grass;
             }
             return result;

@@ -1,0 +1,73 @@
+using System.Collections.Generic;
+
+namespace UnityTTD.Core
+{
+    /// <summary>
+    /// Companies, what each owns, and running player commands. As in OpenTTD, a company may only
+    /// change what it owns, trains only run on their company's track, and road vehicles drive on
+    /// any road.
+    /// </summary>
+    public partial class Simulation
+    {
+        /// <summary>The owner of what belongs to no company, such as town streets.</summary>
+        public const int Nobody = -1;
+        public const int MaxCompanies = 15;
+
+        private readonly List<Company> companies = new List<Company>();
+        /// <summary>The company whose command or vehicle is being worked on.</summary>
+        private Company acting;
+        private int nextVehicleId = 1;
+
+        public IReadOnlyList<Company> Companies => companies;
+
+        /// <summary>
+        /// Inside a command, the company doing it; otherwise the first one. Anything on screen
+        /// should use Companies[the player's company] instead.
+        /// </summary>
+        public Company Company => acting;
+
+        /// <summary>Does what a player asked. All player changes to a game go through here.</summary>
+        public CommandResult Execute(Command command)
+        {
+            if (command == null || command.Company < 0 || command.Company >= companies.Count) return CommandResult.Fail("There is no such company.");
+            var before = acting;
+            acting = companies[command.Company];
+            try
+            {
+                return command.Run(this);
+            }
+            finally
+            {
+                acting = before;
+            }
+        }
+
+        /// <summary>Starts another company, with the same money and loan as the first had.</summary>
+        internal CommandResult FoundCompany(string name)
+        {
+            if (companies.Count >= MaxCompanies) return CommandResult.Fail($"There can be {MaxCompanies} companies at most.");
+            AddCompany(string.IsNullOrWhiteSpace(name) ? $"Company {companies.Count + 1}" : name.Trim());
+            return CommandResult.Success;
+        }
+
+        private Company AddCompany(string name)
+        {
+            var company = new Company(Settings.startMoney, Settings.startLoan, Calendar.Date.Year) { Id = companies.Count, Name = name };
+            companies.Add(company);
+            return company;
+        }
+
+        internal Train TrainWithId(int id) => trains.Find(t => t.Id == id);
+        internal RoadVehicle RoadVehicleWithId(int id) => (RoadVehicle)buses.Find(b => b.Id == id) ?? trucks.Find(t => t.Id == id);
+
+        /// <summary>Fails if the owner is another company. Nobody's things may be changed by all.</summary>
+        private CommandResult MayChange(int owner) =>
+            owner == Nobody || owner == acting.Id ? CommandResult.Success : NotYours(owner);
+
+        internal CommandResult NotYours(int owner) => CommandResult.Fail($"That belongs to {companies[owner].Name}.");
+
+        /// <summary>Whether tiles from a command are on the map and no longer than a drag can be.</summary>
+        internal bool TilesOk(List<TileCoord> tiles) =>
+            tiles != null && tiles.Count > 0 && tiles.Count <= Map.Size * 4 && tiles.TrueForAll(Map.Contains);
+    }
+}

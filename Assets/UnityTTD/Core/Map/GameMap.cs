@@ -23,8 +23,18 @@ namespace UnityTTD.Core
         private readonly TrackPieces[] track;
 
         private readonly byte[] railTypes;
+        // One more than the owning company's id, so that zero means nobody.
+        private readonly byte[] owner, roadOwner;
 
         public int Size { get; }
+
+        /// <summary>The company that owns the track or depot on a tile, or Simulation.Nobody.</summary>
+        public int OwnerAt(TileCoord c) => owner[c.Y * Size + c.X] - 1;
+        /// <summary>The company that built the road on a tile, or Simulation.Nobody.</summary>
+        public int RoadOwnerAt(TileCoord c) => roadOwner[c.Y * Size + c.X] - 1;
+
+        internal void SetOwner(TileCoord c, int company) => owner[c.Y * Size + c.X] = (byte)(company + 1);
+        internal void SetRoadOwner(TileCoord c, int company) => roadOwner[c.Y * Size + c.X] = (byte)(company + 1);
 
         public GameMap(int size)
         {
@@ -33,6 +43,8 @@ namespace UnityTTD.Core
             tiles = new TileType[size * size];
             track = new TrackPieces[size * size];
             railTypes = new byte[size * size];
+            owner = new byte[size * size];
+            roadOwner = new byte[size * size];
             heights = new int[(size + 1) * (size + 1)];
         }
 

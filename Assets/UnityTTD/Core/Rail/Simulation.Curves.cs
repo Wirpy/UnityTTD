@@ -45,6 +45,8 @@ namespace UnityTTD.Core
                 }
                 if (!Map.IsFlat(leg.Tile) || Map.TileHeight(leg.Tile) != Map.TileHeight(start)) return CommandResult.Fail(NeedsFlat);
                 if (Map.SpanAt(leg.Tile) != null) return CommandResult.Fail("A bridge or tunnel ends there.");
+                var allowed = MayChange(Map.OwnerAt(leg.Tile));
+                if (!allowed.Ok) return allowed;
                 if (RailStationAt(leg.Tile) != null) return CommandResult.Fail("A station is in the way.");
                 if (signals.ContainsKey(leg.Tile)) return CommandResult.Fail("Remove the signal first.");
                 if (IsRailWaypoint(leg.Tile)) return CommandResult.Fail("A waypoint is in the way.");
@@ -70,6 +72,7 @@ namespace UnityTTD.Core
                 Map.SetTrack(leg.Tile, Map.TrackAt(leg.Tile) | leg.Piece);
                 Map.SetRailType(leg.Tile, railType);
                 Map[leg.Tile] = TileType.Rail;
+                Map.SetOwner(leg.Tile, acting.Id);
                 curve.Added.Add((leg.Tile, leg.Piece));
             }
             curves.Add(curve);
@@ -127,6 +130,7 @@ namespace UnityTTD.Core
                 {
                     Map[tile] = TileType.Grass;
                     Map.SetRailType(tile, RailType.Rail);
+                    Map.SetOwner(tile, Nobody);
                 }
                 lifted++;
             }

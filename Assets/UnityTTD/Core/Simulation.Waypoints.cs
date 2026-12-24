@@ -24,6 +24,8 @@ namespace UnityTTD.Core
             {
                 return CommandResult.Fail("A rail waypoint goes on plain straight track.");
             }
+            var allowed = MayChange(Map.OwnerAt(tile));
+            if (!allowed.Ok) return allowed;
             if (IsRailWaypoint(tile)) return CommandResult.Fail("There is already a waypoint there.");
             if (signals.ContainsKey(tile)) return CommandResult.Fail("Remove the signal first.");
             var result = Pay(Settings.waypointCost);
@@ -46,16 +48,29 @@ namespace UnityTTD.Core
             {
                 return CommandResult.Fail("A road waypoint goes on flat straight road with nothing else on it.");
             }
+            var allowed = MayChange(Map.RoadOwnerAt(tile));
+            if (!allowed.Ok) return allowed;
             if (IsRoadWaypoint(tile)) return CommandResult.Fail("There is already a waypoint there.");
             var result = Pay(Settings.waypointCost);
-            if (result.Ok) roadWaypoints.Add(tile);
+            if (result.Ok)
+            {
+                roadWaypoints.Add(tile);
+                // On a town street the road stays the town's, but the waypoint is the builder's.
+                Map.SetOwner(tile, acting.Id);
+            }
             return result;
         }
 
         private CommandResult RemoveRoadWaypoint(TileCoord tile)
         {
+            var allowed = MayChange(Map.OwnerAt(tile));
+            if (!allowed.Ok) return allowed;
             var result = Pay(Settings.removeStationCost);
-            if (result.Ok) roadWaypoints.Remove(tile);
+            if (result.Ok)
+            {
+                roadWaypoints.Remove(tile);
+                Map.SetOwner(tile, Nobody);
+            }
             return result;
         }
 
@@ -70,6 +85,8 @@ namespace UnityTTD.Core
             {
                 return CommandResult.Fail("Only plain straight road can be one-way.");
             }
+            var allowed = MayChange(Map.RoadOwnerAt(tile));
+            if (!allowed.Ok) return allowed;
 
             var result = CommandResult.Success;
             if (!Map.OneWayRoads.TryGetValue(tile, out var way))
@@ -142,9 +159,16 @@ namespace UnityTTD.Core
             if (!Available(type)) return NotYet();
 
             var tiles = new List<TileCoord>();
+            int someoneElse = Nobody;
             void Take(TileCoord tile)
             {
                 if ((Map.TrackAt(tile) == TrackPieces.None && !IsDepot(tile)) || Map.RailTypeAt(tile) == type || tiles.Contains(tile)) return;
+                // Only the company's own rail is converted.
+                if (!MayChange(Map.OwnerAt(tile)).Ok)
+                {
+                    someoneElse = Map.OwnerAt(tile);
+                    return;
+                }
                 tiles.Add(tile);
                 var span = Map.SpanAt(tile);
                 if (span != null) Take(span.Other(tile));
@@ -153,7 +177,7 @@ namespace UnityTTD.Core
             {
                 for (int x = Math.Min(from.X, to.X); x <= Math.Max(from.X, to.X); x++) Take(new TileCoord(x, y));
             }
-            if (tiles.Count == 0) return CommandResult.Fail("There is no other rail there.");
+            if (tiles.Count == 0) return someoneElse != Nobody ? NotYours(someoneElse) : CommandResult.Fail("There is no other rail there.");
 
             foreach (var train in trains)
             {

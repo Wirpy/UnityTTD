@@ -10,6 +10,9 @@ namespace UnityTTD.Core
 
         private readonly List<YearlyFinances> years = new List<YearlyFinances>();
 
+        /// <summary>Its place in Simulation.Companies.</summary>
+        public int Id { get; internal set; }
+        public string Name { get; internal set; } = "Company 1";
         public double Money { get; private set; }
         public double Loan { get; private set; }
         public double TotalEarned { get; private set; }

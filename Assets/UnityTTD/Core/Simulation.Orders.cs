@@ -1,3 +1,5 @@
+using System;
+
 namespace UnityTTD.Core
 {
     /// <summary>What the player can do to a vehicle's orders.</summary>
@@ -12,6 +14,11 @@ namespace UnityTTD.Core
             else if (IsRoadWaypoint(tile)) kind = OrderKind.Waypoint;
             else if (vehicle is Bus ? StopAt(tile) != null : TruckStopAt(tile) != null) kind = OrderKind.Station;
             else return CommandResult.Fail($"Pick a {(vehicle is Bus ? "bus" : "truck")} stop, a road depot or a road waypoint.");
+
+            // Depots and waypoints are marked on the map; stops carry their owner themselves.
+            int owner = kind != OrderKind.Station ? Map.OwnerAt(tile) : vehicle is Bus ? StopAt(tile).Owner : TruckStopAt(tile).Owner;
+            var allowed = MayChange(owner);
+            if (!allowed.Ok) return allowed;
 
             if (vehicle.Orders.All.Count > 0 && RoadWay(vehicle.Orders.All[vehicle.Orders.All.Count - 1].Tile, tile) == null
                 && !vehicle.Orders.All[vehicle.Orders.All.Count - 1].Tile.Equals(tile))
@@ -42,21 +49,21 @@ namespace UnityTTD.Core
 
         public CommandResult SetOrderLoad(IHasOrders vehicle, int index, LoadChoice load)
         {
-            if (!HasOrder(vehicle, index) || vehicle.Orders.All[index].Kind != OrderKind.Station) return NoSuchOrder();
+            if (!HasOrder(vehicle, index) || vehicle.Orders.All[index].Kind != OrderKind.Station || !Enum.IsDefined(typeof(LoadChoice), load)) return NoSuchOrder();
             vehicle.Orders.All[index].Load = load;
             return CommandResult.Success;
         }
 
         public CommandResult SetOrderUnload(IHasOrders vehicle, int index, UnloadChoice unload)
         {
-            if (!HasOrder(vehicle, index) || vehicle.Orders.All[index].Kind != OrderKind.Station) return NoSuchOrder();
+            if (!HasOrder(vehicle, index) || vehicle.Orders.All[index].Kind != OrderKind.Station || !Enum.IsDefined(typeof(UnloadChoice), unload)) return NoSuchOrder();
             vehicle.Orders.All[index].Unload = unload;
             return CommandResult.Success;
         }
 
         public CommandResult SetOrderDepot(IHasOrders vehicle, int index, DepotChoice choice)
         {
-            if (!HasOrder(vehicle, index) || !vehicle.Orders.All[index].IsDepot) return NoSuchOrder();
+            if (!HasOrder(vehicle, index) || !vehicle.Orders.All[index].IsDepot || !Enum.IsDefined(typeof(DepotChoice), choice)) return NoSuchOrder();
             vehicle.Orders.All[index].Depot = choice;
             return CommandResult.Success;
         }

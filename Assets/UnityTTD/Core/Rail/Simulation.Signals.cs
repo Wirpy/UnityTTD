@@ -38,6 +38,7 @@ namespace UnityTTD.Core
         /// </summary>
         public CommandResult BuildSignal(TileCoord tile, SignalType type = SignalType.Path)
         {
+            if (!Enum.IsDefined(typeof(SignalType), type)) return CommandResult.Fail("There is no such signal.");
             var span = Map.Contains(tile) ? Map.SpanAt(tile) : null;
             if (span != null && !span.Road) return SignalSpan(span, tile);
             if (!Map.Contains(tile) || Map[tile] != TileType.Rail || RailStationAt(tile) != null || IsRailWaypoint(tile)
@@ -45,6 +46,8 @@ namespace UnityTTD.Core
             {
                 return CommandResult.Fail("A signal goes on a plain piece of track.");
             }
+            var allowed = MayChange(Map.OwnerAt(tile));
+            if (!allowed.Ok) return allowed;
             if (trains.Exists(t => t.Uses(tile))) return CommandResult.Fail("A train uses that track.");
 
             Track.Ends(Map.TrackAt(tile), out var a, out var b);
@@ -61,6 +64,8 @@ namespace UnityTTD.Core
 
         private CommandResult SignalSpan(Span span, TileCoord entrance)
         {
+            var allowed = MayChange(Map.OwnerAt(entrance));
+            if (!allowed.Ok) return allowed;
             if (trains.Exists(t => t.Path.Exists(leg => leg.Span == span))) return CommandResult.Fail("A train uses it.");
             if (IsSignalled(span, out var old))
             {
@@ -151,6 +156,8 @@ namespace UnityTTD.Core
                     if (door == entry) block.Add((next, null));
                     continue;
                 }
+                // Another company's track is not joined on.
+                if (Map.OwnerAt(next) != Map.OwnerAt(tile)) continue;
                 var pieces = Map.TrackAt(next);
                 if (!Track.Touches(pieces, entry)) continue;
                 if (Map.SpanAt(next)?.Inward(next) == entry) continue;

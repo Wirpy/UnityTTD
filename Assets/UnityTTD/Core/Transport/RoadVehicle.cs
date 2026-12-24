@@ -52,6 +52,10 @@ namespace UnityTTD.Core
         public int ReliabilityPercent => upkeep.ReliabilityPercent;
         /// <summary>What the vehicle can be sold for. It falls as it ages.</summary>
         public double Value { get; private set; }
+        /// <summary>Its number, by which commands name it. No other vehicle has it.</summary>
+        public int Id { get; internal set; }
+        /// <summary>The id of the company that owns it.</summary>
+        public int Owner { get; internal set; }
 
         /// <summary>Says a tile may not be driven onto, such as a level crossing with a train coming.</summary>
         public Func<TileCoord, bool> TileClosed { get; set; }

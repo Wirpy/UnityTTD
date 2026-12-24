@@ -61,12 +61,15 @@ namespace UnityTTD.Core
             if (type == TileType.Trees) TreesCleared(tile);
             Map[tile] = TileType.RailDepot;
             Map.SetRailType(tile, railType);
+            Map.SetOwner(tile, acting.Id);
             depots[tile] = door;
             return result;
         }
 
         private CommandResult RemoveDepot(TileCoord tile)
         {
+            var allowed = MayChange(Map.OwnerAt(tile));
+            if (!allowed.Ok) return allowed;
             if (trains.Exists(t => t.State == TrainState.InDepot ? t.Depot.Equals(tile) : t.Uses(tile)))
             {
                 return CommandResult.Fail("A train is in the depot.");
@@ -75,6 +78,7 @@ namespace UnityTTD.Core
             if (!result.Ok) return result;
             depots.Remove(tile);
             Map.SetRailType(tile, RailType.Rail);
+            Map.SetOwner(tile, Nobody);
             Map[tile] = TileType.Grass;
             return result;
         }
@@ -113,9 +117,11 @@ namespace UnityTTD.Core
             {
                 if (!string.IsNullOrEmpty(id) && Cargo.Content.Cargo(id) == null) return CommandResult.Fail("There is no wagon for that cargo.");
             }
+            var allowed = MayChange(Map.OwnerAt(depot));
+            if (!allowed.Ok) return allowed;
             int price = TrainPrice(engine, wagons);
             var result = Pay(price, FinanceCategory.Vehicles);
-            if (result.Ok) trains.Add(new Train(engine, wagons, price, depot));
+            if (result.Ok) trains.Add(new Train(engine, wagons, price, depot) { Id = nextVehicleId++, Owner = acting.Id });
             return result;
         }
 
@@ -136,7 +142,24 @@ namespace UnityTTD.Core
             else if (IsRailWaypoint(tile)) kind = OrderKind.Waypoint;
             else if (RailStationAt(tile) != null) kind = OrderKind.Station;
             else return CommandResult.Fail("Pick a train station, a rail waypoint or a rail depot.");
+            var allowed = MayChange(Map.OwnerAt(tile));
+            if (!allowed.Ok) return allowed;
             train.Orders.Add(new Order(tile, kind));
+            return CommandResult.Success;
+        }
+
+        public CommandResult RemoveOrder(Train train, int index)
+        {
+            if (index < 0 || index >= train.Orders.All.Count) return CommandResult.Fail("There is no such order.");
+            train.Orders.Remove(index);
+            return CommandResult.Success;
+        }
+
+        /// <summary>Whether to wait at an order's station until full.</summary>
+        public CommandResult SetFullLoad(Train train, int index, bool fullLoad)
+        {
+            if (index < 0 || index >= train.Orders.All.Count) return CommandResult.Fail("There is no such order.");
+            train.Orders.All[index].FullLoad = fullLoad;
             return CommandResult.Success;
         }
 
@@ -219,6 +242,8 @@ namespace UnityTTD.Core
             // An end cannot be driven into from underneath.
             else if (Map.SpanAt(tile)?.Inward(tile) == entry) yield break;
 
+            // Track of different companies does not connect.
+            if (Map.OwnerAt(tile) != Map.OwnerAt(leg.Span != null ? leg.Span.A : leg.Tile)) yield break;
             if (!RailTypes.Runs(engine, Map.RailTypeAt(tile))) yield break;
 
             if (depots.TryGetValue(tile, out var door))
@@ -329,6 +354,7 @@ namespace UnityTTD.Core
             for (int i = 0; i < trains.Count; i++)
             {
                 var train = trains[i];
+                acting = companies[train.Owner];
                 train.Age += StepSeconds;
                 CargoPacket.Age(train.Riding, StepSeconds);
                 foreach (var wagon in train.Wagons) CargoPacket.Age(wagon.Aboard, StepSeconds);
