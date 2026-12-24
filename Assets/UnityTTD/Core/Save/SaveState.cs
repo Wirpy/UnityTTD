@@ -94,6 +94,9 @@ namespace UnityTTD.Core
             node.Set("wantedIndustries", wantedIndustries);
             node.Set("builderRandom", unchecked((long)builder.State));
             node.Set("breakdownRandom", unchecked((long)breakdownRandom.State));
+            node.Set("economy", Economy.ToSave());
+            node.Set("daysToDisaster", daysToDisaster);
+            node.Set("disasterRandom", unchecked((long)disasterRandom.State));
             return node;
         }
 
@@ -174,6 +177,15 @@ namespace UnityTTD.Core
             wantedIndustries = node.GetFloat("wantedIndustries", Cargo.Industries.Count);
             builder = new GameRandom(0) { State = unchecked((ulong)node.GetLong("builderRandom")) };
             breakdownRandom = new GameRandom(0) { State = unchecked((ulong)node.GetLong("breakdownRandom")) };
+            // A save from before these has neither, and starts them as a new game would.
+            StartEconomy();
+            if (node.Has("economy")) Economy.Restore(node.GetNode("economy"));
+            StartDisasters();
+            if (node.Has("disasterRandom"))
+            {
+                daysToDisaster = node.GetInt("daysToDisaster");
+                disasterRandom.State = unchecked((ulong)node.GetLong("disasterRandom"));
+            }
             UpdateHousesInReach();
             RestoreTowns(node);
         }
@@ -192,6 +204,27 @@ namespace UnityTTD.Core
                 MarkTownStreets();
                 foreach (var town in Towns) DecideGrowth(town);
             }
+        }
+    }
+
+    public partial class Economy
+    {
+        internal SaveNode ToSave()
+        {
+            var node = new SaveNode();
+            node.Set("prices", PriceFactor);
+            node.Set("payments", PaymentFactor);
+            node.Set("fluct", fluct);
+            node.Set("random", unchecked((long)random.State));
+            return node;
+        }
+
+        internal void Restore(SaveNode node)
+        {
+            PriceFactor = node.GetDouble("prices");
+            PaymentFactor = node.GetDouble("payments");
+            fluct = node.GetInt("fluct");
+            random.State = unchecked((ulong)node.GetLong("random"));
         }
     }
 
@@ -479,6 +512,7 @@ namespace UnityTTD.Core
             node.Set("madeThisMonth", madeThisMonth);
             node.Set("sentThisMonth", sentThisMonth);
             node.Set("monthsIdle", monthsIdle);
+            node.Set("wreckedMonths", wreckedMonths);
             return node;
         }
 
@@ -498,6 +532,7 @@ namespace UnityTTD.Core
                 madeThisMonth = node.GetInt("madeThisMonth"),
                 sentThisMonth = node.GetInt("sentThisMonth"),
                 monthsIdle = node.GetFloat("monthsIdle"),
+                wreckedMonths = node.GetInt("wreckedMonths"),
             };
         }
     }

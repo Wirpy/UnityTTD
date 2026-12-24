@@ -27,6 +27,9 @@ namespace UnityTTD.Core
         public int StartYear;
         public int Breakdowns;
         public int Seed;
+        public bool Inflation;
+        public bool Recessions;
+        public bool Disasters;
 
         /// <summary>The choices closest to what the settings file says.</summary>
         public static NewGameChoices From(GameSettings settings) => new NewGameChoices
@@ -38,6 +41,9 @@ namespace UnityTTD.Core
             StartYear = Closest(StartYears, settings.startYear),
             Breakdowns = Math.Max(0, Math.Min(2, settings.vehicleBreakdowns)),
             Seed = settings.seed,
+            Inflation = settings.inflation,
+            Recessions = settings.recessions,
+            Disasters = settings.disasters,
         };
 
         /// <summary>Puts the choices into the settings and content of the game about to start.</summary>
@@ -50,6 +56,9 @@ namespace UnityTTD.Core
             settings.startYear = StartYears[StartYear];
             settings.vehicleBreakdowns = Breakdowns;
             settings.seed = Seed;
+            settings.inflation = Inflation;
+            settings.recessions = Recessions;
+            settings.disasters = Disasters;
 
             float amount = IndustryAmounts[Industries];
             // A bigger map gets more industries, and more open later to keep it that way.

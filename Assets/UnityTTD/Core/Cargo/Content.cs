@@ -36,6 +36,8 @@ namespace UnityTTD.Core
         public string[] shapes = { "X" };
         public string colour = "#888888";
         public float height = 1f;
+        /// <summary>Which disaster can strike it: "subsidence", "airplane", "helicopter" or none.</summary>
+        public string disaster = "";
     }
 
     /// <summary>The cargo and industries in the game, read from Assets/Resources/content.json.</summary>

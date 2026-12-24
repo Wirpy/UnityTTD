@@ -122,6 +122,7 @@ namespace UnityTTD.Game
             GUILayout.Label($"{simulation.Calendar.Date:d MMM yyyy}");
             GUILayout.Label($"Money: {simulation.Company.Money:N0}");
             GUILayout.Label($"Buses: {simulation.Buses.Count}   Trucks: {simulation.Trucks.Count}   Trains: {simulation.Trains.Count}");
+            if (simulation.Economy.InRecession) GUILayout.Label("Recession: industries send out half as much.");
             foreach (var town in simulation.Towns)
             {
                 int waiting = 0, rating = 0, count = 0;

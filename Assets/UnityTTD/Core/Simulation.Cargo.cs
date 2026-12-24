@@ -61,7 +61,7 @@ namespace UnityTTD.Core
             var result = Pay(Settings.truckCost, FinanceCategory.Vehicles);
             if (result.Ok)
             {
-                var truck = new Truck(route, from, to, cargoId, fullLoad, Cargo, Settings.truckCost);
+                var truck = new Truck(route, from, to, cargoId, fullLoad, Cargo, Price(Settings.truckCost));
                 truck.StartFrom(lead);
                 trucks.Add(truck);
             }
@@ -141,7 +141,11 @@ namespace UnityTTD.Core
         private void StepCargo()
         {
             Cargo.Step(StepSeconds);
-            for (int month = Cargo.TakeMonths(); month > 0; month--) ConsiderNewIndustry();
+            // No new industries open during a recession.
+            for (int month = Cargo.TakeMonths(); month > 0; month--)
+            {
+                if (!Economy.InRecession) ConsiderNewIndustry();
+            }
 
             foreach (var industry in Cargo.TakeClosed())
             {
@@ -152,8 +156,8 @@ namespace UnityTTD.Core
             {
                 var truck = trucks[i];
                 if (truck.TileClosed == null) truck.TileClosed = CrossingClosed;
-                Company.Spend(Settings.truckRunningCostPerYear * (StepSeconds / (Settings.daySeconds * 365.0)), FinanceCategory.RunningCosts);
-                Company.Earn(truck.Tick(StepSeconds, Settings, RoadVehicles, breakdownRandom));
+                Company.Spend(Settings.truckRunningCostPerYear * Economy.PriceFactor * (StepSeconds / (Settings.daySeconds * 365.0)), FinanceCategory.RunningCosts);
+                Company.Earn(truck.Tick(StepSeconds, Settings, RoadVehicles, breakdownRandom) * Economy.PaymentFactor);
                 if (truck.WantsService(Settings)) SendForService(truck);
                 if (!truck.InDepot) continue;
                 trucks.RemoveAt(i--);

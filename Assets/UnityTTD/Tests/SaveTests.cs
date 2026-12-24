@@ -239,7 +239,8 @@ namespace UnityTTD.Tests
         // there, then name it here. Classes of plain public fields are saved without help.
         private static readonly Dictionary<string, string> Accounted = new Dictionary<string, string>
         {
-            { "Simulation", "Settings Map Company Calendar Towns Cargo stops buses houseStops roadDepots breakdownRandom railStations trains depots signals truckStops trucks wantedIndustries builder curves townRoads changedTiles growth" },
+            { "Simulation", "Settings Map Company Calendar Towns Cargo stops buses houseStops roadDepots breakdownRandom railStations trains depots signals truckStops trucks wantedIndustries builder curves townRoads changedTiles growth Economy disasterRandom daysToDisaster" },
+            { "Economy", "random fluct PriceFactor PaymentFactor" },
             { "GameMap", "Size tiles track heights layers spans ends" },
             { "Span", "A B Tunnel Road Level" },
             { "TrackCurve", "Legs Size Heading Left Added" },
@@ -250,8 +251,8 @@ namespace UnityTTD.Tests
             { "BusStop", "queue Town Tile" },
             { "RailStation", "queue Town Tile platformLength minX minY maxX maxY" },
             { "Queue", "Waiting SincePickup SinceRating VehicleAgeYears VehicleSpeed Rating Served" },
-            { "CargoNetwork", "industries stations housesNear random untilProduction ratingSeconds untilRating monthSeconds untilMonth months news closed Content" },
-            { "Industry", "delivered madeThisMonth sentThisMonth monthsIdle Type Tile Cells Width Depth Rate Received" },
+            { "CargoNetwork", "industries stations housesNear random untilProduction ratingSeconds untilRating monthSeconds untilMonth months news closed Content InRecession" },
+            { "Industry", "delivered madeThisMonth sentThisMonth monthsIdle wreckedMonths Type Tile Cells Width Depth Rate Received" },
             { "CargoStation", "goods Tile Reach periodsSinceUnload" },
             { "Goods", "Waiting Fraction AgeSeconds Rating Served PeriodsSincePickup VehicleAgeYears" },
             { "TruckStop", "Tile Cargo" },

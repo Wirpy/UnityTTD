@@ -109,7 +109,9 @@ namespace UnityTTD.Core
 
         public bool CanBuy(EngineType engine) => engine.year <= Calendar.Date.Year;
 
-        public int TrainPrice(EngineType engine, int carriages) => engine.price + carriages * Settings.carriagePrice;
+        public int TrainPrice(EngineType engine, int carriages) => Price(BaseTrainPrice(engine, carriages));
+
+        private int BaseTrainPrice(EngineType engine, int carriages) => engine.price + carriages * Settings.carriagePrice;
 
         /// <summary>Buys a train. It stays in the depot until it has orders and is started.</summary>
         public CommandResult BuyTrain(TileCoord depot, EngineType engine, int carriages)
@@ -118,7 +120,7 @@ namespace UnityTTD.Core
             if (engine == null || !CanBuy(engine)) return CommandResult.Fail("That engine is not available yet.");
             if (carriages < 1 || carriages > Settings.maxCarriages) return CommandResult.Fail($"A train has 1 to {Settings.maxCarriages} carriages.");
             int price = TrainPrice(engine, carriages);
-            var result = Pay(price, FinanceCategory.Vehicles);
+            var result = Pay(BaseTrainPrice(engine, carriages), FinanceCategory.Vehicles);
             if (result.Ok) trains.Add(new Train(engine, carriages, price, depot));
             return result;
         }
@@ -296,7 +298,7 @@ namespace UnityTTD.Core
                     continue;
                 }
 
-                Company.Spend(train.Engine.runningCostPerYear / (Settings.daySeconds * 365.0) * StepSeconds, FinanceCategory.RunningCosts);
+                Company.Spend(train.Engine.runningCostPerYear * Economy.PriceFactor / (Settings.daySeconds * 365.0) * StepSeconds, FinanceCategory.RunningCosts);
                 if (!train.Started) continue;
                 if (train.State == TrainState.Loading) Load(train);
                 else Drive(train);
@@ -399,7 +401,7 @@ namespace UnityTTD.Core
             var front = train.Path[train.Path.Count - 1].Tile;
             if (train.Passengers > 0 && !train.LoadedAt.Equals(station.Tile))
             {
-                Company.Earn(Fares.ForPassengers(train.Passengers, train.LoadedAt.ManhattanDistance(station.Tile), train.Aboard, Settings));
+                Company.Earn(Fares.ForPassengers(train.Passengers, train.LoadedAt.ManhattanDistance(station.Tile), train.Aboard, Settings) * Economy.PaymentFactor);
                 train.Passengers = 0;
             }
             train.State = TrainState.Loading;

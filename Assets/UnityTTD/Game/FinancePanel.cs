@@ -59,7 +59,7 @@ namespace UnityTTD.Game
             for (int i = 0; i < years.Count; i++) Cell(years[i].Total.ToString("N0"));
             GUILayout.EndHorizontal();
 
-            GUILayout.Label($"Loan: {company.Loan:N0} of {simulation.Settings.maxLoan:N0} at {simulation.Settings.loanInterestPercentPerYear}% a year");
+            GUILayout.Label($"Loan: {company.Loan:N0} of {simulation.MaxLoan:N0} at {simulation.Settings.loanInterestPercentPerYear}% a year");
             if (company.MonthsInTrouble >= 4) GUILayout.Label("Warning: your company is deep in debt.");
             GUILayout.BeginHorizontal();
             bool all = Event.current.control;

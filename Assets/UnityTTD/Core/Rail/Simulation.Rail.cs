@@ -115,6 +115,7 @@ namespace UnityTTD.Core
             int cost = 0;
             foreach (var t in tiles) cost -= Track.Count(Map.TrackAt(t)) * Settings.railRefund;
             if (station != null) cost += tiles.Count * Settings.removeStationCost;
+            cost = Price(cost);
             if (cost > 0 && Company.Money < cost) return CommandResult.Fail($"You need {cost} money for that.");
             Company.Spend(cost);
 

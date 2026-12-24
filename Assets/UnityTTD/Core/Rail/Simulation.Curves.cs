@@ -119,7 +119,7 @@ namespace UnityTTD.Core
                 if (Map.TrackAt(tile) == TrackPieces.None) Map[tile] = TileType.Grass;
                 lifted++;
             }
-            Company.Spend(-lifted * Settings.railRefund);
+            Company.Spend(Price(-lifted * Settings.railRefund));
             return CommandResult.Success;
         }
 

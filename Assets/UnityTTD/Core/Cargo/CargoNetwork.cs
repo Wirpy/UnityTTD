@@ -27,6 +27,8 @@ namespace UnityTTD.Core
         private readonly List<Industry> closed = new List<Industry>();
 
         public Content Content { get; }
+        /// <summary>Set by the game. Industries send out half as much during a recession.</summary>
+        internal Func<bool> InRecession = () => false;
         public IReadOnlyList<Industry> Industries => industries;
         public IReadOnlyList<CargoStation> Stations => stations;
         /// <summary>Changes in production and closures, newest last.</summary>
@@ -134,6 +136,7 @@ namespace UnityTTD.Core
         {
             int amount = industry.Produce();
             if (amount == 0) return;
+            if (InRecession()) amount = (amount + 1) / 2;
 
             string cargoId = industry.Type.produces;
             int best = 0, sum = 0;

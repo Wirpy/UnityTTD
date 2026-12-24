@@ -88,7 +88,7 @@ Still different:
 - There is no town window: no bribes, advertising, funding new buildings or exclusive rights, and there is only one company to rate.
 - Trains have no acceleration, breakdowns or crashes, and only path signals. Remove takes a whole station, or all track on a tile.
 - Finances do not split fares and running costs by vehicle type.
-- Only the default low-cost price level exists, with no inflation or recessions.
+- Only the default low-cost price level exists.
 - The starter bus is free, so it sells for nothing.
 
 ## Hills
@@ -109,6 +109,16 @@ The new game screen picks the **Sea** (none, one coast, two coasts or an island)
 To make land from a picture, put a PNG or JPG in the folder that **Open folder** shows, then pick it at **Land from** on the new game screen. As in OpenTTD, black is sea and brighter is higher; **Terrain** sets how high white is. A game from a heightmap starts with two towns and no road or bus.
 
 Still to come: OpenTTD also widens long rivers and lets them end in lakes and wetlands, and can turn a heightmap to fit the map.
+
+## Hard times
+
+Three switches on the new game screen, all off unless you turn them on, as in OpenTTD:
+
+- **Inflation**: prices and payments rise from 1920 to 2090, prices a little faster.
+- **Recessions**: every few decades, about a year when industries send out half as much and none open.
+- **Disasters**: every two to three years, one that suits the date. A small UFO wrecks a road vehicle (1940-1969), the ground under a coal mine gives way, taking track and houses (1950-1984), and jets and helicopters bomb industries (1960-1999; no industry in the list can be bombed yet). They happen at once, with a news message. OpenTTD's zeppelin, big UFO and submarines are not in.
+
+In `settings.json` they are `inflation`, `recessions` and `disasters`. To let an industry be struck, give it `"disaster": "subsidence"`, `"airplane"` or `"helicopter"` in `content.json`.
 
 ## Towns
 

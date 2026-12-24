@@ -13,6 +13,11 @@ namespace UnityTTD.Core
         public int seaCoasts = 0;
         /// <summary>Rivers on a new map: 0 none, 1 few, 2 many.</summary>
         public int rivers = 0;
+        /// <summary>Prices and payments creep up from 1920 to 2090.</summary>
+        public bool inflation;
+        /// <summary>Now and then a year of recession halves what industries send out.</summary>
+        public bool recessions;
+        public bool disasters;
         /// <summary>What it costs to move one corner of the ground by one level.</summary>
         public int terraformCost = 187;
         public int bridgeCostPerTile = 300;

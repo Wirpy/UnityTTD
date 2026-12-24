@@ -75,6 +75,8 @@ namespace UnityTTD.Core
                 buses.Add(new Bus(route, westStop, eastStop));
             }
             StartTowns();
+            StartEconomy();
+            StartDisasters();
         }
 
         public void Step()
@@ -83,6 +85,7 @@ namespace UnityTTD.Core
             {
                 foreach (var vehicle in RoadVehicles) vehicle.AgeOneDay();
                 if (Calendar.Date.Day == 1) StartMonth();
+                StepDisasterDay();
             }
 
             GeneratePassengers(StepSeconds);
@@ -93,8 +96,8 @@ namespace UnityTTD.Core
                 var bus = buses[i];
                 if (bus.TileClosed == null) bus.TileClosed = CrossingClosed;
                 double yearsPerStep = StepSeconds / (Settings.daySeconds * 365.0);
-                Company.Spend(Settings.busRunningCostPerYear * yearsPerStep, FinanceCategory.RunningCosts);
-                Company.Earn(bus.Tick(StepSeconds, Settings, RoadVehicles, breakdownRandom));
+                Company.Spend(Settings.busRunningCostPerYear * Economy.PriceFactor * yearsPerStep, FinanceCategory.RunningCosts);
+                Company.Earn(bus.Tick(StepSeconds, Settings, RoadVehicles, breakdownRandom) * Economy.PaymentFactor);
                 if (bus.WantsService(Settings)) SendForService(bus);
                 if (!bus.InDepot) continue;
                 buses.RemoveAt(i--);
@@ -182,7 +185,7 @@ namespace UnityTTD.Core
             var result = Pay(Settings.busCost, FinanceCategory.Vehicles);
             if (result.Ok)
             {
-                var bus = new Bus(route, from, to, Settings.busCost);
+                var bus = new Bus(route, from, to, Price(Settings.busCost));
                 bus.StartFrom(lead);
                 buses.Add(bus);
             }
@@ -195,8 +198,8 @@ namespace UnityTTD.Core
         /// <summary>Borrows one loan step, or with <paramref name="all"/> everything the bank still allows.</summary>
         public CommandResult Borrow(bool all = false)
         {
-            double room = Settings.maxLoan - Company.Loan;
-            if (room <= 0) return CommandResult.Fail($"The most the bank will lend is {Settings.maxLoan}.");
+            double room = MaxLoan - Company.Loan;
+            if (room <= 0) return CommandResult.Fail($"The most the bank will lend is {MaxLoan}.");
             Company.Borrow(all ? room : Math.Min(Settings.loanStep, room));
             return CommandResult.Success;
         }
@@ -222,9 +225,9 @@ namespace UnityTTD.Core
             double owed = Company.Loan + Math.Max(0, -Company.Money);
             double interest = owed * Settings.loanInterestPercentPerYear / 100.0 / 12.0;
             if (interest > 0) Company.Spend(interest, FinanceCategory.LoanInterest);
-            Company.Spend(Settings.companyFeePerMonth, FinanceCategory.Other);
+            Company.Spend(Price(Settings.companyFeePerMonth), FinanceCategory.Other);
 
-            bool inTrouble = Company.Money - Company.Loan < -Settings.maxLoan;
+            bool inTrouble = Company.Money - Company.Loan < -MaxLoan;
             Company.MonthsInTrouble = inTrouble ? Company.MonthsInTrouble + 1 : 0;
 
             foreach (var town in Towns)
@@ -233,6 +236,7 @@ namespace UnityTTD.Core
                 DecideGrowth(town);
             }
 
+            EndEconomyMonth();
             if (Calendar.Date.Month == 1) Company.StartYear(Calendar.Date.Year);
         }
 
@@ -241,8 +245,10 @@ namespace UnityTTD.Core
             stops.Exists(s => !Map.IsStraightRoad(s.Tile, added, removed)) ||
             truckStops.Exists(s => !Map.IsStraightRoad(s.Tile, added, removed));
 
-        private CommandResult Pay(int cost, FinanceCategory category = FinanceCategory.Construction)
+        /// <summary>Charges a price given before inflation.</summary>
+        private CommandResult Pay(int basePrice, FinanceCategory category = FinanceCategory.Construction)
         {
+            int cost = Price(basePrice);
             if (Company.Money < cost) return CommandResult.Fail($"You need {cost} money for that.");
             Company.Spend(cost, category);
             return CommandResult.Success;
