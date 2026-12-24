@@ -41,8 +41,11 @@ namespace UnityTTD.Core
         /// <summary>Tiles changed since the view last asked. It is not part of the game and is not saved.</summary>
         internal readonly HashSet<TileCoord> changedTiles = new HashSet<TileCoord>();
 
-        /// <summary>Road tiles closed for reconstruction, with the days each has left.</summary>
-        internal readonly Dictionary<TileCoord, int> roadWorks = new Dictionary<TileCoord, int>();
+        /// <summary>
+        /// Road tiles closed for reconstruction, with the days each has left. They are kept in
+        /// order, so that a loaded game lists them as the one that was saved does.
+        /// </summary>
+        internal readonly SortedDictionary<TileCoord, int> roadWorks = new SortedDictionary<TileCoord, int>(TileOrder.ByRow);
 
         public bool HasRoadWorks(TileCoord c) => roadWorks.ContainsKey(c);
 
@@ -165,7 +168,7 @@ namespace UnityTTD.Core
             changedTiles.Add(c);
         }
 
-        private readonly Dictionary<TileCoord, Side> oneWay = new Dictionary<TileCoord, Side>();
+        private readonly SortedDictionary<TileCoord, Side> oneWay = new SortedDictionary<TileCoord, Side>(TileOrder.ByRow);
 
         /// <summary>Road tiles that may only be driven one way, and which way.</summary>
         public IReadOnlyDictionary<TileCoord, Side> OneWayRoads => oneWay;

@@ -30,6 +30,34 @@ namespace UnityTTD.Tests
             Assert.AreEqual(4, loaded.UnwantedMonths(0));
         }
 
+        /// <summary>
+        /// Computers in a network game compare saves, so one that joined from a save has to list
+        /// things in the same order as the host, also after more has been built and removed.
+        /// </summary>
+        [Test]
+        public void AJoinedGameStaysTheSameAfterRemovingAndBuilding()
+        {
+            var host = Busy();
+            var depot = host.Depots.Keys.First();
+            var spare = new List<TileCoord>();
+            for (int y = 1; y < host.Map.Size - 1 && spare.Count < 3; y++)
+            {
+                for (int x = 1; x < host.Map.Size - 1 && spare.Count < 3; x++)
+                {
+                    var tile = new TileCoord(x, y);
+                    if (host.Map[tile] == TileType.Grass && host.Map.IsFlat(tile) && tile.ManhattanDistance(depot) > 3) spare.Add(tile);
+                }
+            }
+            Assert.IsTrue(host.BuildDepot(spare[0]).Ok);
+            Assert.IsTrue(host.BuildDepot(spare[1]).Ok);
+            Assert.IsTrue(host.Execute(new RemoveRailCommand(spare[0])).Ok);
+
+            var joined = SaveGame.Read(SaveGame.Write(host));
+            Assert.IsTrue(host.BuildDepot(spare[2]).Ok);
+            Assert.IsTrue(joined.BuildDepot(spare[2]).Ok);
+            Assert.AreEqual(StateHash.Of(host), StateHash.Of(joined));
+        }
+
         /// <summary>A game with a bit of everything going on: buses, trucks, trains, signals and breakdowns.</summary>
         internal static Simulation Busy(string destinations = "off")
         {
@@ -268,6 +296,7 @@ namespace UnityTTD.Tests
             { "Simulation", "Settings Map companies acting nextVehicleId Calendar Towns Cargo stops buses houseStops roadDepots breakdownRandom railStations trains depots signals truckStops trucks wantedIndustries builder curves townRoads changedTiles growth signalledSpans railWaypoints roadWaypoints groups replaceRules subsidies news cargoNewsSeen NewsPosted visited management trams tramDepots docks shipDepots buoys ships airports aircraft Economy disasterRandom daysToDisaster goalStates rivalRandom signs routingRandom routes submarines" },
             { "GameMap", "Size tiles track owner roadOwner changedTiles heights layers spans ends railTypes oneWay tram canal tramOwner foundations roadWorks buildings" },
             { "Building", "Tile Kind Width Depth Rebuilt Age" },
+            { "Submarine", "From To Progress HeadingX HeadingY DaysLeft Big" },
             { "Span", "A B Tunnel Road Level Bridge" },
             { "TrackCurve", "Legs Size Heading Left Added" },
             { "Calendar", "stepsPerDay stepsToday Date" },

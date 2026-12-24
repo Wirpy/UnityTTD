@@ -8,7 +8,7 @@ namespace UnityTTD.Core
     /// </summary>
     public partial class GameMap
     {
-        private readonly HashSet<TileCoord> foundations = new HashSet<TileCoord>();
+        private readonly SortedSet<TileCoord> foundations = new SortedSet<TileCoord>(TileOrder.ByRow);
 
         public bool HasFoundation(TileCoord c) => foundations.Contains(c);
 

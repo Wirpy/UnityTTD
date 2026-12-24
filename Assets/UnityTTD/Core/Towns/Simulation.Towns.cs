@@ -15,7 +15,7 @@ namespace UnityTTD.Core
         private const float TicksPerDay = 74f;
         private const float TicksPerTownTick = 70f;
 
-        private readonly Dictionary<TileCoord, Town> townRoads = new Dictionary<TileCoord, Town>();
+        private readonly SortedDictionary<TileCoord, Town> townRoads = new SortedDictionary<TileCoord, Town>(TileOrder.ByRow);
         private readonly List<TileCoord> changedTiles = new List<TileCoord>();
         private GameRandom growth;
 

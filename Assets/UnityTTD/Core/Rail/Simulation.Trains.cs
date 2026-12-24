@@ -11,8 +11,8 @@ namespace UnityTTD.Core
     public partial class Simulation
     {
         private readonly List<Train> trains = new List<Train>();
-        private readonly Dictionary<TileCoord, Side> depots = new Dictionary<TileCoord, Side>();
-        private readonly Dictionary<TileCoord, Signal> signals = new Dictionary<TileCoord, Signal>();
+        private readonly SortedDictionary<TileCoord, Side> depots = new SortedDictionary<TileCoord, Side>(TileOrder.ByRow);
+        private readonly SortedDictionary<TileCoord, Signal> signals = new SortedDictionary<TileCoord, Signal>(TileOrder.ByRow);
 
         public IReadOnlyList<Train> Trains => trains;
         /// <summary>Each rail depot and the side its door faces.</summary>
