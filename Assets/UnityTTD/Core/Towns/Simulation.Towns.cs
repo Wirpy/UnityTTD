@@ -22,10 +22,12 @@ namespace UnityTTD.Core
         /// <summary>Whether this road tile belongs to a town rather than to the company.</summary>
         public bool IsTownRoad(TileCoord tile) => townRoads.ContainsKey(tile);
 
-        /// <summary>Tiles the towns have built on since this was last called, for the view to redraw.</summary>
+        /// <summary>Tiles that have changed since this was last called, for the view to redraw.</summary>
         public List<TileCoord> TakeChangedTiles()
         {
-            var result = new List<TileCoord>(changedTiles);
+            Map.changedTiles.UnionWith(changedTiles);
+            var result = new List<TileCoord>(Map.changedTiles);
+            Map.changedTiles.Clear();
             changedTiles.Clear();
             return result;
         }

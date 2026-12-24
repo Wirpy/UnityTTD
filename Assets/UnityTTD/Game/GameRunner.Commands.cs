@@ -18,6 +18,11 @@ namespace UnityTTD.Game
         /// </summary>
         private void Do(Command command, Action<CommandResult> done = null)
         {
+            if (session != null)
+            {
+                session.Do(command, done);
+                return;
+            }
             command.Company = localCompany;
             var result = simulation.Execute(command);
             done?.Invoke(result);
