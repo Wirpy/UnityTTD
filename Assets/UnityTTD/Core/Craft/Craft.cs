@@ -66,6 +66,8 @@ namespace UnityTTD.Core
         /// <summary>Set once it puts something off here to be moved on, so it does not take it straight back.</summary>
         private bool transferred;
         internal float Age;
+        /// <summary>Feeder shares to add to its profit, less those paid out of it, taken straight after a step.</summary>
+        internal double FeederCredit;
         internal float UntilSlice;
         internal int DaysOwned;
 
@@ -116,6 +118,8 @@ namespace UnityTTD.Core
                     if (move == PacketMove.Keep) continue;
                     if (move == PacketMove.Transfer)
                     {
+                        FeederCredit += packet.Transfer(Fares.ForPassengers((int)packet.Units,
+                            packet.Origin.ManhattanDistance(station.Tile), packet.Seconds, settings), settings);
                         station.Receive(packet);
                         transferred = true;
                     }
@@ -124,6 +128,7 @@ namespace UnityTTD.Core
                         double fare = Fares.ForPassengers((int)packet.Units, packet.Origin.ManhattanDistance(station.Tile), packet.Seconds, settings);
                         Delivered.Add(new Delivery(Delivery.Passengers, packet.Origin, station.Tile, (int)packet.Units, fare));
                         earned += fare;
+                        FeederCredit -= packet.FeederShare;
                     }
                     Hold.RemoveAt(i--);
                     off = true;
@@ -147,6 +152,8 @@ namespace UnityTTD.Core
             {
                 if (plan.Unloading(packet, station.Cargo.Place, choice, accepted) == PacketMove.Transfer)
                 {
+                    FeederCredit += packet.Transfer(CargoPayment.Income(type.basePayment, packet.Origin.ManhattanDistance(station.Tile),
+                        (int)packet.Units, (int)(packet.Seconds / settings.daySeconds), type.fastPeriods, type.slowPeriods), settings);
                     station.Cargo.Receive(CargoId, packet);
                     transferred = true;
                     continue;
@@ -156,6 +163,7 @@ namespace UnityTTD.Core
                     (int)(packet.Seconds / settings.daySeconds), type.fastPeriods, type.slowPeriods);
                 if (delivered > 0) Delivered.Add(new Delivery(CargoId, packet.Origin, station.Tile, delivered, paid));
                 earned += paid;
+                if (packet.Units >= 1f) FeederCredit -= packet.FeederShare * delivered / (int)packet.Units;
             }
             if (taken > 0f) return false;
             // Without destinations, nothing is loaded on top of what could not be delivered.

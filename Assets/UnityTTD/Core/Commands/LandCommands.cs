@@ -142,4 +142,57 @@ namespace UnityTTD.Core
 
         protected internal override CommandResult Run(Simulation game) => game.SetCompanyColour(Colour);
     }
+
+    public sealed class SetCompanyNameCommand : Command
+    {
+        public string Name;
+
+        public SetCompanyNameCommand()
+        {
+        }
+
+        public SetCompanyNameCommand(string name)
+        {
+            Name = name;
+        }
+
+        protected internal override CommandResult Run(Simulation game) => game.SetCompanyName(Name);
+    }
+
+    public sealed class SetManagerNameCommand : Command
+    {
+        public string Name;
+
+        public SetManagerNameCommand()
+        {
+        }
+
+        public SetManagerNameCommand(string name)
+        {
+            Name = name;
+        }
+
+        protected internal override CommandResult Run(Simulation game) => game.SetManagerName(Name);
+    }
+
+    /// <summary>Paints one kind of vehicle its own colour, or with Own off, the company's again.</summary>
+    public sealed class SetLiveryCommand : Command
+    {
+        public VehicleKind Kind;
+        public bool Own;
+        public CompanyColour Colour;
+
+        public SetLiveryCommand()
+        {
+        }
+
+        public SetLiveryCommand(VehicleKind kind, CompanyColour? colour)
+        {
+            Kind = kind;
+            Own = colour.HasValue;
+            Colour = colour.GetValueOrDefault();
+        }
+
+        protected internal override CommandResult Run(Simulation game) => game.SetLivery(Kind, Own ? Colour : (CompanyColour?)null);
+    }
 }

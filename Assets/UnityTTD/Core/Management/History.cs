@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace UnityTTD.Core
@@ -10,6 +11,8 @@ namespace UnityTTD.Core
         /// <summary>The last quarters, oldest first.</summary>
         public IReadOnlyList<QuarterStats> History => history;
         internal int QuarterDelivered;
+        /// <summary>The kinds delivered since the quarter began, passengers among them.</summary>
+        internal readonly SortedSet<string> QuarterCargo = new SortedSet<string>(StringComparer.Ordinal);
         /// <summary>Whether its old vehicles are renewed when they visit a depot.</summary>
         public bool Autorenew { get; internal set; }
 
@@ -34,5 +37,9 @@ namespace UnityTTD.Core
         public int Delivered { get; internal set; }
         /// <summary>Cash and vehicles, less the loan.</summary>
         public double CompanyValue { get; internal set; }
+        /// <summary>How many kinds were delivered.</summary>
+        public int CargoTypes { get; internal set; }
+        /// <summary>The performance score at the quarter's end, out of 1000.</summary>
+        public int Score { get; internal set; }
     }
 }

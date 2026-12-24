@@ -87,6 +87,8 @@ namespace UnityTTD.Core
             {
                 if (plan.Unloading(packet, station.Place, order.Unload, accepted) == PacketMove.Transfer)
                 {
+                    FeederCredit += packet.Transfer(CargoPayment.Income(type.basePayment, packet.Origin.ManhattanDistance(station.Tile),
+                        (int)packet.Units, (int)(packet.Seconds / settings.daySeconds), type.fastPeriods, type.slowPeriods), settings);
                     station.Receive(CargoId, packet);
                     transferred = true;
                     continue;
@@ -96,6 +98,7 @@ namespace UnityTTD.Core
                     (int)(packet.Seconds / settings.daySeconds), type.fastPeriods, type.slowPeriods);
                 Delivered.Add(new Delivery(CargoId, packet.Origin, station.Tile, delivered, paid));
                 income += paid;
+                if (packet.Units >= 1f) FeederCredit -= packet.FeederShare * delivered / (int)packet.Units;
             }
             return income;
         }

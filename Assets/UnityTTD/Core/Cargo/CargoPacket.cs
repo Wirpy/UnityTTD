@@ -17,6 +17,19 @@ namespace UnityTTD.Core
         /// <summary>Set once it has chosen where to go.</summary>
         public bool Bound;
         public TileCoord Destination;
+        /// <summary>
+        /// What vehicles that handed it on have already been credited with, for these units. It
+        /// comes out of the profit of the vehicle that delivers it.
+        /// </summary>
+        public double FeederShare;
+
+        /// <summary>The part of what a journey is worth so far that a vehicle handing it on is credited with.</summary>
+        public double Transfer(double worthSoFar, GameSettings settings)
+        {
+            double share = (worthSoFar - FeederShare) * settings.feederSharePercent / 100.0;
+            FeederShare += share;
+            return share;
+        }
 
         public CargoPacket()
         {
@@ -42,7 +55,8 @@ namespace UnityTTD.Core
         }
 
         /// <summary>Adds units, into a packet from the same place if there is one.</summary>
-        public static void Add(List<CargoPacket> packets, float units, TileCoord origin, float seconds, TileCoord? destination = null)
+        public static void Add(List<CargoPacket> packets, float units, TileCoord origin, float seconds, TileCoord? destination = null,
+            double feederShare = 0)
         {
             if (units <= 0f) return;
             foreach (var packet in packets)
@@ -51,12 +65,14 @@ namespace UnityTTD.Core
                 if (packet.Bound && !packet.Destination.Equals(destination.Value)) continue;
                 packet.Seconds = (packet.Seconds * packet.Units + seconds * units) / (packet.Units + units);
                 packet.Units += units;
+                packet.FeederShare += feederShare;
                 return;
             }
             packets.Add(new CargoPacket(units, origin, seconds)
             {
                 Bound = destination.HasValue,
                 Destination = destination.GetValueOrDefault(),
+                FeederShare = feederShare,
             });
         }
 
@@ -69,7 +85,9 @@ namespace UnityTTD.Core
                 var packet = from[i];
                 if (which != null && !which(packet)) continue;
                 float units = Math.Min(packet.Units, most - moved);
-                if (to != null) Add(to, units, packet.Origin, packet.Seconds, packet.Bound ? packet.Destination : (TileCoord?)null);
+                double share = packet.FeederShare * units / packet.Units;
+                if (to != null) Add(to, units, packet.Origin, packet.Seconds, packet.Bound ? packet.Destination : (TileCoord?)null, share);
+                packet.FeederShare -= share;
                 moved += units;
                 packet.Units -= units;
                 if (packet.Units <= 0f) from.RemoveAt(i--);

@@ -59,7 +59,7 @@ namespace UnityTTD.Core
 
         private Company AddCompany(string name)
         {
-            var company = new Company(Settings.startMoney, Settings.startLoan, Calendar.Date.Year) { Id = companies.Count, Name = name, Autorenew = Settings.autorenew };
+            var company = new Company(Settings.startMoney, Settings.startLoan, Calendar.Date.Year) { Id = companies.Count, Name = name, FoundedAs = name, Autorenew = Settings.autorenew };
             // Each new company gets a colour nobody has yet.
             foreach (CompanyColour colour in new[]
             {

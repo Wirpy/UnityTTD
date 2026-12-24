@@ -266,7 +266,7 @@ namespace UnityTTD.Core
                 acting = companies[tram.Owner];
                 double yearsPerStep = StepSeconds / (Settings.daySeconds * 365.0);
                 double cost = Settings.tramRunningCostPerYear * Economy.PriceFactor * yearsPerStep;
-                Company.Spend(cost, FinanceCategory.RunningCosts);
+                Company.SpendRunning(VehicleKind.Tram, cost);
                 Drive(tram, cost);
                 if (tram.WantsService(Settings)) SendForService(tram);
                 if (!tram.InDepot) continue;

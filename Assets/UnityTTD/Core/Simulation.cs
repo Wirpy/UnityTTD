@@ -125,7 +125,7 @@ namespace UnityTTD.Core
                 acting = companies[bus.Owner];
                 double yearsPerStep = StepSeconds / (Settings.daySeconds * 365.0);
                 double cost = Settings.busRunningCostPerYear * Economy.PriceFactor * yearsPerStep;
-                Company.Spend(cost, FinanceCategory.RunningCosts);
+                Company.SpendRunning(VehicleKind.Bus, cost);
                 Drive(bus, cost);
                 if (bus.WantsService(Settings)) SendForService(bus);
                 if (!bus.InDepot) continue;
@@ -151,8 +151,10 @@ namespace UnityTTD.Core
             foreach (var delivery in vehicle.Delivered) earned += Deliver(delivery) - delivery.Earned;
             vehicle.Delivered.Clear();
             earned *= Economy.PaymentFactor;
-            Company.Earn(earned);
-            vehicle.ProfitThisYear += earned - cost;
+            Company.EarnFares(vehicle.Kind, earned);
+            // Feeder shares move profit between vehicles; the company is only paid on delivery.
+            vehicle.ProfitThisYear += earned - cost + vehicle.FeederCredit * Economy.PaymentFactor;
+            vehicle.FeederCredit = 0;
             if (vehicle.JustServiced) OnServiced(vehicle);
         }
 
@@ -332,6 +334,11 @@ namespace UnityTTD.Core
             double interest = owed * Settings.loanInterestPercentPerYear / 100.0 / 12.0;
             if (interest > 0) Company.Spend(interest, FinanceCategory.LoanInterest);
             Company.Spend(Price(Settings.companyFeePerMonth), FinanceCategory.Other);
+            if (Settings.infrastructureMaintenance)
+            {
+                double upkeep = InfrastructureUpkeep(Company).Total;
+                if (upkeep > 0) Company.Spend(upkeep, FinanceCategory.Infrastructure);
+            }
 
             bool inTrouble = Company.Money - Company.Loan < -MaxLoan;
             Company.MonthsInTrouble = inTrouble ? Company.MonthsInTrouble + 1 : 0;

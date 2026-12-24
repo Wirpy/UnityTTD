@@ -13,6 +13,10 @@ namespace UnityTTD.Core
         /// <summary>Its place in Simulation.Companies.</summary>
         public int Id { get; internal set; }
         public string Name { get; internal set; } = "Company 1";
+        /// <summary>The name it started with, which a player who comes back to a network game is known by.</summary>
+        public string FoundedAs { get; internal set; }
+        /// <summary>The name of whoever runs it.</summary>
+        public string Manager { get; internal set; } = "";
         public double Money { get; private set; }
         public double Loan { get; private set; }
         public double TotalEarned { get; private set; }
@@ -51,11 +55,33 @@ namespace UnityTTD.Core
             ThisYear.Add(category, amount);
         }
 
+        /// <summary>Fares and cargo payments earned by one kind of vehicle.</summary>
+        internal void EarnFares(VehicleKind kind, double amount)
+        {
+            Money += amount;
+            TotalEarned += amount;
+            QuarterIncome += amount;
+            ThisYear.AddFares(GroupOf(kind), amount);
+        }
+
+        internal void SpendRunning(VehicleKind kind, double amount)
+        {
+            Money -= amount;
+            TotalSpent += amount;
+            QuarterRunning += amount;
+            ThisYear.AddRunning(GroupOf(kind), amount);
+        }
+
+        public static TransportGroup GroupOf(VehicleKind kind) =>
+            kind == VehicleKind.Train ? TransportGroup.Trains : kind == VehicleKind.Ship ? TransportGroup.Ships
+            : kind == VehicleKind.Aircraft ? TransportGroup.Aircraft : TransportGroup.Road;
+
         internal void Spend(double amount, FinanceCategory category = FinanceCategory.Construction)
         {
             Money -= amount;
             TotalSpent += amount;
-            if (category == FinanceCategory.RunningCosts || category == FinanceCategory.LoanInterest) QuarterRunning += amount;
+            if (category == FinanceCategory.RunningCosts || category == FinanceCategory.LoanInterest
+                || category == FinanceCategory.Infrastructure) QuarterRunning += amount;
             ThisYear.Add(category, -amount);
         }
 

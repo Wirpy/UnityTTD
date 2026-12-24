@@ -606,6 +606,9 @@ namespace UnityTTD.Core
         {
             var node = new SaveNode();
             node.Set("name", Name);
+            node.Set("foundedAs", FoundedAs);
+            node.Set("manager", Manager);
+            LiveriesToSave(node);
             node.Set("money", Money);
             node.Set("loan", Loan);
             node.Set("totalEarned", TotalEarned);
@@ -624,6 +627,9 @@ namespace UnityTTD.Core
         internal void Restore(SaveNode node)
         {
             Name = node.GetString("name", Name);
+            FoundedAs = node.GetString("foundedAs", Name);
+            Manager = node.GetString("manager", "");
+            LiveriesFromSave(node);
             Money = node.GetDouble("money");
             Loan = node.GetDouble("loan");
             TotalEarned = node.GetDouble("totalEarned");
@@ -640,6 +646,23 @@ namespace UnityTTD.Core
         }
     }
 
+    public partial class Company
+    {
+        private void LiveriesToSave(SaveNode node)
+        {
+            foreach (var pair in liveries) node.Set("livery" + pair.Key, pair.Value.ToString());
+        }
+
+        private void LiveriesFromSave(SaveNode node)
+        {
+            liveries.Clear();
+            foreach (VehicleKind kind in Enum.GetValues(typeof(VehicleKind)))
+            {
+                if (node.Has("livery" + kind)) liveries[kind] = node.GetEnum("livery" + kind, CompanyColour.DarkBlue);
+            }
+        }
+    }
+
     public partial class YearlyFinances
     {
         internal SaveNode ToSave()
@@ -650,6 +673,11 @@ namespace UnityTTD.Core
             {
                 node.Set(category.ToString(), this[category]);
             }
+            foreach (TransportGroup group in Enum.GetValues(typeof(TransportGroup)))
+            {
+                node.Set("fares" + group, fares[(int)group]);
+                node.Set("running" + group, running[(int)group]);
+            }
             return node;
         }
 
@@ -659,6 +687,11 @@ namespace UnityTTD.Core
             foreach (FinanceCategory category in Enum.GetValues(typeof(FinanceCategory)))
             {
                 year.amounts[(int)category] = node.GetDouble(category.ToString());
+            }
+            foreach (TransportGroup group in Enum.GetValues(typeof(TransportGroup)))
+            {
+                year.fares[(int)group] = node.GetDouble("fares" + group);
+                year.running[(int)group] = node.GetDouble("running" + group);
             }
             return year;
         }
@@ -1203,6 +1236,7 @@ namespace UnityTTD.Core
             saved.Set("origin", packet.Origin);
             saved.Set("seconds", packet.Seconds);
             if (packet.Bound) saved.Set("destination", packet.Destination);
+            if (packet.FeederShare != 0) saved.Set("feederShare", packet.FeederShare);
             return saved;
         });
 
@@ -1213,6 +1247,7 @@ namespace UnityTTD.Core
             {
                 {
                     var packet = new CargoPacket(saved.GetFloat("units"), saved.GetTile("origin"), saved.GetFloat("seconds"));
+                    packet.FeederShare = saved.GetDouble("feederShare");
                     packet.Bound = saved.Has("destination");
                     if (packet.Bound) packet.Destination = saved.GetTile("destination");
                     packets.Add(packet);

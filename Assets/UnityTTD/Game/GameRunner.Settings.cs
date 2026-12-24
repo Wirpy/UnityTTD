@@ -71,6 +71,7 @@ namespace UnityTTD.Game
             Rule("Subsidy lasts", GameRule.SubsidyYears, new[] { "Off", "1 year", "2 years", "5 years" }, new[] { 0, 1, 2, 5 });
             Rule("Founding towns", GameRule.FoundingTowns, new[] { "Off", "On" }, new[] { 0, 1 });
             Rule("Renew old vehicles", GameRule.Autorenew, new[] { "Off", "On" }, new[] { 0, 1 });
+            Rule("Upkeep of track, road and stations", GameRule.Upkeep, new[] { "Off", "On" }, new[] { 0, 1 });
             GUILayout.Space(8f);
             if (MenuButton("Back")) Show(Screens.Pause);
         }

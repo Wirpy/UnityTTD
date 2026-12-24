@@ -359,8 +359,9 @@ namespace UnityTTD.Core
             foreach (var delivery in craft.Delivered) earned += Deliver(delivery) - delivery.Earned;
             craft.Delivered.Clear();
             earned *= Economy.PaymentFactor;
-            Company.Earn(earned);
-            craft.ProfitThisYear += earned;
+            Company.EarnFares(craft.Kind, earned);
+            craft.ProfitThisYear += earned + craft.FeederCredit * Economy.PaymentFactor;
+            craft.FeederCredit = 0;
         }
 
         public CommandResult ClearReplacement(string from, int groupId = 0)

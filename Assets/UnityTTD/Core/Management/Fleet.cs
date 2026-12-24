@@ -87,6 +87,8 @@ namespace UnityTTD.Core
         public double ProfitThisYear { get; internal set; }
         public double ProfitLastYear { get; internal set; }
         public int AgeDays => daysOwned;
+        /// <summary>Feeder shares to add to its profit, less those paid out of it, taken straight after a step.</summary>
+        internal double FeederCredit;
 
         /// <summary>Deliveries made during a step, taken by the simulation straight after.</summary>
         internal readonly List<Delivery> Delivered = new List<Delivery>();

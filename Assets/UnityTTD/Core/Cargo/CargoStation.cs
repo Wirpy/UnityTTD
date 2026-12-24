@@ -221,7 +221,7 @@ namespace UnityTTD.Core
         {
             var g = Entry(cargoId);
             g.Served = true;
-            CargoPacket.Add(g.Transfers, packet.Units, packet.Origin, packet.Seconds, packet.Bound ? packet.Destination : (TileCoord?)null);
+            CargoPacket.Add(g.Transfers, packet.Units, packet.Origin, packet.Seconds, packet.Bound ? packet.Destination : (TileCoord?)null, packet.FeederShare);
         }
 
         /// <summary>Lowers every rating, as after an accident nearby.</summary>
