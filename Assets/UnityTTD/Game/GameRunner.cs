@@ -231,6 +231,7 @@ namespace UnityTTD.Game
                 SavePlayerOptions();
             }
             if (GUILayout.Toggle(seeThrough, T("See-through buildings")) != seeThrough) SetSeeThrough(!seeThrough);
+            DrawBusChoice();
             DrawCargoChoice();
             if (GUILayout.Button(T("Sell newest tram (via depot)"))) Do(new SellTramCommand(), r => message = r.Error ?? "Tram heading to a depot to be sold.");
             if (GUILayout.Button(T(showFinances ? "Hide finances" : "Finances"))) showFinances = !showFinances;
@@ -457,7 +458,7 @@ namespace UnityTTD.Game
                 }
                 else
                 {
-                    Do(new BuyBusCommand(busFrom.Tile, stop.Tile), bought =>
+                    Do(new BuyBusCommand(busFrom.Tile, stop.Tile, busModel), bought =>
                     {
                         PlayResult(bought, SoundId.Click);
                         message = bought.Error ?? "Bus bought.";

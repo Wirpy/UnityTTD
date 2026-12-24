@@ -51,10 +51,12 @@ namespace UnityTTD.Core
         private void RivalMove()
         {
             // Money lying idle pays off the loan.
-            if (Company.Money > Company.Loan + Price(Settings.truckCost) * 4) Repay();
+            // Until there are trucks to buy, the price of the first of them stands in.
+            int truckPrice = NewestRoadType("goods")?.price ?? RoadVehicleType.FirstTruck.price;
+            if (Company.Money > Company.Loan + Price(truckPrice) * 4) Repay();
             if (AddTruckWhereNeeded() || AddTrainWhereNeeded() || AddShipWhereNeeded() || AddPlaneWhereNeeded()) return;
             // Planning takes a while, so not for a company that could not start even a short route.
-            int cheapest = Settings.truckStopCost * 2 + Settings.roadDepotCost + Settings.truckCost * 2;
+            int cheapest = Settings.truckStopCost * 2 + Settings.roadDepotCost + truckPrice * 2;
             if (Company.Money + Math.Max(0, MaxLoan - Company.Loan) < Price(cheapest)) return;
             // Now and then people come first, so that a map full of industries still sees some carried.
             if (rivalRandom.Next(4) == 0 && Vehicles.Count(v => v.Owner == acting.Id) + trains.Count(t => t.Owner == acting.Id) >= 3)
@@ -88,9 +90,10 @@ namespace UnityTTD.Core
                     first = first ?? truck;
                 }
                 if (first == null || running >= MostTrucksPerRoute) continue;
-                if (stop.Cargo.Waiting(first.CargoId) < Settings.truckCapacity * 2) continue;
+                var type = NewestRoadType(first.CargoId);
+                if (type == null || stop.Cargo.Waiting(first.CargoId) < type.capacity * 2) continue;
                 var to = TruckStopAt(first.Orders.All[1].Tile);
-                return to != null && Afford(Price(Settings.truckCost)) && BuyTruck(stop, to, false, first.CargoId).Ok;
+                return to != null && Afford(Price(type.price)) && BuyTruck(stop, to, false, first.CargoId).Ok;
             }
             return false;
         }
@@ -115,6 +118,8 @@ namespace UnityTTD.Core
                 int reach = Settings.stopCatchmentTiles;
 
                 if (BuildRailRoute(source, cargo) || BuildCargoShips(source, cargo)) return true;
+                var type = NewestRoadType(cargo);
+                if (type == null) continue;
 
                 bool Delivers(TileCoord t) => !source.Within(t, reach * 2) && Cargo.Accepts(t, reach, cargo);
                 if (BuildRoute(t => source.Within(t, reach) && Cargo.At(t) == null, Delivers, (from, to) =>
@@ -125,7 +130,7 @@ namespace UnityTTD.Core
                     bool bought = BuyTruck(start, end).Ok;
                     if (bought) BuyTruck(start, end);
                     return bought;
-                }, Settings.truckStopCost, Settings.truckCost)) return true;
+                }, Settings.truckStopCost, type.price)) return true;
             }
             return false;
         }
@@ -166,7 +171,8 @@ namespace UnityTTD.Core
         private bool BuildBusRoute()
         {
             // One bus line for each company.
-            if (Towns.Count < 2 || buses.Exists(b => b.Owner == acting.Id)) return false;
+            var type = NewestRoadType();
+            if (type == null || Towns.Count < 2 || buses.Exists(b => b.Owner == acting.Id)) return false;
             // Any town and the one nearest to it.
             Town first = Towns[0], second = Towns[1];
             if (Towns.Count > 2)
@@ -176,7 +182,7 @@ namespace UnityTTD.Core
             }
             return BuildRoute(t => NearCentre(first, t, 3), t => NearCentre(second, t, 3), (from, to) =>
                 BuildStop(from).Ok && BuildStop(to).Ok && BuyBus(StopAt(from), StopAt(to)).Ok,
-                Settings.stopCost, Settings.busCost);
+                Settings.stopCost, type.price);
         }
 
         /// <summary>Whether this company already collects from an industry.</summary>

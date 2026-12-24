@@ -137,14 +137,18 @@ namespace UnityTTD.Core
                 var lead = vehicle is Tram ? PathFromTramDepot(first.Value) : PathFromDepot(first.Value);
                 if (lead == null) return CommandResult.Fail("No depot is connected to its first stop.");
 
-                int price = PriceOf((RoadVehicle)vehicle);
+                // A refitted truck is cloned as it is about to be.
+                var type = vehicle is Truck source1 ? (source1.RefitTo == null ? source1.Type : SameShape(source1.RefitTo, source1.Type.shape))
+                    : vehicle is Bus source2 && !(vehicle is Tram) ? source2.Type : null;
+                if (type != null && !CanBuy(type)) return CommandResult.Fail($"The {type.name} is no longer sold.");
+                int price = type?.price ?? Settings.tramVehicleCost;
                 int now = Price(price);
                 var result = Pay(price, FinanceCategory.Vehicles);
                 if (!result.Ok) return result;
                 RoadVehicle bought;
-                if (vehicle is Truck truck) bought = new Truck(lead, truck.RefitTo ?? truck.CargoId, Cargo, now);
+                if (vehicle is Truck truck) bought = new Truck(lead, truck.RefitTo ?? truck.CargoId, Cargo, now) { Type = type };
                 else if (vehicle is Tram) bought = new Tram(lead, StopAt, now);
-                else bought = new Bus(lead, StopAt, now);
+                else bought = new Bus(lead, StopAt, now) { Type = type };
                 bought.Id = nextVehicleId++;
                 bought.Owner = acting.Id;
                 bought.Number = NextNumber(vehicle.Kind);
@@ -285,6 +289,8 @@ namespace UnityTTD.Core
 
         public CommandResult SetReplacement(string from, string to, int groupId = 0)
         {
+            var oldRoad = RoadType(from);
+            if (oldRoad != null) return SetRoadReplacement(oldRoad, to, groupId);
             var oldShip = Array.Find(Settings.ships, t => t.name == from);
             if (oldShip != null) return SetCraftReplacement(oldShip, to, groupId, Settings.ships, VehicleKind.Ship);
             var oldPlane = Array.Find(Settings.planes, t => t.name == from);
@@ -302,6 +308,37 @@ namespace UnityTTD.Core
             ClearReplacement(from, groupId);
             if (from != to) replaceRules.Add(new ReplaceRule(acting.Id, from, to, groupId));
             return CommandResult.Success;
+        }
+
+        private CommandResult SetRoadReplacement(RoadVehicleType from, string to, int groupId)
+        {
+            var next = RoadType(to);
+            if (next == null) return CommandResult.Fail("There is no such vehicle.");
+            if ((next.cargo ?? "") != (from.cargo ?? "")) return CommandResult.Fail("The new one has to carry the same as the old.");
+            if (next != from && !CanBuy(next)) return CommandResult.Fail($"The {next.name} is not on sale.");
+            var kind = from.IsBus ? VehicleKind.Bus : VehicleKind.Truck;
+            if (groupId != 0 && (Group(groupId)?.Kind != kind || Group(groupId).Owner != acting.Id))
+            {
+                return CommandResult.Fail("There is no such group.");
+            }
+            ClearReplacement(from.name, groupId);
+            if (next != from) replaceRules.Add(new ReplaceRule(acting.Id, from.name, to, groupId));
+            return CommandResult.Success;
+        }
+
+        /// <summary>What a bus or truck was bought as; null for a tram.</summary>
+        private static RoadVehicleType TypeOf(RoadVehicle vehicle) =>
+            vehicle is Truck truck ? truck.Type : vehicle is Bus bus && !(vehicle is Tram) ? bus.Type : null;
+
+        /// <summary>What a rule wants this bus or truck to be, if it can be bought.</summary>
+        private RoadVehicleType Replacement(RoadVehicle vehicle)
+        {
+            var type = TypeOf(vehicle);
+            if (type == null) return null;
+            ReplaceRule For(int group) => replaceRules.Find(r => r.Owner == vehicle.Owner && r.From == type.name && r.GroupId == group);
+            var rule = For(vehicle.GroupId) ?? For(0);
+            var next = rule == null ? null : RoadType(rule.To);
+            return next != null && CanBuy(next) ? next : null;
         }
 
         private CommandResult SetCraftReplacement(CraftType from, string to, int groupId, CraftType[] types, VehicleKind kind)
@@ -428,21 +465,30 @@ namespace UnityTTD.Core
                 return;
             }
             truck.ApplyRefit();
+            truck.Type = SameShape(truck.CargoId, truck.Type.shape);
         }
 
-        private int PriceOf(RoadVehicle vehicle) =>
-            vehicle is Tram ? Settings.tramVehicleCost : vehicle is Truck ? Settings.truckCost : Settings.busCost;
+        private int PriceOf(RoadVehicle vehicle) => TypeOf(vehicle)?.price ?? Settings.tramVehicleCost;
 
-        /// <summary>A road vehicle has just been serviced: change its cargo and renew it if due.</summary>
+        /// <summary>A road vehicle has just been serviced: change its cargo, and replace or renew it if due.</summary>
         private void OnServiced(RoadVehicle vehicle)
         {
             vehicle.JustServiced = false;
-            if (vehicle is Truck truck && truck.RefitTo != null) RefitInDepot(truck);
-            if (!NearEndOfLife(companies[vehicle.Owner], vehicle.AgeDays / 365f, Settings.roadVehicleLifeYears)) return;
-            int price = Price(PriceOf(vehicle));
+            if (vehicle is Truck refitted && refitted.RefitTo != null)
+            {
+                RefitInDepot(refitted);
+            }
+            var replacement = Replacement(vehicle);
+            if (replacement == null && !NearEndOfLife(companies[vehicle.Owner], vehicle.AgeDays / 365f, Settings.roadVehicleLifeYears)) return;
+            var type = replacement ?? TypeOf(vehicle);
+            // One that is no longer sold cannot be renewed.
+            if (type != null && !CanBuy(type)) return;
+            int price = Price(type?.price ?? PriceOf(vehicle));
             if (!CanAffordRenewal(price - vehicle.Value)) return;
             Company.Earn(vehicle.Value, FinanceCategory.Vehicles);
             Company.Spend(price, FinanceCategory.Vehicles);
+            if (vehicle is Truck truck) truck.Type = type;
+            else if (type != null) ((Bus)vehicle).Type = type;
             vehicle.Renew(price);
         }
 
@@ -456,6 +502,15 @@ namespace UnityTTD.Core
                 var engine = Replacement(train) ?? train.Engine;
                 if (!CanAffordRenewal(TrainPrice(engine, CarsOf(train)) - train.Value)) continue;
                 if (SendToDepot(train).Ok) train.Servicing = true;
+            }
+            var road = new List<RoadVehicle>(buses);
+            road.AddRange(trucks);
+            foreach (var one in road)
+            {
+                acting = companies[one.Owner];
+                var type = Replacement(one);
+                if (type == null || !one.CanBeCalledIn || !CanAffordRenewal(Price(type.price) - one.Value)) continue;
+                SendForService(one);
             }
             var craft = new List<Craft>(ships);
             craft.AddRange(aircraft);

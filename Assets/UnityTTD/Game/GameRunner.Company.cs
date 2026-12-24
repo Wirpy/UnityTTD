@@ -89,7 +89,7 @@ namespace UnityTTD.Game
             }
 
             foreach (var vehicle in listed) DrawVehicle(vehicle);
-            if (listKind == VehicleKind.Train || craftListed) DrawReplacements();
+            if (listKind != VehicleKind.Tram) DrawReplacements();
             var autorenew = GUILayout.Toggle(MyCompany.Autorenew, "Renew old vehicles when they visit a depot");
             if (autorenew != MyCompany.Autorenew) Do(new SetRuleCommand(GameRule.Autorenew, autorenew ? 1 : 0));
         }
@@ -131,11 +131,15 @@ namespace UnityTTD.Game
 
         private string Describe(IVehicle vehicle)
         {
-            if (vehicle is Bus bus) return bus.BrokenDown ? "broken down" : $"{bus.Passengers} aboard, {Route(bus)}";
+            if (vehicle is Bus bus)
+            {
+                var model = vehicle is Tram ? "" : $"{bus.Type.name}, ";
+                return model + (bus.BrokenDown ? "broken down" : $"{bus.Passengers} aboard, {Route(bus)}");
+            }
             if (vehicle is Truck truck)
             {
                 var cargo = simulation.Cargo.Content.Cargo(truck.CargoId).name.ToLowerInvariant();
-                return truck.BrokenDown ? "broken down" : $"{truck.Load} {cargo}{(truck.RefitTo != null ? ", refitting" : "")}";
+                return $"{truck.Type.name}, " + (truck.BrokenDown ? "broken down" : $"{truck.Load} {cargo}{(truck.RefitTo != null ? ", refitting" : "")}");
             }
             if (vehicle is Craft craft)
             {
@@ -221,7 +225,8 @@ namespace UnityTTD.Game
             foreach (var vehicle in simulation.Vehicles)
             {
                 if (vehicle.Kind != listKind || vehicle.Owner != localCompany || (listGroup != 0 && vehicle.GroupId != listGroup)) continue;
-                var name = vehicle is Train train ? train.Engine.name : ((Craft)vehicle).Type.name;
+                var name = vehicle is Train train ? train.Engine.name : vehicle is Truck truck ? truck.Type.name
+                    : vehicle is Bus bus ? bus.Type.name : ((Craft)vehicle).Type.name;
                 if (!used.Contains(name)) used.Add(name);
             }
 
@@ -234,6 +239,15 @@ namespace UnityTTD.Game
                 {
                     names.Add(engine.name);
                     buyable.Add(simulation.CanBuy(engine));
+                }
+            }
+            else if (listKind == VehicleKind.Bus || listKind == VehicleKind.Truck)
+            {
+                foreach (var type in simulation.Settings.roadVehicles)
+                {
+                    if (type.IsBus != (listKind == VehicleKind.Bus)) continue;
+                    names.Add(type.name);
+                    buyable.Add(simulation.CanBuy(type));
                 }
             }
             else
@@ -266,7 +280,10 @@ namespace UnityTTD.Game
                 for (int i = 1; i <= names.Count; i++)
                 {
                     int next = (at + i) % names.Count;
-                    if (!buyable[next]) continue;
+                    // A truck is only replaced by one for the same cargo.
+                    var old = simulation.RoadType(from);
+                    if (old != null && next != names.IndexOf(from) && simulation.RoadType(names[next]).cargo != old.cargo) continue;
+                    if (!buyable[next] && names[next] != from) continue;
                     Do(new SetReplacementCommand(from, names[next], listGroup), r => Report(r, names[next] == from ? "No replacement." : "They change at a depot."));
                     break;
                 }

@@ -3,7 +3,7 @@ namespace UnityTTD.Core
     /// <summary>The figures a vehicle's window shows.</summary>
     public sealed class VehicleFacts
     {
-        /// <summary>The engine or type's name; empty for buses, trams and trucks.</summary>
+        /// <summary>The engine or type's name; empty for trams.</summary>
         public string Model = "";
         public int AgeYears;
         public int Reliability;
@@ -54,16 +54,19 @@ namespace UnityTTD.Core
                 facts.Value = road.Value;
                 if (road is Truck truck)
                 {
-                    facts.TopSpeedKmh = Settings.truckTilesPerSecond * Units.KmhPerTilePerSecond;
+                    facts.Model = truck.Type.name;
+                    facts.TopSpeedKmh = truck.Type.tilesPerSecond * Units.KmhPerTilePerSecond;
                     facts.Load = truck.Load;
-                    running = Settings.truckRunningCostPerYear;
+                    running = truck.Type.runningCostPerYear;
                 }
                 else
                 {
                     facts.Load = ((Bus)road).Passengers;
                     bool tram = road is Tram;
-                    facts.TopSpeedKmh = (tram ? Settings.tramTilesPerSecond : Settings.busTilesPerSecond) * Units.KmhPerTilePerSecond;
-                    running = tram ? Settings.tramRunningCostPerYear : Settings.busRunningCostPerYear;
+                    var type = tram ? null : ((Bus)road).Type;
+                    if (type != null) facts.Model = type.name;
+                    facts.TopSpeedKmh = (tram ? Settings.tramTilesPerSecond : type.tilesPerSecond) * Units.KmhPerTilePerSecond;
+                    running = tram ? Settings.tramRunningCostPerYear : type.runningCostPerYear;
                 }
             }
             facts.RunningCostPerYear = running * Economy.PriceFactor;

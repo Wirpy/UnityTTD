@@ -13,6 +13,9 @@ namespace UnityTTD.Core
         /// <summary>Set when passengers were put off on this call, so they are not taken straight back.</summary>
         private bool transferred;
 
+        /// <summary>What it was bought as. Trams have their own figures and ignore this.</summary>
+        public RoadVehicleType Type { get; internal set; } = RoadVehicleType.FirstBus;
+
         public int Passengers => (int)CargoPacket.Total(aboard);
 
         public Bus(List<TileCoord> way, Func<TileCoord, BusStop> stopAt, double value = 0) : base(way, value)
@@ -20,11 +23,11 @@ namespace UnityTTD.Core
             this.stopAt = stopAt;
         }
 
-        protected override float TilesPerSecond(GameSettings settings) => settings.busTilesPerSecond;
+        protected override float TilesPerSecond(GameSettings settings) => Type.tilesPerSecond;
 
         protected override float LoadShare(GameSettings settings) => Math.Min(1f, Passengers / (float)Capacity(settings));
 
-        internal virtual int Capacity(GameSettings settings) => settings.busCapacity;
+        internal virtual int Capacity(GameSettings settings) => Type.capacity;
 
         protected override void Age(float seconds)
         {

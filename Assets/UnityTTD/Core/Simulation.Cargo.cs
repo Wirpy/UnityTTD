@@ -73,7 +73,8 @@ namespace UnityTTD.Core
         /// Buys a truck to carry one cargo from the first stop to the second. Left out, it is the
         /// first cargo the two stops have in common.
         /// </summary>
-        public CommandResult BuyTruck(TruckStop from, TruckStop to, bool fullLoad = false, string cargoId = null)
+        public CommandResult BuyTruck(TruckStop from, TruckStop to, bool fullLoad = false, string cargoId = null,
+            RoadVehicleType type = null)
         {
             if (from == null || to == null || from == to) return CommandResult.Fail("Pick two different truck stops.");
             var allowed = MayChange(from.Owner);
@@ -95,10 +96,13 @@ namespace UnityTTD.Core
             if (route == null) return CommandResult.Fail("No road connects those stops.");
             var lead = PathFromDepot(from.Tile);
             if (lead == null) return CommandResult.Fail("No road depot is connected to the first stop.");
-            var result = Pay(Settings.truckCost, FinanceCategory.Vehicles);
+            if (type == null) type = NewestRoadType(cargoId);
+            if (type == null) return NoneOnSale(cargoId);
+            if (!RoadTypesOnSale(cargoId).Contains(type)) return CommandResult.Fail($"The {type.name} is not on sale for that cargo.");
+            var result = Pay(type.price, FinanceCategory.Vehicles);
             if (result.Ok)
             {
-                var truck = new Truck(lead, cargoId, Cargo, Price(Settings.truckCost)) { Id = nextVehicleId++, Owner = acting.Id, Number = NextNumber(VehicleKind.Truck) };
+                var truck = new Truck(lead, cargoId, Cargo, Price(type.price)) { Type = type, Id = nextVehicleId++, Owner = acting.Id, Number = NextNumber(VehicleKind.Truck) };
                 truck.Orders.Add(new Order(from.Tile) { FullLoad = fullLoad });
                 truck.Orders.Add(new Order(to.Tile));
                 truck.StartFrom(lead);
@@ -201,7 +205,7 @@ namespace UnityTTD.Core
                 var truck = trucks[i];
                 if (truck.TileClosed == null) Watch(truck);
                 acting = companies[truck.Owner];
-                double cost = Settings.truckRunningCostPerYear * Economy.PriceFactor * (StepSeconds / (Settings.daySeconds * 365.0));
+                double cost = truck.Type.runningCostPerYear * Economy.PriceFactor * (StepSeconds / (Settings.daySeconds * 365.0));
                 Company.Spend(cost, FinanceCategory.RunningCosts);
                 Drive(truck, cost);
                 if (truck.WantsService(Settings)) SendForService(truck);

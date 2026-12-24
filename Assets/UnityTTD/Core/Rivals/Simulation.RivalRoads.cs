@@ -138,7 +138,7 @@ namespace UnityTTD.Core
                 targets.Add(site.Tile);
             }
 
-            var way = PlanWay(true, RailType.Rail, Settings.truckTilesPerSecond, starts, (t, heading) => ends.Contains((t, heading)), targets);
+            var way = PlanWay(true, RailType.Rail, RoadVehicleType.FirstTruck.tilesPerSecond, starts, (t, heading) => ends.Contains((t, heading)), targets);
             if (way == null || way.Count == 0) return null;
 
             // Add the two stops and the tiles beyond them, which the search left out.

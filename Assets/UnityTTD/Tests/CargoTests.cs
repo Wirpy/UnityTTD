@@ -208,7 +208,7 @@ namespace UnityTTD.Tests
             int received = Named(simulation, "plant").Received;
             Assert.Greater(received, 0);
             // Every load arrives whole; one may be part way through unloading.
-            Assert.AreEqual(0, (received + simulation.Trucks[0].Load) % simulation.Settings.truckCapacity);
+            Assert.AreEqual(0, (received + simulation.Trucks[0].Load) % simulation.Trucks[0].Capacity);
         }
 
         [Test]
@@ -362,7 +362,7 @@ namespace UnityTTD.Tests
                 truck.GetSegment(out var c, out var d, out var after);
                 if (!a.Equals(c) || !b.Equals(d)) continue;
                 float moved = (after - before) * PathFinder.StepLength(a, b);
-                Assert.LessOrEqual(moved, simulation.Settings.truckTilesPerSecond * Simulation.StepSeconds + 0.001f);
+                Assert.LessOrEqual(moved, truck.Type.tilesPerSecond * Simulation.StepSeconds + 0.001f);
             }
         }
 

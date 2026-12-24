@@ -83,7 +83,8 @@ namespace UnityTTD.Core
                     var eastStop = AddStop(road.FindLast(t => Map.IsStraightRoad(t)));
                     var route = PathFinder.FindRoad(Map, westStop.Tile, eastStop.Tile);
                     route.Reverse();
-                    var bus = new Bus(route, StopAt) { Id = nextVehicleId++, Number = 1 };
+                    var first = NewestRoadType() ?? SameShape("", 1);
+                    var bus = new Bus(route, StopAt) { Type = first, Id = nextVehicleId++, Number = 1 };
                     bus.Orders.Add(new Order(westStop.Tile));
                     bus.Orders.Add(new Order(eastStop.Tile));
                     bus.StartAtStop(route);
@@ -131,7 +132,7 @@ namespace UnityTTD.Core
                 if (bus.TileClosed == null) Watch(bus);
                 acting = companies[bus.Owner];
                 double yearsPerStep = StepSeconds / (Settings.daySeconds * 365.0);
-                double cost = Settings.busRunningCostPerYear * Economy.PriceFactor * yearsPerStep;
+                double cost = bus.Type.runningCostPerYear * Economy.PriceFactor * yearsPerStep;
                 Company.Spend(cost, FinanceCategory.RunningCosts);
                 Drive(bus, cost);
                 if (bus.WantsService(Settings)) SendForService(bus);
@@ -255,7 +256,7 @@ namespace UnityTTD.Core
             return result;
         }
 
-        public CommandResult BuyBus(BusStop from, BusStop to)
+        public CommandResult BuyBus(BusStop from, BusStop to, RoadVehicleType type = null)
         {
             if (from == null || to == null || from == to) return CommandResult.Fail("Pick two different stops.");
             if (Map[from.Tile] != TileType.Road || Map[to.Tile] != TileType.Road) return CommandResult.Fail("Buses only call at stops on a road.");
@@ -266,10 +267,13 @@ namespace UnityTTD.Core
             if (route == null) return CommandResult.Fail("No road connects those stops.");
             var lead = PathFromDepot(from.Tile);
             if (lead == null) return CommandResult.Fail("No road depot is connected to the first stop.");
-            var result = Pay(Settings.busCost, FinanceCategory.Vehicles);
+            if (type == null) type = NewestRoadType();
+            if (type == null) return NoneOnSale("");
+            if (!type.IsBus || !CanBuy(type)) return CommandResult.Fail($"The {type.name} is not on sale.");
+            var result = Pay(type.price, FinanceCategory.Vehicles);
             if (result.Ok)
             {
-                var bus = new Bus(lead, StopAt, Price(Settings.busCost)) { Id = nextVehicleId++, Owner = acting.Id, Number = NextNumber(VehicleKind.Bus) };
+                var bus = new Bus(lead, StopAt, Price(type.price)) { Type = type, Id = nextVehicleId++, Owner = acting.Id, Number = NextNumber(VehicleKind.Bus) };
                 bus.Orders.Add(new Order(from.Tile));
                 bus.Orders.Add(new Order(to.Tile));
                 bus.StartFrom(lead);

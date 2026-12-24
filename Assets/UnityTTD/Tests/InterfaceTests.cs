@@ -128,7 +128,7 @@ namespace UnityTTD.Tests
             var game = Game();
             var flow = game.Flows(0).Single();
             Assert.AreEqual(1, flow.Vehicles);
-            Assert.AreEqual(game.Settings.busCapacity, flow.Capacity);
+            Assert.AreEqual(game.Buses[0].Type.capacity, flow.Capacity);
         }
 
         [Test]
@@ -136,7 +136,7 @@ namespace UnityTTD.Tests
         {
             var game = Game();
             var facts = game.FactsOf(game.Buses[0]);
-            Assert.AreEqual(game.Settings.busCapacity, facts.Capacity);
+            Assert.AreEqual(game.Buses[0].Type.capacity, facts.Capacity);
             Assert.AreEqual(56f, facts.TopSpeedKmh, 0.1f);
         }
 

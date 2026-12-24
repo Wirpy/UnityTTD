@@ -241,8 +241,7 @@ namespace UnityTTD.Core
                 }
                 return room;
             }
-            if (vehicle is Truck) return Settings.truckCapacity;
-            return vehicle is Tram ? Settings.tramCapacity : Settings.busCapacity;
+            return vehicle is Truck truck ? truck.Capacity : ((Bus)vehicle).Capacity(Settings);
         }
     }
 }
