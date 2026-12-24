@@ -35,6 +35,10 @@ namespace UnityTTD.Core
         internal Func<CargoStation, bool> MayReceive = station => true;
         /// <summary>Set by the game, to hear of cargo handed to a town.</summary>
         internal Action<TileCoord, string> TownSupplied = (tile, cargo) => { };
+        /// <summary>Set by the game: how much of a house's mail or goods acceptance a tile has, in eighths, or -1 to count houses.</summary>
+        internal Func<TileCoord, string, int> HouseAccepts = (tile, cargo) => -1;
+        /// <summary>Set by the game: how much a house sends, against an ordinary one.</summary>
+        internal Func<TileCoord, float> HouseSends = tile => 1f;
         /// <summary>Whether the people of a house tile have moved in, and so send cargo.</summary>
         internal Func<TileCoord, bool> MovedIn = tile => true;
         public IReadOnlyList<Industry> Industries => industries;
@@ -277,7 +281,7 @@ namespace UnityTTD.Core
                         best = Math.Max(best, station.Rating(type.id));
                         sum += station.Rating(type.id);
                     }
-                    int total = type.perHouse * (best + 1) / 256;
+                    int total = (int)(type.perHouse * HouseSends(house) * (best + 1) / 256);
                     foreach (var station in reaching[house])
                     {
                         shares.TryGetValue(station, out int share);
@@ -323,19 +327,35 @@ namespace UnityTTD.Core
         private bool Takes(CargoStation station, Industry industry, string cargoId) =>
             station.IsFirst && MayReceive(station) && station.Serves(cargoId) && station.Rating(cargoId) > 0 && station.Reaches(industry);
 
-        private bool TownAccepts(CargoStation station, string cargoId)
+        private bool TownAccepts(CargoStation station, string cargoId) => TownAccepts(station.Catchment, cargoId);
+
+        private bool TownAccepts(TileCoord tile, int reach, string cargoId) => TownAccepts(Square(tile, reach), cargoId);
+
+        private static IEnumerable<TileCoord> Square(TileCoord centre, int reach)
+        {
+            for (int y = -reach; y <= reach; y++)
+            {
+                for (int x = -reach; x <= reach; x++) yield return centre.Offset(x, y);
+            }
+        }
+
+        /// <summary>
+        /// Enough houses, or for mail and goods, as in OpenTTD, enough eighths of acceptance
+        /// among the houses in reach to make a whole.
+        /// </summary>
+        private bool TownAccepts(IEnumerable<TileCoord> tiles, string cargoId)
         {
             int needed = Content.Cargo(cargoId)?.townHousesNeeded ?? 0;
             if (needed <= 0) return false;
-            int houses = 0;
-            foreach (var tile in station.Catchment) houses += housesNear(tile, 0);
-            return houses >= needed;
-        }
-
-        private bool TownAccepts(TileCoord tile, int reach, string cargoId)
-        {
-            int needed = Content.Cargo(cargoId)?.townHousesNeeded ?? 0;
-            return needed > 0 && housesNear(tile, reach) >= needed;
+            int houses = 0, eighths = 0;
+            foreach (var tile in tiles)
+            {
+                if (housesNear(tile, 0) == 0) continue;
+                int accepts = HouseAccepts(tile, cargoId);
+                if (accepts < 0) houses++;
+                else eighths += accepts;
+            }
+            return houses >= needed || eighths >= 8;
         }
     }
 }

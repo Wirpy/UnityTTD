@@ -538,6 +538,8 @@ namespace UnityTTD.Core
             node.Set("name", Name);
             node.Set("centre", Centre);
             node.Set("houses", Houses);
+            node.Set("city", City);
+            node.Set("layout", Layout.ToString());
             node.Set("rating", Rating);
             node.SetList("otherRatings", new ArraySegment<int>(ratings, 1, ratings.Length - 1), r => (object)(long)r);
             node.Set("growing", Growing);
@@ -564,6 +566,8 @@ namespace UnityTTD.Core
             var town = new Town(node.GetString("name"), node.GetTile("centre"))
             {
                 Houses = node.GetInt("houses"),
+                City = node.GetBool("city"),
+                Layout = node.GetEnum("layout", RoadLayout.BetterRoads),
                 Rating = node.GetInt("rating", InitialRating),
                 Growing = node.GetBool("growing"),
                 FundedMonths = node.GetInt("fundedMonths"),

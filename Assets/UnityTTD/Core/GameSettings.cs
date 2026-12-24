@@ -49,6 +49,12 @@ namespace UnityTTD.Core
         /// <summary>Game days are this long.</summary>
         public float daySeconds = 2f;
         public int housesPerTown = 24;
+        /// <summary>One town in this many is a city, which starts larger and grows twice as fast. 0 none.</summary>
+        public int largerTowns;
+        /// <summary>How many times a town's houses a city starts with.</summary>
+        public int initialCitySize = 2;
+        /// <summary>Town streets: 0 original, 1 better roads, 2 2x2 grid, 3 3x3 grid, 4 one of these at random.</summary>
+        public int townRoadLayout = 1;
         /// <summary>0 towns never grow, 1 slow, 2 normal, 3 fast, 4 very fast.</summary>
         public int townGrowthRate = 2;
         /// <summary>How strict councils are: 0 lenient, 1 neutral, 2 hostile, 3 they allow everything.</summary>

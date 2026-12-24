@@ -170,7 +170,7 @@ namespace UnityTTD.Game
                     count++;
                 }
                 string liked = count > 0 ? $", rating {rating * 100 / (count * StationRating.Maximum)}%" : "";
-                GUILayout.Label($"{town.Name}: {town.Houses} houses{(town.Growing ? ", growing" : "")}, {waiting} waiting{liked}");
+                GUILayout.Label($"{town.Name}{(town.City ? " (city)" : "")}: {simulation.Population(town):N0} people, {town.Houses} houses{(town.Growing ? ", growing" : "")}, {waiting} waiting{liked}");
                 GUILayout.Label($"   Council: {Town.NameOfRating(town.RatingOf(localCompany))}");
             }
 
