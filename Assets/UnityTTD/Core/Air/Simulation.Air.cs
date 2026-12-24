@@ -346,7 +346,7 @@ namespace UnityTTD.Core
                 acting = companies[plane.Owner];
                 plane.Grow(StepSeconds);
                 double cost = plane.Type.runningCostPerYear * Economy.PriceFactor * (StepSeconds / (Settings.daySeconds * 365.0));
-                Company.Spend(cost, FinanceCategory.RunningCosts);
+                Company.SpendRunning(VehicleKind.Aircraft, cost);
                 plane.ProfitThisYear -= cost;
                 if (plane.Started && plane.State != CraftState.InDepot) plane.Orders.Clock(StepSeconds);
                 if (plane.State != CraftState.InDepot)

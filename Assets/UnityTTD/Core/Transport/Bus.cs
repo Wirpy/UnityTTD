@@ -79,6 +79,8 @@ namespace UnityTTD.Core
                 stop.Visit(Years(settings), Speed(settings));
                 if (move == PacketMove.Transfer)
                 {
+                    FeederCredit += packet.Transfer(Fares.ForPassengers((int)packet.Units,
+                        packet.Origin.ManhattanDistance(stop.Tile), packet.Seconds, settings), settings);
                     stop.Receive(packet);
                     transferred = true;
                 }
@@ -87,6 +89,7 @@ namespace UnityTTD.Core
                     double paid = Fares.ForPassengers((int)packet.Units, packet.Origin.ManhattanDistance(stop.Tile), packet.Seconds, settings);
                     Delivered.Add(new Delivery(Delivery.Passengers, packet.Origin, stop.Tile, (int)packet.Units, paid));
                     fare += paid;
+                    FeederCredit -= packet.FeederShare;
                 }
                 aboard.RemoveAt(i--);
             }

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace UnityTTD.Core
 {
-    public enum GameRule { TownGrowth, CouncilTolerance, Breakdowns, ServiceInterval, SubsidyMultiplier, SubsidyYears, FoundingTowns, Autorenew, Recessions, Disasters, PlaneCrashes, AirportNoise, ExclusiveRights, RoadWorks, Inflation, UnlimitedMoney, AllVehicles }
+    public enum GameRule { TownGrowth, CouncilTolerance, Breakdowns, ServiceInterval, SubsidyMultiplier, SubsidyYears, FoundingTowns, Autorenew, Recessions, Disasters, PlaneCrashes, AirportNoise, ExclusiveRights, RoadWorks, Inflation, UnlimitedMoney, AllVehicles, Upkeep }
 
     /// <summary>The news, the figures for the graphs, and the rules that can change during a game.</summary>
     public partial class Simulation
@@ -44,6 +44,7 @@ namespace UnityTTD.Core
             double earned = delivery.Earned;
             if (delivery.Amount <= 0) return earned;
             Company.QuarterDelivered += delivery.Amount;
+            Company.QuarterCargo.Add(delivery.Cargo);
             FirstArrival(delivery);
             return Subsidised(delivery, earned);
         }
@@ -82,9 +83,12 @@ namespace UnityTTD.Core
                 OperatingProfit = company.QuarterIncome - company.QuarterRunning,
                 Delivered = company.QuarterDelivered,
                 CompanyValue = CompanyValue(company),
+                CargoTypes = company.QuarterCargo.Count,
             });
+            company.History[company.History.Count - 1].Score = PerformanceScore(company);
             company.QuarterIncome = company.QuarterRunning = 0;
             company.QuarterDelivered = 0;
+            company.QuarterCargo.Clear();
         }
 
         public int RuleValue(GameRule rule)
@@ -107,6 +111,7 @@ namespace UnityTTD.Core
                 case GameRule.Inflation: return Settings.inflation ? 1 : 0;
                 case GameRule.UnlimitedMoney: return Settings.unlimitedMoney ? 1 : 0;
                 case GameRule.AllVehicles: return Settings.allVehicles ? 1 : 0;
+                case GameRule.Upkeep: return Settings.infrastructureMaintenance ? 1 : 0;
                 default: return Company.Autorenew ? 1 : 0;
             }
         }
@@ -146,6 +151,7 @@ namespace UnityTTD.Core
                     Settings.allVehicles = value != 0;
                     Settings.sandbox |= value != 0;
                     break;
+                case GameRule.Upkeep: Settings.infrastructureMaintenance = value != 0; break;
                 default: Company.Autorenew = value != 0; break;
             }
             return CommandResult.Success;

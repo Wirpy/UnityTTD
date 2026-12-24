@@ -417,7 +417,7 @@ namespace UnityTTD.Core
                 int runningCost = 0;
                 foreach (var engine in train.Engines) runningCost += engine.runningCostPerYear;
                 double cost = runningCost * Economy.PriceFactor / (Settings.daySeconds * 365.0) * StepSeconds;
-                Company.Spend(cost, FinanceCategory.RunningCosts);
+                Company.SpendRunning(VehicleKind.Train, cost);
                 train.ProfitThisYear -= cost;
                 if (!train.Started)
                 {
@@ -622,11 +622,17 @@ namespace UnityTTD.Core
                 station.Visit(train.AgeYears(Settings), SpeedRating(train));
                 if (move == PacketMove.Transfer)
                 {
+                    train.ProfitThisYear += packet.Transfer(Fares.ForPassengers((int)packet.Units,
+                        packet.Origin.ManhattanDistance(station.Tile), packet.Seconds, Settings), Settings) * Economy.PaymentFactor;
                     station.Receive(packet);
                     train.Transferred = true;
                 }
-                else TrainDelivers(train, new Delivery(Delivery.Passengers, packet.Origin, station.Tile, (int)packet.Units,
-                    Fares.ForPassengers((int)packet.Units, packet.Origin.ManhattanDistance(station.Tile), packet.Seconds, Settings)));
+                else
+                {
+                    TrainDelivers(train, new Delivery(Delivery.Passengers, packet.Origin, station.Tile, (int)packet.Units,
+                        Fares.ForPassengers((int)packet.Units, packet.Origin.ManhattanDistance(station.Tile), packet.Seconds, Settings)));
+                    train.ProfitThisYear -= packet.FeederShare * Economy.PaymentFactor;
+                }
                 train.Riding.RemoveAt(i--);
             }
         }
@@ -743,6 +749,9 @@ namespace UnityTTD.Core
             {
                 if (plan.Unloading(packet, station.Cargo.Place, choice, accepted) == PacketMove.Transfer)
                 {
+                    train.ProfitThisYear += packet.Transfer(CargoPayment.Income(type.basePayment,
+                        packet.Origin.ManhattanDistance(station.Tile), (int)packet.Units, (int)(packet.Seconds / Settings.daySeconds),
+                        type.fastPeriods, type.slowPeriods), Settings) * Economy.PaymentFactor;
                     station.Cargo.Receive(wagon.CargoId, packet);
                     wagon.Transferred = true;
                     continue;
@@ -751,13 +760,14 @@ namespace UnityTTD.Core
                 TrainDelivers(train, new Delivery(wagon.CargoId, packet.Origin, station.Tile, delivered,
                     CargoPayment.Income(type.basePayment, packet.Origin.ManhattanDistance(station.Tile), delivered,
                         (int)(packet.Seconds / Settings.daySeconds), type.fastPeriods, type.slowPeriods)));
+                if (packet.Units >= 1f) train.ProfitThisYear -= packet.FeederShare * delivered / (int)packet.Units * Economy.PaymentFactor;
             }
         }
 
         private void TrainDelivers(Train train, Delivery delivery)
         {
             double earned = Deliver(delivery) * Economy.PaymentFactor;
-            Company.Earn(earned);
+            Company.EarnFares(VehicleKind.Train, earned);
             train.ProfitThisYear += earned;
         }
 

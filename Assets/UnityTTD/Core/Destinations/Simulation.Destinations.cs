@@ -252,13 +252,13 @@ namespace UnityTTD.Core
             {
                 var packet = waiting[i];
                 if (packet.Bound && !packet.Destination.Equals(here) && distances.ContainsKey(packet.Destination)) continue;
-                choosing.Add(new CargoPacket(packet.Units, packet.Origin, packet.Seconds));
+                choosing.Add(new CargoPacket(packet.Units, packet.Origin, packet.Seconds) { FeederShare = packet.FeederShare });
                 waiting.RemoveAt(i--);
             }
             var destinations = Destinations(cargoId, here);
             if (destinations.Count == 0)
             {
-                foreach (var packet in choosing) CargoPacket.Add(waiting, packet.Units, packet.Origin, packet.Seconds);
+                foreach (var packet in choosing) CargoPacket.Add(waiting, packet.Units, packet.Origin, packet.Seconds, null, packet.FeederShare);
                 return;
             }
             int units = (int)fresh;
@@ -276,7 +276,9 @@ namespace UnityTTD.Core
                     double pick = routingRandom.NextDouble() * total;
                     int chosen = 0;
                     while (chosen < destinations.Count - 1 && (pick -= destinations[chosen].Value) > 0) chosen++;
-                    CargoPacket.Add(waiting, Math.Min(left, Party), packet.Origin, packet.Seconds, destinations[chosen].Key);
+                    float party = Math.Min(left, Party);
+                    CargoPacket.Add(waiting, party, packet.Origin, packet.Seconds, destinations[chosen].Key,
+                        packet.FeederShare * party / packet.Units);
                 }
             }
         }

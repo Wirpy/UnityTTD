@@ -15,6 +15,8 @@
     "loanStep": 10000,
     "loanInterestPercentPerYear": 2.0,
     "companyFeePerMonth": 25,
+    "infrastructureMaintenance": false,
+    "feederSharePercent": 75,
     "startYear": 1950,
     "daySeconds": 2.0,
     "housesPerTown": 24,

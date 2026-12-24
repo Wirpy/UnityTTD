@@ -170,7 +170,7 @@ namespace UnityTTD.Core
                 player.Company = -1;
                 foreach (var company in Game.Companies)
                 {
-                    if (company.Id > 0 && company.Name == companyName) player.Company = company.Id;
+                    if (company.Id > 0 && company.FoundedAs == companyName) player.Company = company.Id;
                 }
                 if (player.Company < 0)
                 {

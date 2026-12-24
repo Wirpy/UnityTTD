@@ -54,6 +54,10 @@ namespace UnityTTD.Core
         public int loanStep = 10000;
         public float loanInterestPercentPerYear = 2f;
         public int companyFeePerMonth = 25;
+        /// <summary>Whether owning track, road, stations and canals costs money each month. OpenTTD's default is off.</summary>
+        public bool infrastructureMaintenance;
+        /// <summary>How much of what a journey is worth so far a vehicle that hands it on is credited with.</summary>
+        public int feederSharePercent = 75;
         public int startYear = 1950;
         /// <summary>Game days are this long.</summary>
         public float daySeconds = 2f;

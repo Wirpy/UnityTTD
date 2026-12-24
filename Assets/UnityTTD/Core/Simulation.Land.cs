@@ -214,40 +214,10 @@ namespace UnityTTD.Core
             return result;
         }
 
-        /// <summary>
-        /// How well the company is doing, out of 1000, from a few of the things OpenTTD's
-        /// performance rating counts.
-        /// </summary>
-        public int CompanyScore(Company company)
-        {
-            int stations = 0, vehicles = 0;
-            foreach (var station in Stations)
-            {
-                if (station.Owner == company.Id) stations++;
-            }
-            foreach (var stop in truckStops)
-            {
-                if (stop.Owner == company.Id) stations++;
-            }
-            foreach (var vehicle in RoadVehicles)
-            {
-                if (vehicle.Owner == company.Id) vehicles++;
-            }
-            foreach (var train in trains)
-            {
-                if (train.Owner == company.Id) vehicles++;
-            }
-            int years = company.Years.Count;
-            double income = years > 1 ? company.Years[years - 2][FinanceCategory.TransportIncome] : 0;
-            double Part(double have, double full, int points) => Math.Max(0, Math.Min(1, have / full)) * points;
-            return (int)(Part(vehicles, 120, 100) + Part(stations, 80, 100)
-                + Part(income, 100000, 700) + Part(company.Money, 10000000, 50) + Part(250000 - company.Loan, 250000, 50));
-        }
-
         private void GrowHeadquarters()
         {
             if (!Company.Headquarters.HasValue) return;
-            int score = CompanyScore(Company), level = 0;
+            int score = PerformanceScore(Company), level = 0;
             foreach (int needed in new[] { 170, 350, 520, 720 })
             {
                 if (score >= needed) level++;

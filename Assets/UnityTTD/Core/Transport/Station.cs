@@ -132,6 +132,6 @@ namespace UnityTTD.Core
 
         /// <summary>People put off by a vehicle, to wait here for another.</summary>
         internal void Receive(CargoPacket packet) =>
-            CargoPacket.Add(queue.Transfers, packet.Units, packet.Origin, packet.Seconds, packet.Bound ? packet.Destination : (TileCoord?)null);
+            CargoPacket.Add(queue.Transfers, packet.Units, packet.Origin, packet.Seconds, packet.Bound ? packet.Destination : (TileCoord?)null, packet.FeederShare);
     }
 }

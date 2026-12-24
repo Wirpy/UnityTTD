@@ -120,7 +120,13 @@ It works the way OpenTTD does, in our own code:
 - New industries open over time, mostly to replace closed ones on a map this small.
 - Vehicles lose reliability and can break down. About every 90 days each one visits a depot to be serviced. In `settings.json`, `vehicleBreakdowns` is 0 (off), 1 (reduced) or 2 (normal).
 
-**Finances** shows what each year earned and cost, and lets you borrow or repay money. Loan interest is charged every month. Money amounts and prices follow OpenTTD's default low-cost settings.
+**Companies** has the league table, each company's performance rating (nine measures adding up to 1000, as in OpenTTD) and, under **Your company**, its name, its manager's name and a colour for each kind of vehicle. **Graphs** compares companies' income, profit, deliveries, value and rating, and shows what each cargo pays.
+
+When a vehicle hands cargo or passengers on with a transfer order, it is credited with 75% of what the trip so far is worth, and the one that delivers them gets the rest. The company is paid on delivery.
+
+Upkeep of track, road, signals, stations, canals and airports is off, as in OpenTTD. Switch it on under **Game settings**, or with `infrastructureMaintenance` in `settings.json`.
+
+**Finances** shows what each year earned and cost, with fares and running costs split by trains, road vehicles, aircraft and ships, and lets you borrow or repay money. Loan interest is charged every month. Money amounts and prices follow OpenTTD's default low-cost settings.
 
 ## Trams, ships and aircraft
 

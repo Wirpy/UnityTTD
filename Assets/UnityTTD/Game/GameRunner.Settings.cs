@@ -119,6 +119,7 @@ namespace UnityTTD.Game
             Rule("Airport noise limits", GameRule.AirportNoise, onOff, bits);
             Rule("Exclusive transport rights", GameRule.ExclusiveRights, onOff, bits);
             Rule("Paying for road works", GameRule.RoadWorks, onOff, bits);
+            Rule("Upkeep of track, road and stations", GameRule.Upkeep, onOff, bits);
             GUILayout.Space(8f);
             GUILayout.Label(T("Sandbox (a game that uses these keeps no high score)"));
             Rule("Unlimited money", GameRule.UnlimitedMoney, onOff, bits);
