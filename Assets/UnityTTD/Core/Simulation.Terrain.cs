@@ -65,7 +65,7 @@ namespace UnityTTD.Core
                     {
                         var tile = new TileCoord(tx, ty);
                         if (!Map.Contains(tile)) continue;
-                        if (Map[tile] != TileType.Grass && Map[tile] != TileType.Trees || Map.LayersAt(tile).Count > 0)
+                        if (!OpenForCompany(Map[tile]) || Map.LayersAt(tile).Count > 0)
                         {
                             return null;
                         }
@@ -99,13 +99,19 @@ namespace UnityTTD.Core
                 {
                     var tile = changed.Offset(dx, dy);
                     if (!Map.Contains(tile) || tile.Equals(removed) || (Map[tile] != TileType.Road && !tile.Equals(added))) continue;
-                    if (Map.IsFlat(tile)) continue;
-                    if (Map.SlopeAt(tile) == Slope.Other) return false;
-                    foreach (var next in Map.RoadLinks(tile, added, removed))
-                    {
-                        if (!SlopeTakes(tile, next.X != tile.X, next.Y != tile.Y)) return false;
-                    }
+                    if (!RoadTileFits(tile, added, removed)) return false;
                 }
+            }
+            return true;
+        }
+
+        private bool RoadTileFits(TileCoord tile, TileCoord? added, TileCoord? removed)
+        {
+            if (Map.IsFlat(tile)) return true;
+            if (Map.SlopeAt(tile) == Slope.Other) return false;
+            foreach (var next in Map.RoadLinks(tile, added, removed))
+            {
+                if (!SlopeTakes(tile, next.X != tile.X, next.Y != tile.Y)) return false;
             }
             return true;
         }

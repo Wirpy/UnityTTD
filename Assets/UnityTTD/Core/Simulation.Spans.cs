@@ -11,13 +11,18 @@ namespace UnityTTD.Core
     public partial class Simulation
     {
         /// <summary>Builds a bridge for road, or else rail, from one end tile to the other.</summary>
-        public CommandResult BuildBridge(TileCoord from, TileCoord to, bool road)
+        public CommandResult BuildBridge(TileCoord from, TileCoord to, bool road, BridgeKind kind = BridgeKind.Wooden)
         {
             if (!Map.Contains(from) || !Map.Contains(to)) return CommandResult.Fail("That is outside the map.");
             if (from.X != to.X && from.Y != to.Y) return CommandResult.Fail("A bridge has to run straight.");
             int length = from.ManhattanDistance(to);
             if (length < 2) return CommandResult.Fail("Drag from one end of the bridge to the other.");
             if (length > Settings.maxBridgeLength) return CommandResult.Fail($"A bridge can be {Settings.maxBridgeLength} tiles long at most.");
+
+            var type = BridgeType.Of(kind);
+            if (!CanBuild(type)) return CommandResult.Fail($"{type.Name} bridges appear in {type.Year}.");
+            if (length - 1 < type.Shortest) return CommandResult.Fail($"A {type.Name.ToLowerInvariant()} bridge has to cross at least {type.Shortest} tiles.");
+            if (length - 1 > type.Longest) return CommandResult.Fail($"A {type.Name.ToLowerInvariant()} bridge can cross {type.Longest} tiles at most.");
 
             var forward = Track.Toward(from, to);
             foreach (var (end, inward) in new[] { (from, forward), (to, Track.Opposite(forward)) })
@@ -29,14 +34,35 @@ namespace UnityTTD.Core
             int deck = Map.TileHeight(from) + 1;
             if (Map.TileHeight(to) + 1 != deck) return CommandResult.Fail("Both ends of a bridge have to be at the same height.");
 
-            var span = new Span(from, to, false, road, deck);
+            var span = new Span(from, to, false, road, deck, kind);
             foreach (var tile in span.Between())
             {
                 if (Map.SpanAt(tile) != null || !FitsUnderBridge(tile)) return CommandResult.Fail("Something there is too tall to bridge.");
                 if (Highest(tile) >= deck) return CommandResult.Fail("The ground is too high for the bridge.");
                 if (Overlaps(tile, span.Layer)) return CommandResult.Fail("Another bridge or tunnel is at that height.");
             }
-            return Build(span, Settings.bridgeCostPerTile);
+            return Build(span, BridgePrice(type, length + 1, road));
+        }
+
+        public bool CanBuild(BridgeType type) => Calendar.Date.Year >= type.Year;
+
+        /// <summary>
+        /// The price of a bridge covering so many tiles, ends included: the road or track on it,
+        /// and the structure, whose tiles cost more the longer the bridge is, as in OpenTTD.
+        /// </summary>
+        public int BridgePrice(BridgeType type, int tiles, bool road)
+        {
+            // The first two tiles count 1 each, the next one 1, the next two 2 each, three 3 each, and so on.
+            long weight = Math.Min(tiles, 2);
+            for (int i = 2, step = 1, left = 1; i < tiles; i++)
+            {
+                weight += step;
+                if (--left > 0) continue;
+                step++;
+                left = step;
+            }
+            long structure = weight * Settings.bridgeBasePrice * type.PriceFactor >> 8;
+            return (int)structure + tiles * (road ? Settings.roadCost : Settings.railCost);
         }
 
         /// <summary>
@@ -75,12 +101,12 @@ namespace UnityTTD.Core
             {
                 if (Overlaps(t, span.Layer)) return CommandResult.Fail("Another bridge or tunnel is at that height.");
             }
-            return Build(span, Settings.tunnelCostPerTile);
+            return Build(span, Settings.tunnelCostPerTile * (span.Length + 1));
         }
 
-        private CommandResult Build(Span span, int costPerTile)
+        private CommandResult Build(Span span, int cost)
         {
-            var result = Pay(costPerTile * (span.Length + 1));
+            var result = Pay(cost);
             if (!result.Ok) return result;
             Map.AddSpan(span);
             foreach (var end in new[] { span.A, span.B })
@@ -115,14 +141,14 @@ namespace UnityTTD.Core
         }
 
         private bool ClearForEnd(TileCoord tile) =>
-            (Map[tile] == TileType.Grass || Map[tile] == TileType.Trees) && Map.LayersAt(tile).Count == 0;
+            OpenForCompany(Map[tile]) && Map.LayersAt(tile).Count == 0;
 
         /// <summary>Only low things can stand under a bridge.</summary>
         private bool FitsUnderBridge(TileCoord tile)
         {
             var type = Map[tile];
             bool low = type == TileType.Grass || type == TileType.Water || type == TileType.Trees
-                || type == TileType.Road || type == TileType.Rail;
+                || type == TileType.Road || type == TileType.Rail || type == TileType.OwnedLand;
             return low && StopAt(tile) == null && TruckStopAt(tile) == null && RailStationAt(tile) == null;
         }
 

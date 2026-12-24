@@ -278,7 +278,7 @@ namespace UnityTTD.Core
         private bool TryLayTownRoad(Town town, TileCoord from, int dx, int dy)
         {
             var tile = from.Offset(dx, dy);
-            if (!IsOpenGround(tile) || NearestTown(tile) != town) return false;
+            if (!IsOpenGround(tile) || NearestTown(tile) != town || !Map.Joins(from, tile)) return false;
             if (!CanLayTownRoad(tile, dx, dy) && !(!Map.IsFlat(tile) && LevelTownLand(tile) && CanLayTownRoad(tile, dx, dy))) return false;
             AddTownRoad(town, tile);
             return true;

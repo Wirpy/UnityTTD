@@ -52,6 +52,9 @@ namespace UnityTTD.Core
         /// <summary>Says a tile may not be driven onto, such as a level crossing with a train coming.</summary>
         public Func<TileCoord, bool> TileClosed { get; set; }
 
+        /// <summary>The fastest it may go from one tile of its path to the next, such as over a bridge.</summary>
+        public Func<TileCoord, TileCoord, float> SpeedLimit { get; set; }
+
         /// <summary>Distance travelled along the current path, in tiles.</summary>
         public float Position { get; private set; }
         /// <summary>Standing still, loading or queueing.</summary>
@@ -164,9 +167,11 @@ namespace UnityTTD.Core
                 return earned;
             }
 
-            float step = TilesPerSecond(settings) * seconds;
-            float room = blocked < GiveUpSeconds ? RoomAhead(others) : step;
             GetSegment(out var here, out var next, out var fraction);
+            float speed = TilesPerSecond(settings);
+            if (SpeedLimit != null) speed = Math.Min(speed, SpeedLimit(here, next));
+            float step = speed * seconds;
+            float room = blocked < GiveUpSeconds ? RoomAhead(others) : step;
             // Never give up on a closed tile: wait at its edge. A vehicle already on it drives off.
             if (TileClosed != null && fraction <= 0.5f && TileClosed(next))
                 room = Math.Min(room, (0.49f - fraction) * PathFinder.StepLength(here, next));

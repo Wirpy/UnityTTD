@@ -239,12 +239,13 @@ namespace UnityTTD.Tests
         // there, then name it here. Classes of plain public fields are saved without help.
         private static readonly Dictionary<string, string> Accounted = new Dictionary<string, string>
         {
-            { "Simulation", "Settings Map Company Calendar Towns Cargo stops buses houseStops roadDepots breakdownRandom railStations trains depots signals truckStops trucks wantedIndustries builder curves townRoads changedTiles growth" },
-            { "GameMap", "Size tiles track heights layers spans ends" },
-            { "Span", "A B Tunnel Road Level" },
+            { "Simulation", "Settings Map Company Calendar Towns Cargo stops buses houseStops roadDepots breakdownRandom railStations trains depots signals truckStops trucks wantedIndustries builder curves townRoads changedTiles growth signs" },
+            { "GameMap", "Size tiles track heights layers spans ends foundations" },
+            { "Sign", "Id Tile Text" },
+            { "Span", "A B Tunnel Road Level Bridge" },
             { "TrackCurve", "Legs Size Heading Left Added" },
             { "Calendar", "stepsPerDay stepsToday Date" },
-            { "Company", "years Money Loan TotalEarned TotalSpent MonthsInTrouble" },
+            { "Company", "years Money Loan TotalEarned TotalSpent MonthsInTrouble Colour Headquarters HeadquartersLevel" },
             { "YearlyFinances", "amounts Year" },
             { "Town", "Name Centre Houses Rating Growing Progress" },
             { "BusStop", "queue Town Tile" },
@@ -255,8 +256,8 @@ namespace UnityTTD.Tests
             { "CargoStation", "goods Tile Reach periodsSinceUnload" },
             { "Goods", "Waiting Fraction AgeSeconds Rating Served PeriodsSincePickup VehicleAgeYears" },
             { "TruckStop", "Tile Cargo" },
-            { "Bus", "first last atStop atFar untilLoad age aboard Passengers route path phase forward blocked held reliability daysSinceService breakdownRisk dayTimer untilBreakdown repairTime brokenFor leftAt savedPosition savedForward Value daysOwned TileClosed Position Stopped" },
-            { "Truck", "cargo untilSlice cargoSeconds ageSeconds unloading daySeconds From To CargoId FullLoad Load route path phase forward blocked held reliability daysSinceService breakdownRisk dayTimer untilBreakdown repairTime brokenFor leftAt savedPosition savedForward Value daysOwned TileClosed Position Stopped" },
+            { "Bus", "first last atStop atFar untilLoad age aboard Passengers route path phase forward blocked held reliability daysSinceService breakdownRisk dayTimer untilBreakdown repairTime brokenFor leftAt savedPosition savedForward Value daysOwned TileClosed SpeedLimit Position Stopped" },
+            { "Truck", "cargo untilSlice cargoSeconds ageSeconds unloading daySeconds From To CargoId FullLoad Load route path phase forward blocked held reliability daysSinceService breakdownRisk dayTimer untilBreakdown repairTime brokenFor leftAt savedPosition savedForward Value daysOwned TileClosed SpeedLimit Position Stopped" },
             { "Train", "Path Head Age Aboard UntilLoad LoadedAt HeadingToDepot Engine Carriages Orders State Started Depot Passengers Price" },
             { "OrderList", "orders Index" },
             { "Order", "Tile IsDepot FullLoad" },
@@ -309,6 +310,12 @@ namespace UnityTTD.Tests
             if (a is HashSet<(TileCoord, TrackPieces)> laid)
             {
                 Assert.IsTrue(laid.SetEquals((HashSet<(TileCoord, TrackPieces)>)b), path);
+                return;
+            }
+
+            if (a is HashSet<TileCoord> set)
+            {
+                Assert.IsTrue(set.SetEquals((HashSet<TileCoord>)b), path);
                 return;
             }
 

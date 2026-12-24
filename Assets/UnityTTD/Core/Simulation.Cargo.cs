@@ -151,7 +151,7 @@ namespace UnityTTD.Core
             for (int i = 0; i < trucks.Count; i++)
             {
                 var truck = trucks[i];
-                if (truck.TileClosed == null) truck.TileClosed = CrossingClosed;
+                if (truck.TileClosed == null) Watch(truck);
                 Company.Spend(Settings.truckRunningCostPerYear * (StepSeconds / (Settings.daySeconds * 365.0)), FinanceCategory.RunningCosts);
                 Company.Earn(truck.Tick(StepSeconds, Settings, RoadVehicles, breakdownRandom));
                 if (truck.WantsService(Settings)) SendForService(truck);

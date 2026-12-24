@@ -14,6 +14,9 @@ namespace UnityTTD.Core
         RailDepot,
         Industry,
         RoadDepot,
+        /// <summary>Open ground the company has bought, which towns cannot build on.</summary>
+        OwnedLand,
+        Headquarters,
     }
 
     /// <summary>Owns what is on every tile.</summary>
@@ -38,8 +41,16 @@ namespace UnityTTD.Core
         public TileType this[TileCoord c]
         {
             get => tiles[c.Y * Size + c.X];
-            set => tiles[c.Y * Size + c.X] = value;
+            set
+            {
+                tiles[c.Y * Size + c.X] = value;
+                if (IsBare(value)) SetFoundation(c, false);
+            }
         }
+
+        /// <summary>Ground with nothing built on it.</summary>
+        public static bool IsBare(TileType type) =>
+            type == TileType.Grass || type == TileType.Trees || type == TileType.Water || type == TileType.OwnedLand;
 
         /// <summary>
         /// The tiles that the road on this tile leads to, straight or diagonally. Two road tiles
@@ -59,7 +70,7 @@ namespace UnityTTD.Core
                 if (!span.Road) yield break;
                 yield return span.Other(c);
                 var back = Track.Next(c, Track.Opposite(span.Inward(c)));
-                if (IsRoad(back) && LetsIn(back, c)) yield return back;
+                if (IsRoad(back) && LetsIn(back, c) && Joins(c, back)) yield return back;
                 yield break;
             }
 
@@ -69,7 +80,7 @@ namespace UnityTTD.Core
                 {
                     if (dx == 0 && dy == 0) continue;
                     var next = c.Offset(dx, dy);
-                    if (!IsRoad(next) || !LetsIn(next, c)) continue;
+                    if (!IsRoad(next) || !LetsIn(next, c) || !Joins(c, next)) continue;
                     if (dx != 0 && dy != 0 && (IsRoad(c.Offset(dx, 0)) || IsRoad(c.Offset(0, dy)))) continue;
                     yield return next;
                 }

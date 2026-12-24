@@ -38,7 +38,7 @@ namespace UnityTTD.Core
             {
                 if (!Map.Contains(leg.Tile)) return CommandResult.Fail("The curve would leave the map.");
                 var type = Map[leg.Tile];
-                if (type != TileType.Grass && type != TileType.Trees && type != TileType.Rail)
+                if (!OpenForCompany(type) && type != TileType.Rail)
                 {
                     return CommandResult.Fail("A curve needs open ground all the way round.");
                 }
@@ -51,7 +51,7 @@ namespace UnityTTD.Core
                 fresh++;
                 cost += Settings.railCost;
                 if (type == TileType.Trees) cost += Settings.clearTreesCost;
-                else if (type == TileType.Grass) cost += Settings.clearGrassCost;
+                else if (OpenForCompany(type)) cost += Settings.clearGrassCost;
             }
             if (fresh == 0) return CommandResult.Fail("There is already track there.");
 

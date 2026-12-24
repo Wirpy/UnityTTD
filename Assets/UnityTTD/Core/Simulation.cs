@@ -65,7 +65,7 @@ namespace UnityTTD.Core
             for (int i = 0; i < buses.Count; i++)
             {
                 var bus = buses[i];
-                if (bus.TileClosed == null) bus.TileClosed = CrossingClosed;
+                if (bus.TileClosed == null) Watch(bus);
                 double yearsPerStep = StepSeconds / (Settings.daySeconds * 365.0);
                 Company.Spend(Settings.busRunningCostPerYear * yearsPerStep, FinanceCategory.RunningCosts);
                 Company.Earn(bus.Tick(StepSeconds, Settings, RoadVehicles, breakdownRandom));
@@ -94,16 +94,24 @@ namespace UnityTTD.Core
                     return CommandResult.Fail("Road can only cross straight track at a right angle.");
                 }
             }
-            else if (type != TileType.Grass && type != TileType.Trees) return CommandResult.Fail("You can only build road on open ground.");
+            else if (!OpenForCompany(type)) return CommandResult.Fail("You can only build road on open ground.");
             if (crossing && !Map.IsFlat(tile)) return CommandResult.Fail(NeedsFlat);
-            if (!RoadFitsSlopes(tile, added: tile)) return CommandResult.Fail(WrongSlope);
             if (JoinsCrossingAlongTrack(tile)) return CommandResult.Fail("Road cannot run along the track at a level crossing.");
             if (BendsIntoCrossing(tile, added: tile)) return CommandResult.Fail("Road can only cross track straight, not diagonally.");
             if (StopBends(added: tile)) return CommandResult.Fail("A drive-through stop needs straight road.");
-            var result = Pay(Settings.roadCost + (type == TileType.Trees ? Settings.clearTreesCost : Settings.clearGrassCost));
-            if (!result.Ok) return result;
+            var founded = new List<TileCoord>();
+            if (!FoundRoad(tile, founded)) return CommandResult.Fail(WrongSlope);
+            var result = RoadMeetsCliff(tile) ? CommandResult.Fail(Cliff)
+                : Pay(Settings.roadCost + founded.Count * Settings.foundationCost
+                    + (type == TileType.Trees ? Settings.clearTreesCost : Settings.clearGrassCost));
+            if (!result.Ok)
+            {
+                Unfound(founded);
+                return result;
+            }
             if (type == TileType.Trees) TreesCleared(tile);
             Map[tile] = TileType.Road;
+            changedTiles.AddRange(founded);
             return result;
         }
 
@@ -206,6 +214,7 @@ namespace UnityTTD.Core
                 UpdateTownRating(town);
                 DecideGrowth(town);
             }
+            GrowHeadquarters();
 
             if (Calendar.Date.Month == 1) Company.StartYear(Calendar.Date.Year);
         }
