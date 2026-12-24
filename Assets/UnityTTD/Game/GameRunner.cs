@@ -189,6 +189,7 @@ namespace UnityTTD.Game
             }
             fullLoad = GUILayout.Toggle(fullLoad, "New trucks wait for a full load");
             DrawWindowButtons();
+            showNames = GUILayout.Toggle(showNames, "Town and station names");
             DrawCargoChoice();
             if (GUILayout.Button("Sell newest tram (via depot)")) Do(new SellTramCommand(), r => message = r.Error ?? "Tram heading to a depot to be sold.");
             if (GUILayout.Button(showFinances ? "Hide finances" : "Finances")) showFinances = !showFinances;
@@ -198,6 +199,7 @@ namespace UnityTTD.Game
             var latest = LatestNews();
             if (latest != null) GUILayout.Label($"News: {latest}");
             GUILayout.Label("Right-drag: turn. Scroll: zoom. WASD: move.");
+            GUILayout.Label("With Look, click a vehicle, name, station, depot or industry to open it.");
             GUILayout.EndScrollView();
             GUILayout.EndArea();
             DrawTrainPanel();
@@ -209,7 +211,7 @@ namespace UnityTTD.Game
 
             DrawToolPanel();
             DrawCargoLabels();
-            DrawSignLabels();
+            DrawMapSigns();
             if (showFinances) FinancePanel.Draw(simulation, MyCompany, command => Do(command, r => message = r.Error ?? (command is BorrowCommand ? "Money borrowed." : "Loan repaid.")));
             DrawWindows();
             // A button, switch or choice was used.
@@ -247,6 +249,11 @@ namespace UnityTTD.Game
         private void HandleMapClick(Event e)
         {
             if (e.button != 0) return;
+            if (LooksAtThings)
+            {
+                if (e.type == EventType.MouseDown && !OverUi(e.mousePosition)) OpenAt(e.mousePosition);
+                return;
+            }
             if (AreaTool)
             {
                 HandleAreaDrag(e);

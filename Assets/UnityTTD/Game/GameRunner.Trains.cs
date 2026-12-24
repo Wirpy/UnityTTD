@@ -138,7 +138,7 @@ namespace UnityTTD.Game
         }
 
         /// <summary>What a train has aboard, one line for each kind of carriage or wagon.</summary>
-        private void DrawLoads()
+        private void DrawLoads(Train train)
         {
             if (train.PassengerCarriages > 0)
             {
@@ -188,7 +188,7 @@ namespace UnityTTD.Game
         private void DrawTrain()
         {
             GUILayout.Label($"{train.Engine.name}, {(train.BrokenDown ? "Broken down" : train.State.ToString())}, reliability {train.ReliabilityPercent}%");
-            DrawLoads();
+            DrawLoads(train);
             if (train.State == TrainState.InDepot) DrawRefit();
 
             DrawOrderList(train, false);
