@@ -1,0 +1,58 @@
+// The 3D models, lit by the scene's sun. Each face repeats one small texture out of a sheet of
+// them: texcoord is the place on the texture, 1 for each repeat, and texcoord1 the texture's
+// cell on the sheet. It is in Resources so that builds include it.
+Shader "UnityTTD/Painted"
+{
+    Properties
+    {
+        _MainTex ("Textures", 2D) = "white" {}
+        _Averages ("Average colour of each texture", 2D) = "white" {}
+        _Cells ("Textures along a side", Float) = 16
+        _Size ("Pixels along a texture", Float) = 32
+        _Fill ("Light on shaded sides", Range(0, 1)) = 0.12
+    }
+    SubShader
+    {
+        Tags { "RenderType" = "TransparentCutout" "Queue" = "AlphaTest" }
+        // Leaves are seen from behind through the gaps between others.
+        Cull Off
+
+        CGPROGRAM
+        #pragma surface surf Lambert vertex:vert addshadow
+        #pragma target 3.0
+
+        sampler2D _MainTex, _Averages;
+        float _Cells, _Size;
+        half _Fill;
+
+        struct Input
+        {
+            float2 place;
+            float2 cell;
+        };
+
+        void vert(inout appdata_full v, out Input o)
+        {
+            UNITY_INITIALIZE_OUTPUT(Input, o);
+            o.place = v.texcoord.xy;
+            o.cell = v.texcoord1.xy;
+        }
+
+        void surf(Input i, inout SurfaceOutput o)
+        {
+            float2 cell = floor(i.cell + 0.5);
+            // The middle of a pixel, so that neighbours on the sheet never show at the edges.
+            float2 pixel = floor(frac(i.place) * _Size) + 0.5;
+            fixed4 near = tex2D(_MainTex, (cell + pixel / _Size) / _Cells);
+            fixed4 far = tex2D(_Averages, (cell + 0.5) / _Cells);
+
+            // Far away many texture pixels share one on the screen and would shimmer.
+            float2 step = fwidth(i.place) * _Size;
+            fixed4 colour = lerp(near, far, saturate((max(step.x, step.y) - 1) / 3));
+            clip(colour.a - 0.5);
+            o.Albedo = colour.rgb;
+            o.Emission = o.Albedo * _Fill;
+        }
+        ENDCG
+    }
+}

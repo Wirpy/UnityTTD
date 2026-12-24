@@ -1,0 +1,66 @@
+#!/usr/bin/env python3
+"""Writes every model and its textures to Assets/Resources/Models, where the game reads them.
+Needs: pip install pillow
+
+models.bytes, little-endian: 'UTM2', the number of models, then for each model its OpenTTD sprite
+number and number of faces (int32 each), then for each face its number of corners (byte), its
+texture's cell (uint16) and its corners: x, y, z in 1/4096 tile and u, v in 1/1024 repeat (int16).
+Corners go clockwise, as Unity wants. textures.png holds CELLS x CELLS textures, the first one at
+the lower left; averages.png has one pixel for each, its average colour, for use far away.
+"""
+import math, os, struct
+from PIL import Image
+import buildings, industries, textures, trees, vehicles
+from kit import TILE
+
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../Assets/Resources/Models')
+CELLS = 16
+MODELS = {**buildings.MODELS, **industries.MODELS, **vehicles.MODELS, **trees.MODELS}
+
+
+def place(number, point):
+    """From the kit's axes to a model's place in Unity, where vehicles look along z."""
+    x, y, z = (v / TILE for v in point)
+    if number in vehicles.MODELS:
+        return -y, z, x
+    if number in trees.MODELS:
+        return y, z, -x
+    return y - .5, z, .5 - x
+
+
+def main():
+    paints, out = {}, [struct.pack('<4si', b'UTM2', len(MODELS))]
+    for number, build in MODELS.items():
+        faces = build().faces
+        out.append(struct.pack('<ii', number, len(faces)))
+        for points, paint in faces:
+            cell = paints.setdefault(paint, len(paints))
+            uvs = textures.place(points, paint)
+            u0, v0 = (math.floor(min(uv[i] for uv in uvs)) for i in (0, 1))
+            out.append(struct.pack('<BH', len(points), cell))
+            for point, (u, v) in reversed(list(zip(points, uvs))):
+                out.append(struct.pack('<5h', *(round(p * 4096) for p in place(number, point)),
+                                       round((u - u0) * 1024), round((v - v0) * 1024)))
+    if len(paints) > CELLS * CELLS:
+        raise SystemExit(f'{len(paints)} textures do not fit in {CELLS} x {CELLS}')
+
+    size = textures.SIZE
+    sheet, averages = Image.new('RGBA', (CELLS * size,) * 2), Image.new('RGBA', (CELLS,) * 2)
+    for paint, cell in paints.items():
+        rows = textures.draw(paint)
+        column, row = cell % CELLS, CELLS - 1 - cell // CELLS
+        image = Image.new('RGBA', (size, size))
+        image.putdata([pixel for line in reversed(rows) for pixel in line])
+        sheet.paste(image, (column * size, row * size))
+        seen = [pixel for line in rows for pixel in line if pixel[3]]
+        averages.putpixel((column, row), tuple(round(sum(p[i] for p in seen) / len(seen)) for i in range(3)) + (255,))
+    os.makedirs(OUT, exist_ok=True)
+    with open(os.path.join(OUT, 'models.bytes'), 'wb') as f:
+        f.write(b''.join(out))
+    sheet.save(os.path.join(OUT, 'textures.png'))
+    averages.save(os.path.join(OUT, 'averages.png'))
+    print(len(MODELS), 'models,', len(paints), 'textures,', sum(map(len, out)), 'bytes')
+
+
+if __name__ == '__main__':
+    main()

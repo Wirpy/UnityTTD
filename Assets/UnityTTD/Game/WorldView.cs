@@ -155,6 +155,9 @@ namespace UnityTTD.Game
             }
         }
 
+        /// <summary>From the middle of the track to each rail, under the wheels of the train models.</summary>
+        private const float RailOffset = 0.07f;
+
         /// <summary>Lays sleepers and rails in short straight steps along a line.</summary>
         private void DrawRun(System.Func<float, Vector3> point, int steps)
         {
@@ -168,12 +171,12 @@ namespace UnityTTD.Game
                 var across = Vector3.Cross(Vector3.up, along.normalized);
                 var middle = Vector3.Lerp(start, end, 0.5f);
 
-                Bar(middle + Vector3.up * 0.015f, along, new Vector3(0.5f, 0.03f, 0.09f), sleeper);
-                foreach (float offset in new[] { -0.14f, 0.14f })
+                Bar(middle + Vector3.up * 0.015f, along, new Vector3(0.26f, 0.03f, 0.07f), sleeper);
+                foreach (float offset in new[] { -RailOffset, RailOffset })
                 {
                     // Slightly long, so that the outer rail has no gaps.
                     Bar(middle + across * offset + Vector3.up * 0.045f, along,
-                        new Vector3(0.04f, 0.04f, along.magnitude * 1.15f), steel);
+                        new Vector3(0.025f, 0.04f, along.magnitude * 1.15f), steel);
                 }
             }
         }

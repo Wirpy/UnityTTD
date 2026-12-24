@@ -5,7 +5,8 @@ description: Make, change or review UnityTTD's 3D graphics (houses, vehicles, tr
 
 # UnityTTD graphics
 
-Read `docs/GRAPHICS.md` first. If `tools/gfx` exists, read the notes at the top of its scripts too.
+Read `docs/GRAPHICS.md` first. Models are made by the scripts in `tools/models`; read the notes at the top of
+them too, and use their shapes, paints and `House` parts.
 
 ## Before you model
 1. Look up how OpenTTD draws and places the thing. Do not copy or translate its source code.
@@ -23,7 +24,9 @@ Read `docs/GRAPHICS.md` first. If `tools/gfx` exists, read the notes at the top 
 
 ## Before you call it done
 - Look at it from all four sides, up close and zoomed out.
-- Put it next to its original sprite, from the same angle.
+- Put it next to its original sprite, from the same angle: `tools/models/preview.py out.jpg --behind <numbers>`,
+  with `--check` to find faces turned inside out.
+- Run `tools/models/build.py` and commit what it writes.
 - Compare it with what it replaces. If it is not clearly better, keep the old one.
 - Check what applies: vehicles in their lane and facing forward, rails meeting at crossings and
   bridges, signals facing the train they protect, smoke at the chimney, slopes readable, no shimmer.

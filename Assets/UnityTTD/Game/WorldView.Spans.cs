@@ -109,9 +109,9 @@ namespace UnityTTD.Game
                 Bar(middle + Vector3.up * 0.01f, along, new Vector3(0.6f, 0.02f, along.magnitude), Tarmac);
                 return;
             }
-            foreach (float offset in new[] { -0.14f, 0.14f })
+            foreach (float offset in new[] { -RailOffset, RailOffset })
             {
-                Bar(middle + across * offset + Vector3.up * 0.035f, along, new Vector3(0.04f, 0.04f, along.magnitude), Steel);
+                Bar(middle + across * offset + Vector3.up * 0.035f, along, new Vector3(0.025f, 0.04f, along.magnitude), Steel);
             }
         }
     }
