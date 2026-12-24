@@ -21,6 +21,9 @@ namespace UnityTTD.Core
         /// <summary>A new object with the saved values. Fields the save lacks keep their usual values.</summary>
         public static T Read<T>(SaveNode node) where T : new() => (T)ToObject(node.Values, typeof(T));
 
+        /// <summary>As Read, for a type only known while running.</summary>
+        public static object ReadAs(SaveNode node, Type type) => ToObject(node.Values, type);
+
         private static FieldInfo[] Fields(Type type) => type.GetFields(BindingFlags.Public | BindingFlags.Instance);
 
         private static object ToValue(object value)

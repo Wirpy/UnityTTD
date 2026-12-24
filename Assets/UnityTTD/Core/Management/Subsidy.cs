@@ -36,7 +36,9 @@ namespace UnityTTD.Core
         public SubsidyPlace From { get; }
         public SubsidyPlace To { get; }
         public int MonthsLeft { get; internal set; }
-        public bool Awarded { get; internal set; }
+        /// <summary>The company that won it, or -1 while it is on offer.</summary>
+        public int Winner { get; internal set; } = -1;
+        public bool Awarded => Winner >= 0;
 
         public Subsidy(string cargo, SubsidyPlace from, SubsidyPlace to, int monthsLeft = OfferMonths)
         {

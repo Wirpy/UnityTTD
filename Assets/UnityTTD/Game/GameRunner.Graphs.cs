@@ -21,7 +21,7 @@ namespace UnityTTD.Game
             if (graph == 4) PayRates(values, labels);
             else
             {
-                foreach (var quarter in simulation.History)
+                foreach (var quarter in MyCompany.History)
                 {
                     values.Add(graph == 0 ? quarter.Income : graph == 1 ? quarter.OperatingProfit
                         : graph == 2 ? quarter.Delivered : quarter.CompanyValue);
@@ -30,7 +30,7 @@ namespace UnityTTD.Game
                 GUILayout.Label(graph == 0 ? "Money earned by carrying, each quarter"
                     : graph == 1 ? "Income less running costs and interest, each quarter"
                     : graph == 2 ? "Passengers and cargo delivered, each quarter"
-                    : $"Company value. Now {simulation.CompanyValue:N0}");
+                    : $"Company value. Now {simulation.CompanyValue(MyCompany):N0}");
             }
 
             if (values.Count == 0)

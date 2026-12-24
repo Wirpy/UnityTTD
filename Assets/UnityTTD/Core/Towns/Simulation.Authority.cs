@@ -20,18 +20,18 @@ namespace UnityTTD.Core
             return town.Centre.ManhattanDistance(tile) < AuthorityReach ? town : null;
         }
 
-        private static CommandResult Refused(Town town) =>
-            CommandResult.Fail($"{town.Name}'s council will not allow that. It rates you {town.RatingName.ToLowerInvariant()}.");
+        private CommandResult Refused(Town town) =>
+            CommandResult.Fail($"{town.Name}'s council will not allow that. It rates you {Town.NameOfRating(town.RatingOf(acting.Id)).ToLowerInvariant()}.");
 
         private CommandResult AllowsNewStation(TileCoord tile)
         {
             var town = AuthorityAt(tile);
-            if (town != null && town.UnwantedMonths > 0) return Refused(town);
-            return town == null || !CouncilsObject || town.Rating > StationRefusedAt ? CommandResult.Success : Refused(town);
+            if (town != null && town.UnwantedMonths(acting.Id) > 0) return Refused(town);
+            return town == null || !CouncilsObject || town.RatingOf(acting.Id) > StationRefusedAt ? CommandResult.Success : Refused(town);
         }
 
         /// <summary>Felling trees near a town upsets its council.</summary>
-        private void TreesCleared(TileCoord tile) => AuthorityAt(tile)?.ChangeRating(-35, Town.LowestRating);
+        private void TreesCleared(TileCoord tile) => AuthorityAt(tile)?.ChangeRating(acting.Id, -35, Town.LowestRating);
 
         private int RatingNeededForRoad =>
             Settings.townCouncilTolerance <= 0 ? 16 : Settings.townCouncilTolerance == 1 ? 64 : 112;
@@ -41,38 +41,38 @@ namespace UnityTTD.Core
         {
             if (!Map.Contains(tile) || Map[tile] != TileType.House) return CommandResult.Fail("There is no house there.");
             var town = NearestTown(tile);
-            if (CouncilsObject && town.Rating < Settings.houseRemovalRating) return Refused(town);
+            if (CouncilsObject && town.RatingOf(acting.Id) < Settings.houseRemovalRating) return Refused(town);
             var result = Pay(Settings.clearHouseCost);
             if (!result.Ok) return result;
             Map[tile] = TileType.Grass;
             town.Houses--;
-            town.ChangeRating(-Settings.houseRemovalRating, Town.LowestRating);
+            town.ChangeRating(acting.Id, -Settings.houseRemovalRating, Town.LowestRating);
             UpdateHousesInReach();
             return result;
         }
 
         /// <summary>Each month a council warms to busy stations and cools on neglected ones.</summary>
-        private void UpdateTownRating(Town town)
+        private void UpdateTownRating(Town town, int company)
         {
-            town.ChangeRating(5, 200);
-            foreach (var active in StationsNear(town))
+            town.ChangeRating(company, 5, 200);
+            foreach (var active in StationsNear(town, company))
             {
-                town.ChangeRating(active ? 12 : -15, active ? Town.HighestRating : Town.LowestRating);
+                town.ChangeRating(company, active ? 12 : -15, active ? Town.HighestRating : Town.LowestRating);
             }
         }
 
         /// <summary>
-        /// For each station that belongs to a town, whether a vehicle has loaded or unloaded there lately.
+        /// For each of a company's stations that belongs to a town, whether a vehicle has loaded or unloaded there lately.
         /// </summary>
-        private IEnumerable<bool> StationsNear(Town town)
+        private IEnumerable<bool> StationsNear(Town town, int company = Nobody)
         {
             foreach (var station in Stations)
             {
-                if (station.Town == town && AuthorityAt(station.Tile) == town) yield return station.UsedWithin(ActivePeriods * Settings.periodSeconds);
+                if ((company == Nobody || station.Owner == company) && station.Town == town && AuthorityAt(station.Tile) == town) yield return station.UsedWithin(ActivePeriods * Settings.periodSeconds);
             }
             foreach (var stop in truckStops)
             {
-                if (AuthorityAt(stop.Tile) == town) yield return stop.Cargo.UsedWithin(ActivePeriods);
+                if ((company == Nobody || stop.Owner == company) && AuthorityAt(stop.Tile) == town) yield return stop.Cargo.UsedWithin(ActivePeriods);
             }
         }
     }

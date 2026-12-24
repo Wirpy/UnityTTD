@@ -19,7 +19,7 @@ namespace UnityTTD.Game
         private int listGroup;
         private string groupName = "";
         /// <summary>What the next click on the map does, instead of the tool: found a town or build an industry.</summary>
-        private Func<TileCoord, CommandResult> placing;
+        private Func<TileCoord, Command> placing;
 
         private Rect WindowArea => new Rect(Screen.width - WindowWidth - 10f, 10f, WindowWidth,
             Mathf.Max(200f, Screen.height - 20f - (showMap ? MapPixels + 20f : 0f)));
@@ -103,7 +103,7 @@ namespace UnityTTD.Game
             var listed = new List<IVehicle>();
             foreach (var vehicle in simulation.Vehicles)
             {
-                if (vehicle.Kind == listKind && (listGroup == 0 || vehicle.GroupId == listGroup)) listed.Add(vehicle);
+                if (vehicle.Owner == localCompany && vehicle.Kind == listKind && (listGroup == 0 || vehicle.GroupId == listGroup)) listed.Add(vehicle);
             }
             if (listed.Count == 0) GUILayout.Label("None yet.");
 
@@ -117,7 +117,7 @@ namespace UnityTTD.Game
                     foreach (var vehicle in listed)
                     {
                         var train = (Train)vehicle;
-                        if (train.State != TrainState.InDepot) simulation.SendToDepot(train);
+                        if (train.State != TrainState.InDepot) Do(new SendToDepotCommand(train.Id), r => Report(r, "On their way."));
                     }
                 }
                 GUILayout.EndHorizontal();
@@ -125,8 +125,8 @@ namespace UnityTTD.Game
 
             foreach (var vehicle in listed) DrawVehicle(vehicle);
             if (listKind == VehicleKind.Train) DrawReplacements();
-            var autorenew = GUILayout.Toggle(simulation.Settings.autorenew, "Renew old vehicles when they visit a depot");
-            if (autorenew != simulation.Settings.autorenew) simulation.SetRule(GameRule.Autorenew, autorenew ? 1 : 0);
+            var autorenew = GUILayout.Toggle(MyCompany.Autorenew, "Renew old vehicles when they visit a depot");
+            if (autorenew != MyCompany.Autorenew) Do(new SetRuleCommand(GameRule.Autorenew, autorenew ? 1 : 0));
         }
 
         private void SetRunning(List<IVehicle> listed, bool running)
@@ -134,7 +134,7 @@ namespace UnityTTD.Game
             foreach (var vehicle in listed)
             {
                 var train = (Train)vehicle;
-                if (train.Started != running) simulation.StartStopTrain(train);
+                if (train.Started != running) Do(new StartStopTrainCommand(train.Id), r => Report(r, running ? "Started." : "Stopped."));
             }
         }
 
@@ -144,21 +144,21 @@ namespace UnityTTD.Game
             if (Small(listGroup == 0 ? "[All]" : "All")) listGroup = 0;
             foreach (var group in simulation.Groups)
             {
-                if (group.Kind != listKind) continue;
+                if (group.Kind != listKind || group.Owner != localCompany) continue;
                 if (!Small(listGroup == group.Id ? $"[{group.Name}]" : group.Name)) continue;
                 listGroup = group.Id;
                 groupName = group.Name;
             }
-            if (Small("+ Group")) simulation.CreateGroup(listKind);
+            if (Small("+ Group")) Do(new CreateGroupCommand(listKind), r => Report(r, "Group made."));
             GUILayout.EndHorizontal();
 
             if (listGroup == 0 || simulation.Group(listGroup) == null) return;
             GUILayout.BeginHorizontal();
             groupName = GUILayout.TextField(groupName, 30);
-            if (Small("Rename")) Report(simulation.RenameGroup(listGroup, groupName), "Renamed.");
+            if (Small("Rename")) Do(new RenameGroupCommand(listGroup, groupName), r => Report(r, "Renamed."));
             if (Small("Delete group"))
             {
-                simulation.DeleteGroup(listGroup);
+                Do(new DeleteGroupCommand(listGroup), r => Report(r, "Group deleted."));
                 listGroup = 0;
             }
             GUILayout.EndHorizontal();
@@ -184,15 +184,15 @@ namespace UnityTTD.Game
             GUILayout.Label($"Profit this year {vehicle.ProfitThisYear:N0}, last year {vehicle.ProfitLastYear:N0}");
             GUILayout.BeginHorizontal();
             if (Small("Show")) ShowVehicle(vehicle);
-            if (Small("Clone")) Report(simulation.CloneVehicle(vehicle), "Cloned.");
-            if (Small("Sell")) Report(simulation.SellVehicle(vehicle), "Sold, or on its way to be.");
-            if (Small("Move to next group")) simulation.SetGroup(vehicle, NextGroup(vehicle));
+            if (Small("Clone")) Do(new CloneVehicleCommand(vehicle), r => Report(r, "Cloned."));
+            if (Small("Sell")) Do(new SellVehicleCommand(vehicle), r => Report(r, "Sold, or on its way to be."));
+            if (Small("Move to next group")) Do(new SetGroupCommand(vehicle, NextGroup(vehicle)), r => Report(r, "Moved."));
             if (vehicle is Truck truck)
             {
                 foreach (var cargo in simulation.RefitOptions(truck))
                 {
                     var name = simulation.Cargo.Content.Cargo(cargo).name.ToLowerInvariant();
-                    if (Small($"Refit to {name}")) Report(simulation.RefitTruck(truck, cargo), "It will change at the depot.");
+                    if (Small($"Refit to {name}")) Do(new RefitTruckCommand(truck, cargo), r => Report(r, "It will change at the depot."));
                 }
             }
             GUILayout.EndHorizontal();
@@ -204,7 +204,7 @@ namespace UnityTTD.Game
             bool passed = vehicle.GroupId == 0;
             foreach (var group in simulation.Groups)
             {
-                if (group.Kind != vehicle.Kind) continue;
+                if (group.Kind != vehicle.Kind || group.Owner != vehicle.Owner) continue;
                 if (passed) return group.Id;
                 passed = group.Id == vehicle.GroupId;
             }
@@ -231,11 +231,11 @@ namespace UnityTTD.Game
             var used = new List<string>();
             foreach (var train in simulation.Trains)
             {
-                if ((listGroup == 0 || train.GroupId == listGroup) && !used.Contains(train.Engine.name)) used.Add(train.Engine.name);
+                if (train.Owner == localCompany && (listGroup == 0 || train.GroupId == listGroup) && !used.Contains(train.Engine.name)) used.Add(train.Engine.name);
             }
             foreach (var rule in simulation.ReplaceRules)
             {
-                if (rule.GroupId == listGroup && !used.Contains(rule.From)) used.Add(rule.From);
+                if (rule.Owner == localCompany && rule.GroupId == listGroup && !used.Contains(rule.From)) used.Add(rule.From);
             }
             if (used.Count == 0) return;
 
@@ -245,7 +245,7 @@ namespace UnityTTD.Game
                 string to = from;
                 foreach (var rule in simulation.ReplaceRules)
                 {
-                    if (rule.From == from && rule.GroupId == listGroup) to = rule.To;
+                    if (rule.Owner == localCompany && rule.From == from && rule.GroupId == listGroup) to = rule.To;
                 }
                 GUILayout.Label(from);
                 if (!GUILayout.Button(to == from ? "  keep" : $"  with {to}")) continue;
@@ -256,7 +256,7 @@ namespace UnityTTD.Game
                 {
                     var next = engines[(at + i) % engines.Length];
                     if (!simulation.CanBuy(next)) continue;
-                    Report(simulation.SetReplacement(from, next.name, listGroup), next.name == from ? "No replacement." : "Trains change at a depot.");
+                    Do(new SetReplacementCommand(from, next.name, listGroup), r => Report(r, next.name == from ? "No replacement." : "Trains change at a depot."));
                     break;
                 }
             }
@@ -267,6 +267,7 @@ namespace UnityTTD.Game
             var counts = new Dictionary<Town, int>();
             foreach (var station in simulation.Stations)
             {
+                if (station.Owner != localCompany) continue;
                 counts.TryGetValue(station.Town, out var number);
                 counts[station.Town] = ++number;
                 GUILayout.BeginHorizontal();
@@ -279,6 +280,7 @@ namespace UnityTTD.Game
             int stop = 0;
             foreach (var truckStop in simulation.TruckStops)
             {
+                if (truckStop.Owner != localCompany) continue;
                 var text = $"Truck stop {++stop}:";
                 foreach (var cargoId in truckStop.Cargo.ServedCargo)
                 {
@@ -297,24 +299,25 @@ namespace UnityTTD.Game
 
         private void DrawTowns()
         {
-            foreach (var town in simulation.Towns)
+            for (int t = 0; t < simulation.Towns.Count; t++)
             {
+                var town = simulation.Towns[t];
                 GUILayout.BeginVertical(GUI.skin.box);
                 GUILayout.BeginHorizontal();
-                GUILayout.Label($"{town.Name}: {town.Houses} houses. Council: {town.RatingName}{(town.HasStatue ? ". Has your statue" : "")}");
+                GUILayout.Label($"{town.Name}: {town.Houses} houses. Council: {Town.NameOfRating(town.RatingOf(localCompany))}{(town.HasStatue(localCompany) ? ". Has your statue" : "")}");
                 if (Small("Show")) Look(town.Centre);
                 GUILayout.EndHorizontal();
                 for (int i = 0; i < ActionNames.Length; i++)
                 {
                     var action = (TownAction)i;
-                    GUI.enabled = simulation.Offers(town, action).Ok && simulation.Company.Money >= Simulation.CostOf(action);
+                    GUI.enabled = simulation.Offers(town, action, localCompany).Ok && MyCompany.Money >= Simulation.CostOf(action);
                     if (GUILayout.Button($"{ActionNames[i]}: {Simulation.CostOf(action):N0}"))
                     {
-                        Report(simulation.DoTownAction(town, action), "Done.");
+                        Do(new TownActionCommand(t, action), r => Report(r, "Done."));
                     }
                     GUI.enabled = true;
                 }
-                if (town.UnwantedMonths > 0) GUILayout.Label($"They will not deal with you for {town.UnwantedMonths} months.");
+                if (town.UnwantedMonths(localCompany) > 0) GUILayout.Label($"They will not deal with you for {town.UnwantedMonths(localCompany)} months.");
                 GUILayout.EndVertical();
             }
 
@@ -323,10 +326,10 @@ namespace UnityTTD.Game
             for (int size = 0; size < 2; size++)
             {
                 bool large = size == 1;
-                GUI.enabled = simulation.Company.Money >= simulation.FoundTownCost(large);
+                GUI.enabled = MyCompany.Money >= simulation.FoundTownCost(large);
                 if (GUILayout.Button($"{(large ? "Large" : "Small")} town: {simulation.FoundTownCost(large):N0}"))
                 {
-                    placing = tile => simulation.FoundTown(tile, large);
+                    placing = tile => new FoundTownCommand(tile, large);
                     message = "Click where the new town should be. Choose a tool to cancel.";
                 }
                 GUI.enabled = true;
@@ -348,14 +351,14 @@ namespace UnityTTD.Game
             foreach (var type in simulation.Cargo.Content.industries)
             {
                 bool prospected = Simulation.IsProspected(type);
-                GUI.enabled = simulation.Company.Money >= Simulation.FundingCost(type);
+                GUI.enabled = MyCompany.Money >= Simulation.FundingCost(type);
                 if (GUILayout.Button($"{(prospected ? "Prospect for" : "Build")} {type.name.ToLowerInvariant()}: {Simulation.FundingCost(type):N0}"))
                 {
-                    if (prospected) Report(simulation.FundIndustry(type), "Found one.");
+                    if (prospected) Do(new FundIndustryCommand(type.id), r => Report(r, "Found one."));
                     else
                     {
                         var picked = type;
-                        placing = tile => simulation.FundIndustry(picked, tile);
+                        placing = tile => new FundIndustryCommand(picked.id, tile);
                         message = "Click where its corner should be. Choose a tool to cancel.";
                     }
                 }
@@ -370,7 +373,8 @@ namespace UnityTTD.Game
             foreach (var subsidy in simulation.Subsidies)
             {
                 GUILayout.BeginVertical(GUI.skin.box);
-                GUILayout.Label(subsidy.Awarded ? $"Yours: {simulation.SubsidyText(subsidy)}" : $"Offered: {simulation.SubsidyText(subsidy)}");
+                GUILayout.Label(!subsidy.Awarded ? $"Offered: {simulation.SubsidyText(subsidy)}"
+                    : $"{(subsidy.Winner == localCompany ? "Yours" : simulation.Companies[subsidy.Winner].Name)}: {simulation.SubsidyText(subsidy)}");
                 GUILayout.BeginHorizontal();
                 GUILayout.Label($"{subsidy.MonthsLeft} months left, pays {simulation.SubsidyMultiplier}x");
                 if (Small("From")) Look(simulation.PlaceTile(subsidy.From));
@@ -385,7 +389,7 @@ namespace UnityTTD.Game
             for (int i = simulation.News.Count - 1; i >= 0; i--)
             {
                 var item = simulation.News[i];
-                if (!playerOptions.Shows(item.Kind)) continue;
+                if (!Shows(item)) continue;
                 GUILayout.BeginHorizontal();
                 GUILayout.Label($"{item.Date:d MMM yyyy}: {item.Text}");
                 if (item.Tile.HasValue && Small("Show")) Look(item.Tile.Value);
@@ -393,11 +397,14 @@ namespace UnityTTD.Game
             }
         }
 
+        private bool Shows(NewsItem item) =>
+            (item.Company == Simulation.Nobody || item.Company == localCompany) && playerOptions.Shows(item.Kind);
+
         private string LatestNews()
         {
             for (int i = simulation.News.Count - 1; i >= 0; i--)
             {
-                if (playerOptions.Shows(simulation.News[i].Kind)) return simulation.News[i].Text;
+                if (Shows(simulation.News[i])) return simulation.News[i].Text;
             }
             return null;
         }
@@ -406,10 +413,12 @@ namespace UnityTTD.Game
         private bool Place(TileCoord tile)
         {
             if (placing == null) return false;
-            var result = placing(tile);
-            message = result.Error ?? "Done.";
-            PlayResult(result, SoundId.Build);
-            if (result.Ok) placing = null;
+            Do(placing(tile), result =>
+            {
+                message = result.Error ?? "Done.";
+                PlayResult(result, SoundId.Build);
+                if (result.Ok) placing = null;
+            });
             return true;
         }
     }

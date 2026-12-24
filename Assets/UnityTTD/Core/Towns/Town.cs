@@ -10,15 +10,37 @@ namespace UnityTTD.Core
         public TileCoord Centre { get; }
         public int Houses { get; internal set; }
 
-        /// <summary>What the council thinks of the company, from -1000 to 1000.</summary>
-        public int Rating { get; internal set; } = InitialRating;
+        private readonly int[] ratings = NewRatings();
+
+        /// <summary>What the council thinks of the first company, from -1000 to 1000.</summary>
+        public int Rating { get => ratings[0]; internal set => ratings[0] = value; }
+        /// <summary>What the council thinks of a company.</summary>
+        public int RatingOf(int company) => ratings[company];
         /// <summary>Whether the town is building this month.</summary>
         public bool Growing { get; internal set; }
-        public bool HasStatue { get; internal set; }
+        private readonly bool[] statues = new bool[Simulation.MaxCompanies];
+        private readonly int[] unwanted = new int[Simulation.MaxCompanies];
+        public bool HasStatue(int company) => statues[company];
+        internal void SetStatue(int company) => statues[company] = true;
         /// <summary>Months left of the faster growth the company has paid for.</summary>
         public int FundedMonths { get; internal set; }
-        /// <summary>Months left during which the town will not deal with the company.</summary>
-        public int UnwantedMonths { get; internal set; }
+        /// <summary>Months left during which the town will not deal with a company.</summary>
+        public int UnwantedMonths(int company) => unwanted[company];
+
+        /// <summary>A company was caught bribing: it is shunned, and thought no better of than this.</summary>
+        internal void Disgrace(int company, int months, int rating)
+        {
+            unwanted[company] = months;
+            ratings[company] = System.Math.Min(ratings[company], rating);
+        }
+
+        internal void ForgiveOneMonth()
+        {
+            for (int i = 0; i < unwanted.Length; i++)
+            {
+                if (unwanted[i] > 0) unwanted[i]--;
+            }
+        }
         /// <summary>How far along the next house or road is, from 0 to 1.</summary>
         internal float Progress;
 
@@ -28,15 +50,25 @@ namespace UnityTTD.Core
             Centre = centre;
         }
 
-        public string RatingName =>
-            Rating <= -400 ? "Appalling" : Rating <= -200 ? "Very poor" : Rating <= 0 ? "Poor" : Rating <= 200 ? "Mediocre"
-            : Rating <= 400 ? "Good" : Rating <= 600 ? "Very good" : Rating <= 800 ? "Excellent" : "Outstanding";
+        public string RatingName => NameOfRating(Rating);
 
-        /// <summary>Moves the rating by a step, without carrying it past the limit for that kind of event.</summary>
-        internal void ChangeRating(int step, int limit)
+        public static string NameOfRating(int rating) =>
+            rating <= -400 ? "Appalling" : rating <= -200 ? "Very poor" : rating <= 0 ? "Poor" : rating <= 200 ? "Mediocre"
+            : rating <= 400 ? "Good" : rating <= 600 ? "Very good" : rating <= 800 ? "Excellent" : "Outstanding";
+
+        /// <summary>Moves a rating by a step, without carrying it past the limit for that kind of event.</summary>
+        internal void ChangeRating(int company, int step, int limit)
         {
-            if (step < 0 && Rating > limit) Rating = System.Math.Max(limit, Rating + step);
-            else if (step > 0 && Rating < limit) Rating = System.Math.Min(limit, Rating + step);
+            int rating = ratings[company];
+            if (step < 0 && rating > limit) ratings[company] = System.Math.Max(limit, rating + step);
+            else if (step > 0 && rating < limit) ratings[company] = System.Math.Min(limit, rating + step);
+        }
+
+        private static int[] NewRatings()
+        {
+            var ratings = new int[Simulation.MaxCompanies];
+            for (int i = 0; i < ratings.Length; i++) ratings[i] = InitialRating;
+            return ratings;
         }
     }
 }

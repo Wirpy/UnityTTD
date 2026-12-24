@@ -77,9 +77,9 @@ namespace UnityTTD.Game
 
         private void Rule(string label, GameRule rule, string[] names, int[] values)
         {
-            int current = Array.IndexOf(values, simulation.RuleValue(rule));
+            int current = Array.IndexOf(values, rule == GameRule.Autorenew ? (MyCompany.Autorenew ? 1 : 0) : simulation.RuleValue(rule));
             int picked = Choice(label, current, names);
-            if (picked != current && picked >= 0) simulation.SetRule(rule, values[picked]);
+            if (picked != current && picked >= 0) Do(new SetRuleCommand(rule, values[picked]), r => message = r.Error ?? "");
         }
     }
 }

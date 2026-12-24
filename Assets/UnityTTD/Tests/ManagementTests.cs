@@ -155,7 +155,7 @@ namespace UnityTTD.Tests
             // The starting bus runs both ways between the only two towns, so it wins it.
             Run(simulation, Month * 3);
             Assert.IsTrue(offer.Awarded);
-            Assert.IsTrue(simulation.News.Any(n => n.Text.StartsWith("You have won")));
+            Assert.IsTrue(simulation.News.Any(n => n.Text.Contains("has won the subsidy")));
         }
 
         [Test]
@@ -172,7 +172,7 @@ namespace UnityTTD.Tests
             Assert.AreEqual(System.Math.Min(255, rating + 0xA0), station.Rating);
 
             Assert.IsTrue(simulation.DoTownAction(town, TownAction.Statue).Ok);
-            Assert.IsTrue(town.HasStatue);
+            Assert.IsTrue(town.HasStatue(0));
             Assert.IsFalse(simulation.DoTownAction(town, TownAction.Statue).Ok);
 
             int houses = town.Houses;
@@ -286,6 +286,34 @@ namespace UnityTTD.Tests
             Assert.AreEqual(simulation.News.Select(n => n.Text), loaded.News.Select(n => n.Text));
             Assert.AreEqual(simulation.Subsidies.Count, loaded.Subsidies.Count);
             Assert.AreEqual(simulation.Towns[1].Houses, loaded.Towns[1].Houses);
+        }
+
+        [Test]
+        public void ManagementCommandsTravelAsTextAndRespectOwnership()
+        {
+            var simulation = Rich();
+            Assert.IsTrue(simulation.Execute(new FoundCompanyCommand("Rival")).Ok);
+            CommandResult As(int company, Command command)
+            {
+                command.Company = company;
+                return simulation.Execute(Command.Read(command.Write()));
+            }
+
+            var bus = simulation.Buses[0];
+            Assert.IsFalse(As(1, new SellVehicleCommand(bus)).Ok, "A rival sold the bus.");
+            Assert.IsTrue(As(0, new CreateGroupCommand(VehicleKind.Bus, "Mine")).Ok);
+            Assert.IsFalse(As(1, new DeleteGroupCommand(1)).Ok);
+            Assert.IsTrue(As(0, new SetGroupCommand(bus, 1)).Ok);
+            Assert.IsTrue(As(0, new CloneVehicleCommand(bus)).Ok);
+            Assert.IsFalse(As(1, new SetRuleCommand(GameRule.TownGrowth, 0)).Ok);
+            Assert.IsTrue(As(1, new SetRuleCommand(GameRule.Autorenew, 1)).Ok);
+            Assert.IsTrue(simulation.Companies[1].Autorenew);
+            Assert.IsFalse(simulation.Companies[0].Autorenew);
+            Assert.IsTrue(As(1, new TownActionCommand(0, TownAction.Statue)).Ok);
+            Assert.IsTrue(simulation.Towns[0].HasStatue(1));
+            Assert.IsFalse(simulation.Towns[0].HasStatue(0));
+            Assert.IsFalse(As(0, new TownActionCommand(99, TownAction.Statue)).Ok);
+            Assert.IsFalse(As(0, new FundIndustryCommand("nothing")).Ok);
         }
     }
 }

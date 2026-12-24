@@ -27,6 +27,10 @@ namespace UnityTTD.Core
         /// <summary>From behind the train to the end of the reserved path, one tile each.</summary>
         internal readonly List<RailLeg> Path = new List<RailLeg>();
         /// <summary>Where the front of the engine is, in tiles along the path.</summary>
+        /// <summary>Stays the same while the train exists. Commands name trains by it.</summary>
+        public int Id { get; internal set; }
+        /// <summary>The id of the company that owns it.</summary>
+        public int Owner { get; internal set; }
         internal float Head;
         internal float Age;
         internal float Aboard;

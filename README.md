@@ -39,6 +39,21 @@ The game's name is set in one place, `Core/GameInfo.cs`.
 
 When adding something to the game, save it in `Assets/UnityTTD/Core/Save/SaveState.cs`. A test fails if a field is missed. Older saves must keep loading, so read each new name with a fallback.
 
+## Running a big company
+
+The buttons **Vehicles**, **Stations**, **Towns**, **Industries**, **Subsidies**, **Graphs**, **News** and **Map** in the panel open these:
+
+- **Vehicles**: lists with each vehicle's profit, clone and sell, your own groups, and start, stop or send home every train in a group. Trains can have an engine replaced, for all of them or one group; they call at a depot and carry on. Old vehicles can be renewed automatically. A truck can be refitted if its stops can handle another cargo.
+- **Towns**: advertise, put up a statue, fund new buildings or bribe the council, and found new towns.
+- **Industries**: pay for a new one. One that only produces is prospected for and turns up somewhere.
+- **Subsidies**: the first to carry what is offered is paid extra for a while.
+- **Graphs**: income, profit, deliveries, company value and what each cargo pays.
+- **Map**: a small map; click it to move there.
+
+**Game settings** in the Esc menu changes the rules of the running game, and **Options** sets autosave (every 10 minutes unless changed) and which news to show.
+
+Prices and effects follow OpenTTD, so funding an industry costs hundreds of thousands and founding a town millions; `foundTownCost` in `settings.json` changes the latter.
+
 ## Cargo and industries
 
 Trucks take coal from the coal mine to the power station, wood from the forest to the sawmill, and goods from the sawmill to a town. The sawmill only makes goods from wood you deliver.
@@ -85,7 +100,7 @@ Still different:
 - Buses need no depot or orders, and can be sold anywhere for their current value.
 - Road joins its neighbours by itself.
 - Towns lay plain square streets and put up one kind of house on flat ground, with no building stages, large buildings, bridges or tunnels of their own.
-- There is no town window: no bribes, advertising, funding new buildings or exclusive rights, and there is only one company to rate.
+- Towns have no exclusive transport rights or road reconstruction yet.
 - Trains have no acceleration, breakdowns or crashes, and only path signals. Remove takes a whole station, or all track on a tile.
 - Finances do not split fares and running costs by vehicle type.
 - Only the default low-cost price level exists, with no inflation or recessions.
@@ -109,6 +124,12 @@ Towns grow by a house or a tile of road at a time, faster with more stops and st
 Each council rates you. Busy stations please it; neglected stations, felling trees, pulling down houses (use **Remove**) and taking up town streets upset it. A council that thinks badly of you refuses new stops and stations, and stops you removing its houses and streets.
 
 In `settings.json`, `townGrowthRate` is 0 (none), 1 (slow), 2 (normal), 3 (fast) or 4 (very fast), and `townCouncilTolerance` is 0 (lenient), 1 (neutral), 2 (hostile) or 3 (they allow everything).
+
+## Commands and companies
+
+Every change a player makes is a command (`Core/Commands`), run with `Simulation.Execute`; on screen it goes through `GameRunner.Do`. That is what lets a game be played over a network. To add an action, write the `Simulation` method, then a command class that calls it (see `Core/Commands/Command.cs`). Do not change the game from `Game/` any other way.
+
+There can be up to 15 companies. Stops, stations, track, depots, roads and vehicles belong to the company that built them; town streets belong to nobody. As in OpenTTD, a company cannot change another's things, trains run only on their own company's track, and road vehicles drive on any road. Inside a command or a vehicle's step, `Simulation.Company` is the company it is for, so charge it through `Pay`, check `MayChange` before touching what exists, and set the owner of what you build.
 
 ## Change numbers without code
 

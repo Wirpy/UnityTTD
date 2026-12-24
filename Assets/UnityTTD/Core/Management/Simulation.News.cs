@@ -9,12 +9,9 @@ namespace UnityTTD.Core
     public partial class Simulation
     {
         private const int NewsKept = 100;
-        private const int QuartersKept = 24;
 
         private readonly List<NewsItem> news = new List<NewsItem>();
         private int cargoNewsSeen;
-        private readonly List<QuarterStats> history = new List<QuarterStats>();
-        private int quarterDelivered;
         /// <summary>Stations that have had their first arrival.</summary>
         private readonly List<TileCoord> visited = new List<TileCoord>();
         private GameRandom management;
@@ -23,14 +20,14 @@ namespace UnityTTD.Core
         public IReadOnlyList<NewsItem> News => news;
         /// <summary>How many items there have ever been, for noticing new ones.</summary>
         public int NewsPosted { get; private set; }
-        /// <summary>The last quarters, oldest first.</summary>
-        public IReadOnlyList<QuarterStats> History => history;
+        /// <summary>The last quarters of the company acting, oldest first.</summary>
+        public IReadOnlyList<QuarterStats> History => Company.History;
 
         private static GameRandom ManagementRandom(int seed) => new GameRandom(unchecked(seed * 89 + 29));
 
-        internal void Post(NewsKind kind, string text, TileCoord? tile = null)
+        internal void Post(NewsKind kind, string text, TileCoord? tile = null, int company = Nobody)
         {
-            news.Add(new NewsItem(Calendar.Date, kind, text, tile));
+            news.Add(new NewsItem(Calendar.Date, kind, text, tile, company));
             NewsPosted++;
             if (news.Count > NewsKept) news.RemoveAt(0);
         }
@@ -44,7 +41,7 @@ namespace UnityTTD.Core
         private double Deliver(Delivery delivery, double earned)
         {
             if (delivery.Amount <= 0) return earned;
-            quarterDelivered += delivery.Amount;
+            Company.QuarterDelivered += delivery.Amount;
             FirstArrival(delivery);
             return Subsidised(delivery, earned);
         }
@@ -64,7 +61,10 @@ namespace UnityTTD.Core
             MonthlyTownActions();
             MonthlySubsidies();
             CallInForReplacement();
-            if ((Calendar.Date.Month - 1) % 3 == 0) RecordQuarter();
+            if ((Calendar.Date.Month - 1) % 3 == 0)
+            {
+                foreach (var company in companies) RecordQuarter(company);
+            }
             if (Calendar.Date.Month != 1) return;
             StartFleetYear();
             foreach (var engine in Settings.engines)
@@ -73,31 +73,31 @@ namespace UnityTTD.Core
             }
         }
 
-        public double CompanyValue
+        /// <summary>Cash and vehicles, less the loan.</summary>
+        public double CompanyValue(Company company)
         {
-            get
+            double value = company.Money - company.Loan;
+            foreach (var vehicle in Vehicles)
             {
-                double value = Company.Money - Company.Loan;
-                foreach (var vehicle in Vehicles) value += vehicle.Value;
-                return value;
+                if (vehicle.Owner == company.Id) value += vehicle.Value;
             }
+            return value;
         }
 
-        private void RecordQuarter()
+        private void RecordQuarter(Company company)
         {
             int quarter = (Calendar.Date.Month - 1) / 3;
-            history.Add(new QuarterStats
+            company.Record(new QuarterStats
             {
                 Year = quarter == 0 ? Calendar.Date.Year - 1 : Calendar.Date.Year,
                 Quarter = quarter == 0 ? 4 : quarter,
-                Income = Company.QuarterIncome,
-                OperatingProfit = Company.QuarterIncome - Company.QuarterRunning,
-                Delivered = quarterDelivered,
-                CompanyValue = CompanyValue,
+                Income = company.QuarterIncome,
+                OperatingProfit = company.QuarterIncome - company.QuarterRunning,
+                Delivered = company.QuarterDelivered,
+                CompanyValue = CompanyValue(company),
             });
-            if (history.Count > QuartersKept) history.RemoveAt(0);
-            Company.QuarterIncome = Company.QuarterRunning = 0;
-            quarterDelivered = 0;
+            company.QuarterIncome = company.QuarterRunning = 0;
+            company.QuarterDelivered = 0;
         }
 
         public int RuleValue(GameRule rule)
@@ -111,14 +111,18 @@ namespace UnityTTD.Core
                 case GameRule.SubsidyMultiplier: return Settings.subsidyMultiplier;
                 case GameRule.SubsidyYears: return Settings.subsidyYears;
                 case GameRule.FoundingTowns: return Settings.foundingTowns ? 1 : 0;
-                default: return Settings.autorenew ? 1 : 0;
+                default: return Company.Autorenew ? 1 : 0;
             }
         }
 
-        /// <summary>Changes a rule of this game. Values out of range are pulled into it.</summary>
+        /// <summary>
+        /// Changes a rule of this game. Values out of range are pulled into it. Autorenew is each
+        /// company's own choice; the rest only the first company may change.
+        /// </summary>
         public CommandResult SetRule(GameRule rule, int value)
         {
             int Within(int highest) => Math.Max(0, Math.Min(highest, value));
+            if (rule != GameRule.Autorenew && acting.Id != 0) return CommandResult.Fail($"Only {companies[0].Name} can change the rules of the game.");
             switch (rule)
             {
                 case GameRule.TownGrowth:
@@ -131,7 +135,7 @@ namespace UnityTTD.Core
                 case GameRule.SubsidyMultiplier: Settings.subsidyMultiplier = Within(3); break;
                 case GameRule.SubsidyYears: Settings.subsidyYears = Within(100); break;
                 case GameRule.FoundingTowns: Settings.foundingTowns = value != 0; break;
-                default: Settings.autorenew = value != 0; break;
+                default: Company.Autorenew = value != 0; break;
             }
             return CommandResult.Success;
         }

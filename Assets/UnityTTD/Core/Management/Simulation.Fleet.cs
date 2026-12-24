@@ -27,18 +27,27 @@ namespace UnityTTD.Core
             int highest = 0;
             foreach (var vehicle in Vehicles)
             {
-                if (vehicle.Kind == kind) highest = Math.Max(highest, vehicle.Number);
+                if (vehicle.Kind == kind && vehicle.Owner == acting.Id) highest = Math.Max(highest, vehicle.Number);
             }
             return highest + 1;
         }
 
         public VehicleGroup Group(int id) => groups.Find(g => g.Id == id);
 
+        internal IVehicle VehicleNumbered(VehicleKind kind, int number)
+        {
+            foreach (var vehicle in Vehicles)
+            {
+                if (vehicle.Kind == kind && vehicle.Number == number && vehicle.Owner == acting.Id) return vehicle;
+            }
+            return null;
+        }
+
         public CommandResult CreateGroup(VehicleKind kind, string name = null)
         {
             int id = 1;
             foreach (var group in groups) id = Math.Max(id, group.Id + 1);
-            groups.Add(new VehicleGroup(id, kind, string.IsNullOrWhiteSpace(name) ? $"Group {id}" : name.Trim()));
+            groups.Add(new VehicleGroup(id, acting.Id, kind, string.IsNullOrWhiteSpace(name) ? $"Group {id}" : name.Trim()));
             return CommandResult.Success;
         }
 
@@ -46,6 +55,7 @@ namespace UnityTTD.Core
         {
             var group = Group(id);
             if (group == null) return CommandResult.Fail("There is no such group.");
+            if (group.Owner != acting.Id) return NotYours(group.Owner);
             if (string.IsNullOrWhiteSpace(name)) return CommandResult.Fail("A group needs a name.");
             group.Name = name.Trim();
             return CommandResult.Success;
@@ -56,9 +66,10 @@ namespace UnityTTD.Core
         {
             var group = Group(id);
             if (group == null) return CommandResult.Fail("There is no such group.");
+            if (group.Owner != acting.Id) return NotYours(group.Owner);
             foreach (var vehicle in Vehicles)
             {
-                if (vehicle.GroupId == id && vehicle.Kind == group.Kind) SetGroupId(vehicle, 0);
+                if (vehicle.GroupId == id && vehicle.Owner == group.Owner) SetGroupId(vehicle, 0);
             }
             replaceRules.RemoveAll(r => r.GroupId == id);
             groups.Remove(group);
@@ -68,7 +79,11 @@ namespace UnityTTD.Core
         /// <summary>Puts a vehicle in a group, or with 0 takes it out of any.</summary>
         public CommandResult SetGroup(IVehicle vehicle, int id)
         {
-            if (id != 0 && Group(id)?.Kind != vehicle.Kind) return CommandResult.Fail("That group is for another kind of vehicle.");
+            if (vehicle.Owner != acting.Id) return NotYours(vehicle.Owner);
+            if (id != 0 && (Group(id)?.Kind != vehicle.Kind || Group(id).Owner != acting.Id))
+            {
+                return CommandResult.Fail("That is not one of your groups for this kind of vehicle.");
+            }
             SetGroupId(vehicle, id);
             return CommandResult.Success;
         }
@@ -82,6 +97,7 @@ namespace UnityTTD.Core
         /// <summary>Buys another vehicle like this one, with the same route or orders, in the same group.</summary>
         public CommandResult CloneVehicle(IVehicle vehicle)
         {
+            if (vehicle.Owner != acting.Id) return NotYours(vehicle.Owner);
             CommandResult result;
             IVehicle copy = null;
             if (vehicle is Bus bus)
@@ -122,6 +138,7 @@ namespace UnityTTD.Core
         /// <summary>Sells a vehicle. One that is out on the road or rails goes to a depot first.</summary>
         public CommandResult SellVehicle(IVehicle vehicle)
         {
+            if (vehicle.Owner != acting.Id) return NotYours(vehicle.Owner);
             if (vehicle is Train train)
             {
                 if (train.State == TrainState.InDepot) return SellTrain(train);
@@ -152,6 +169,7 @@ namespace UnityTTD.Core
         /// <summary>Changes what a truck carries, at its next depot visit. It is sent there at once.</summary>
         public CommandResult RefitTruck(Truck truck, string cargo)
         {
+            if (truck.Owner != acting.Id) return NotYours(truck.Owner);
             if (truck.GoingToDepot) return CommandResult.Fail("It is on its way to be sold.");
             if (!RefitOptions(truck).Contains(cargo)) return CommandResult.Fail("Its stops cannot handle that cargo.");
             truck.RefitTo = cargo == truck.CargoId ? null : cargo;
@@ -164,15 +182,18 @@ namespace UnityTTD.Core
         {
             if (Engine(from) == null || Engine(to) == null) return CommandResult.Fail("There is no such engine.");
             if (!CanBuy(Engine(to))) return CommandResult.Fail("That engine is not available yet.");
-            if (groupId != 0 && Group(groupId)?.Kind != VehicleKind.Train) return CommandResult.Fail("There is no such train group.");
-            replaceRules.RemoveAll(r => r.From == from && r.GroupId == groupId);
-            if (from != to) replaceRules.Add(new ReplaceRule(from, to, groupId));
+            if (groupId != 0 && (Group(groupId)?.Kind != VehicleKind.Train || Group(groupId).Owner != acting.Id))
+            {
+                return CommandResult.Fail("There is no such train group.");
+            }
+            ClearReplacement(from, groupId);
+            if (from != to) replaceRules.Add(new ReplaceRule(acting.Id, from, to, groupId));
             return CommandResult.Success;
         }
 
         public CommandResult ClearReplacement(string from, int groupId = 0)
         {
-            replaceRules.RemoveAll(r => r.From == from && r.GroupId == groupId);
+            replaceRules.RemoveAll(r => r.Owner == acting.Id && r.From == from && r.GroupId == groupId);
             return CommandResult.Success;
         }
 
@@ -181,19 +202,19 @@ namespace UnityTTD.Core
         /// <summary>The engine a rule wants this train to have; a group's rule wins over the general one.</summary>
         private EngineType Replacement(Train train)
         {
-            var rule = replaceRules.Find(r => r.From == train.Engine.name && r.GroupId == train.GroupId)
-                ?? replaceRules.Find(r => r.From == train.Engine.name && r.GroupId == 0);
+            ReplaceRule For(int group) => replaceRules.Find(r => r.Owner == train.Owner && r.From == train.Engine.name && r.GroupId == group);
+            var rule = For(train.GroupId) ?? For(0);
             var engine = rule == null ? null : Engine(rule.To);
             return engine != null && CanBuy(engine) ? engine : null;
         }
 
-        private bool NearEndOfLife(float ageYears, int lifeYears) =>
-            Settings.autorenew && ageYears >= lifeYears - Settings.autorenewMonthsBefore / 12f;
+        private bool NearEndOfLife(Company owner, float ageYears, int lifeYears) =>
+            owner.Autorenew && ageYears >= lifeYears - Settings.autorenewMonthsBefore / 12f;
 
         private float YearSeconds => Settings.daySeconds * 365f;
 
         private bool WantsReplacing(Train train) =>
-            Replacement(train) != null || NearEndOfLife(train.Age / YearSeconds, Settings.trainLifeYears);
+            Replacement(train) != null || NearEndOfLife(companies[train.Owner], train.Age / YearSeconds, Settings.trainLifeYears);
 
         /// <summary>Whether the company can pay and still keep the money autorenew must leave.</summary>
         private bool CanAffordRenewal(double cost) => cost <= 0 || Company.Money >= cost + Settings.autorenewMoney;
@@ -207,7 +228,7 @@ namespace UnityTTD.Core
             double resale = train.Value;
             if (!CanAffordRenewal(price - resale))
             {
-                Post(NewsKind.Advice, $"Train {train.Number} could not be replaced: not enough money.", train.Depot);
+                Post(NewsKind.Advice, $"Train {train.Number} could not be replaced: not enough money.", train.Depot, acting.Id);
                 return;
             }
             Company.Earn(resale, FinanceCategory.Vehicles);
@@ -222,7 +243,7 @@ namespace UnityTTD.Core
         {
             vehicle.JustServiced = false;
             (vehicle as Truck)?.ApplyRefit();
-            if (!NearEndOfLife(vehicle.AgeDays / 365f, Settings.roadVehicleLifeYears)) return;
+            if (!NearEndOfLife(companies[vehicle.Owner], vehicle.AgeDays / 365f, Settings.roadVehicleLifeYears)) return;
             int price = vehicle is Truck ? Settings.truckCost : Settings.busCost;
             if (!CanAffordRenewal(price - vehicle.Value)) return;
             Company.Earn(vehicle.Value, FinanceCategory.Vehicles);
@@ -235,11 +256,13 @@ namespace UnityTTD.Core
         {
             foreach (var train in trains)
             {
+                acting = companies[train.Owner];
                 if (!train.Started || train.State == TrainState.InDepot || train.HeadingToDepot.HasValue || !WantsReplacing(train)) continue;
                 var engine = Replacement(train) ?? train.Engine;
                 if (!CanAffordRenewal(TrainPrice(engine, train.Carriages) - train.Value)) continue;
                 if (SendToDepot(train).Ok) train.ServiceVisit = true;
             }
+            acting = companies[0];
         }
 
         private void StartFleetYear()

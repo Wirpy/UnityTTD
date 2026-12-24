@@ -12,9 +12,12 @@ namespace UnityTTD.Core
         public string Text { get; }
         /// <summary>Where it happened, if anywhere in particular.</summary>
         public TileCoord? Tile { get; }
+        /// <summary>The company it is for, or -1 for everyone.</summary>
+        public int Company { get; }
 
-        public NewsItem(DateTime date, NewsKind kind, string text, TileCoord? tile)
+        public NewsItem(DateTime date, NewsKind kind, string text, TileCoord? tile, int company = -1)
         {
+            Company = company;
             Date = date;
             Kind = kind;
             Text = text;

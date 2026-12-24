@@ -26,16 +26,17 @@ namespace UnityTTD.Core
         public static int CostOf(TownAction action) => (int)((long)TownActionPrice * TownActionShares[(int)action] >> 8);
 
         /// <summary>Whether the action is on offer in this town, leaving money aside.</summary>
-        public CommandResult Offers(Town town, TownAction action)
+        public CommandResult Offers(Town town, TownAction action, int company)
         {
-            if (town.UnwantedMonths > 0) return CommandResult.Fail($"{town.Name} will not deal with you for {town.UnwantedMonths} more months.");
-            if (action == TownAction.Statue && town.HasStatue) return CommandResult.Fail($"{town.Name} already has your statue.");
+            int months = town.UnwantedMonths(company);
+            if (months > 0) return CommandResult.Fail($"{town.Name} will not deal with you for {months} more months.");
+            if (action == TownAction.Statue && town.HasStatue(company)) return CommandResult.Fail($"{town.Name} already has your statue.");
             return CommandResult.Success;
         }
 
         public CommandResult DoTownAction(Town town, TownAction action)
         {
-            var offered = Offers(town, action);
+            var offered = Offers(town, action, acting.Id);
             if (!offered.Ok) return offered;
 
             var site = default(TileCoord);
@@ -52,7 +53,7 @@ namespace UnityTTD.Core
                 case TownAction.NewBuildings:
                     town.FundedMonths = FundedMonths;
                     DecideGrowth(town);
-                    Post(NewsKind.Town, $"You have funded new buildings in {town.Name}.", town.Centre);
+                    Post(NewsKind.Town, $"{Company.Name} has funded new buildings in {town.Name}.", town.Centre);
                     break;
                 case TownAction.Bribe: return Bribe(town);
             }
@@ -64,11 +65,11 @@ namespace UnityTTD.Core
         {
             foreach (var station in Stations)
             {
-                if (station.Tile.ManhattanDistance(town.Centre) <= radius) station.Boost(boost);
+                if (station.Owner == acting.Id && station.Tile.ManhattanDistance(town.Centre) <= radius) station.Boost(boost);
             }
             foreach (var stop in truckStops)
             {
-                if (stop.Tile.ManhattanDistance(town.Centre) <= radius) stop.Cargo.Boost(boost);
+                if (stop.Owner == acting.Id && stop.Tile.ManhattanDistance(town.Centre) <= radius) stop.Cargo.Boost(boost);
             }
         }
 
@@ -107,33 +108,38 @@ namespace UnityTTD.Core
                 UpdateHousesInReach();
             }
             Map[site] = TileType.Statue;
-            town.HasStatue = true;
+            town.SetStatue(acting.Id);
             changedTiles.Add(site);
-            Post(NewsKind.Town, $"Your statue has been unveiled in {town.Name}.", site);
+            Post(NewsKind.Town, $"A statue of {Company.Name} has been unveiled in {town.Name}.", site);
         }
 
         /// <summary>A statue makes every station of its town a little better liked.</summary>
-        private int RatingBonus(TileCoord station) => NearestTown(station).HasStatue ? StatueRatingBonus : 0;
+        private int RatingBonus(TileCoord station, int owner) => NearestTown(station).HasStatue(owner) ? StatueRatingBonus : 0;
+
+        private int TruckStopBonus(TileCoord tile)
+        {
+            var stop = TruckStopAt(tile);
+            return stop == null ? 0 : RatingBonus(tile, stop.Owner);
+        }
 
         private CommandResult Bribe(Town town)
         {
             if (management.Next(14) != 0)
             {
-                town.ChangeRating(BribeStep, BribeHighest);
+                town.ChangeRating(acting.Id, BribeStep, BribeHighest);
                 return CommandResult.Success;
             }
 
-            town.UnwantedMonths = UnwantedMonths;
-            town.Rating = Math.Min(town.Rating, RatingAfterFailedBribe);
+            town.Disgrace(acting.Id, UnwantedMonths, RatingAfterFailedBribe);
             foreach (var station in Stations)
             {
-                if (station.Town == town) station.Disgrace();
+                if (station.Owner == acting.Id && station.Town == town) station.Disgrace();
             }
             foreach (var stop in truckStops)
             {
-                if (NearestTown(stop.Tile) == town) stop.Cargo.Disgrace();
+                if (stop.Owner == acting.Id && NearestTown(stop.Tile) == town) stop.Cargo.Disgrace();
             }
-            Post(NewsKind.Town, $"Your bribe was found out. {town.Name} will not deal with you for {UnwantedMonths} months.", town.Centre);
+            Post(NewsKind.Town, $"Your bribe was found out. {town.Name} will not deal with you for {UnwantedMonths} months.", town.Centre, acting.Id);
             return CommandResult.Fail("Your attempted bribe has been discovered by a regional investigator.");
         }
 
@@ -142,7 +148,7 @@ namespace UnityTTD.Core
             foreach (var town in Towns)
             {
                 if (town.FundedMonths > 0) town.FundedMonths--;
-                if (town.UnwantedMonths > 0) town.UnwantedMonths--;
+                town.ForgiveOneMonth();
             }
         }
 

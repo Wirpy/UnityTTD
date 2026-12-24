@@ -114,11 +114,12 @@ namespace UnityTTD.Core
             foreach (var subsidy in subsidies)
             {
                 if (subsidy.Cargo != delivery.Cargo || !Near(subsidy.From, delivery.From) || !Near(subsidy.To, delivery.To)) continue;
+                if (subsidy.Awarded && subsidy.Winner != acting.Id) continue;
                 if (!subsidy.Awarded)
                 {
-                    subsidy.Awarded = true;
+                    subsidy.Winner = acting.Id;
                     subsidy.MonthsLeft = Settings.subsidyYears * 12;
-                    Post(NewsKind.Subsidy, $"You have won the subsidy for {SubsidyText(subsidy)}.", delivery.To);
+                    Post(NewsKind.Subsidy, $"{Company.Name} has won the subsidy for {SubsidyText(subsidy)}.", delivery.To);
                 }
                 paid = true;
             }

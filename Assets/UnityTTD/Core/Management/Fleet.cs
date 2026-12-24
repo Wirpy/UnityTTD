@@ -6,7 +6,9 @@ namespace UnityTTD.Core
     public interface IVehicle
     {
         VehicleKind Kind { get; }
-        /// <summary>Counts from 1 for each kind, and stays with the vehicle for its life.</summary>
+        /// <summary>The id of the company that owns it.</summary>
+        int Owner { get; }
+        /// <summary>Counts from 1 for each company and kind, and stays with the vehicle for its life.</summary>
         int Number { get; }
         /// <summary>The group it is in, or 0 for none.</summary>
         int GroupId { get; }
@@ -20,12 +22,15 @@ namespace UnityTTD.Core
     public class VehicleGroup
     {
         public int Id { get; }
+        /// <summary>The id of the company whose group it is.</summary>
+        public int Owner { get; }
         public VehicleKind Kind { get; }
         public string Name { get; internal set; }
 
-        public VehicleGroup(int id, VehicleKind kind, string name)
+        public VehicleGroup(int id, int owner, VehicleKind kind, string name)
         {
             Id = id;
+            Owner = owner;
             Kind = kind;
             Name = name;
         }
@@ -34,13 +39,15 @@ namespace UnityTTD.Core
     /// <summary>"Replace this engine with that one", for one group or for every train.</summary>
     public class ReplaceRule
     {
+        public int Owner { get; }
         public string From { get; }
         public string To { get; internal set; }
-        /// <summary>The group it applies to, or 0 for all trains.</summary>
+        /// <summary>The group it applies to, or 0 for all the company's trains.</summary>
         public int GroupId { get; }
 
-        public ReplaceRule(string from, string to, int groupId)
+        public ReplaceRule(int owner, string from, string to, int groupId)
         {
+            Owner = owner;
             From = from;
             To = to;
             GroupId = groupId;
