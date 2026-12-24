@@ -131,9 +131,11 @@ namespace UnityTTD.Core
             companyPasswords.Clear();
             foreach (var player in players)
             {
-                if (player.Info.Company >= game.Companies.Count) player.Info.Company = Spectator;
+                if (!CanBeRun(player.Info.Company)) player.Info.Company = Spectator;
             }
-            if (Company >= game.Companies.Count) Company = 0;
+            if (!Dedicated && !CanBeRun(Company)) Company = 0;
+            if (!Dedicated) Me.Company = Company;
+            bool CanBeRun(int company) => company >= 0 && company < game.Companies.Count && !game.Companies[company].Computer && !game.Companies[company].Closed;
             SendGameToEveryone();
             SendRoster();
         }

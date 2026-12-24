@@ -43,7 +43,7 @@ The game's name is set in one place, `Core/GameInfo.cs`.
 
 ## Save and load
 
-**Save game** in the menu stores the game under a name you pick (the in-game date is suggested), and **Load game** lists your saves, newest first. A loaded game carries on exactly as the saved one would have, with the settings and industry list it was saved with. Saves are `.uttd` files in the `saves` folder of Unity's persistent data path. They are our own format: OpenTTD's savegames cannot be loaded, nor ours in OpenTTD.
+**Save game** in the menu stores the game under a name you pick (the in-game date is suggested), and **Load game** lists your saves, newest first. A loaded game carries on exactly as the saved one would have, with the settings and industry list it was saved with. Saves are `.uttd` files in the `saves` folder of Unity's persistent data path. They are our own format. OpenTTD cannot load them, and from an OpenTTD save only the map can be brought over (see **OpenTTD maps**).
 
 When adding something to the game, save it in `Assets/UnityTTD/Core/Save/SaveState.cs`. A test fails if a field is missed. Older saves must keep loading, so read each new name with a fallback.
 
@@ -216,9 +216,40 @@ In `settings.json`, `townGrowthRate` is 0 (none), 1 (slow), 2 (normal), 3 (fast)
 
 ## Multiplayer
 
-One player hosts: start or load a game, press **Esc**, pick **Multiplayer** and **Open this game to others**. The others pick **Multiplayer** on the start menu and give the host's address (port 3990 unless changed). **Play together** helps run the host's company; **Compete** starts a company of your own, and coming back under the same name takes it up again. Over the internet the host has to forward the port. The connection is not encrypted, so use a password you use nowhere else.
+One player hosts: start or load a game, press **Esc**, pick **Multiplayer** and **Open this game to others**. The others pick **Multiplayer** on the start menu, then join in one of these ways:
 
-The host's computer runs the game and sends the others what happens in it (`Core/Network`). The host alone sets the speed, and the game goes on while anyone's menu is open. Windows PCs running the same copy of the game work out the same result (PC against Mac may not); if two ever differ, the game notices within a few seconds and sends a fresh copy. Both players should use the same build, or both the Unity editor. In game logic use `DeterministicMath` instead of `Math.Sin`, `Math.Pow` and the like, which differ between processors; a test checks this.
+- **Find games on this network** lists open games nearby.
+- An **invite code** from the host's Multiplayer screen, or the host's address (port 3990 unless changed).
+- **Remember this server** keeps an address for next time.
+
+An invite code is only the host's address written short, and there is no public list of servers, because both would need an online service. Over the internet the host has to forward TCP port 3990 (UDP 3991 is used to find games on a local network).
+
+**Play together** helps run the host's company, **Compete** starts a company of your own (coming back under the same name takes it up again), and **Watch** only looks on. You can change between these during the game, on the Multiplayer screen.
+
+- **Chat**: the line at the bottom of the screen, or press **Enter**. Send to everyone, your team or one player.
+- **Company passwords** stop others joining your company. They last until the host closes the game or loads another. OpenTTD 14 replaced these with lists of allowed players.
+- The host can **kick** and **ban** (by network address), and move players to watching.
+
+The connection is not encrypted, so use passwords you use nowhere else. The host's computer runs the game and sends the others what happens in it (`Core/Network`). The host alone sets the speed, and the game goes on while anyone's menu is open. Windows PCs running the same copy of the game work out the same result (PC against Mac may not); if two ever differ, the game notices within a few seconds and sends a fresh copy. Both players should use the same build, or both the Unity editor. In game logic use `DeterministicMath` instead of `Math.Sin`, `Math.Pow` and the like, which differ between processors; a test checks this.
+
+### Dedicated server
+
+A built game can run as a server with no player and no picture:
+
+```
+UnityTTD.exe -batchmode -nographics -logFile - -dedicated -servername "My server" -adminpassword secret
+```
+
+| Option | Meaning |
+|---|---|
+| `-port 3990`, `-password word` | Where it listens, and what joining takes. |
+| `-load name`, `-scenario name` | Carry on a saved game, or start a scenario. Otherwise a new game from `settings.json`. |
+| `-players 16`, `-companies 15` | Limits. |
+| `-autosave 10` | Real minutes between saves; 0 is never. |
+| `-private` | Searches on the local network do not find it. |
+| `-runempty` | Time passes even with nobody connected. |
+
+Type `help` in its window, or give the admin password on a player's Multiplayer screen, to kick, ban, move, pause and set company passwords. `save name`, `load name` and `quit` work too.
 
 ## Commands and companies
 
@@ -239,13 +270,24 @@ If the file has a mistake, the game says what is wrong in the panel.
 
 ## Mods
 
-A mod is a folder inside `mods` in the game's data folder (**Open mods folder** on the Options screen). It can hold:
+A mod is a folder inside `mods` in the game's data folder. **Options**, then **Mods**, turns them on and off and installs one from a `.zip` file or a web address. There is no catalogue to download from, as that would need an online service. A mod can hold:
 
-- `content.json`: cargo and industries, written as the game's own. An entry with an id the game already has replaces it.
-- `settings.json`: only the settings it changes, such as prices, engines or goals.
-- `heightmaps/`: pictures to make maps from.
+| In the mod | What it does |
+|---|---|
+| `content.json` | Cargo and industries, written as the game's own. An entry with an id the game already has replaces it. |
+| `settings.json` | Only the settings it changes, such as prices, engines or goals. |
+| `heightmaps/` | Pictures to make maps from. |
+| `game.script`, `ai.script` | Scripts for scenarios and computer players: see [docs/SCRIPTS.md](docs/SCRIPTS.md). |
+| `graphics/` | PNG pictures in place of the game's: `textures`, `averages` (3D models), `atlas0`, `atlas1`, `houses`, `palette`, `grass`, `water`. Each must be laid out as the one in `Assets/Resources`. |
+| `sounds/`, `music/` | WAV files. A sound is named after what it replaces (`Core/Audio/SoundId.cs`). |
 
-Every mod there is used by new games, in order of name; put `_` in front of a folder's name to leave it out. A saved game keeps the numbers and content it started with. Mods cannot yet change graphics or sounds, run code, or load OpenTTD's NewGRF add-ons and scripts.
+Every mod that is on is used by new games, in order of name. A saved game keeps the numbers, content and scripts it started with; pictures and sounds are whatever the computer has. A zip holds those files at its top or in one folder, and only data files are taken out of it.
+
+Mods cannot load OpenTTD's NewGRF add-ons or Squirrel scripts, or run program code.
+
+## OpenTTD maps
+
+**Play scenario**, then **Bring it in as a scenario**, takes the map of an OpenTTD `.sav` or `.scn` file: land, water, trees, towns with their houses and streets, temperate industries and the year. Companies, vehicles, track, stations, bridges and tunnels are not brought over, so roads stop at rivers. The file has to be from OpenTTD 13 or later, and the map 256 by 256 at most. Towns whose names OpenTTD made up get names of ours.
 
 ## Goals
 

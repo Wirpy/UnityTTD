@@ -25,7 +25,7 @@ namespace UnityTTD.Core
 
             ulong bits = 0;
             foreach (var part in ip.GetAddressBytes()) bits = bits * 256 + part;
-            bits = (bits << 16) | (ulong)port;
+            bits = bits * 65536 + (uint)port;
 
             var code = new StringBuilder();
             for (int shift = 45; shift >= 0; shift -= 5) code.Append(Letters[(int)((bits >> shift) & 31)]);

@@ -52,8 +52,45 @@ namespace UnityTTD.Game
                 GUILayout.EndHorizontal();
             }
             GUILayout.EndScrollView();
+            if (shownSlots == Scenarios) DrawImport();
             GUILayout.Label(saveProblem);
             if (MenuButton("Back")) Back();
+        }
+
+        private string importPath = "";
+
+        /// <summary>Makes a scenario from an OpenTTD map file.</summary>
+        private void DrawImport()
+        {
+            GUILayout.Label("Bring in the map of an OpenTTD save or scenario (.sav or .scn file)");
+            importPath = GUILayout.TextField(importPath, GUILayout.Height(24f));
+            if (GUILayout.Button("Bring it in as a scenario", GUILayout.Height(28f))) saveProblem = ImportOpenTtd(importPath.Trim().Trim('"'));
+        }
+
+        private string ImportOpenTtd(string path)
+        {
+            const long largestFile = 64 * 1024 * 1024;
+            try
+            {
+                if (new System.IO.FileInfo(path).Length > largestFile) return "That file is too large.";
+                var settings = LoadSettings();
+                var content = LoadContent("temperate");
+                AddModScripts(settings);
+                var map = Simulation.FromOpenTtd(System.IO.File.ReadAllBytes(path), settings, content);
+                var name = ModPackage.NameFrom(System.IO.Path.GetFileNameWithoutExtension(path));
+                // Never over a scenario that is already there.
+                var free = name;
+                for (int n = 2; Scenarios.Exists(free); n++) free = $"{name} {n}";
+                Scenarios.Save(free, map);
+                saves = Scenarios.List();
+                importPath = "";
+                return $"Added the scenario {free}.";
+            }
+            catch (System.Exception e) when (e is SaveException || e is System.IO.IOException || e is System.UnauthorizedAccessException
+                || e is System.ArgumentException || e is System.NotSupportedException)
+            {
+                return e.Message;
+            }
         }
 
         private void DrawSave()
