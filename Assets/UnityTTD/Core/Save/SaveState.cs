@@ -95,6 +95,7 @@ namespace UnityTTD.Core
             node.Set("builderRandom", unchecked((long)builder.State));
             node.Set("breakdownRandom", unchecked((long)breakdownRandom.State));
             node.Set("economy", Economy.ToSave());
+            node.SetList("goalStates", goalStates, state => (object)(long)state);
             node.Set("daysToDisaster", daysToDisaster);
             node.Set("disasterRandom", unchecked((long)disasterRandom.State));
             return node;
@@ -181,6 +182,9 @@ namespace UnityTTD.Core
             StartEconomy();
             if (node.Has("economy")) Economy.Restore(node.GetNode("economy"));
             StartDisasters();
+            StartGoals();
+            var states = node.GetList("goalStates");
+            for (int i = 0; i < goalStates.Length && i < states.Count; i++) goalStates[i] = (GoalState)Convert.ToInt32(states[i]);
             if (node.Has("disasterRandom"))
             {
                 daysToDisaster = node.GetInt("daysToDisaster");

@@ -23,7 +23,13 @@ namespace UnityTTD.Game
             try
             {
                 Directory.CreateDirectory(HeightmapFolder);
-                foreach (var path in Directory.GetFiles(HeightmapFolder))
+                var files = new List<string>(Directory.GetFiles(HeightmapFolder));
+                foreach (var mod in ModFolders())
+                {
+                    var theirs = Path.Combine(mod, "heightmaps");
+                    if (Directory.Exists(theirs)) files.AddRange(Directory.GetFiles(theirs));
+                }
+                foreach (var path in files)
                 {
                     var type = Path.GetExtension(path).ToLowerInvariant();
                     if (type == ".png" || type == ".jpg" || type == ".jpeg") heightmaps.Add(path);

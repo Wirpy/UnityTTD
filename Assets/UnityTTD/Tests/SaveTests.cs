@@ -239,7 +239,7 @@ namespace UnityTTD.Tests
         // there, then name it here. Classes of plain public fields are saved without help.
         private static readonly Dictionary<string, string> Accounted = new Dictionary<string, string>
         {
-            { "Simulation", "Settings Map Company Calendar Towns Cargo stops buses houseStops roadDepots breakdownRandom railStations trains depots signals truckStops trucks wantedIndustries builder curves townRoads changedTiles growth Economy disasterRandom daysToDisaster" },
+            { "Simulation", "Settings Map Company Calendar Towns Cargo stops buses houseStops roadDepots breakdownRandom railStations trains depots signals truckStops trucks wantedIndustries builder curves townRoads changedTiles growth Economy disasterRandom daysToDisaster goalStates" },
             { "Economy", "random fluct PriceFactor PaymentFactor" },
             { "GameMap", "Size tiles track heights layers spans ends" },
             { "Span", "A B Tunnel Road Level" },
@@ -348,7 +348,7 @@ namespace UnityTTD.Tests
             }
 
             bool plainData = type == typeof(GameSettings) || type == typeof(Content) || type == typeof(CargoType)
-                || type == typeof(IndustryType) || type == typeof(EngineType);
+                || type == typeof(IndustryType) || type == typeof(EngineType) || type == typeof(Goal);
             bool smallValue = type == typeof(TileCoord) || type == typeof(Signal) || type == typeof(RailLeg)
                 || type == typeof(TileLayer);
             if (plainData)

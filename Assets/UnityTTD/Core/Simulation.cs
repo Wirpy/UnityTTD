@@ -77,6 +77,7 @@ namespace UnityTTD.Core
             StartTowns();
             StartEconomy();
             StartDisasters();
+            StartGoals();
         }
 
         public void Step()
@@ -237,6 +238,7 @@ namespace UnityTTD.Core
             }
 
             EndEconomyMonth();
+            CheckGoals();
             if (Calendar.Date.Month == 1) Company.StartYear(Calendar.Date.Year);
         }
 

@@ -43,6 +43,7 @@ namespace UnityTTD.Game
             var settings = new GameSettings();
             var file = Resources.Load<TextAsset>("settings");
             if (file != null) JsonUtility.FromJsonOverwrite(file.text, settings);
+            ApplyModSettings(settings);
             return settings;
         }
 
@@ -125,6 +126,13 @@ namespace UnityTTD.Game
             GUILayout.Label($"Money: {simulation.Company.Money:N0}");
             GUILayout.Label($"Buses: {simulation.Buses.Count}   Trucks: {simulation.Trucks.Count}   Trains: {simulation.Trains.Count}");
             if (simulation.Economy.InRecession) GUILayout.Label("Recession: industries send out half as much.");
+            for (int i = 0; i < simulation.Settings.goals.Length; i++)
+            {
+                var goal = simulation.Settings.goals[i];
+                var state = simulation.GoalStateOf(i);
+                string how = state == GoalState.Open ? $"{simulation.GoalProgress(goal):N0} of {goal.target:N0}" : state.ToString().ToLowerInvariant();
+                GUILayout.Label($"Goal: {goal.Describe()} ({how})");
+            }
             foreach (var town in simulation.Towns)
             {
                 int waiting = 0, rating = 0, count = 0;

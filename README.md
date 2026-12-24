@@ -139,6 +139,26 @@ Edit `Assets/Resources/content.json` to change cargo and industries, or to add y
 
 If the file has a mistake, the game says what is wrong in the panel.
 
+## Mods
+
+A mod is a folder inside `mods` in the game's data folder (**Open mods folder** on the Options screen). It can hold:
+
+- `content.json`: cargo and industries, written as the game's own. An entry with an id the game already has replaces it.
+- `settings.json`: only the settings it changes, such as prices, engines or goals.
+- `heightmaps/`: pictures to make maps from.
+
+Every mod there is used by new games, in order of name; put `_` in front of a folder's name to leave it out. A saved game keeps the numbers and content it started with. Mods cannot yet change graphics or sounds, run code, or load OpenTTD's NewGRF add-ons and scripts.
+
+## Goals
+
+A game can have goals, shown in the panel and judged at each month's end. In `settings.json`, or a mod's:
+
+```json
+"goals": [ { "kind": "money", "target": 500000, "beforeYear": 1970 } ]
+```
+
+`kind` is `money` (after the loan), `income` (from deliveries in one year), `houses` or `stations`. `beforeYear` can be left out.
+
 ## Layout
 
 | Folder | What is in it |

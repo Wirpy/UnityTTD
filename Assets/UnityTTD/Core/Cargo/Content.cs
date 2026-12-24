@@ -47,6 +47,27 @@ namespace UnityTTD.Core
         public CargoType[] cargo = new CargoType[0];
         public IndustryType[] industries = new IndustryType[0];
 
+        /// <summary>
+        /// Lays a mod's list over this one: what has the same id is replaced, the rest is added.
+        /// </summary>
+        public void Add(Content mod)
+        {
+            cargo = Merge(cargo, mod.cargo, c => c.id);
+            industries = Merge(industries, mod.industries, i => i.id);
+        }
+
+        private static T[] Merge<T>(T[] under, T[] over, Func<T, string> id)
+        {
+            var result = new List<T>(under ?? new T[0]);
+            foreach (var item in over ?? new T[0])
+            {
+                int at = result.FindIndex(other => id(other) == id(item));
+                if (at < 0) result.Add(item);
+                else result[at] = item;
+            }
+            return result.ToArray();
+        }
+
         public CargoType Cargo(string id) => Array.Find(cargo, c => c.id == id);
 
         /// <summary>Mistakes in the file, in words a person editing it can act on. Empty if it is fine.</summary>
