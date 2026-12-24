@@ -49,7 +49,8 @@ namespace UnityTTD.Core
         /// to a place where <paramref name="arrived"/> agrees. Null if none is found.
         /// </summary>
         private List<Stretch> PlanWay(bool road, RailType railType, float speed,
-            List<(TileCoord tile, Side heading)> starts, Func<TileCoord, Side, bool> arrived, List<TileCoord> targets)
+            List<(TileCoord tile, Side heading)> starts, Func<TileCoord, Side, bool> arrived, List<TileCoord> targets,
+            HashSet<TileCoord> taken = null)
         {
             if (starts.Count == 0 || targets.Count == 0) return null;
             int lowX = int.MaxValue, lowY = int.MaxValue, highX = int.MinValue, highY = int.MinValue;
@@ -98,6 +99,9 @@ namespace UnityTTD.Core
                 var tile = node.Tile;
                 var heading = node.Heading;
 
+                // Ground spoken for can only be bridged or tunnelled past.
+                if (taken != null && taken.Contains(tile)) continue;
+
                 // Along the ground: straight on, or a bend.
                 foreach (var exit in Track.Sides)
                 {
@@ -127,13 +131,14 @@ namespace UnityTTD.Core
 
                 if (Rise(tile, heading) == 1)
                 {
-                    if (CheckTunnel(tile, road, out var tunnel).Ok && tunnel.Inward(tile) == heading && tunnel.Length <= LongestPlannedSpan)
+                    if (CheckTunnel(tile, road, out var tunnel).Ok && tunnel.Inward(tile) == heading && tunnel.Length <= LongestPlannedSpan
+                        && (taken == null || !taken.Contains(tunnel.B)))
                     {
                         Push(node, new Stretch { Tile = tile, Heading = heading, Exit = heading, Span = tunnel },
                             Track.Next(tunnel.B, heading), heading, 0, node.Cost + SpanWeight + TunnelTileWeight * tunnel.Length);
                     }
                 }
-                else if (WorthBridging(tile, heading))
+                else if (WorthBridging(tile, heading) || taken != null && taken.Contains(Track.Next(tile, heading)))
                 {
                     var far = Track.Next(tile, heading);
                     int deck = Map.TileHeight(tile) + 1;
@@ -143,6 +148,7 @@ namespace UnityTTD.Core
                         if (!Map.Contains(far) || Highest(far) >= deck || !FitsUnderBridge(far)) break;
                         far = Track.Next(far, heading);
                         if (!Map.Contains(far)) break;
+                        if (taken != null && taken.Contains(far)) continue;
                         if (!CheckBridge(tile, far, road, PlannedBridge(length - 1, speed), out var bridge).Ok) continue;
                         Push(node, new Stretch { Tile = tile, Heading = heading, Exit = heading, Span = bridge },
                             Track.Next(far, heading), heading, 0, node.Cost + SpanWeight + BridgeTileWeight * length);

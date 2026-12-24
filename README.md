@@ -189,9 +189,11 @@ In `settings.json` they are `inflation`, `recessions` and `disasters`. To let an
 
 Pick 1 to 7 **Computer rivals** on the new game screen (`rivals` in `settings.json`). Each starts with the same money as you and every few weeks lays a route, or adds a truck where cargo is piling up. They pay the same prices and answer to the same councils. **Companies** in the panel lists everyone by what they are worth. As in OpenTTD, a rival that stays in trouble is offered for sale, and closes if nobody buys it within a year.
 
-Where an industry's cargo has 14 tiles or more to go, and nobody else collects it yet, a rival lays a railway: two stations, a depot and one train that waits for a full load. Otherwise it uses road, with trucks, or one bus line between two towns. Road and rail climb slopes and take bridges and tunnels where those are cheaper than going round, or the only way.
+Where an industry's cargo has 14 tiles or more to go, and nobody else collects it yet, a rival lays a railway. Where there is room it is a loop, one track out and one back, with one-way path signals, and the rival buys up to four trains for it as cargo piles up. Where there is not, it is a single line with one train. Cargo that rail cannot reach, such as an oil rig's, goes by ship if the water allows, and the rest by truck. Road and rail climb slopes and take bridges and tunnels where those are cheaper than going round, or the only way.
 
-Not done yet: rivals run one train to a line, lay no signals, carry no passengers by rail, and use no ships or aircraft.
+A rival with money to spare also carries people: by air between towns far apart, else by passenger train or ferry, else by bus.
+
+Not done yet: rivals build no canals, locks, helicopters, trams or cargo aircraft, do not level land for an airport, and put only one platform at a train station.
 
 ## Climates
 

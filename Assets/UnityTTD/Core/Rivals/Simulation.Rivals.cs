@@ -7,15 +7,17 @@ namespace UnityTTD.Core
     /// <summary>
     /// Computer companies. They run inside the game and build with the same actions, prices and
     /// council rules as a player, so they play out the same on every computer in a shared game.
-    /// Each one looks around every few weeks and lays one route, a railway where the cargo has
-    /// far to go and else a road with trucks or buses, or adds a truck where cargo is piling up.
-    /// The way there is planned in Simulation.RivalPlanner.cs.
+    /// Each one looks around every few weeks and either adds a vehicle where cargo or people are
+    /// piling up, or opens one new route by rail, road, sea or air. The way there is planned in
+    /// Simulation.RivalPlanner.cs.
     /// </summary>
     public partial class Simulation
     {
         public const int MostRivals = 7;
         private const int DaysBetweenMoves = 45;
         private const int MostTrucksPerRoute = 6;
+        /// <summary>How far from the middle of a town its train station or airport may be.</summary>
+        private const int TownStationReach = 6;
 
         private static readonly string[] RivalNames =
         {
@@ -50,11 +52,16 @@ namespace UnityTTD.Core
         {
             // Money lying idle pays off the loan.
             if (Company.Money > Company.Loan + Price(Settings.truckCost) * 4) Repay();
-            if (AddTruckWhereNeeded()) return;
+            if (AddTruckWhereNeeded() || AddTrainWhereNeeded() || AddShipWhereNeeded() || AddPlaneWhereNeeded()) return;
             // Planning takes a while, so not for a company that could not start even a short route.
             int cheapest = Settings.truckStopCost * 2 + Settings.roadDepotCost + Settings.truckCost * 2;
             if (Company.Money + Math.Max(0, MaxLoan - Company.Loan) < Price(cheapest)) return;
-            if (!BuildCargoRoute()) BuildBusRoute();
+            // Now and then people come first, so that a map full of industries still sees some carried.
+            if (rivalRandom.Next(4) == 0 && Vehicles.Count(v => v.Owner == acting.Id) + trains.Count(t => t.Owner == acting.Id) >= 3)
+            {
+                if (!BuildPassengerRoute()) BuildCargoRoute();
+            }
+            else if (!BuildCargoRoute()) BuildPassengerRoute();
         }
 
         /// <summary>Borrows until there is this much money. Borrows nothing if the bank will not lend enough.</summary>
@@ -95,7 +102,8 @@ namespace UnityTTD.Core
             {
                 if (string.IsNullOrEmpty(industry.Type.produces)) continue;
                 // One route from each industry for each company.
-                if (!ServedByRival(industry)) sources.Add(industry);
+                // A works that nobody supplies has nothing to carry.
+                if ((industry.Rate > 0 || industry.Received > 0) && !ServedByRival(industry)) sources.Add(industry);
             }
 
             // Try them in a random order, and only a few, so that a move stays quick.
@@ -106,7 +114,7 @@ namespace UnityTTD.Core
                 string cargo = source.Type.produces;
                 int reach = Settings.stopCatchmentTiles;
 
-                if (BuildRailRoute(source, cargo)) return true;
+                if (BuildRailRoute(source, cargo) || BuildCargoShips(source, cargo)) return true;
 
                 bool Delivers(TileCoord t) => !source.Within(t, reach * 2) && Cargo.Accepts(t, reach, cargo);
                 if (BuildRoute(t => source.Within(t, reach) && Cargo.At(t) == null, Delivers, (from, to) =>
@@ -122,12 +130,44 @@ namespace UnityTTD.Core
             return false;
         }
 
-        private void BuildBusRoute()
+        /// <summary>Opens one new way for people, between a pair of towns.</summary>
+        private bool BuildPassengerRoute()
+        {
+            // The farthest apart first, as they pay best.
+            var pairs = new List<(Town a, Town b)>();
+            for (int i = 0; i < Towns.Count; i++)
+            {
+                for (int j = i + 1; j < Towns.Count; j++) pairs.Add((Towns[i], Towns[j]));
+            }
+            pairs = pairs.OrderByDescending(p => p.a.Centre.ManhattanDistance(p.b.Centre)).Take(3).ToList();
+
+            foreach (var (a, b) in pairs)
+            {
+                int apart = a.Centre.ManhattanDistance(b.Centre);
+                // Airports and passenger lines are slow to pay, so only a company well on its feet buys them.
+                if (Company.Money <= Company.Loan) break;
+                if (apart >= ShortestFlight && BuildAirRoute(a, b)) return true;
+                if (apart >= ShortestRailHaul && (BuildPassengerRail(a, b) || BuildFerry(a, b))) return true;
+            }
+            return BuildBusRoute();
+        }
+
+        private static bool NearCentre(Town town, TileCoord t, int reach) =>
+            Math.Max(Math.Abs(t.X - town.Centre.X), Math.Abs(t.Y - town.Centre.Y)) <= reach;
+
+        private bool BuildPassengerRail(Town a, Town b)
+        {
+            // Not where anyone has a station already.
+            int reach = TownStationReach;
+            if (railStations.Exists(s => s.Tiles.Any(t => NearCentre(a, t, reach) || NearCentre(b, t, reach)))) return false;
+            return BuildRailway(t => NearCentre(a, t, reach), t => NearCentre(b, t, reach), null, Settings.carriagePrice);
+        }
+
+        private bool BuildBusRoute()
         {
             // One bus line for each company.
-            if (buses.Exists(b => b.Owner == acting.Id)) return;
-            bool In(Town town, TileCoord t) => Math.Max(Math.Abs(t.X - town.Centre.X), Math.Abs(t.Y - town.Centre.Y)) <= 3;
-            BuildRoute(t => In(Towns[0], t), t => In(Towns[1], t), (from, to) =>
+            if (Towns.Count < 2 || buses.Exists(b => b.Owner == acting.Id)) return false;
+            return BuildRoute(t => NearCentre(Towns[0], t, 3), t => NearCentre(Towns[1], t, 3), (from, to) =>
                 BuildStop(from).Ok && BuildStop(to).Ok && BuyBus(StopAt(from), StopAt(to)).Ok,
                 Settings.stopCost, Settings.busCost);
         }
@@ -135,6 +175,7 @@ namespace UnityTTD.Core
         /// <summary>Whether this company already collects from an industry.</summary>
         private bool ServedByRival(Industry industry) =>
             truckStops.Exists(s => s.Owner == acting.Id && industry.Within(s.Tile, Settings.stopCatchmentTiles))
-            || railStations.Exists(s => s.Owner == acting.Id && s.Tiles.Any(t => industry.Within(t, Settings.stationCatchmentTiles)));
+            || railStations.Exists(s => s.Owner == acting.Id && s.Tiles.Any(t => industry.Within(t, Settings.stationCatchmentTiles)))
+            || ships.Exists(s => s.Owner == acting.Id && s.Orders.All.Any(o => industry.Within(o.Tile, Settings.dockCatchmentTiles)));
     }
 }
