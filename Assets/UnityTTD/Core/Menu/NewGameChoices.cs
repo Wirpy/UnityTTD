@@ -50,7 +50,9 @@ namespace UnityTTD.Core
             settings.newIndustriesPerDecade *= scale;
             foreach (var industry in content.industries)
             {
-                industry.count = scale <= 0f ? 0 : Math.Max(1, (int)Math.Round(industry.count * scale));
+                // Banks stay at one a town. There are many kinds, so each gets only half its share of the room.
+                if (scale <= 0f) industry.count = 0;
+                else if (industry.place != "town") industry.count = Math.Max(1, (int)Math.Round(industry.count * scale / 2f));
             }
         }
 

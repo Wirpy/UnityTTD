@@ -35,30 +35,55 @@ namespace UnityTTD.Core
             return result;
         }
 
-        /// <summary>Buys a truck that carries whatever the first stop can supply and the second can take.</summary>
-        public CommandResult BuyTruck(TruckStop from, TruckStop to, bool fullLoad = false)
+        /// <summary>The cargoes made near a stop: by industries, and by houses.</summary>
+        public List<string> CargoMadeNear(CargoStation station)
+        {
+            var result = new List<string>();
+            foreach (var industry in Cargo.Near(station))
+            {
+                foreach (var cargoId in industry.Type.Outputs)
+                {
+                    if (!result.Contains(cargoId)) result.Add(cargoId);
+                }
+            }
+            foreach (var type in Cargo.Content.cargo)
+            {
+                if (type.perHouse <= 0 || result.Contains(type.id)) continue;
+                foreach (var tile in station.Catchment)
+                {
+                    if (HousesNear(tile, 0) == 0) continue;
+                    result.Add(type.id);
+                    break;
+                }
+            }
+            return result;
+        }
+
+        /// <summary>The cargoes made near the first stop that something near the second accepts.</summary>
+        public List<string> CargoBetween(TruckStop from, TruckStop to) =>
+            CargoMadeNear(from.Cargo).FindAll(id => Cargo.Accepts(to.Cargo, id));
+
+        /// <summary>
+        /// Buys a truck to carry one cargo from the first stop to the second. Left out, it is the
+        /// first cargo the two stops have in common.
+        /// </summary>
+        public CommandResult BuyTruck(TruckStop from, TruckStop to, bool fullLoad = false, string cargoId = null)
         {
             if (from == null || to == null || from == to) return CommandResult.Fail("Pick two different truck stops.");
-
             var allowed = MayChange(from.Owner);
             if (allowed.Ok) allowed = MayChange(to.Owner);
             if (!allowed.Ok) return allowed;
 
-            string cargoId = null;
-            string unwanted = null;
-            foreach (var industry in Cargo.Near(from.Tile, Settings.stopCatchmentTiles))
+            var made = CargoMadeNear(from.Cargo);
+            if (made.Count == 0) return CommandResult.Fail("Nothing near the first stop produces cargo.");
+            var wanted = CargoBetween(from, to);
+            if (wanted.Count == 0)
             {
-                if (string.IsNullOrEmpty(industry.Type.produces)) continue;
-                unwanted = industry.Type.produces;
-                if (Cargo.Accepts(to.Tile, Settings.stopCatchmentTiles, unwanted))
-                {
-                    cargoId = unwanted;
-                    break;
-                }
+                var names = string.Join(" or ", made.ConvertAll(id => Cargo.Content.Cargo(id).name.ToLowerInvariant()));
+                return CommandResult.Fail($"Nothing near the second stop accepts {names}.");
             }
-
-            if (unwanted == null) return CommandResult.Fail("Nothing near the first stop produces cargo.");
-            if (cargoId == null) return CommandResult.Fail($"Nothing near the second stop accepts {Cargo.Content.Cargo(unwanted).name.ToLowerInvariant()}.");
+            if (cargoId == null) cargoId = wanted[0];
+            else if (!wanted.Contains(cargoId)) return CommandResult.Fail("Those stops cannot trade that cargo.");
 
             var route = PathFinder.FindRoad(Map, from.Tile, to.Tile);
             if (route == null) return CommandResult.Fail("No road connects those stops.");
@@ -104,7 +129,7 @@ namespace UnityTTD.Core
         private void CreateIndustries(Content content)
         {
             Cargo = new CargoNetwork(content ?? new Content(), HousesNear, Settings);
-            MapGenerator.AddIndustries(Map, Cargo, Settings.seed, Towns);
+            MapGenerator.AddIndustries(Map, Cargo, Settings.seed, Towns, Settings.startYear);
             wantedIndustries = Cargo.Industries.Count;
             builder = new GameRandom(unchecked(Settings.seed * 17 + 3));
         }
@@ -119,28 +144,25 @@ namespace UnityTTD.Core
             wantedIndustries += Settings.newIndustriesPerDecade / 120f * Map.Size * Map.Size / StandardArea;
             if (Cargo.Industries.Count + 1 > wantedIndustries || builder.Next(4) != 0) return;
 
-            // The kind that is furthest below its share.
-            IndustryType pick = null;
-            float lowest = float.MaxValue;
+            // The kind furthest below its share, or the next one if that has nowhere to go.
+            var kinds = new List<KeyValuePair<float, IndustryType>>();
             foreach (var type in Cargo.Content.industries)
             {
-                if (type.count <= 0) continue;
+                if (type.count <= 0 || !type.AvailableIn(Calendar.Date.Year)) continue;
                 int present = 0;
                 foreach (var industry in Cargo.Industries)
                 {
                     if (industry.Type == type) present++;
                 }
-                float share = present / (float)type.count + (float)builder.NextDouble() * 0.1f;
-                if (share < lowest)
-                {
-                    lowest = share;
-                    pick = type;
-                }
+                kinds.Add(new KeyValuePair<float, IndustryType>(present / (float)type.count + (float)builder.NextDouble() * 0.1f, type));
             }
+            kinds.Sort((a, b) => a.Key.CompareTo(b.Key));
 
-            if (pick != null && MapGenerator.TryAddIndustry(Map, Cargo, builder, pick, Towns))
+            foreach (var kind in kinds)
             {
-                Cargo.Announce($"A new {pick.name.ToLowerInvariant()} has opened.");
+                if (!MapGenerator.TryAddIndustry(Map, Cargo, builder, kind.Value, Towns)) continue;
+                Cargo.Announce($"A new {kind.Value.name.ToLowerInvariant()} has opened.");
+                break;
             }
         }
 
@@ -151,7 +173,7 @@ namespace UnityTTD.Core
 
             foreach (var industry in Cargo.TakeClosed())
             {
-                foreach (var cell in industry.Cells) Map[cell] = TileType.Grass;
+                foreach (var cell in industry.Cells) Map[cell] = industry.Type.place == "sea" ? TileType.Water : TileType.Grass;
             }
 
             for (int i = 0; i < trucks.Count; i++)

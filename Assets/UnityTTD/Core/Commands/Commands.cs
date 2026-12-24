@@ -320,19 +320,23 @@ namespace UnityTTD.Core
         public TileCoord From;
         public TileCoord To;
         public bool FullLoad;
+        /// <summary>Which cargo to carry. Left out, the first one the two stops can trade.</summary>
+        public string Cargo;
 
         public BuyTruckCommand()
         {
         }
 
-        public BuyTruckCommand(TileCoord from, TileCoord to, bool fullLoad)
+        public BuyTruckCommand(TileCoord from, TileCoord to, bool fullLoad, string cargo = null)
         {
+            Cargo = cargo;
             From = from;
             To = to;
             FullLoad = fullLoad;
         }
 
-        protected internal override CommandResult Run(Simulation game) => game.BuyTruck(game.TruckStopAt(From), game.TruckStopAt(To), FullLoad);
+        protected internal override CommandResult Run(Simulation game) => game.BuyTruck(game.TruckStopAt(From), game.TruckStopAt(To), FullLoad,
+            string.IsNullOrEmpty(Cargo) ? null : Cargo);
     }
 
     public sealed class SellBusCommand : Command
@@ -350,6 +354,8 @@ namespace UnityTTD.Core
         public TileCoord Depot;
         public string Engine;
         public int Carriages;
+        /// <summary>The cargo of each car, empty for passengers. Left out, all carry passengers.</summary>
+        public List<string> Wagons;
 
         public BuyTrainCommand()
         {
@@ -362,7 +368,18 @@ namespace UnityTTD.Core
             Carriages = carriages;
         }
 
-        protected internal override CommandResult Run(Simulation game) => game.BuyTrain(Depot, Array.Find(game.Settings.engines, e => e.name == Engine), Carriages);
+        public BuyTrainCommand(TileCoord depot, string engine, IEnumerable<string> wagons)
+        {
+            Depot = depot;
+            Engine = engine;
+            Wagons = new List<string>(wagons);
+        }
+
+        protected internal override CommandResult Run(Simulation game)
+        {
+            var engine = Array.Find(game.Settings.engines, e => e.name == Engine);
+            return Wagons == null || Wagons.Count == 0 ? game.BuyTrain(Depot, engine, Carriages) : game.BuyTrain(Depot, engine, Wagons);
+        }
     }
 
     public sealed class SellTrainCommand : Command

@@ -16,7 +16,17 @@ namespace UnityTTD.Game
         private static readonly int[] TreeKinds = { 1579, 1586, 1593, 1600, 1607, 1614, 1621, 1628, 1635, 1642, 1649, 1656, 1663, 1670, 1677, 1684, 1691, 1698, 1705 };
 
         private const int BusModel = 3284;
-        private const int CoalTruck = 3292, WoodTruck = 3348, GoodsTruck = 3356;
+        // The road truck and rail wagon drawn for each cargo. Other cargo travels as goods.
+        private static readonly Dictionary<string, int> Trucks = new Dictionary<string, int>
+        {
+            { "coal", 3292 }, { "wood", 3348 }, { "mail", 3300 }, { "oil", 3308 }, { "livestock", 3316 },
+            { "goods", 3324 }, { "grain", 3340 }, { "iron_ore", 3364 }, { "steel", 3356 }, { "valuables", 3372 },
+        };
+        private static readonly Dictionary<string, int> Wagons = new Dictionary<string, int>
+        {
+            { "coal", 2737 }, { "wood", 2765 }, { "mail", 2741 }, { "oil", 2745 }, { "livestock", 2749 },
+            { "goods", 2753 }, { "grain", 2761 }, { "iron_ore", 2773 }, { "steel", 2769 }, { "valuables", 2777 },
+        };
 
         /// <summary>Added to a truck's or wagon's number for the model of what it carries.</summary>
         private const int Load = 200000;
@@ -63,6 +73,14 @@ namespace UnityTTD.Game
             { "power_station", new[] { 2047, 2050, 2047, 2053 } },
             { "forest", new[] { 2077, 2077, 2077, 2071, 2077 } },
             { "sawmill", new[] { 2066, 2070, 2063, 2071, 2069 } },
+            { "oil_wells", new[] { 2174 } },
+            { "oil_refinery", new[] { 2086, 2083, 2089, 2080, 2092, 2095, 2080, 2083 } },
+            { "oil_rig", new[] { 2098 } },
+            { "farm", new[] { 2108, 2113, 2115, 2109, 2117, 2111 } },
+            { "factory", new[] { 2150, 2151, 2152, 2149, 2152, 2150 } },
+            { "iron_mine", new[] { 2325, 2339, 2327, 2331, 2327, 2325 } },
+            { "steel_mill", new[] { 2119, 2126, 2121, 2123, 2124, 2128 } },
+            { "bank", new[] { 2180, 2181 } },
         };
 
         private static readonly int[] Conifers = { 1600, 1642, 1663, 1670 };
@@ -83,8 +101,10 @@ namespace UnityTTD.Game
             {
                 var at = OnGround(Centre(cell));
                 int number = pieces[next++ % pieces.Length];
-                models.Add(number, parent, at);
+                var shape = models.Add(number, parent, at);
                 if (models.Has(Ironwork + number)) models.Add(Ironwork + number, parent, at);
+                // The bank's two halves join along the north axis; turn them when it lies east to west.
+                if (industry.Type.id == "bank" && industry.Width > industry.Depth) shape.RotateAround(shape.position, Vector3.up, 90f);
                 if (number != 2077) continue;
                 for (int i = 0; i < 4; i++)
                 {
@@ -123,19 +143,23 @@ namespace UnityTTD.Game
         }
 
         /// <summary>
-        /// An empty truck with its load as a separate model on top, hidden until
-        /// <see cref="ShowLoad"/> says there is something aboard.
+        /// An empty truck or wagon. An open one has its load as a separate model on top, hidden
+        /// until <see cref="ShowLoad"/> says there is something aboard.
         /// </summary>
-        private Transform TruckModel(string cargo, float lift)
+        private Transform LoadedModel(Dictionary<string, int> kinds, string cargo, float lift)
         {
-            int truck = cargo == "coal" ? CoalTruck : cargo == "wood" ? WoodTruck : GoodsTruck;
-            if (models == null || !models.Has(Load + truck)) return null;
-            var holder = VehicleModel(truck, lift);
+            int number = kinds.TryGetValue(cargo, out var found) ? found : kinds["goods"];
+            var holder = VehicleModel(number, lift);
             if (holder == null) return null;
             holder.name = cargo;
-            models.Add(Load + truck, holder, Vector3.down * lift).gameObject.SetActive(false);
+            if (models.Has(Load + number)) models.Add(Load + number, holder, Vector3.down * lift).gameObject.SetActive(false);
             return holder;
         }
+
+        private Transform TruckModel(string cargo, float lift) => LoadedModel(Trucks, cargo, lift);
+
+        private Transform WagonModel(string cargo, float lift) =>
+            cargo.Length == 0 ? VehicleModel(Carriage, lift) : LoadedModel(Wagons, cargo, lift);
 
         private static void ShowLoad(Transform truck, bool loaded)
         {

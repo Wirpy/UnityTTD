@@ -117,17 +117,40 @@ namespace UnityTTD.Core
 
         public int TrainPrice(EngineType engine, int carriages) => engine.price + carriages * Settings.carriagePrice;
 
-        /// <summary>Buys a train. It stays in the depot until it has orders and is started.</summary>
+        /// <summary>The price with each vehicle named by its cargo, an empty name meaning a passenger carriage.</summary>
+        public int TrainPrice(EngineType engine, IReadOnlyList<string> wagons)
+        {
+            int price = engine.price;
+            foreach (var id in wagons) price += string.IsNullOrEmpty(id) ? Settings.carriagePrice : Cargo.Content.Cargo(id)?.wagonCost ?? 0;
+            return price;
+        }
+
+        public int WagonCapacity(Wagon wagon) =>
+            wagon.IsCarriage ? Settings.carriageCapacity : Cargo.Content.Cargo(wagon.CargoId).wagonCapacity;
+
+        /// <summary>Buys a passenger train. It stays in the depot until it has orders and is started.</summary>
         public CommandResult BuyTrain(TileCoord depot, EngineType engine, int carriages)
+        {
+            var wagons = new List<string>();
+            for (int i = 0; i < Math.Min(carriages, Settings.maxCarriages + 1); i++) wagons.Add("");
+            return BuyTrain(depot, engine, wagons);
+        }
+
+        /// <summary>Buys a train with these carriages and wagons, named by their cargo.</summary>
+        public CommandResult BuyTrain(TileCoord depot, EngineType engine, IReadOnlyList<string> wagons)
         {
             if (!IsDepot(depot)) return CommandResult.Fail("Trains are bought in a depot.");
             if (engine == null || !CanBuy(engine)) return CommandResult.Fail("That engine is not available yet.");
-            if (carriages < 1 || carriages > Settings.maxCarriages) return CommandResult.Fail($"A train has 1 to {Settings.maxCarriages} carriages.");
+            if (wagons == null || wagons.Count < 1 || wagons.Count > Settings.maxCarriages) return CommandResult.Fail($"A train has 1 to {Settings.maxCarriages} carriages.");
+            foreach (var id in wagons)
+            {
+                if (!string.IsNullOrEmpty(id) && Cargo.Content.Cargo(id) == null) return CommandResult.Fail("There is no wagon for that cargo.");
+            }
             var allowed = MayChange(Map.OwnerAt(depot));
             if (!allowed.Ok) return allowed;
-            int price = TrainPrice(engine, carriages);
+            int price = TrainPrice(engine, wagons);
             var result = Pay(price, FinanceCategory.Vehicles);
-            if (result.Ok) trains.Add(new Train(engine, carriages, price, depot) { Id = nextTrainId++, Owner = acting.Id });
+            if (result.Ok) trains.Add(new Train(engine, wagons, price, depot) { Id = nextTrainId++, Owner = acting.Id });
             return result;
         }
 
@@ -318,6 +341,10 @@ namespace UnityTTD.Core
                 acting = companies[train.Owner];
                 train.Age += StepSeconds;
                 train.Aboard += StepSeconds;
+                foreach (var wagon in train.Wagons)
+                {
+                    if (wagon.Load > 0) wagon.Seconds += StepSeconds;
+                }
 
                 if (train.State == TrainState.InDepot)
                 {
@@ -431,6 +458,11 @@ namespace UnityTTD.Core
                 Company.Earn(Fares.ForPassengers(train.Passengers, train.LoadedAt.ManhattanDistance(station.Tile), train.Aboard, Settings));
                 train.Passengers = 0;
             }
+            // Cargo comes off a few units at a time, where something accepts it. Otherwise it stays aboard.
+            foreach (var wagon in train.Wagons)
+            {
+                wagon.Unloading = wagon.Load > 0 && !wagon.From.Equals(station.Tile) && Cargo.Accepts(station.Cargo, wagon.CargoId);
+            }
             train.State = TrainState.Loading;
             train.UntilLoad = LoadStep(train, station, front);
         }
@@ -463,25 +495,77 @@ namespace UnityTTD.Core
             if (train.UntilLoad > 0f) return;
             train.UntilLoad += LoadStep(train, station, front);
 
-            // Every carriage loads at once.
-            int capacity = train.Carriages * Settings.carriageCapacity;
-            int boarded = station.Board(Math.Min(train.Carriages * Settings.trainLoadAmount, capacity - train.Passengers), train.AgeYears(Settings),
-                // OpenTTD's speed numbers for trains are 56 to one tile a second.
-                (int)Math.Min(255f, train.Engine.tilesPerSecond * 56f));
+            var order = train.Orders.Current;
+            bool fullLoad = order != null && !order.IsDepot && order.FullLoad && !train.HeadingToDepot.HasValue;
+            // Every carriage and wagon loads at once.
+            bool passengersDone = LoadPassengers(train, station, fullLoad);
+            bool cargoDone = LoadCargo(train, station, fullLoad);
+            if (!passengersDone || !cargoDone) return;
+
+            if (order != null && !order.IsDepot && station.Covers(order.Tile)) train.Orders.Advance();
+            Depart(train);
+        }
+
+        /// <summary>Takes people aboard the passenger carriages. True once there is no reason to wait.</summary>
+        private bool LoadPassengers(Train train, RailStation station, bool fullLoad)
+        {
+            int carriages = train.PassengerCarriages;
+            if (carriages == 0) return true;
+            int capacity = carriages * Settings.carriageCapacity;
+            int boarded = station.Board(Math.Min(carriages * Settings.trainLoadAmount, capacity - train.Passengers), train.AgeYears(Settings),
+                Speed(train));
             if (train.Passengers == 0)
             {
                 train.Aboard = 0f;
                 train.LoadedAt = station.Tile;
             }
             train.Passengers += boarded;
-
-            var order = train.Orders.Current;
-            bool fullLoad = order != null && !order.IsDepot && order.FullLoad && !train.HeadingToDepot.HasValue;
-            if (train.Passengers < capacity && (station.Waiting > 0 || fullLoad)) return;
-
-            if (order != null && !order.IsDepot && station.Covers(order.Tile)) train.Orders.Advance();
-            Depart(train);
+            return train.Passengers >= capacity || (station.Waiting == 0 && !fullLoad);
         }
+
+        /// <summary>Unloads and loads the wagons. True once there is no reason to wait.</summary>
+        private bool LoadCargo(Train train, RailStation station, bool fullLoad)
+        {
+            bool done = true;
+            foreach (var wagon in train.Wagons)
+            {
+                if (wagon.IsCarriage) continue;
+                int capacity = WagonCapacity(wagon);
+                if (wagon.Unloading)
+                {
+                    Unload(wagon, station);
+                    // An emptied wagon starts loading at the next step.
+                    if (wagon.Unloading || wagon.Load < capacity) done = false;
+                    continue;
+                }
+
+                int wanted = Math.Min(Settings.trainLoadAmount, capacity - wagon.Load);
+                int got = station.Cargo.Load(wagon.CargoId, wanted, train.AgeYears(Settings), out var age, Speed(train));
+                if (got > 0)
+                {
+                    if (wagon.Load == 0) wagon.From = station.Tile;
+                    wagon.Seconds = (wagon.Seconds * wagon.Load + age * got) / (wagon.Load + got);
+                    wagon.Load += got;
+                }
+                if (wagon.Load < capacity && (fullLoad || station.Cargo.Waiting(wagon.CargoId) > 0)) done = false;
+            }
+            return done;
+        }
+
+        private void Unload(Wagon wagon, RailStation station)
+        {
+            int delivered = Cargo.Deliver(station.Cargo, wagon.CargoId, Math.Min(Settings.trainLoadAmount, wagon.Load));
+            wagon.Load -= delivered;
+            wagon.Unloading = wagon.Load > 0 && delivered > 0;
+            if (delivered == 0) return;
+
+            var type = Cargo.Content.Cargo(wagon.CargoId);
+            Company.Earn(CargoPayment.Income(type.basePayment, wagon.From.ManhattanDistance(station.Tile), delivered,
+                (int)(wagon.Seconds / Settings.daySeconds), type.fastPeriods, type.slowPeriods));
+        }
+
+        /// <summary>OpenTTD's speed numbers for trains are 56 to one tile a second.</summary>
+        private static int Speed(Train train) => (int)Math.Min(255f, train.Engine.tilesPerSecond * 56f);
 
         /// <summary>Leaves a station, turning round first if the way on is behind or shorter that way.</summary>
         private void Depart(Train train)

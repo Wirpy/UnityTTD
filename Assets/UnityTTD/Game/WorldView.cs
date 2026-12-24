@@ -44,7 +44,9 @@ namespace UnityTTD.Game
 
             var at = Centre(tile);
             var type = map[tile];
-            var ground = type == TileType.Water ? new Color(0.2f, 0.45f, 0.75f)
+            // An oil rig stands in the sea.
+            bool sea = type == TileType.Industry && simulation.Cargo.At(tile)?.Type.place == "sea";
+            var ground = type == TileType.Water || sea ? new Color(0.2f, 0.45f, 0.75f)
                 : (x + y) % 2 == 0 ? new Color(0.36f, 0.6f, 0.27f) : new Color(0.34f, 0.57f, 0.25f);
 
             var span = map.SpanAt(tile);
@@ -87,7 +89,7 @@ namespace UnityTTD.Game
             {
                 Shape(PrimitiveType.Cube, at + Vector3.up * (span.Level * LevelHeight - 0.1f), new Vector3(1f, 0.1f, 1f), ground);
             }
-            else DrawGround(tile, ground, tiles[index]);
+            else DrawGround(tile, ground, sea || type == TileType.Water, tiles[index]);
             if (span != null) DrawSpanEnd(tile, span);
             DrawSpansOver(tile);
         }
@@ -263,7 +265,7 @@ namespace UnityTTD.Game
                     for (int i = 0; i < cars.Length; i++)
                     {
                         var colour = i == 0 ? new Color(0.12f, 0.2f, 0.55f) : new Color(0.85f, 0.85f, 0.8f);
-                        cars[i] = VehicleModel(i == 0 ? EngineModel(train.Engine.name) : Carriage, 0.17f)
+                        cars[i] = (i == 0 ? VehicleModel(EngineModel(train.Engine.name), 0.17f) : WagonModel(train.Wagons[i - 1].CargoId, 0.17f))
                             ?? Shape(PrimitiveType.Cube, Vector3.zero, new Vector3(0.28f, 0.3f, 0.4f), colour);
                     }
                     trains.Add(train, cars);
@@ -274,6 +276,7 @@ namespace UnityTTD.Game
                     bool visible = simulation.CarPosition(train, car, out float x, out float y, out float dx, out float dy);
                     cars[car].gameObject.SetActive(visible);
                     if (!visible) continue;
+                    if (car > 0 && !train.Wagons[car - 1].IsCarriage) ShowLoad(cars[car], train.Wagons[car - 1].Load > 0);
                     train.GetCar(car, out var leg, out var fraction);
                     if (leg.Span != null || simulation.Map.SpanAt(leg.Tile) != null)
                     {

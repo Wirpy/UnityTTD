@@ -37,6 +37,7 @@ namespace UnityTTD.Tests
                     else if (t == typeof(string)) field.SetValue(command, "a \"name\"");
                     else if (t == typeof(TileCoord)) field.SetValue(command, new TileCoord(4, 9));
                     else if (t == typeof(List<TileCoord>)) field.SetValue(command, new List<TileCoord> { new TileCoord(1, 2), new TileCoord(1, 3) });
+                    else if (t == typeof(List<string>)) field.SetValue(command, new List<string> { "coal", "" });
                     else if (t.IsEnum) field.SetValue(command, Enum.GetValues(t).GetValue(1));
                     else Assert.Fail($"{type.Name}.{field.Name}: add this kind of value to the test.");
                 }

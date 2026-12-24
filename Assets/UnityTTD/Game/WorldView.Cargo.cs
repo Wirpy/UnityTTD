@@ -43,6 +43,8 @@ namespace UnityTTD.Game
                 if (open.Contains(industry)) continue;
                 Destroy(industryShapes[industry].gameObject);
                 industryShapes.Remove(industry);
+                // A closed oil rig leaves open sea behind.
+                foreach (var cell in industry.Cells) DrawTile(cell);
             }
             foreach (var industry in simulation.Cargo.Industries)
             {
