@@ -17,6 +17,9 @@ namespace UnityTTD.Game
 
         private float farthest = 100f;
 
+        /// <summary>True while the player is typing, so that letters do not move the view.</summary>
+        public bool Typing { get; set; }
+
         public void Frame(Vector3 centre, float size)
         {
             target = centre;
@@ -53,6 +56,7 @@ namespace UnityTTD.Game
         private void LateUpdate()
         {
             var move = Vector3.zero;
+            if (Typing) held.Clear();
             if (held.Contains(KeyCode.W)) move.z += 1f;
             if (held.Contains(KeyCode.S)) move.z -= 1f;
             if (held.Contains(KeyCode.D)) move.x += 1f;

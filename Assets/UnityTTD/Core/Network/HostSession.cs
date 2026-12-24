@@ -45,6 +45,12 @@ namespace UnityTTD.Core
         public int CompanyLimit { get; set; } = Simulation.MaxCompanies;
         public bool HasPassword => password.Length > 0;
 
+        /// <summary>
+        /// Console commands of whoever runs the host, such as saving, given the words typed.
+        /// Returns what to show, or null if it does not know the command.
+        /// </summary>
+        public Func<string[], string> MoreCommands { get; set; }
+
         /// <summary>Addresses that may not join.</summary>
         public IReadOnlyCollection<string> Banned => banned;
         /// <summary>Called when Banned changes, so that it can be kept.</summary>

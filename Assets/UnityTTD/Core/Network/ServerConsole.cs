@@ -83,7 +83,7 @@ namespace UnityTTD.Core
                     host.Announce("The game goes on.");
                     break;
                 default:
-                    reply.Add("Unknown command. Type help for the list.");
+                    reply.Add(host.MoreCommands?.Invoke(words) ?? "Unknown command. Type help for the list.");
                     break;
             }
             return reply;

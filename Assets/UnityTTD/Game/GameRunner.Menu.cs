@@ -58,7 +58,7 @@ namespace UnityTTD.Game
             GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1f));
             // Pausing has the most buttons.
             float height = screen == Screens.NewGame ? 1050f : screen == Screens.Load || screen == Screens.Save ? 520f : screen == Screens.Pause ? 570f
-                : screen == Screens.Options ? 700f : screen == Screens.Multiplayer || screen == Screens.Rules ? 560f : 540f;
+                : screen == Screens.Options ? 700f : screen == Screens.Multiplayer ? 700f : screen == Screens.Rules ? 560f : 540f;
             GUILayout.BeginArea(new Rect((Screen.width / scale - MenuWidth) / 2f, Mathf.Max(0f, (Screen.height / scale - height) / 2f), MenuWidth, height), GUI.skin.box);
             var title = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 32, fontStyle = FontStyle.Bold };
             GUILayout.Label(GameInfo.Title, title);
@@ -109,7 +109,11 @@ namespace UnityTTD.Game
                 }
                 else if (MenuButton("Load game")) OpenSaves(Screens.Load);
                 if (MenuButton("New game")) OpenNewGame();
-                if (!simulation.Editing && MenuButton("Multiplayer")) Show(Screens.Multiplayer);
+            }
+            if (!simulation.Editing && MenuButton("Multiplayer"))
+            {
+                networkNote = "";
+                Show(Screens.Multiplayer);
             }
             if (MenuButton("Game settings")) Show(Screens.Rules);
             if (MenuButton("Options")) Show(Screens.Options);

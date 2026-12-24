@@ -53,6 +53,11 @@ namespace UnityTTD.Core
                 done?.Invoke(CommandResult.Fail("You are not connected."));
                 return;
             }
+            if (Company == Spectator)
+            {
+                done?.Invoke(CommandResult.Fail("You are only watching."));
+                return;
+            }
             command.Company = Company;
             int request = Expect(done);
             var text = command.Write();
