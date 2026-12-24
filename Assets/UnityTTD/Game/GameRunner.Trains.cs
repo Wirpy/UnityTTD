@@ -87,13 +87,13 @@ namespace UnityTTD.Game
             {
                 if (!Fits(i)) continue;
                 string mark = i == engine ? "> " : "";
-                if (GUILayout.Button($"{mark}{engines[i].name}: {engines[i].price:N0}")) engine = i;
+                if (GUILayout.Button($"{mark}{engines[i].name}: {Money(engines[i].price)}")) engine = i;
             }
 
             DrawConsist();
 
             var choice = engines[engine];
-            if (GUILayout.Button($"Buy for {simulation.TrainPrice(choice, consist):N0}"))
+            if (GUILayout.Button($"Buy for {Money(simulation.TrainPrice(choice, consist))}"))
             {
                 Do(new BuyTrainCommand(depot.Value, choice.name, consist), result =>
                 {
@@ -178,7 +178,7 @@ namespace UnityTTD.Game
             {
                 var wanted = new List<string>();
                 foreach (var wagon in train.Wagons) wanted.Add(wagon.CargoId == from ? refitInto : wagon.CargoId);
-                if (GUILayout.Button($"Refit {WagonName(from)} cars for {simulation.TrainRefitPrice(train, wanted):N0}"))
+                if (GUILayout.Button($"Refit {WagonName(from)} cars for {Money(simulation.TrainRefitPrice(train, wanted))}"))
                 {
                     Do(new RefitTrainCommand(train, wanted), r => message = r.Error ?? "Refitted.");
                 }

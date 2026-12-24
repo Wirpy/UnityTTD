@@ -12,15 +12,12 @@ namespace UnityTTD.Game
     /// </summary>
     public partial class GameRunner
     {
-        private enum Subject { Vehicle, Town, Station, TruckStop, Depot, Industry, Headquarters }
+        private enum Subject { Vehicle, Town, Station, TruckStop, Depot, Industry, Headquarters, Tile }
 
-        /// <summary>What the information window is about.</summary>
-        private Subject subject;
-        /// <summary>Where it stands, for those that stay put.</summary>
-        private TileCoord subjectTile;
-        /// <summary>The id of the vehicle or company, or the place of the town in the list.</summary>
-        private int subjectId;
-        private bool showNames = true;
+        // What the information window being drawn is about.
+        private Subject subject => current.Subject;
+        private TileCoord subjectTile => current.Tile;
+        private int subjectId => current.Id;
 
         private bool LooksAtThings => tool == Tool.Look && placing == null && !simulation.Editing;
 
@@ -66,9 +63,7 @@ namespace UnityTTD.Game
                 var shown = At(tile, 0.3f, false, sign.Text, () => ClickWithSignTool(tile));
                 if (shown.HasValue) yield return shown.Value;
             }
-            if (!showNames) yield break;
-
-            for (int i = 0; i < simulation.Towns.Count; i++)
+            for (int i = 0; playerOptions.townNames && i < simulation.Towns.Count; i++)
             {
                 var town = simulation.Towns[i];
                 int index = i;
@@ -76,6 +71,7 @@ namespace UnityTTD.Game
                 if (shown.HasValue) yield return shown.Value;
             }
 
+            if (!playerOptions.stationNames) yield break;
             var stations = new List<Station>(simulation.Stations);
             foreach (var station in stations)
             {
@@ -137,12 +133,7 @@ namespace UnityTTD.Game
 
         private void OpenInfo(Subject what, TileCoord tile, int id = 0)
         {
-            subject = what;
-            subjectTile = tile;
-            subjectId = id;
-            window = Window.Info;
-            windowScroll = Vector2.zero;
-            // The window would be hidden under the finances.
+            Open(Window.Info, what, tile, id);
             showFinances = false;
         }
 
@@ -182,6 +173,7 @@ namespace UnityTTD.Game
                     var kind = simulation.DepotKindAt(subjectTile);
                     return !kind.HasValue ? "Depot" : kind == DepotKind.Hangar ? "Hangar" : $"{kind} depot";
                 case Subject.Industry: return SubjectIndustry()?.Type.name ?? "Industry";
+                case Subject.Tile: return "Land information";
                 default: return "Headquarters";
             }
         }
@@ -199,6 +191,7 @@ namespace UnityTTD.Game
                     {
                         DrawOwner(station.Owner);
                         DrawStation(station);
+                        DrawReachButton(subjectTile);
                     }
                     break;
                 case Subject.TruckStop:
@@ -208,11 +201,13 @@ namespace UnityTTD.Game
                     {
                         DrawOwner(stop.Owner);
                         DrawTruckStop(stop);
+                        DrawReachButton(subjectTile);
                     }
                     break;
                 case Subject.Depot: DrawDepotInfo(); break;
                 case Subject.Industry: DrawIndustryInfo(); break;
                 case Subject.Headquarters: DrawHeadquartersInfo(); break;
+                case Subject.Tile: DrawTileInfo(); break;
             }
         }
 
@@ -222,39 +217,6 @@ namespace UnityTTD.Game
             {
                 GUILayout.Label($"Belongs to {simulation.Companies[company].Name}.");
             }
-        }
-
-        private void DrawVehicleInfo()
-        {
-            var vehicle = SubjectVehicle();
-            if (vehicle == null)
-            {
-                GUILayout.Label("That vehicle is gone.");
-                return;
-            }
-            // Another company's vehicle can be looked at, and no more.
-            if (vehicle.Owner != localCompany)
-            {
-                DrawOwner(vehicle.Owner);
-                GUILayout.Label(Describe(vehicle));
-                if (Small("Show")) ShowVehicle(vehicle);
-                return;
-            }
-
-            DrawVehicle(vehicle);
-            if (vehicle is Train train)
-            {
-                DrawLoads(train);
-                GUILayout.BeginHorizontal();
-                if (Small(train.Started ? "Stop" : "Start")) Do(new StartStopTrainCommand(train.Id), r => Report(r, ""));
-                if (train.State != TrainState.InDepot && Small("Go to depot")) Do(new SendToDepotCommand(train.Id), r => Report(r, "On its way."));
-                GUILayout.EndHorizontal();
-            }
-            else if (vehicle is Craft craft)
-            {
-                if (craft.State != CraftState.InDepot && Small("Go to depot")) Do(new SendCraftToDepotCommand(craft.Id), r => Report(r, "On its way."));
-            }
-            else if (vehicle is RoadVehicle road && road.Parked && Small("Start")) Do(new StartVehicleCommand(road.Id), r => Report(r, ""));
         }
 
         private void DrawDepotInfo()
@@ -312,7 +274,7 @@ namespace UnityTTD.Game
         private void BuyWith(Tool picked)
         {
             PickTool(picked);
-            window = Window.None;
+            current.Closed = true;
         }
 
         private void DrawIndustryInfo()
@@ -341,7 +303,14 @@ namespace UnityTTD.Game
             }
             GUILayout.Label($"{industry.Received} delivered here so far");
             if (industry.Wrecked) GUILayout.Label("Wrecked: it produces nothing for now.");
+            GUILayout.BeginHorizontal();
             if (Small("Show")) Look(industry.Tile);
+            if (Small("Industry chain"))
+            {
+                chainPick = industry.Type.id;
+                Open(Window.Chain);
+            }
+            GUILayout.EndHorizontal();
         }
 
         private void DrawHeadquartersInfo()
@@ -351,7 +320,7 @@ namespace UnityTTD.Game
             else
             {
                 DrawOwner(subjectId);
-                GUILayout.Label($"Company value: {simulation.CompanyValue(simulation.Companies[subjectId]):N0}");
+                GUILayout.Label($"Company value: {Money(simulation.CompanyValue(simulation.Companies[subjectId]))}");
             }
         }
     }

@@ -10,7 +10,7 @@ A transport game in Unity, modelled on how OpenTTD plays. It has its own C# code
 
 You should see two towns, a road and a red bus that earns money. Right-drag turns, scroll zooms, WASD moves.
 
-With the **Look** tool, click something to open its window, as in OpenTTD: a vehicle, the name of a town, station or sign, or a station, depot, hangar, industry or headquarters itself. A depot's window lists the vehicles in it and leads to buying more. **Town and station names** in the panel hides or shows the names.
+With the **Look** tool, click something to open its window, as in OpenTTD: a vehicle, the name of a town, station or sign, or a station, depot, hangar, industry or headquarters itself. A depot's window lists the vehicles in it and leads to buying more. **Town and station names** in the panel hides or shows the names. The **Query** tool tells what a tile is, who owns it, which council has a say and what a station there would accept and supply.
 
 Pick a tool in the panel, then click the map:
 
@@ -51,7 +51,7 @@ When adding something to the game, save it in `Assets/UnityTTD/Core/Save/SaveSta
 
 ## Running a big company
 
-The buttons **Vehicles**, **Stations**, **Towns**, **Industries**, **Subsidies**, **Graphs**, **News** and **Map** in the panel open these:
+The buttons **Vehicles**, **Stations**, **Towns**, **Industries**, **Subsidies**, **Graphs**, **News**, **Map**, **Chain** and **Keys** in the panel open these. Several windows can be open at once: drag one by its title, and close it with **x**, or all of them with Delete. The vehicle, station, town and industry lists can be filtered by text and sorted.
 
 - **Vehicles**: lists with each vehicle's profit, clone and sell, your own groups, and start, stop or send home every train, ship or aircraft in a group. Buses, trucks, trains, trams, ships and aircraft are all listed. Trains can have an engine replaced, and ships and aircraft their type, for all of them or one group; they call at a depot or hangar and carry on. Old vehicles can be renewed automatically. A truck can be refitted to any cargo; those its stops can handle are listed first.
 - **Orders** (on any vehicle in that list): what to load and unload at each place; conditional orders that jump to another order by load, reliability, age or service; a timetable, typed in or timed from one round; and orders shared between vehicles or copied from one.
@@ -59,9 +59,21 @@ The buttons **Vehicles**, **Stations**, **Towns**, **Industries**, **Subsidies**
 - **Industries**: pay for a new one. One that only produces is prospected for and turns up somewhere.
 - **Subsidies**: the first to carry what is offered is paid extra for a while.
 - **Graphs**: income, profit, deliveries, company value and what each cargo pays.
-- **Map**: a small map; click it to move there.
+- **Map**: a small map; click it to move there. Its views are terrain, vehicles, industries, routes, owners, vegetation and cargo flow. Cargo flow shows the capacity of the vehicles ordered between each pair of stations, not what has been carried.
+- **Chain**: which industry makes what and who takes it.
+- **Keys**: the shortcut keys (also F1).
 
-**Game settings** in the Esc menu changes the rules of the running game, and **Options** sets autosave (every 10 minutes unless changed) and which news to show.
+A vehicle's window (click the vehicle, or **Details** in a list) has a view that stays on it, its figures, and **Follow**, which makes the main view go with it until you move.
+
+## While building
+
+Holding the mouse still with a building tool shows what it would cost, or why it cannot be done. Station tools also outline their reach and say what would be accepted and supplied; a station's window can show its reach too. **See-through buildings** (or X) thins houses, trees and industries. **Screenshot** saves a picture without the panels, Ctrl+S one with them, both in the `screenshots` folder of Unity's persistent data path.
+
+**Game settings** in the Esc menu changes the rules of the running game. Its sandbox switches give unlimited money, or every vehicle, bridge and airport whatever the year; a game that has used them keeps no high score. **Options** sets the language, currency, speed units, names on the map, building estimates, the camera, autosave (every 10 minutes unless changed) and which news to show.
+
+German, French and Swedish cover the menus, tools, buttons and window names; longer messages, news and some window text are still in English. A language is one file in `Assets/Resources/Lang`.
+
+**High scores** lists the best company values from this computer. A game is entered when you leave it, and at the end of 2050.
 
 Prices and effects follow OpenTTD, so funding an industry costs hundreds of thousands and founding a town millions; `foundTownCost` in `settings.json` changes the latter.
 

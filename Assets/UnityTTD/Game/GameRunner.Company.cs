@@ -8,84 +8,34 @@ namespace UnityTTD.Game
     /// <summary>The windows for running a big company: vehicles, stations, towns, industries, subsidies and news.</summary>
     public partial class GameRunner
     {
-        private enum Window { None, Vehicles, Stations, Towns, Industries, Subsidies, Graphs, News, Orders, Info }
-        private static readonly string[] WindowNames = { "Vehicles", "Stations", "Towns", "Industries", "Subsidies", "Graphs", "News", "Map" };
+        private enum Window { None, Vehicles, Stations, Towns, Industries, Subsidies, Graphs, News, Orders, Info, Chain, Keys }
+        private static readonly string[] WindowNames = { "Vehicles", "Stations", "Towns", "Industries", "Subsidies", "Graphs", "News", "Map", "Chain", "Keys" };
 
-        private const float WindowWidth = 440f;
-        private Window window;
-        private Vector2 windowScroll;
-        private VehicleKind listKind;
+        private VehicleKind listKind { get => current.ListKind; set => current.ListKind = value; }
         /// <summary>The group whose vehicles are listed, or 0 for all.</summary>
-        private int listGroup;
+        private int listGroup { get => current.ListGroup; set => current.ListGroup = value; }
         private string groupName = "";
         /// <summary>What the next click on the map does, instead of the tool: found a town or build an industry.</summary>
         private Func<TileCoord, Command> placing;
-
-        private Rect WindowArea => new Rect(Screen.width - WindowWidth - 10f, 10f, WindowWidth,
-            Mathf.Max(200f, Screen.height - 20f - (showMap ? MapPixels + 20f : 0f)));
-
-        private bool OverWindows(Vector2 point) =>
-            (window != Window.None && WindowArea.Contains(point)) || (showMap && MapArea.Contains(point));
-
-        private void ResetWindows()
-        {
-            placing = null;
-            if (window == Window.Info) window = Window.None;
-            orderVehicle = 0;
-            listGroup = 0;
-            windowScroll = Vector2.zero;
-        }
 
         private void DrawWindowButtons()
         {
             for (int row = 0; row < WindowNames.Length; row += 4)
             {
                 GUILayout.BeginHorizontal();
-                for (int i = row; i < row + 4; i++)
+                for (int i = row; i < row + 4 && i < WindowNames.Length; i++)
                 {
-                    if (!GUILayout.Button(WindowNames[i])) continue;
-                    if (i == WindowNames.Length - 1) showMap = !showMap;
-                    else
-                    {
-                        var picked = (Window)(i + 1);
-                        window = window == picked ? Window.None : picked;
-                        windowScroll = Vector2.zero;
-                    }
+                    if (!GUILayout.Button(T(WindowNames[i]))) continue;
+                    if (WindowNames[i] == "Map") showMap = !showMap;
+                    else if (WindowNames[i] == "Chain") Toggle(Window.Chain);
+                    else if (WindowNames[i] == "Keys") Toggle(Window.Keys);
+                    else Toggle((Window)(i + 1));
                 }
                 GUILayout.EndHorizontal();
             }
         }
 
-        private void DrawWindows()
-        {
-            if (showMap) DrawMap();
-            // Adding orders ends when their window is left.
-            if (window != Window.Orders && placing != null && placing(default) is AddOrderCommand) placing = null;
-            if (window == Window.None) return;
-
-            GUILayout.BeginArea(WindowArea, GUI.skin.box);
-            GUILayout.BeginHorizontal();
-            GUILayout.Label(window == Window.Info ? InfoTitle() : window.ToString());
-            if (GUILayout.Button("Close", GUILayout.Width(60f))) window = Window.None;
-            GUILayout.EndHorizontal();
-            windowScroll = GUILayout.BeginScrollView(windowScroll);
-            switch (window)
-            {
-                case Window.Vehicles: DrawVehicles(); break;
-                case Window.Stations: DrawStations(); break;
-                case Window.Towns: DrawTowns(); break;
-                case Window.Industries: DrawIndustries(); break;
-                case Window.Subsidies: DrawSubsidies(); break;
-                case Window.Graphs: DrawGraphs(); break;
-                case Window.News: DrawNews(); break;
-                case Window.Orders: DrawOrdersWindow(); break;
-                case Window.Info: DrawInfo(); break;
-            }
-            GUILayout.EndScrollView();
-            GUILayout.EndArea();
-        }
-
-        private void Report(CommandResult result, string done) => message = result.Error ?? done;
+        private void Report(CommandResult result, string done) => message = result.Error ?? T(done);
 
         private void Look(TileCoord tile)
         {
@@ -94,11 +44,11 @@ namespace UnityTTD.Game
             camera.GetComponent<OrbitCamera>()?.Focus(new Vector3(tile.X + 0.5f, 0f, tile.Y + 0.5f));
         }
 
-        private static bool Small(string text) => GUILayout.Button(text, GUILayout.ExpandWidth(false));
+        private static bool Small(string text) => GUILayout.Button(T(text), GUILayout.ExpandWidth(false));
 
         private void DrawVehicles()
         {
-            var kind = (VehicleKind)GUILayout.Toolbar((int)listKind, new[] { "Buses", "Trucks", "Trains", "Trams", "Ships", "Aircraft" });
+            var kind = (VehicleKind)GUILayout.Toolbar((int)listKind, Translated(new[] { "Buses", "Trucks", "Trains", "Trams", "Ships", "Aircraft" }));
             if (kind != listKind)
             {
                 listKind = kind;
@@ -111,6 +61,13 @@ namespace UnityTTD.Game
             {
                 if (vehicle.Owner == localCompany && vehicle.Kind == listKind && (listGroup == 0 || vehicle.GroupId == listGroup)) listed.Add(vehicle);
             }
+            DrawSortAndFilter("Number", "Profit this year", "Profit last year", "Age", "Reliability");
+            int sort = current.Sort;
+            // Buttons act on what is listed, so a filter narrows "all" as well.
+            listed = Listing.Apply(listed, v => $"{v.Kind} {v.Number} {Describe(v)}", current.Filter,
+                v => sort == 1 ? v.ProfitThisYear : sort == 2 ? v.ProfitLastYear : sort == 3 ? (IComparable)simulation.FactsOf(v).AgeYears
+                    : sort == 4 ? simulation.FactsOf(v).Reliability : (IComparable)v.Number,
+                current.Descending);
             if (listed.Count == 0) GUILayout.Label("None yet.");
 
             bool craftListed = listKind == VehicleKind.Ship || listKind == VehicleKind.Aircraft;
@@ -161,7 +118,7 @@ namespace UnityTTD.Game
 
             if (listGroup == 0 || simulation.Group(listGroup) == null) return;
             GUILayout.BeginHorizontal();
-            groupName = GUILayout.TextField(groupName, 30);
+            groupName = TextBox("text group", groupName, 30);
             if (Small("Rename")) Do(new RenameGroupCommand(listGroup, groupName), r => Report(r, "Renamed."));
             if (Small("Delete group"))
             {
@@ -198,9 +155,10 @@ namespace UnityTTD.Game
             GUILayout.BeginVertical(GUI.skin.box);
             var group = simulation.Group(vehicle.GroupId);
             GUILayout.Label($"{vehicle.Kind} {vehicle.Number}{(group != null ? $" ({group.Name})" : "")}: {Describe(vehicle)}");
-            GUILayout.Label($"Profit this year {vehicle.ProfitThisYear:N0}, last year {vehicle.ProfitLastYear:N0}");
+            GUILayout.Label($"{T("Profit this year")} {Money(vehicle.ProfitThisYear)}, {T("last year")} {Money(vehicle.ProfitLastYear)}");
             GUILayout.BeginHorizontal();
             if (Small("Show")) ShowVehicle(vehicle);
+            if (Small("Details")) OpenInfo(Subject.Vehicle, default, IdOf(vehicle));
             if (Small("Orders")) OpenOrders(vehicle);
             if (Small("Clone")) Do(new CloneVehicleCommand(vehicle), r => Report(r, "Cloned."));
             if (Small("Clone sharing orders")) Do(new CloneVehicleCommand(vehicle, true), r => Report(r, "Cloned."));
@@ -315,13 +273,38 @@ namespace UnityTTD.Game
 
         private void DrawStations()
         {
+            var listed = new List<(string name, int waiting, int rating, Station station, TruckStop stop)>();
             foreach (var station in simulation.Stations)
             {
-                if (station.Owner == localCompany) DrawStation(station);
+                if (station.Owner != localCompany) continue;
+                var cargo = station is RailStation rail ? rail.Cargo : (station as HubStation)?.Cargo;
+                int waiting = station.Waiting;
+                if (cargo != null)
+                {
+                    foreach (var id in cargo.ServedCargo) waiting += cargo.Waiting(id);
+                }
+                listed.Add((simulation.StationName(station), waiting, station.Rating, station, null));
             }
             foreach (var truckStop in simulation.TruckStops)
             {
-                if (truckStop.Owner == localCompany) DrawTruckStop(truckStop);
+                if (truckStop.Owner != localCompany) continue;
+                int waiting = 0, rating = 0, count = 0;
+                foreach (var id in truckStop.Cargo.ServedCargo)
+                {
+                    waiting += truckStop.Cargo.Waiting(id);
+                    rating += truckStop.Cargo.Rating(id);
+                    count++;
+                }
+                listed.Add((simulation.TruckStopName(truckStop), waiting, count > 0 ? rating / count : 0, null, truckStop));
+            }
+
+            DrawSortAndFilter("Name", "Waiting", "Rating");
+            int sort = current.Sort;
+            foreach (var entry in Listing.Apply(listed, e => e.name, current.Filter,
+                e => sort == 1 ? e.waiting : sort == 2 ? e.rating : (IComparable)e.name, current.Descending))
+            {
+                if (entry.station != null) DrawStation(entry.station);
+                else DrawTruckStop(entry.stop);
             }
         }
 
@@ -331,6 +314,7 @@ namespace UnityTTD.Game
             GUILayout.Label($"{simulation.StationName(station)}: {station.Waiting} waiting, " +
                 (station.Served ? $"rating {station.Rating * 100 / StationRating.Maximum}%" : "not visited"));
             if (Small("Show")) Look(station.Tile);
+            if (current != null && current.Kind == Window.Stations && Small("Open")) OpenInfo(Subject.Station, station.Tile);
             GUILayout.EndHorizontal();
             DrawBoundFor("People", simulation.PassengersBoundFor(station));
             var cargo = station is RailStation rail ? rail.Cargo : (station as HubStation)?.Cargo;
@@ -384,7 +368,13 @@ namespace UnityTTD.Game
 
         private void DrawTowns()
         {
-            for (int t = 0; t < simulation.Towns.Count; t++) DrawTown(t);
+            DrawSortAndFilter("Name", "Houses", "Rating");
+            var order = new List<int>();
+            for (int t = 0; t < simulation.Towns.Count; t++) order.Add(t);
+            int sort = current.Sort;
+            foreach (var t in Listing.Apply(order, t => simulation.Towns[t].Name, current.Filter,
+                t => sort == 1 ? simulation.Towns[t].Houses : sort == 2 ? simulation.Towns[t].RatingOf(localCompany) : (IComparable)simulation.Towns[t].Name,
+                current.Descending)) DrawTown(t);
 
             if (!simulation.Settings.foundingTowns) return;
             GUILayout.Label("Found a town, then click its centre:");
@@ -392,7 +382,7 @@ namespace UnityTTD.Game
             {
                 bool large = size == 1;
                 GUI.enabled = MyCompany.Money >= simulation.FoundTownCost(large);
-                if (GUILayout.Button($"{(large ? "Large" : "Small")} town: {simulation.FoundTownCost(large):N0}"))
+                if (GUILayout.Button($"{(large ? "Large" : "Small")} town: {Money(simulation.FoundTownCost(large))}"))
                 {
                     placing = tile => new FoundTownCommand(tile, large);
                     message = "Click where the new town should be. Choose a tool to cancel.";
@@ -414,7 +404,7 @@ namespace UnityTTD.Game
             foreach (var action in ActionOrder)
             {
                 GUI.enabled = simulation.Offers(town, action, localCompany).Ok && MyCompany.Money >= Simulation.CostOf(action);
-                if (GUILayout.Button($"{ActionNames[(int)action]}: {Simulation.CostOf(action):N0}"))
+                if (GUILayout.Button($"{ActionNames[(int)action]}: {Money(Simulation.CostOf(action))}"))
                 {
                     Do(new TownActionCommand(t, action), r => Report(r, "Done."));
                 }
@@ -426,21 +416,32 @@ namespace UnityTTD.Game
 
         private void DrawIndustries()
         {
-            foreach (var industry in simulation.Cargo.Industries)
+            DrawSortAndFilter("Name", "Production", "Carried");
+            int sort = current.Sort;
+            string Words(Industry industry)
+            {
+                var words = industry.Type.name;
+                foreach (var id in industry.Type.Outputs) words += " " + simulation.Cargo.Content.Cargo(id).name;
+                foreach (var id in industry.Type.accepts ?? new string[0]) words += " " + simulation.Cargo.Content.Cargo(id).name;
+                return words;
+            }
+            foreach (var industry in Listing.Apply(simulation.Cargo.Industries, Words, current.Filter,
+                i => sort == 1 ? i.Rate : sort == 2 ? i.Transported : (IComparable)i.Type.name, current.Descending))
             {
                 GUILayout.BeginHorizontal();
                 GUILayout.Label(industry.Rate > 0 ? $"{industry.Type.name}: makes {industry.Rate}, {industry.Transported:P0} carried" : industry.Type.name);
                 if (Small("Show")) Look(industry.Tile);
+                if (Small("Open")) OpenInfo(Subject.Industry, industry.Tile);
                 GUILayout.EndHorizontal();
             }
 
             GUILayout.Space(8f);
-            GUILayout.Label("Pay for a new one:");
+            GUILayout.Label(T("Pay for a new one:"));
             foreach (var type in simulation.Cargo.Content.industries)
             {
                 bool prospected = Simulation.IsProspected(type);
                 GUI.enabled = MyCompany.Money >= Simulation.FundingCost(type);
-                if (GUILayout.Button($"{(prospected ? "Prospect for" : "Build")} {type.name.ToLowerInvariant()}: {Simulation.FundingCost(type):N0}"))
+                if (GUILayout.Button($"{(prospected ? "Prospect for" : "Build")} {type.name.ToLowerInvariant()}: {Money(Simulation.FundingCost(type))}"))
                 {
                     if (prospected) Do(new FundIndustryCommand(type.id), r => Report(r, "Found one."));
                     else

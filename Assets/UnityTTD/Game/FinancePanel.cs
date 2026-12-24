@@ -29,40 +29,41 @@ namespace UnityTTD.Game
         };
 
         /// <summary>Draws a company's books. A loan button gives its command to "send".</summary>
-        public static void Draw(Simulation simulation, Company company, System.Action<Command> send)
+        public static void Draw(Simulation simulation, Company company, System.Action<Command> send,
+            System.Func<double, string> money, System.Func<string, string> words)
         {
             var years = company.Years;
 
             GUILayout.BeginArea(Area, GUI.skin.box);
 
             GUILayout.BeginHorizontal();
-            GUILayout.Label("Finances", GUILayout.Width(LabelWidth));
+            GUILayout.Label(words("Finances"), GUILayout.Width(LabelWidth));
             for (int i = 0; i < years.Count; i++) Cell(years[i].Year.ToString());
             GUILayout.EndHorizontal();
 
             foreach (var group in Groups)
             {
-                GUILayout.Label(group.title);
+                GUILayout.Label(words(group.title));
                 foreach (var line in group.lines)
                 {
                     GUILayout.BeginHorizontal();
-                    GUILayout.Label("  " + line.name, GUILayout.Width(LabelWidth));
-                    for (int i = 0; i < years.Count; i++) Cell(years[i][line.category].ToString("N0"));
+                    GUILayout.Label("  " + words(line.name), GUILayout.Width(LabelWidth));
+                    for (int i = 0; i < years.Count; i++) Cell(money(years[i][line.category]));
                     GUILayout.EndHorizontal();
                 }
             }
 
             GUILayout.BeginHorizontal();
-            GUILayout.Label("Profit or loss", GUILayout.Width(LabelWidth));
-            for (int i = 0; i < years.Count; i++) Cell(years[i].Total.ToString("N0"));
+            GUILayout.Label(words("Profit or loss"), GUILayout.Width(LabelWidth));
+            for (int i = 0; i < years.Count; i++) Cell(money(years[i].Total));
             GUILayout.EndHorizontal();
 
-            GUILayout.Label($"Loan: {company.Loan:N0} of {simulation.MaxLoan:N0} at {simulation.Settings.loanInterestPercentPerYear}% a year");
+            GUILayout.Label($"Loan: {money(company.Loan)} of {money(simulation.MaxLoan)} at {simulation.Settings.loanInterestPercentPerYear}% a year");
             if (company.MonthsInTrouble >= 4) GUILayout.Label("Warning: your company is deep in debt.");
             GUILayout.BeginHorizontal();
             bool all = Event.current.control;
-            if (GUILayout.Button($"Borrow {simulation.Settings.loanStep:N0}")) send(new BorrowCommand(all));
-            if (GUILayout.Button($"Repay {simulation.Settings.loanStep:N0}")) send(new RepayCommand(all));
+            if (GUILayout.Button($"{words("Borrow")} {money(simulation.Settings.loanStep)}")) send(new BorrowCommand(all));
+            if (GUILayout.Button($"{words("Repay")} {money(simulation.Settings.loanStep)}")) send(new RepayCommand(all));
             GUILayout.EndHorizontal();
             GUILayout.Label("Ctrl-click to borrow or repay all you can.");
 

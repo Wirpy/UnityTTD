@@ -131,17 +131,17 @@ namespace UnityTTD.Game
                 string mark = type.Kind == bridgeKind ? "> " : "";
                 string span = type.Longest == int.MaxValue ? (type.Shortest > 0 ? $"{type.Shortest} or more" : "any")
                     : $"{type.Shortest} to {type.Longest}";
-                if (GUILayout.Button($"{mark}{type.Name}: {type.Speed} km/h, {span}")) bridgeKind = type.Kind;
+                if (GUILayout.Button($"{mark}{type.Name}: {Units.Speed(type.Speed, playerOptions.speedUnit)}, {span}")) bridgeKind = type.Kind;
             }
             int tiles = 5;
             bool road = tool == Tool.RoadBridge;
-            GUILayout.Label($"This one costs {simulation.BridgePrice(BridgeType.Of(bridgeKind), tiles, road):N0} for {tiles} tiles, ends included.");
+            GUILayout.Label($"This one costs {Money(simulation.BridgePrice(BridgeType.Of(bridgeKind), tiles, road))} for {tiles} tiles, ends included.");
         }
 
         private void DrawCompany()
         {
             var company = MyCompany;
-            GUILayout.Label($"Company value: {simulation.CompanyValue(company):N0}");
+            GUILayout.Label($"Company value: {Money(simulation.CompanyValue(company))}");
             if (company.Headquarters.HasValue) GUILayout.Label($"Headquarters size {company.HeadquartersLevel + 1} of 5. Click elsewhere to move it.");
             GUILayout.Label($"Company colour: {company.Colour}");
             var names = System.Enum.GetNames(typeof(CompanyColour));

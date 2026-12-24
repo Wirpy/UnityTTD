@@ -6,7 +6,7 @@ namespace UnityTTD.Game
     /// <summary>The start menu, the new game and options screens, and the menu during a game.</summary>
     public partial class GameRunner
     {
-        private enum Screens { None, Title, NewGame, Load, Save, Options, Pause, Multiplayer, Rules }
+        private enum Screens { None, Title, NewGame, Load, Save, Options, Pause, Multiplayer, Rules, Scores }
 
         private Screens screen = Screens.Title;
         /// <summary>False while the game behind the menus is only there to look at.</summary>
@@ -18,8 +18,11 @@ namespace UnityTTD.Game
         /// <summary>The demo behind the title screen runs; a game of yours waits while a menu is open.</summary>
         private bool Running => !inGame || screen == Screens.None || session != null;
 
+        private Vector2 menuScroll;
+
         private void Show(Screens next)
         {
+            if (next != screen) menuScroll = Vector2.zero;
             screen = next;
             drag.Clear();
             var view = Camera.main;
@@ -57,13 +60,16 @@ namespace UnityTTD.Game
             var matrix = GUI.matrix;
             GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1f));
             // Pausing has the most buttons.
-            float height = screen == Screens.NewGame ? 1050f : screen == Screens.Load || screen == Screens.Save ? 520f : screen == Screens.Pause ? 570f
-                : screen == Screens.Options ? 700f : screen == Screens.Multiplayer || screen == Screens.Rules ? 560f : 540f;
+            float height = screen == Screens.NewGame ? 1050f : screen == Screens.Load || screen == Screens.Save ? 520f : screen == Screens.Pause ? 620f
+                : screen == Screens.Options ? 700f : screen == Screens.Rules ? 700f : screen == Screens.Scores ? 520f : screen == Screens.Multiplayer ? 560f : 580f;
+            height = Mathf.Min(height, Screen.height / scale);
             GUILayout.BeginArea(new Rect((Screen.width / scale - MenuWidth) / 2f, Mathf.Max(0f, (Screen.height / scale - height) / 2f), MenuWidth, height), GUI.skin.box);
             var title = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 32, fontStyle = FontStyle.Bold };
             GUILayout.Label(GameInfo.Title, title);
             GUILayout.Space(12f);
 
+            // What does not fit on the screen scrolls.
+            menuScroll = GUILayout.BeginScrollView(menuScroll);
             if (screen == Screens.Title) DrawTitle();
             else if (screen == Screens.NewGame) DrawNewGame();
             else if (screen == Screens.Load) DrawLoad();
@@ -71,7 +77,9 @@ namespace UnityTTD.Game
             else if (screen == Screens.Options) DrawOptions();
             else if (screen == Screens.Multiplayer) DrawMultiplayer();
             else if (screen == Screens.Rules) DrawRules();
+            else if (screen == Screens.Scores) DrawScores();
             else DrawPause();
+            GUILayout.EndScrollView();
 
             GUILayout.EndArea();
             GUI.matrix = matrix;
@@ -88,6 +96,7 @@ namespace UnityTTD.Game
                 networkNote = "";
                 Show(Screens.Multiplayer);
             }
+            if (MenuButton("High scores")) Show(Screens.Scores);
             if (MenuButton("Options")) Show(Screens.Options);
             if (MenuButton("Quit")) Quit();
         }
@@ -112,9 +121,11 @@ namespace UnityTTD.Game
                 if (!simulation.Editing && MenuButton("Multiplayer")) Show(Screens.Multiplayer);
             }
             if (MenuButton("Game settings")) Show(Screens.Rules);
+            if (MenuButton("High scores")) Show(Screens.Scores);
             if (MenuButton("Options")) Show(Screens.Options);
             if (MenuButton(Joined ? "Leave game" : "Quit to title"))
             {
+                RecordScore();
                 LeaveNetworkGame();
                 inGame = false;
                 NewGame();
@@ -147,16 +158,16 @@ namespace UnityTTD.Game
             choices.Breakdowns = Choice("Vehicle breakdowns", choices.Breakdowns, NewGameChoices.BreakdownNames);
 
             GUILayout.BeginHorizontal();
-            choices.Inflation = GUILayout.Toggle(choices.Inflation, "Inflation");
-            GUILayout.Label("Destinations (cargo picks where to go)");
-            choices.PassengerDestinations = GUILayout.Toggle(choices.PassengerDestinations, "Passengers");
-            choices.MailDestinations = GUILayout.Toggle(choices.MailDestinations, "Mail");
-            choices.CargoDestinations = GUILayout.Toggle(choices.CargoDestinations, "Other cargo");
-            choices.Recessions = GUILayout.Toggle(choices.Recessions, "Recessions");
-            choices.Disasters = GUILayout.Toggle(choices.Disasters, "Disasters");
+            choices.Inflation = GUILayout.Toggle(choices.Inflation, T("Inflation"));
+            GUILayout.Label(T("Destinations (cargo picks where to go)"));
+            choices.PassengerDestinations = GUILayout.Toggle(choices.PassengerDestinations, T("Passengers"));
+            choices.MailDestinations = GUILayout.Toggle(choices.MailDestinations, T("Mail"));
+            choices.CargoDestinations = GUILayout.Toggle(choices.CargoDestinations, T("Other cargo"));
+            choices.Recessions = GUILayout.Toggle(choices.Recessions, T("Recessions"));
+            choices.Disasters = GUILayout.Toggle(choices.Disasters, T("Disasters"));
             GUILayout.EndHorizontal();
 
-            GUILayout.Label("Map number (the same number makes the same map)");
+            GUILayout.Label(T("Map number (the same number makes the same map)"));
             GUILayout.BeginHorizontal();
             seedText = GUILayout.TextField(seedText, 9, GUILayout.Height(28f));
             if (GUILayout.Button("Random", GUILayout.Width(100f), GUILayout.Height(28f))) seedText = Random.Range(1, 1000000).ToString();
@@ -186,7 +197,7 @@ namespace UnityTTD.Game
         private void DrawOptions()
         {
             var options = sounds.Options;
-            GUILayout.Label($"Sound volume: {Mathf.RoundToInt(options.volume * 100f)}%");
+            GUILayout.Label($"{T("Sound volume")}: {Mathf.RoundToInt(options.volume * 100f)}%");
             float volume = GUILayout.HorizontalSlider(options.volume, 0f, 1f);
             // Let the player hear how loud it now is.
             if (volume != options.volume)
@@ -195,14 +206,14 @@ namespace UnityTTD.Game
                 sounds.Play(SoundId.Click);
             }
             GUILayout.Space(12f);
-            options.buttonsAndBuilding = GUILayout.Toggle(options.buttonsAndBuilding, "Buttons and building");
-            options.vehicles = GUILayout.Toggle(options.vehicles, "Vehicles and income");
-            options.levelCrossings = GUILayout.Toggle(options.levelCrossings, "Level crossing bells");
-            options.news = GUILayout.Toggle(options.news, "News and end of year");
+            options.buttonsAndBuilding = GUILayout.Toggle(options.buttonsAndBuilding, T("Buttons and building"));
+            options.vehicles = GUILayout.Toggle(options.vehicles, T("Vehicles and income"));
+            options.levelCrossings = GUILayout.Toggle(options.levelCrossings, T("Level crossing bells"));
+            options.news = GUILayout.Toggle(options.news, T("News and end of year"));
             GUILayout.Space(12f);
             DrawPlayerOptions();
             GUILayout.Space(8f);
-            options.music = GUILayout.Toggle(options.music, $"Music: {music.Name}");
+            options.music = GUILayout.Toggle(options.music, $"{T("Music")}: {music.Name}");
             options.musicVolume = GUILayout.HorizontalSlider(options.musicVolume, 0f, 1f);
             GUILayout.Space(8f);
             if (MenuButton("Next tune")) music.Next();
@@ -218,13 +229,13 @@ namespace UnityTTD.Game
 
         private static int Choice(string label, int current, string[] names)
         {
-            GUILayout.Label(label);
-            return GUILayout.SelectionGrid(current, names, names.Length, GUILayout.Height(28f));
+            GUILayout.Label(T(label));
+            return GUILayout.SelectionGrid(current, Translated(names), names.Length, GUILayout.Height(28f));
         }
 
         private bool MenuButton(string text)
         {
-            if (!GUILayout.Button(text, GUILayout.Height(40f))) return false;
+            if (!GUILayout.Button(T(text), GUILayout.Height(40f))) return false;
             sounds.Play(SoundId.Click);
             return true;
         }

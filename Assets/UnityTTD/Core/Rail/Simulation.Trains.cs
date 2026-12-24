@@ -89,7 +89,7 @@ namespace UnityTTD.Core
             return result;
         }
 
-        public bool CanBuy(EngineType engine) => engine.year <= Calendar.Date.Year;
+        public bool CanBuy(EngineType engine) => Settings.allVehicles || engine.year <= Calendar.Date.Year;
 
         public int TrainPrice(EngineType engine, int carriages) => Price(BaseTrainPrice(engine, carriages));
 

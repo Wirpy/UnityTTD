@@ -14,7 +14,7 @@ namespace UnityTTD.Game
 
         private void DrawGraphs()
         {
-            graph = GUILayout.SelectionGrid(graph, GraphNames, 3);
+            graph = GUILayout.SelectionGrid(graph, Translated(GraphNames), 3);
             var values = new List<double>();
             var labels = new List<string>();
 
@@ -30,7 +30,7 @@ namespace UnityTTD.Game
                 GUILayout.Label(graph == 0 ? "Money earned by carrying, each quarter"
                     : graph == 1 ? "Income less running costs and interest, each quarter"
                     : graph == 2 ? "Passengers and cargo delivered, each quarter"
-                    : $"Company value. Now {simulation.CompanyValue(MyCompany):N0}");
+                    : $"Company value. Now {Money(simulation.CompanyValue(MyCompany))}");
             }
 
             if (values.Count == 0)
@@ -38,7 +38,8 @@ namespace UnityTTD.Game
                 GUILayout.Label("The first figures come at the end of the quarter.");
                 return;
             }
-            Bars(values, labels);
+            // The third graph counts things carried; the others are money.
+            Bars(values, labels, graph == 2 ? (Func<double, string>)(v => v.ToString("N0")) : Money);
         }
 
         /// <summary>What ten units carried twenty tiles earn, by how long the trip takes.</summary>
@@ -66,7 +67,7 @@ namespace UnityTTD.Game
             }
         }
 
-        private static void Bars(List<double> values, List<string> labels)
+        private static void Bars(List<double> values, List<string> labels, Func<double, string> write)
         {
             double most = 1;
             foreach (var value in values) most = Math.Max(most, Math.Abs(value));
@@ -80,7 +81,7 @@ namespace UnityTTD.Game
                 GUI.color = values[i] < 0 ? new Color(0.9f, 0.35f, 0.3f) : new Color(0.4f, 0.75f, 0.95f);
                 GUI.DrawTexture(new Rect(area.x, area.y + 3f, (float)(Math.Abs(values[i]) / most) * Longest, 12f), Texture2D.whiteTexture);
                 GUI.color = was;
-                GUILayout.Label($"{values[i]:N0}");
+                GUILayout.Label(write(values[i]));
                 GUILayout.EndHorizontal();
             }
         }

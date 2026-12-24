@@ -41,7 +41,9 @@ namespace UnityTTD.Core
                 {
                     if (field.GetValue(command) is TileCoord tile && Map.Contains(tile)) Map.changedTiles.Add(tile);
                 }
-                return command.Run(this);
+                var result = command.Run(this);
+                TopUpSandbox();
+                return result;
             }
             finally
             {

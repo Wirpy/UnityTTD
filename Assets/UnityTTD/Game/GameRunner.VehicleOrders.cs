@@ -8,8 +8,8 @@ namespace UnityTTD.Game
     /// <summary>One vehicle's orders: what to do at each, conditions, the timetable and sharing.</summary>
     public partial class GameRunner
     {
-        /// <summary>The id of the vehicle whose orders are shown.</summary>
-        private int orderVehicle;
+        /// <summary>The id of the vehicle whose orders are in the window being drawn.</summary>
+        private int orderVehicle => current.Id;
         /// <summary>Which other vehicle the share and copy buttons take orders from.</summary>
         private int sourcePick;
         private bool showTimetable;
@@ -20,9 +20,7 @@ namespace UnityTTD.Game
 
         private void OpenOrders(IVehicle vehicle)
         {
-            orderVehicle = IdOf(vehicle);
-            window = Window.Orders;
-            windowScroll = Vector2.zero;
+            Open(Window.Orders, id: IdOf(vehicle));
         }
 
         private IVehicle OrderVehicle()
