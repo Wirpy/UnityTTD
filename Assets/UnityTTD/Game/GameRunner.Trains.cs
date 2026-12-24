@@ -16,7 +16,7 @@ namespace UnityTTD.Game
 
         private bool OverUi(Vector2 point) => Panel.Contains(point)
             || (showFinances && FinancePanel.Area.Contains(point))
-            || (tool == Tool.Train && !showFinances && TrainPanel.Contains(point));
+            || ((tool == Tool.Train || ShowsTransportPanel) && !showFinances && TrainPanel.Contains(point));
 
         private void ResetTrainPanel()
         {

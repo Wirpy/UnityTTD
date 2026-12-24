@@ -44,7 +44,8 @@ namespace UnityTTD.Game
         private void DrawGround(TileCoord tile, Color colour, Transform holder)
         {
             var map = simulation.Map;
-            float sink = map[tile] == TileType.Water ? -0.05f : 0f;
+            bool wet = map[tile] == TileType.Water || map[tile] == TileType.ShipDepot;
+            float sink = wet ? -0.05f : 0f;
             Vector3 Corner(int x, int y) => new Vector3(x, map.CornerHeight(x, y) * LevelHeight + sink, y);
 
             var southWest = Corner(tile.X, tile.Y);
@@ -65,7 +66,7 @@ namespace UnityTTD.Game
             var ground = new GameObject("Ground");
             ground.AddComponent<MeshFilter>().sharedMesh = mesh;
             var plain = GroundMaterial(colour);
-            var textured = models?.Ground(map[tile] == TileType.Water ? "water" : "grass", plain);
+            var textured = models?.Ground(wet ? "water" : "grass", plain);
             ground.AddComponent<MeshRenderer>().sharedMaterial = textured != null ? textured : plain;
             ground.transform.SetParent(holder, true);
         }

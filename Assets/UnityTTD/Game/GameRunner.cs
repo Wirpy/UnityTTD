@@ -16,9 +16,9 @@ namespace UnityTTD.Game
         private float pending;
         private float speed = 1f;
 
-        private enum Tool { Look, Road, Remove, Stop, Bus, Rail, Station, Signal, Depot, Train, TruckStop, Truck, RoadDepot, Curve, Raise, Lower, RoadBridge, RailBridge, RoadTunnel, RailTunnel }
-        private static readonly string[] ToolNames = { "Look", "Road", "Remove", "Bus stop", "Bus", "Rail", "Station", "Signal", "Rail depot", "Train", "Truck stop", "Truck", "Road depot", "Curve", "Raise land", "Lower land", "Road bridge", "Rail bridge", "Road tunnel", "Rail tunnel" };
-        private static readonly Rect Panel = new Rect(10, 10, 300, 700);
+        private enum Tool { Look, Road, Remove, Stop, Bus, Rail, Station, Signal, Depot, Train, TruckStop, Truck, RoadDepot, Curve, Raise, Lower, RoadBridge, RailBridge, RoadTunnel, RailTunnel, Tramway, TramDepot, Tram, Canal, Lock, Dock, ShipDepot, Buoy, Ship, Airport, Aircraft }
+        private static readonly string[] ToolNames = { "Look", "Road", "Remove", "Bus stop", "Bus", "Rail", "Station", "Signal", "Rail depot", "Train", "Truck stop", "Truck", "Road depot", "Curve", "Raise land", "Lower land", "Road bridge", "Rail bridge", "Road tunnel", "Rail tunnel", "Tramway", "Tram depot", "Tram", "Canal", "Lock", "Dock", "Ship depot", "Buoy", "Ship", "Airport", "Aircraft" };
+        private static readonly Rect Panel = new Rect(10, 10, 300, 820);
         private Tool tool;
         private bool showFinances;
         private BusStop busFrom;
@@ -71,6 +71,7 @@ namespace UnityTTD.Game
             busFrom = null;
             truckFrom = null;
             ResetTrainPanel();
+            ResetTransportPanel();
             drag.Clear();
             message = "";
 
@@ -123,6 +124,7 @@ namespace UnityTTD.Game
             GUILayout.Label($"{simulation.Calendar.Date:d MMM yyyy}");
             GUILayout.Label($"Money: {MyCompany.Money:N0}");
             GUILayout.Label($"Buses: {simulation.Buses.Count}   Trucks: {simulation.Trucks.Count}   Trains: {simulation.Trains.Count}");
+            GUILayout.Label($"Trams: {simulation.Trams.Count}   Ships: {simulation.Ships.Count}   Aircraft: {simulation.Aircraft.Count}");
             foreach (var town in simulation.Towns)
             {
                 int waiting = 0, rating = 0, count = 0;
@@ -145,13 +147,14 @@ namespace UnityTTD.Game
                 busFrom = null;
                 truckFrom = null;
                 ResetTrainPanel();
+                ResetTransportPanel();
                 drag.Clear();
-                message = tool == Tool.Bus ? "Click the first stop." : tool == Tool.Rail ? "Drag to lay track." : tool == Tool.Curve ? "Drag ahead and to one side."
+                message = TransportHint(tool) ?? (tool == Tool.Bus ? "Click the first stop." : tool == Tool.Rail ? "Drag to lay track." : tool == Tool.Curve ? "Drag ahead and to one side."
                     : tool == Tool.Station ? "Drag along the platforms." : tool == Tool.Depot ? "Click next to a track end."
                     : tool == Tool.Signal ? "Click track. Click again to turn the signal."
                     : tool == Tool.RoadBridge || tool == Tool.RailBridge ? "Drag from one end to the other."
                     : tool == Tool.RoadTunnel || tool == Tool.RailTunnel ? "Click a slope going into a hill."
-                    : tool == Tool.Truck ? "Click the truck stop to load at." : "";
+                    : tool == Tool.Truck ? "Click the truck stop to load at." : "");
             }
 
             GUILayout.BeginHorizontal();
@@ -162,6 +165,7 @@ namespace UnityTTD.Game
             if (GUILayout.Button("Sell newest bus (via depot)")) Do(new SellBusCommand(), r => message = r.Error ?? "Bus heading to a depot to be sold.");
             fullLoad = GUILayout.Toggle(fullLoad, "New trucks wait for a full load");
             if (GUILayout.Button("Sell newest truck (via depot)")) Do(new SellTruckCommand(), r => message = r.Error ?? "Truck heading to a depot to be sold.");
+            if (GUILayout.Button("Sell newest tram (via depot)")) Do(new SellTramCommand(), r => message = r.Error ?? "Tram heading to a depot to be sold.");
             if (GUILayout.Button(showFinances ? "Hide finances" : "Finances")) showFinances = !showFinances;
             if (GUILayout.Button("Menu (Esc)")) Show(Screens.Pause);
             GUILayout.Label(message);
@@ -170,6 +174,8 @@ namespace UnityTTD.Game
             GUILayout.Label("Right-drag: turn. Scroll: zoom. WASD: move.");
             GUILayout.EndArea();
             DrawTrainPanel();
+            DrawTransportPanel();
+            DrawTransportLabels();
 
             DrawCargoLabels();
             if (showFinances) FinancePanel.Draw(simulation, MyCompany, command => Do(command, r => message = r.Error ?? (command is BorrowCommand ? "Money borrowed." : "Loan repaid.")));
@@ -191,7 +197,7 @@ namespace UnityTTD.Game
             bool down = e.type == EventType.MouseDown;
             bool dragged = e.type == EventType.MouseDrag;
             if ((!down && !dragged) || tool == Tool.Look || OverUi(e.mousePosition)) return;
-            if (dragged && tool != Tool.Road && tool != Tool.Remove) return;
+            if (dragged && tool != Tool.Road && tool != Tool.Remove && tool != Tool.Tramway && tool != Tool.Canal) return;
             if (!TileUnder(e.mousePosition, out var tile, out var fromCentre) || (dragged && tile.Equals(lastTile))) return;
             // While dragging, ignore the edges of tiles, so a diagonal drag does not catch the corners.
             if (dragged && fromCentre > 0.4f) return;
@@ -233,6 +239,8 @@ namespace UnityTTD.Game
                 return;
             }
 
+            if (ApplyTransport(tile)) return;
+
             Command command;
             var changed = new List<TileCoord> { tile };
             if (tool == Tool.Road) command = new BuildRoadCommand(tile);
@@ -251,7 +259,9 @@ namespace UnityTTD.Game
                     changed.Add(span.Other(tile));
                 }
                 var type = simulation.Map[tile];
-                if (type == TileType.House) command = new DemolishHouseCommand(tile);
+                var removal = TransportRemoval(tile);
+                if (removal != null) command = removal;
+                else if (type == TileType.House) command = new DemolishHouseCommand(tile);
                 else if (type == TileType.Road || type == TileType.RoadDepot) command = new RemoveRoadCommand(tile);
                 else command = new RemoveRailCommand(tile);
             }

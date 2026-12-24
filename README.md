@@ -58,6 +58,18 @@ It works the way OpenTTD does, in our own code:
 
 **Finances** shows what each year earned and cost, and lets you borrow or repay money. Loan interest is charged every month. Money amounts and prices follow OpenTTD's default low-cost settings.
 
+## Trams, ships and aircraft
+
+- **Tramway**: click or drag, on roads or open ground. **Tram depot** beside it, a **Bus stop** on a straight piece, then **Tram** and click two stops. Trams carry 45 and are faster than buses.
+- **Canal**: dig water on flat ground, at any height. **Lock**: click a slope that rises one way, to take ships up or down a level.
+- **Dock**: click land beside water. **Ship depot** and **Buoy**: click water.
+- **Ship**: click a ship depot and buy a ferry or freighter, fitted for passengers or one cargo. **Add orders**, click docks, buoys or depots, then **Start**.
+- **Airport**: pick a kind and click the corner of level ground. A town takes two at most.
+- **Aircraft**: click an airport to buy one, give it orders and start it. Planes share one runway and circle while it or the gates are busy. Only helicopters use a heliport.
+- An industry with the id `oil_rig` gets a dock of its own in the water beside it.
+
+Not done yet: trams on bridges, tunnels or level crossings, ship and aircraft breakdowns, plane crashes, and airport noise limits.
+
 ## Compared with OpenTTD
 
 Built to behave like OpenTTD, with our own code:
