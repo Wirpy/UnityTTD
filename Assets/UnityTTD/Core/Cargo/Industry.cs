@@ -22,6 +22,8 @@ namespace UnityTTD.Core
         public int Rate { get; private set; }
         /// <summary>Units ever delivered here.</summary>
         public int Received { get; private set; }
+        /// <summary>The share of last month's output that was carried away, from 0 to 1.</summary>
+        public float Transported { get; private set; }
 
         public Industry(IndustryType type, TileCoord tile, IReadOnlyList<TileCoord> shape)
         {
@@ -86,7 +88,7 @@ namespace UnityTTD.Core
         /// </summary>
         internal bool EndMonth(Random random)
         {
-            float transported = madeThisMonth == 0 ? 0f : (float)sentThisMonth / madeThisMonth;
+            float transported = Transported = madeThisMonth == 0 ? 0f : (float)sentThisMonth / madeThisMonth;
             madeThisMonth = sentThisMonth = 0;
             if (!Makes) return true;
 

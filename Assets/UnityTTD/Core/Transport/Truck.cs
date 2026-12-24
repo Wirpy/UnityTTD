@@ -21,7 +21,7 @@ namespace UnityTTD.Core
 
         public TruckStop From { get; }
         public TruckStop To { get; }
-        public string CargoId { get; }
+        public string CargoId { get; private set; }
         public bool FullLoad { get; }
         public int Load { get; private set; }
 
@@ -78,6 +78,7 @@ namespace UnityTTD.Core
             unloading = Load > 0 && delivered > 0;
 
             var type = cargo.Content.Cargo(CargoId);
+            Delivered = new Delivery(CargoId, From.Tile, To.Tile, delivered);
             return CargoPayment.Income(type.basePayment, From.Tile.ManhattanDistance(To.Tile), delivered,
                 (int)(cargoSeconds / settings.daySeconds), type.fastPeriods, type.slowPeriods);
         }

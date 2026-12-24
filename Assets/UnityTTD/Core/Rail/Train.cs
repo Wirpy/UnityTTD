@@ -35,7 +35,7 @@ namespace UnityTTD.Core
         /// <summary>Set when the player has sent the train to a depot to stop there.</summary>
         internal TileCoord? HeadingToDepot;
 
-        public EngineType Engine { get; }
+        public EngineType Engine { get; internal set; }
         public int Carriages { get; }
         public OrderList Orders { get; } = new OrderList();
         public TrainState State { get; internal set; } = TrainState.InDepot;
@@ -47,7 +47,7 @@ namespace UnityTTD.Core
         public int Cars => 1 + Carriages;
         public float Length => Cars * CarLength;
         /// <summary>Price when new.</summary>
-        public int Price { get; }
+        public int Price { get; internal set; }
 
         internal Train(EngineType engine, int carriages, int price, TileCoord depot)
         {

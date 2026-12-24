@@ -94,6 +94,7 @@ namespace UnityTTD.Core
             node.Set("wantedIndustries", wantedIndustries);
             node.Set("builderRandom", unchecked((long)builder.State));
             node.Set("breakdownRandom", unchecked((long)breakdownRandom.State));
+            ManagementToSave(node);
             return node;
         }
 
@@ -110,7 +111,7 @@ namespace UnityTTD.Core
 
             var towns = new List<Town>();
             foreach (var saved in node.GetNodes("towns")) towns.Add(Town.FromSave(saved));
-            Towns = towns.ToArray();
+            Towns = towns;
 
             // The first part of each station brings its people and rating; later ones join it.
             var queues = new List<SaveNode>(node.GetNodes("stations"));
@@ -140,7 +141,7 @@ namespace UnityTTD.Core
             }
 
             var content = SaveFields.Read<Content>(node.GetNode("content"));
-            Cargo = new CargoNetwork(content, HousesNear, Settings);
+            Cargo = new CargoNetwork(content, HousesNear, Settings) { RatingBonus = RatingBonus };
             Cargo.Restore(node.GetNode("cargo"));
             foreach (var index in node.GetList("truckStops"))
             {
@@ -176,6 +177,7 @@ namespace UnityTTD.Core
             breakdownRandom = new GameRandom(0) { State = unchecked((ulong)node.GetLong("breakdownRandom")) };
             UpdateHousesInReach();
             RestoreTowns(node);
+            RestoreManagement(node);
         }
 
         /// <summary>A save from before towns grew gets the streets and dice of a new game.</summary>
@@ -301,6 +303,9 @@ namespace UnityTTD.Core
             node.Set("houses", Houses);
             node.Set("rating", Rating);
             node.Set("growing", Growing);
+            node.Set("statue", HasStatue);
+            node.Set("fundedMonths", FundedMonths);
+            node.Set("unwantedMonths", UnwantedMonths);
             node.Set("progress", Progress);
             return node;
         }
@@ -311,6 +316,9 @@ namespace UnityTTD.Core
                 Houses = node.GetInt("houses"),
                 Rating = node.GetInt("rating", InitialRating),
                 Growing = node.GetBool("growing"),
+                HasStatue = node.GetBool("statue"),
+                FundedMonths = node.GetInt("fundedMonths"),
+                UnwantedMonths = node.GetInt("unwantedMonths"),
                 Progress = node.GetFloat("progress"),
             };
     }
@@ -341,6 +349,8 @@ namespace UnityTTD.Core
             node.Set("loan", Loan);
             node.Set("totalEarned", TotalEarned);
             node.Set("totalSpent", TotalSpent);
+            node.Set("quarterIncome", QuarterIncome);
+            node.Set("quarterRunning", QuarterRunning);
             node.Set("monthsInTrouble", MonthsInTrouble);
             node.SetNodes("years", years, y => y.ToSave());
             return node;
@@ -352,6 +362,8 @@ namespace UnityTTD.Core
             Loan = node.GetDouble("loan");
             TotalEarned = node.GetDouble("totalEarned");
             TotalSpent = node.GetDouble("totalSpent");
+            QuarterIncome = node.GetDouble("quarterIncome");
+            QuarterRunning = node.GetDouble("quarterRunning");
             MonthsInTrouble = node.GetInt("monthsInTrouble");
             years.Clear();
             foreach (var saved in node.GetNodes("years")) years.Add(YearlyFinances.FromSave(saved));
@@ -479,6 +491,7 @@ namespace UnityTTD.Core
             node.Set("madeThisMonth", madeThisMonth);
             node.Set("sentThisMonth", sentThisMonth);
             node.Set("monthsIdle", monthsIdle);
+            node.Set("transported", Transported);
             return node;
         }
 
@@ -498,6 +511,7 @@ namespace UnityTTD.Core
                 madeThisMonth = node.GetInt("madeThisMonth"),
                 sentThisMonth = node.GetInt("sentThisMonth"),
                 monthsIdle = node.GetFloat("monthsIdle"),
+                Transported = node.GetFloat("transported"),
             };
         }
     }
@@ -573,6 +587,10 @@ namespace UnityTTD.Core
             node.Set("savedPosition", savedPosition);
             node.Set("savedForward", savedForward);
             node.Set("daysOwned", daysOwned);
+            node.Set("number", Number);
+            node.Set("group", GroupId);
+            node.Set("profit", ProfitThisYear);
+            node.Set("lastProfit", ProfitLastYear);
             SaveMore(node);
         }
 
@@ -597,6 +615,10 @@ namespace UnityTTD.Core
             savedPosition = node.GetFloat("savedPosition");
             savedForward = node.GetBool("savedForward");
             daysOwned = node.GetInt("daysOwned");
+            Number = node.GetInt("number");
+            GroupId = node.GetInt("group");
+            ProfitThisYear = node.GetDouble("profit");
+            ProfitLastYear = node.GetDouble("lastProfit");
             RestoreMore(node);
         }
 
@@ -637,6 +659,7 @@ namespace UnityTTD.Core
             node.Set("unloading", unloading);
             node.Set("daySeconds", daySeconds);
             node.Set("load", Load);
+            if (RefitTo != null) node.Set("refitTo", RefitTo);
         }
 
         protected private override void RestoreMore(SaveNode node)
@@ -647,6 +670,7 @@ namespace UnityTTD.Core
             unloading = node.GetBool("unloading");
             daySeconds = node.GetFloat("daySeconds", 2f);
             Load = node.GetInt("load");
+            RefitTo = node.GetString("refitTo");
         }
     }
 
@@ -696,6 +720,11 @@ namespace UnityTTD.Core
             node.Set("loadedAt", LoadedAt);
             if (HeadingToDepot.HasValue) node.Set("headingToDepot", HeadingToDepot.Value);
             node.Set("orders", Orders.ToSave());
+            node.Set("number", Number);
+            node.Set("group", GroupId);
+            node.Set("profit", ProfitThisYear);
+            node.Set("lastProfit", ProfitLastYear);
+            node.Set("serviceVisit", ServiceVisit);
             node.SetNodes("path", Path, leg =>
             {
                 var saved = new SaveNode();
@@ -726,6 +755,11 @@ namespace UnityTTD.Core
                 HeadingToDepot = node.Has("headingToDepot") ? node.GetTile("headingToDepot") : (TileCoord?)null,
             };
             train.Orders.Restore(node.GetNode("orders"));
+            train.Number = node.GetInt("number");
+            train.GroupId = node.GetInt("group");
+            train.ProfitThisYear = node.GetDouble("profit");
+            train.ProfitLastYear = node.GetDouble("lastProfit");
+            train.ServiceVisit = node.GetBool("serviceVisit");
             foreach (var leg in node.GetNodes("path"))
             {
                 var span = leg.Has("span") ? spans[leg.GetInt("span")] : null;

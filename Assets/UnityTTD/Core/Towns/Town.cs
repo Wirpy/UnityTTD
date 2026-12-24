@@ -14,6 +14,11 @@ namespace UnityTTD.Core
         public int Rating { get; internal set; } = InitialRating;
         /// <summary>Whether the town is building this month.</summary>
         public bool Growing { get; internal set; }
+        public bool HasStatue { get; internal set; }
+        /// <summary>Months left of the faster growth the company has paid for.</summary>
+        public int FundedMonths { get; internal set; }
+        /// <summary>Months left during which the town will not deal with the company.</summary>
+        public int UnwantedMonths { get; internal set; }
         /// <summary>How far along the next house or road is, from 0 to 1.</summary>
         internal float Progress;
 

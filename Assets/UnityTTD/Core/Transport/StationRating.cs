@@ -12,9 +12,9 @@ namespace UnityTTD.Core
         public const int Maximum = 255;
         private const int LargestChange = 2;
 
-        public static int Next(int current, int periodsSincePickup, int waiting, int vehicleAgeYears, int vehicleSpeed = 0)
+        public static int Next(int current, int periodsSincePickup, int waiting, int vehicleAgeYears, int vehicleSpeed = 0, int bonus = 0)
         {
-            int target = PickupScore(periodsSincePickup) + QueueScore(waiting) + AgeScore(vehicleAgeYears) + SpeedScore(vehicleSpeed) - 90;
+            int target = PickupScore(periodsSincePickup) + QueueScore(waiting) + AgeScore(vehicleAgeYears) + SpeedScore(vehicleSpeed) - 90 + bonus;
             target = Math.Max(0, Math.Min(Maximum, target));
             return current + Math.Max(-LargestChange, Math.Min(LargestChange, target - current));
         }

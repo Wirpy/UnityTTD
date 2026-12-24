@@ -106,7 +106,7 @@ namespace UnityTTD.Core
         }
 
         /// <summary>Moves each rating a little towards what the service deserves, and loses neglected cargo.</summary>
-        internal void UpdateRatings(Random random)
+        internal void UpdateRatings(Random random, int bonus = 0)
         {
             if (periodsSinceUnload < ForgetAfterPeriods) periodsSinceUnload++;
             foreach (var g in goods.Values)
@@ -120,7 +120,7 @@ namespace UnityTTD.Core
                     continue;
                 }
 
-                g.Rating = StationRating.Next(g.Rating, g.PeriodsSincePickup, g.Waiting, (int)g.VehicleAgeYears);
+                g.Rating = StationRating.Next(g.Rating, g.PeriodsSincePickup, g.Waiting, (int)g.VehicleAgeYears, bonus: bonus);
 
                 if (g.Rating <= 64 && g.Waiting >= 100)
                 {
@@ -131,6 +131,20 @@ namespace UnityTTD.Core
                     g.Waiting = Math.Max(0, g.Waiting - 1 - random.Next(4));
                 }
             }
+        }
+
+        /// <summary>Advertising lifts each rating for a while.</summary>
+        internal void Boost(int amount)
+        {
+            foreach (var g in goods.Values)
+            {
+                if (g.Served) g.Rating = Math.Min(StationRating.Maximum, g.Rating + amount);
+            }
+        }
+
+        internal void Disgrace()
+        {
+            foreach (var g in goods.Values) g.Rating = 0;
         }
 
         private Goods Entry(string cargoId)

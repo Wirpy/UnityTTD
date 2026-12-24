@@ -26,6 +26,7 @@ namespace UnityTTD.Core
         private CommandResult AllowsNewStation(TileCoord tile)
         {
             var town = AuthorityAt(tile);
+            if (town != null && town.UnwantedMonths > 0) return Refused(town);
             return town == null || !CouncilsObject || town.Rating > StationRefusedAt ? CommandResult.Success : Refused(town);
         }
 

@@ -237,6 +237,7 @@ namespace UnityTTD.Core
         {
             reliability = NewReliability;
             daysSinceService = 0;
+            JustServiced = true;
             breakdownRisk = settings.vehicleBreakdowns == 1 ? 0 : breakdownRisk / 4;
         }
 

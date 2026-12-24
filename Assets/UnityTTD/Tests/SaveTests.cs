@@ -239,25 +239,30 @@ namespace UnityTTD.Tests
         // there, then name it here. Classes of plain public fields are saved without help.
         private static readonly Dictionary<string, string> Accounted = new Dictionary<string, string>
         {
-            { "Simulation", "Settings Map Company Calendar Towns Cargo stops buses houseStops roadDepots breakdownRandom railStations trains depots signals truckStops trucks wantedIndustries builder curves townRoads changedTiles growth" },
+            { "Simulation", "Settings Map Company Calendar Towns Cargo stops buses houseStops roadDepots breakdownRandom railStations trains depots signals truckStops trucks wantedIndustries builder curves townRoads changedTiles growth groups replaceRules subsidies news cargoNewsSeen NewsPosted history quarterDelivered visited management" },
             { "GameMap", "Size tiles track heights layers spans ends" },
             { "Span", "A B Tunnel Road Level" },
             { "TrackCurve", "Legs Size Heading Left Added" },
             { "Calendar", "stepsPerDay stepsToday Date" },
-            { "Company", "years Money Loan TotalEarned TotalSpent MonthsInTrouble" },
+            { "Company", "years Money Loan TotalEarned TotalSpent MonthsInTrouble QuarterIncome QuarterRunning" },
             { "YearlyFinances", "amounts Year" },
-            { "Town", "Name Centre Houses Rating Growing Progress" },
+            { "Town", "Name Centre Houses Rating Growing Progress HasStatue FundedMonths UnwantedMonths" },
             { "BusStop", "queue Town Tile" },
             { "RailStation", "queue Town Tile platformLength minX minY maxX maxY" },
             { "Queue", "Waiting SincePickup SinceRating VehicleAgeYears VehicleSpeed Rating Served" },
-            { "CargoNetwork", "industries stations housesNear random untilProduction ratingSeconds untilRating monthSeconds untilMonth months news closed Content" },
-            { "Industry", "delivered madeThisMonth sentThisMonth monthsIdle Type Tile Cells Width Depth Rate Received" },
+            { "CargoNetwork", "RatingBonus industries stations housesNear random untilProduction ratingSeconds untilRating monthSeconds untilMonth months news closed Content" },
+            { "Industry", "delivered madeThisMonth sentThisMonth monthsIdle Transported Type Tile Cells Width Depth Rate Received" },
             { "CargoStation", "goods Tile Reach periodsSinceUnload" },
             { "Goods", "Waiting Fraction AgeSeconds Rating Served PeriodsSincePickup VehicleAgeYears" },
             { "TruckStop", "Tile Cargo" },
-            { "Bus", "first last atStop atFar untilLoad age aboard Passengers route path phase forward blocked held reliability daysSinceService breakdownRisk dayTimer untilBreakdown repairTime brokenFor leftAt savedPosition savedForward Value daysOwned TileClosed Position Stopped" },
-            { "Truck", "cargo untilSlice cargoSeconds ageSeconds unloading daySeconds From To CargoId FullLoad Load route path phase forward blocked held reliability daysSinceService breakdownRisk dayTimer untilBreakdown repairTime brokenFor leftAt savedPosition savedForward Value daysOwned TileClosed Position Stopped" },
-            { "Train", "Path Head Age Aboard UntilLoad LoadedAt HeadingToDepot Engine Carriages Orders State Started Depot Passengers Price" },
+            { "Bus", "first last atStop atFar untilLoad age aboard Passengers route path phase forward blocked held reliability daysSinceService breakdownRisk dayTimer untilBreakdown repairTime brokenFor leftAt savedPosition savedForward Value daysOwned TileClosed Position Stopped Number GroupId ProfitThisYear ProfitLastYear Delivered JustServiced RefitTo" },
+            { "Truck", "cargo untilSlice cargoSeconds ageSeconds unloading daySeconds From To CargoId FullLoad Load route path phase forward blocked held reliability daysSinceService breakdownRisk dayTimer untilBreakdown repairTime brokenFor leftAt savedPosition savedForward Value daysOwned TileClosed Position Stopped Number GroupId ProfitThisYear ProfitLastYear Delivered JustServiced RefitTo" },
+            { "Train", "Path Head Age Aboard UntilLoad LoadedAt HeadingToDepot Engine Carriages Orders State Started Depot Passengers Price Number GroupId ProfitThisYear ProfitLastYear yearSeconds ServiceVisit" },
+            { "VehicleGroup", "Id Kind Name" },
+            { "ReplaceRule", "From To GroupId" },
+            { "Subsidy", "Cargo From To MonthsLeft Awarded" },
+            { "NewsItem", "Date Kind Text Tile" },
+            { "QuarterStats", "Year Quarter Income OperatingProfit Delivered CompanyValue" },
             { "OrderList", "orders Index" },
             { "Order", "Tile IsDepot FullLoad" },
             { "GameRandom", "State" },
@@ -349,7 +354,7 @@ namespace UnityTTD.Tests
             bool plainData = type == typeof(GameSettings) || type == typeof(Content) || type == typeof(CargoType)
                 || type == typeof(IndustryType) || type == typeof(EngineType);
             bool smallValue = type == typeof(TileCoord) || type == typeof(Signal) || type == typeof(RailLeg)
-                || type == typeof(TileLayer);
+                || type == typeof(TileLayer) || type == typeof(SubsidyPlace);
             if (plainData)
             {
                 Assert.IsTrue(fields.All(f => f.IsPublic), $"{type.Name} is saved by its public fields, but has a private one.");

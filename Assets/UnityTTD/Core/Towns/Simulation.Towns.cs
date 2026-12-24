@@ -66,6 +66,7 @@ namespace UnityTTD.Core
                 if (used) active++;
             }
             int[] waits = { 320, 420, 300, 220, 160, 100 };
+            if (town.FundedMonths > 0) waits = new[] { 120, 120, 120, 100, 80, 60 };
             int wait = waits[Math.Min(active, waits.Length - 1)] >> Math.Max(0, Math.Min(4, Settings.townGrowthRate) - 1);
             int townTicks = wait / (town.Houses / 50 + 1) + 1;
             return townTicks * TicksPerTownTick * (Settings.daySeconds / TicksPerDay);
@@ -76,7 +77,8 @@ namespace UnityTTD.Core
         {
             bool served = false;
             foreach (var used in StationsNear(town)) served |= used;
-            town.Growing = Settings.townGrowthRate > 0 && (served || growth.Next(12) == 0) && MeetsGrowthNeeds(town);
+            town.Growing = town.FundedMonths > 0 ||
+                Settings.townGrowthRate > 0 && (served || growth.Next(12) == 0) && MeetsGrowthNeeds(town);
         }
 
         /// <summary>Where rules such as "a town needs food delivered to grow" belong. There are none yet.</summary>

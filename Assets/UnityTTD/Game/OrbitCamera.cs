@@ -26,6 +26,9 @@ namespace UnityTTD.Game
             Place();
         }
 
+        /// <summary>Moves to look at a point, keeping the angle and distance.</summary>
+        public void Focus(Vector3 point) => target = point;
+
         private void OnGUI()
         {
             var e = Event.current;

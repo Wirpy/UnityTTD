@@ -14,7 +14,7 @@ namespace UnityTTD.Game
         private int carriages = 2;
         private bool addingOrders;
 
-        private bool OverUi(Vector2 point) => Panel.Contains(point)
+        private bool OverUi(Vector2 point) => Panel.Contains(point) || OverWindows(point)
             || (showFinances && FinancePanel.Area.Contains(point))
             || (tool == Tool.Train && !showFinances && TrainPanel.Contains(point));
 
@@ -36,7 +36,7 @@ namespace UnityTTD.Game
             int selected = -1;
             for (int i = 0; i < trains.Count; i++)
             {
-                names[i] = $"Train {i + 1}";
+                names[i] = $"Train {trains[i].Number}";
                 if (trains[i] == train) selected = i;
             }
             if (trains.Count > 0)

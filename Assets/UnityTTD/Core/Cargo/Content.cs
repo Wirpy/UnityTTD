@@ -36,6 +36,8 @@ namespace UnityTTD.Core
         public string[] shapes = { "X" };
         public string colour = "#888888";
         public float height = 1f;
+        /// <summary>What funding one costs, in 256ths of OpenTTD's industry price.</summary>
+        public int costShare = 220;
     }
 
     /// <summary>The cargo and industries in the game, read from Assets/Resources/content.json.</summary>

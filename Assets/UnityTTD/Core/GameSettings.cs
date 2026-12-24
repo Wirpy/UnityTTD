@@ -45,6 +45,20 @@ namespace UnityTTD.Core
         public int busRunningCostPerYear = 426;
         public float passengersPerHousePerSecond = 0.036f;
         public int maxWaitingPassengers = 4096;
+        /// <summary>How much a subsidy pays: 0 is 1.5 times, 1 twice, 2 three times, 3 four times.</summary>
+        public int subsidyMultiplier = 2;
+        /// <summary>How long a won subsidy lasts. 0 turns subsidies off.</summary>
+        public int subsidyYears = 1;
+        public bool foundingTowns = true;
+        /// <summary>A small town; a large one costs two thirds more. OpenTTD's price.</summary>
+        public int foundTownCost = 11250000;
+        /// <summary>Replace vehicles that are getting old when they visit a depot.</summary>
+        public bool autorenew = false;
+        public int autorenewMonthsBefore = 6;
+        /// <summary>Money that replacing a vehicle must leave in the bank.</summary>
+        public int autorenewMoney = 10000;
+        public int trainLifeYears = 20;
+        public int roadVehicleLifeYears = 12;
         public int stopCatchmentTiles = 3;
         public int roadCost = 142;
         public int clearGrassCost = 15;

@@ -56,6 +56,8 @@ namespace UnityTTD.Core
         protected override double Arrive(bool atFarEnd, GameSettings settings)
         {
             double fare = Fares.ForPassengers(Passengers, first.Tile.ManhattanDistance(last.Tile), aboard, settings);
+            // The bus has come from the other end.
+            Delivered = new Delivery(Delivery.Passengers, (atFarEnd ? first : last).Tile, (atFarEnd ? last : first).Tile, Passengers);
             Passengers = 0;
             atFar = atFarEnd;
             atStop = true;

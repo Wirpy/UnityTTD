@@ -53,9 +53,8 @@ namespace UnityTTD.Core
             WatchCrossings(heard);
             WatchMoney(heard);
 
-            var items = simulation.Cargo.News;
-            if (items.Count > news) heard.Add(SoundId.News);
-            news = items.Count;
+            if (simulation.NewsPosted > news) heard.Add(SoundId.News);
+            news = simulation.NewsPosted;
         }
 
         private void Watch(RoadVehicle vehicle, TileCoord from, TileCoord to, SoundId departure, List<SoundId> heard)

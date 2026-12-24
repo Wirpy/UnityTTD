@@ -119,7 +119,10 @@ namespace UnityTTD.Core
             if (carriages < 1 || carriages > Settings.maxCarriages) return CommandResult.Fail($"A train has 1 to {Settings.maxCarriages} carriages.");
             int price = TrainPrice(engine, carriages);
             var result = Pay(price, FinanceCategory.Vehicles);
-            if (result.Ok) trains.Add(new Train(engine, carriages, price, depot));
+            if (result.Ok)
+            {
+                trains.Add(new Train(engine, carriages, price, depot) { Number = NextNumber(VehicleKind.Train), yearSeconds = YearSeconds });
+            }
             return result;
         }
 
@@ -153,6 +156,7 @@ namespace UnityTTD.Core
 
             train.Started = false;
             train.HeadingToDepot = null;
+            train.ServiceVisit = false;
             if (train.State != TrainState.InDepot) train.State = TrainState.Stopped;
             return CommandResult.Success;
         }
@@ -171,6 +175,7 @@ namespace UnityTTD.Core
             }
             if (route == null) return CommandResult.Fail("No depot can be reached.");
             train.HeadingToDepot = route[route.Count - 1].Tile;
+            train.ServiceVisit = false;
             train.Started = true;
             if (train.State == TrainState.Stopped || train.State == TrainState.Loading) train.State = TrainState.Running;
             return CommandResult.Success;
@@ -296,7 +301,9 @@ namespace UnityTTD.Core
                     continue;
                 }
 
-                Company.Spend(train.Engine.runningCostPerYear / (Settings.daySeconds * 365.0) * StepSeconds, FinanceCategory.RunningCosts);
+                double cost = train.Engine.runningCostPerYear / (Settings.daySeconds * 365.0) * StepSeconds;
+                Company.Spend(cost, FinanceCategory.RunningCosts);
+                train.ProfitThisYear -= cost;
                 if (!train.Started) continue;
                 if (train.State == TrainState.Loading) Load(train);
                 else Drive(train);
@@ -314,6 +321,7 @@ namespace UnityTTD.Core
                 return;
             }
 
+            ReplaceInDepot(train);
             var door = depots[train.Depot];
             var start = new RailLeg(train.Depot, Track.Opposite(door), door);
             if (!IsFree(start, train)) return;
@@ -389,9 +397,12 @@ namespace UnityTTD.Core
                 if (train.HeadingToDepot.HasValue)
                 {
                     train.HeadingToDepot = null;
-                    train.Started = false;
+                    // One called in to be replaced carries on; one the player sent in stops.
+                    train.Started = train.ServiceVisit;
+                    train.ServiceVisit = false;
                 }
                 else train.Orders.Advance();
+                ReplaceInDepot(train);
                 return;
             }
 
@@ -399,7 +410,10 @@ namespace UnityTTD.Core
             var front = train.Path[train.Path.Count - 1].Tile;
             if (train.Passengers > 0 && !train.LoadedAt.Equals(station.Tile))
             {
-                Company.Earn(Fares.ForPassengers(train.Passengers, train.LoadedAt.ManhattanDistance(station.Tile), train.Aboard, Settings));
+                double fare = Deliver(new Delivery(Delivery.Passengers, train.LoadedAt, station.Tile, train.Passengers),
+                    Fares.ForPassengers(train.Passengers, train.LoadedAt.ManhattanDistance(station.Tile), train.Aboard, Settings));
+                Company.Earn(fare);
+                train.ProfitThisYear += fare;
                 train.Passengers = 0;
             }
             train.State = TrainState.Loading;

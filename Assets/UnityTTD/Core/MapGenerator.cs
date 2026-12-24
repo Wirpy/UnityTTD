@@ -86,6 +86,32 @@ namespace UnityTTD.Core
             return false;
         }
 
+        /// <summary>Builds one industry with its corner on this tile. False if it does not fit there.</summary>
+        public static bool TryBuildIndustryAt(GameMap map, CargoNetwork cargo, Random random, IndustryType type, TileCoord corner,
+            IReadOnlyList<Town> towns)
+        {
+            int first = random.Next(type.shapes.Length);
+            for (int i = 0; i < type.shapes.Length; i++)
+            {
+                var shape = IndustryShape.Parse(type.shapes[(first + i) % type.shapes.Length]);
+                if (shape == null) continue;
+                int width = 0, depth = 0;
+                bool inside = true;
+                foreach (var cell in shape)
+                {
+                    width = Math.Max(width, cell.X + 1);
+                    depth = Math.Max(depth, cell.Y + 1);
+                    inside &= map.Contains(corner.Offset(cell.X, cell.Y));
+                }
+                if (!inside || !IsOpen(map, corner, shape) || !FarFrom(corner, width, depth, towns, cargo)) continue;
+
+                foreach (var cell in shape) map[corner.Offset(cell.X, cell.Y)] = TileType.Industry;
+                cargo.Add(type, corner, shape);
+                return true;
+            }
+            return false;
+        }
+
         private static bool IsOpen(GameMap map, TileCoord corner, List<TileCoord> shape)
         {
             foreach (var cell in shape)

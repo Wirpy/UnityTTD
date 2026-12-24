@@ -61,7 +61,7 @@ namespace UnityTTD.Core
             var result = Pay(Settings.truckCost, FinanceCategory.Vehicles);
             if (result.Ok)
             {
-                var truck = new Truck(route, from, to, cargoId, fullLoad, Cargo, Settings.truckCost);
+                var truck = new Truck(route, from, to, cargoId, fullLoad, Cargo, Settings.truckCost) { Number = NextNumber(VehicleKind.Truck) };
                 truck.StartFrom(lead);
                 trucks.Add(truck);
             }
@@ -97,7 +97,7 @@ namespace UnityTTD.Core
 
         private void CreateIndustries(Content content)
         {
-            Cargo = new CargoNetwork(content ?? new Content(), HousesNear, Settings);
+            Cargo = new CargoNetwork(content ?? new Content(), HousesNear, Settings) { RatingBonus = RatingBonus };
             MapGenerator.AddIndustries(Map, Cargo, Settings.seed, Towns);
             wantedIndustries = Cargo.Industries.Count;
             builder = new GameRandom(unchecked(Settings.seed * 17 + 3));
@@ -152,8 +152,9 @@ namespace UnityTTD.Core
             {
                 var truck = trucks[i];
                 if (truck.TileClosed == null) truck.TileClosed = CrossingClosed;
-                Company.Spend(Settings.truckRunningCostPerYear * (StepSeconds / (Settings.daySeconds * 365.0)), FinanceCategory.RunningCosts);
-                Company.Earn(truck.Tick(StepSeconds, Settings, RoadVehicles, breakdownRandom));
+                double cost = Settings.truckRunningCostPerYear * (StepSeconds / (Settings.daySeconds * 365.0));
+                Company.Spend(cost, FinanceCategory.RunningCosts);
+                Drive(truck, cost);
                 if (truck.WantsService(Settings)) SendForService(truck);
                 if (!truck.InDepot) continue;
                 trucks.RemoveAt(i--);
