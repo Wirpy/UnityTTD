@@ -149,6 +149,15 @@ namespace UnityTTD.Core
             Position = 0f;
         }
 
+        /// <summary>Leaves the vehicle standing in a depot until it is started. The path ends there.</summary>
+        internal void StandInDepot(List<TileCoord> intoDepot)
+        {
+            path = intoDepot;
+            phase = Phase.Parked;
+            leaving = false;
+            Position = path.Count - 1;
+        }
+
         /// <summary>Puts the vehicle at the stop of its first order, ready to load. The path ends there.</summary>
         internal void StartAtStop(List<TileCoord> arrivingBy)
         {

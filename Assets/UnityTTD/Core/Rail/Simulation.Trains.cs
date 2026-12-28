@@ -110,6 +110,9 @@ namespace UnityTTD.Core
                 // Monorail and maglev vehicles hold more, as in OpenTTD.
                 + (rail == RailType.Monorail ? 5 : rail == RailType.Maglev ? 7 : 0);
 
+        /// <summary>What one more wagon for this cargo would hold; no cargo is a passenger carriage.</summary>
+        public int WagonCapacity(string cargoId, RailType rail) => WagonCapacity(new Wagon(cargoId), rail);
+
         /// <summary>How many people a train has room for, in its engines and carriages.</summary>
         public int Seats(Train train) =>
             train.EngineSeats + train.PassengerCarriages * WagonCapacity(new Wagon(""), train.RailType);

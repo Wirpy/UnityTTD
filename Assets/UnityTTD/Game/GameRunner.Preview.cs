@@ -25,8 +25,8 @@ namespace UnityTTD.Game
         private TileCoord? shownReach;
 
         private bool Builds => !simulation.Editing && placing == null && tool != Tool.Look && tool != Tool.Query
-            && tool != Tool.Orders && tool != Tool.Train && tool != Tool.Bus && tool != Tool.Truck && tool != Tool.Tram
-            && tool != Tool.Ship && tool != Tool.Aircraft && tool != Tool.Sign && tool != Tool.Remove;
+            && tool != Tool.Orders && tool != Tool.Bus && tool != Tool.Truck && tool != Tool.Tram
+            && tool != Tool.Sign && tool != Tool.Remove;
 
         /// <summary>The command this tool would give for a click on a tile, or a drag to it.</summary>
         private Command CommandFor(TileCoord from, TileCoord to, List<TileCoord> tiles)

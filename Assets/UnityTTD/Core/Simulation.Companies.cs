@@ -38,11 +38,18 @@ namespace UnityTTD.Core
             try
             {
                 // Stops and signals change a tile's look without changing the map.
+                TileCoord? place = null;
                 foreach (var field in command.GetType().GetFields())
                 {
-                    if (field.GetValue(command) is TileCoord tile && Map.Contains(tile)) Map.changedTiles.Add(tile);
+                    var value = field.GetValue(command);
+                    if (value is List<TileCoord> along && along.Count > 0) place = along[along.Count - 1];
+                    if (!(value is TileCoord tile) || !Map.Contains(tile)) continue;
+                    Map.changedTiles.Add(tile);
+                    place = tile;
                 }
+                double had = acting.Money;
                 var result = command.Run(this);
+                if (result.Ok && place.HasValue && acting.Money < had) Paid?.Invoke(new Payment(acting.Id, place.Value, acting.Money - had));
                 TopUpSandbox();
                 return result;
             }

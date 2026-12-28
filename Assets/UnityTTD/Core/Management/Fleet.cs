@@ -68,6 +68,21 @@ namespace UnityTTD.Core
         }
     }
 
+    /// <summary>What a company was paid for one load, or paid itself, and where.</summary>
+    public readonly struct Payment
+    {
+        public readonly int Company;
+        public readonly TileCoord Tile;
+        public readonly double Sum;
+
+        public Payment(int company, TileCoord tile, double sum)
+        {
+            Company = company;
+            Tile = tile;
+            Sum = sum;
+        }
+    }
+
     /// <summary>One load handed over, for subsidies, graphs and news.</summary>
     internal readonly struct Delivery
     {

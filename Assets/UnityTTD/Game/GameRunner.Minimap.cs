@@ -23,7 +23,7 @@ namespace UnityTTD.Game
         private int TilesPerPoint => (Mathf.Max(simulation.Map.Width, simulation.Map.Height) + MapPoints - 1) / MapPoints;
 
         /// <summary>The size of the picture on screen, in the shape of the map.</summary>
-        private Vector2 PictureSize
+        private Vector2 MapPictureSize
         {
             get
             {
@@ -53,7 +53,7 @@ namespace UnityTTD.Game
             }
 
             var legend = Legend();
-            var whole = GUILayoutUtility.GetRect(MapPixels + 10f, PictureSize.y + MapHead + LegendHeight + 6f, GUILayout.ExpandWidth(false));
+            var whole = GUILayoutUtility.GetRect(MapPixels + 10f, MapPictureSize.y + MapHead + LegendHeight + 6f, GUILayout.ExpandWidth(false));
             var picked = (MapView)GUI.SelectionGrid(new Rect(whole.x + 5f, whole.y + 4f, MapPixels, MapHead - 8f), (int)mapView, Translated(ViewNames), 2);
             if (picked != mapView)
             {
@@ -61,7 +61,7 @@ namespace UnityTTD.Game
                 mapDrawn = 0f;
             }
 
-            var size = PictureSize;
+            var size = MapPictureSize;
             var area = new Rect(whole.x + 5f + (MapPixels - size.x) / 2f, whole.y + MapHead, size.x, size.y);
             GUI.DrawTexture(area, map);
             if (mapView == MapView.CargoFlow && Event.current.type == EventType.Repaint) DrawFlows(area);
