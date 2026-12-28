@@ -8,7 +8,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy
 from mathutils import Vector
 from PIL import Image, ImageDraw, ImageFont
-import headquarters, kit, textures
+import headquarters, kit, scenery, textures
 from craft import VEHICLES
 from build import MODELS
 
@@ -141,10 +141,12 @@ def main(out, numbers, behind, check):
         name = getattr(MODELS[number], '__name__', '').replace('<lambda>', '')
         draw.text((left + 6, top + 3), f'{number} {name}', fill='black', font=font)
         view = number if number in data else number - 300000             # transport.OWN
+        if view not in data:
+            view = number if number in data else 1275
         if number in VEHICLES:
             view = number + 5
-        if number < 4000 and number > 2700:                      # a vehicle driving to the lower left
-            view = number + 5 if number in first and number not in (2929, 2933) and not 2733 <= number < 2905 else number + 1
+        if 2700 < number < 4000 and number not in scenery.MODELS:    # a vehicle driving to the lower left
+            view = number + 5 if number in first and number not in (2929, 2933, 2937, 2981, 3009, 3013) and not 2733 <= number < 2905 else number + 1
         sprite = whole(data, view) if number in headquarters.MODELS else cut(data[view])
         sprite = sprite.crop(sprite.getbbox())
         k = SIZE / size

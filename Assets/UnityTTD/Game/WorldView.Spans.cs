@@ -28,7 +28,8 @@ namespace UnityTTD.Game
                 }
                 if (!here) continue;
                 var at = Centre(tile) + Vector3.up * (tile.Equals(entrance) ? RoadHeight(tile) : span.Level * LevelHeight);
-                DrawSignal(at, new Signal(Track.Toward(entrance, span.Other(entrance)), true));
+                var facing = Track.Toward(entrance, span.Other(entrance));
+                if (!DrawSpanSignalModel(tile, span, at, facing)) DrawSignal(at, new Signal(facing, true));
             }
         }
 
@@ -82,6 +83,11 @@ namespace UnityTTD.Game
                 from.y = span.Tunnel ? deck : GroundHeight(from);
                 TramRails(from, at + inward + Vector3.up * deck);
             }
+            if (span.Water && HasModel(AqueductEnd))
+            {
+                Put(AqueductEnd, at + Vector3.up * deck, inward);
+                return;
+            }
             if (span.Water)
             {
                 Trough(at - inward + Vector3.up * deck, at + inward + Vector3.up * deck);
@@ -126,6 +132,7 @@ namespace UnityTTD.Game
                     if (simulation.Map.HasTram(span.A)) TramRails(at - along, at + along);
                     if (span.Water)
                     {
+                        if (DrawAqueductModel(at, along)) break;
                         Trough(at - along, at + along);
                         var pillar = Centre(tile) + new Vector3(along.z, 0f, along.x) * 0.8f;
                         float from = GroundHeight(pillar), tall = span.Level * LevelHeight - from;
@@ -177,7 +184,7 @@ namespace UnityTTD.Game
             {
                 Bar(middle + across * offset + Vector3.up * 0.035f, along, new Vector3(0.025f, 0.04f, along.magnitude), kind == RailType.Maglev ? Magnet : Steel);
             }
-            if (kind == RailType.Electric) Bar(middle + Vector3.up * 0.6f, along, new Vector3(0.012f, 0.012f, along.magnitude), Mast);
+            if (kind == RailType.Electric) Bar(middle + Vector3.up * WireHeight, along, new Vector3(0.012f, 0.012f, along.magnitude), Mast);
         }
     }
 }

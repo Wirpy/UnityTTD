@@ -174,8 +174,19 @@ namespace UnityTTD.Game
             if (truck.childCount == 2) truck.GetChild(1).gameObject.SetActive(loaded);
         }
 
+        // Electric, monorail and maglev engines, made by tools/models/engines.py.
+        private static readonly (string part, int number)[] NewerEngines =
+        {
+            ("SH '30'", 2937), ("SH '40'", 2937), ("AsiaStar", 2965), ("T.I.M.", 2973), ("X2001", 2981),
+            ("Millennium", 2985), ("Pegasus", 2993), ("Leviathan", 3009), ("Cyclops", 3013),
+        };
+
         private static int EngineModel(string name)
         {
+            foreach (var (part, number) in NewerEngines)
+            {
+                if (name.Contains(part)) return number;
+            }
             if (name.Contains("Manley")) return 2949;
             if (name.Contains("Dash")) return 2957;
             if (name.Contains("125")) return 2941;

@@ -36,6 +36,7 @@ namespace UnityTTD.Game
             if (cover == GroundCover.Rocks || cover == GroundCover.Rough)
             {
                 bool rocks = cover == GroundCover.Rocks;
+                if (DrawCoverModel(tile, at, rocks)) return;
                 var colour = rocks ? new Color(0.55f, 0.55f, 0.53f) : new Color(0.3f, 0.43f, 0.18f);
                 for (int i = 0; i < (rocks ? 4 : 5); i++)
                 {
