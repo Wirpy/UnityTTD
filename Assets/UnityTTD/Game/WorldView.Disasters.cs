@@ -11,6 +11,11 @@ namespace UnityTTD.Game
         /// <summary>The sagging hull lies along the runway from this tile.</summary>
         private void DrawZeppelinWreck(Vector3 at)
         {
+            if (HasModel(ZeppelinWreck))
+            {
+                Put(ZeppelinWreck, at + Vector3.right * 0.4f, Vector3.right);
+                return;
+            }
             var hull = new Color(0.62f, 0.62f, 0.6f);
             var burnt = new Color(0.2f, 0.18f, 0.17f);
             Shape(PrimitiveType.Sphere, at + new Vector3(0.7f, 0.22f, 0f), new Vector3(1.6f, 0.45f, 0.6f), hull);
@@ -21,27 +26,25 @@ namespace UnityTTD.Game
         private void RefreshSubmarines()
         {
             var boats = simulation.Submarines;
-            while (submarines.Count < boats.Count)
-            {
-                var boat = new GameObject("Submarine").transform;
-                boat.SetParent(transform, false);
-                parent = boat;
-                var steel = new Color(0.25f, 0.28f, 0.3f);
-                Shape(PrimitiveType.Sphere, Vector3.zero, new Vector3(0.28f, 0.18f, 0.85f), steel);
-                Shape(PrimitiveType.Cube, new Vector3(0f, 0.13f, 0.05f), new Vector3(0.1f, 0.14f, 0.2f), steel);
-                submarines.Add(boat);
-            }
             while (submarines.Count > boats.Count)
             {
                 Destroy(submarines[submarines.Count - 1].gameObject);
                 submarines.RemoveAt(submarines.Count - 1);
             }
+            for (int i = 0; i < boats.Count; i++)
+            {
+                if (i == submarines.Count) submarines.Add(SubmarineShape(boats[i].Big));
+                else if (boats[i].Big != submarines[i].name.StartsWith("Large"))
+                {
+                    Destroy(submarines[i].gameObject);
+                    submarines[i] = SubmarineShape(boats[i].Big);
+                }
+            }
 
             for (int i = 0; i < boats.Count; i++)
             {
                 var boat = boats[i];
-                submarines[i].position = Vector3.Lerp(Centre(boat.From), Centre(boat.To), boat.Progress) + Vector3.up * 0.05f;
-                submarines[i].localScale = Vector3.one * (boat.Big ? 1.3f : 0.9f);
+                submarines[i].position = Vector3.Lerp(Centre(boat.From), Centre(boat.To), boat.Progress) + Vector3.up * 0.02f;
                 submarines[i].rotation = Quaternion.LookRotation(new Vector3(boat.HeadingX, 0f, boat.HeadingY));
             }
         }

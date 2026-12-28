@@ -92,6 +92,17 @@ namespace UnityTTD.Core
             return result;
         }
 
+        /// <summary>
+        /// Whether the block signal on a tile would let a train leaving by this side past now.
+        /// For drawing its lamps; false where there is no block signal.
+        /// </summary>
+        public bool BlockSignalGreen(TileCoord tile, Side leaving) =>
+            signals.TryGetValue(tile, out var signal) && signal.IsBlock
+            && IsGreen(tile, leaving, signal.Type, null, new HashSet<(TileCoord, Side)>());
+
+        /// <summary>Whether a train is on its way over or through a bridge or tunnel.</summary>
+        public bool SpanTaken(Span span) => trains.Exists(t => t.Path.Exists(leg => leg.Span == span));
+
         /// <summary>Whether a block signal lets this train past.</summary>
         private bool IsGreen(RailLeg leg, Signal signal, Train train) =>
             IsGreen(leg.Tile, leg.Out, signal.Type, train, new HashSet<(TileCoord, Side)>());
