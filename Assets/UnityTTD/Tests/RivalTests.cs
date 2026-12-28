@@ -63,6 +63,28 @@ namespace UnityTTD.Tests
         }
 
         [Test]
+        public void OnALargeMapRivalsPlanOneAttemptAStepAndASaveInTheMiddleCarriesOn()
+        {
+            var settings = new GameSettings { seed = 2, rivals = 3, mapSize = 512, hillHeight = 4, seaCoasts = 1, rivers = 1 };
+            var content = CoalAndPower();
+            // Enough of them that some stand near each other on a map this big.
+            foreach (var industry in content.industries) industry.count = 40;
+            var simulation = new Simulation(settings, content);
+            var waiting = (System.Collections.ICollection)typeof(Simulation)
+                .GetField("rivalPlans", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(simulation);
+            // Stop partway through the first move that takes more than one step.
+            for (int i = 0; i < 20000 && waiting.Count == 0; i++) simulation.Step();
+            Assert.That(waiting.Count, Is.GreaterThan(0), "A move should be spread over several steps.");
+
+            var loaded = SaveGame.Read(SaveGame.Write(simulation));
+            Assert.AreEqual(StateHash.Of(simulation), StateHash.Of(loaded));
+            Run(simulation, 400);
+            Run(loaded, 400);
+            Assert.AreEqual(StateHash.Of(simulation), StateHash.Of(loaded));
+            Assert.That(simulation.Trucks.Count() + simulation.Trains.Count(), Is.GreaterThan(0), "Rivals should still open routes on a large map.");
+        }
+
+        [Test]
         public void SevenRivalsOnHillsSeaAndRiversPlayTheSameEveryTime()
         {
             GameSettings Settings() => new GameSettings { rivals = 7, mapSize = 64, hillHeight = 4, seaCoasts = 1, rivers = 1 };

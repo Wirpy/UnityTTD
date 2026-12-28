@@ -129,6 +129,7 @@ namespace UnityTTD.Core
                 DailyModels();
             }
 
+            StepRivalPlans();
             StepSubmarines();
             GeneratePassengers(StepSeconds);
             TickStations();
@@ -485,17 +486,34 @@ namespace UnityTTD.Core
 
         private Dock DockOn(TileCoord tile) => docks.Find(d => d.Tile.Equals(tile));
 
+        private const int HouseSquare = 16;
+
         private void UpdateHousesInReach()
         {
             houseStops.Clear();
             houseWeights.Clear();
             foreach (var town in Towns) town.Population = 0;
-            var parts = new List<Station>(Parts());
+            // Which stations could reach each square of the map, so that a house need not be checked
+            // against every station there is. Each list keeps the stations' order.
+            var nearby = new Dictionary<int, List<Station>>();
+            foreach (var part in Parts())
+            {
+                part.Catchment(Settings, out int lowX, out int lowY, out int highX, out int highY);
+                for (int y = Math.Max(0, lowY) / HouseSquare; y <= Math.Min(Map.Height - 1, highY) / HouseSquare; y++)
+                {
+                    for (int x = Math.Max(0, lowX) / HouseSquare; x <= Math.Min(Map.Width - 1, highX) / HouseSquare; x++)
+                    {
+                        if (!nearby.TryGetValue(y * Map.Width + x, out var list)) nearby.Add(y * Map.Width + x, list = new List<Station>());
+                        list.Add(part);
+                    }
+                }
+            }
             foreach (var house in Map.HouseTiles)
             {
                 if (!Map.IsFinishedHouse(house)) continue;
                 var type = HouseOn(house);
                 NearestTown(house).Population += type.Population;
+                if (!nearby.TryGetValue(house.Y / HouseSquare * Map.Width + house.X / HouseSquare, out var parts)) continue;
                 var inReach = new List<Station>();
                 foreach (var part in parts)
                 {

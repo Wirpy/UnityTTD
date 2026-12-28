@@ -8,7 +8,13 @@ namespace UnityTTD.Core
         {
         }
 
-        internal override bool Reaches(TileCoord house, GameSettings settings) =>
-            Math.Abs(Tile.X - house.X) <= settings.stopCatchmentTiles && Math.Abs(Tile.Y - house.Y) <= settings.stopCatchmentTiles;
+        internal override void Catchment(GameSettings settings, out int lowX, out int lowY, out int highX, out int highY)
+        {
+            int reach = settings.stopCatchmentTiles;
+            lowX = Tile.X - reach;
+            lowY = Tile.Y - reach;
+            highX = Tile.X + reach;
+            highY = Tile.Y + reach;
+        }
     }
 }
