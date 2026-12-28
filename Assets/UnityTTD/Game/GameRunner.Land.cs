@@ -110,18 +110,23 @@ namespace UnityTTD.Game
 
         private void DrawBridgeKinds()
         {
-            GUILayout.Label("Bridge type (speed limit, tiles it can cross)");
+            GUILayout.Label(T("Bridge type: speed limit, tiles it can cross, price"));
+            const float height = 26f, picture = 50f;
+            const int tiles = 5;
+            bool road = tool == Tool.RoadBridge;
             foreach (var type in BridgeType.All)
             {
                 if (!simulation.CanBuild(type)) continue;
-                string mark = type.Kind == bridgeKind ? "> " : "";
-                string span = type.Longest == int.MaxValue ? (type.Shortest > 0 ? $"{type.Shortest} or more" : "any")
-                    : $"{type.Shortest} to {type.Longest}";
-                if (GUILayout.Button($"{mark}{type.Name}: {Units.Speed(type.Speed, playerOptions.speedUnit)}, {span}")) bridgeKind = type.Kind;
+                var row = GUILayoutUtility.GetRect(10f, height, GUILayout.ExpandWidth(true));
+                bool on = type.Kind == bridgeKind;
+                if (GUI.Toggle(row, on, GUIContent.none, shopRow) != on) bridgeKind = type.Kind;
+                if (Event.current.type != EventType.Repaint) continue;
+                if (HasIcons) DrawIcon(new Rect(row.x + 2f, row.y, picture, height), "bridge:" + (int)type.Kind);
+                string span = type.Longest == int.MaxValue ? (type.Shortest > 0 ? $"{type.Shortest}+" : T("any")) : $"{type.Shortest}-{type.Longest}";
+                GUI.Label(new Rect(row.x + picture + 6f, row.y + 3f, row.width - picture - 8f, height - 4f),
+                    $"{type.Name}: {Units.Speed(type.Speed, playerOptions.speedUnit)}, {span}, {Money(simulation.BridgePrice(type, tiles, road))}", oneLine);
             }
-            int tiles = 5;
-            bool road = tool == Tool.RoadBridge;
-            GUILayout.Label($"This one costs {Money(simulation.BridgePrice(BridgeType.Of(bridgeKind), tiles, road))} for {tiles} tiles, ends included.");
+            GUILayout.Label(T("The price is for a bridge of 5 tiles, ends included."));
         }
 
         private void DrawCompany()

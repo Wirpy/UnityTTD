@@ -7,6 +7,9 @@ namespace UnityTTD.Game
     /// <summary>The Orders tool for buses and trucks, and the choices that go with the building tools.</summary>
     public partial class GameRunner
     {
+        /// <summary>In the order of <see cref="SignalType"/>.</summary>
+        private static readonly string[] SignalNames = { "Path", "Block", "Entry", "Exit", "Combo" };
+
         private RailType railType;
         private SignalType signalType;
         private RoadVehicle vehicle;
@@ -29,8 +32,14 @@ namespace UnityTTD.Game
         {
             if (tool == Tool.Signal)
             {
-                GUILayout.Label("Kind of signal");
-                signalType = (SignalType)GUILayout.SelectionGrid((int)signalType, new[] { "Path", "Block", "Entry", "Exit", "Combo" }, 5);
+                GUILayout.Label($"{T("Kind of signal")}: {T(SignalNames[(int)signalType])}");
+                var row = GUILayoutUtility.GetRect(10f, 34f, GUILayout.ExpandWidth(true));
+                float width = Mathf.Floor(row.width / SignalNames.Length);
+                for (int i = 0; i < SignalNames.Length; i++)
+                {
+                    var button = new Rect(row.x + i * width, row.y, width, row.height);
+                    if (IconButtonAt(button, "signal:" + i, T(SignalNames[i]), (int)signalType == i, barButtons[(int)Tint.Green])) signalType = (SignalType)i;
+                }
             }
             else
             {

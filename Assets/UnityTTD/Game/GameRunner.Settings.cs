@@ -111,6 +111,7 @@ namespace UnityTTD.Game
         {
             orbit.Speed = playerOptions.cameraSpeed;
             orbit.InvertZoom = playerOptions.invertZoom;
+            orbit.Letters = !playerOptions.openTtdKeys;
         }
 
         private void DrawRules()

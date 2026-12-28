@@ -26,6 +26,8 @@ namespace UnityTTD.Game
         /// <summary>How fast the keys move the view, where 1 is the usual.</summary>
         public float Speed = 1f;
         public bool InvertZoom;
+        /// <summary>True while W, A, S and D move the view too, and not only the arrows.</summary>
+        public bool Letters;
         /// <summary>True for a point on the screen where the wheel belongs to the controls, not the map.</summary>
         public Func<Vector2, bool> OverInterface;
 
@@ -89,10 +91,10 @@ namespace UnityTTD.Game
         {
             var move = Vector3.zero;
             if (Typing) held.Clear();
-            if (held.Contains(KeyCode.W)) move.z += 1f;
-            if (held.Contains(KeyCode.S)) move.z -= 1f;
-            if (held.Contains(KeyCode.D)) move.x += 1f;
-            if (held.Contains(KeyCode.A)) move.x -= 1f;
+            if (held.Contains(KeyCode.UpArrow) || (Letters && held.Contains(KeyCode.W))) move.z += 1f;
+            if (held.Contains(KeyCode.DownArrow) || (Letters && held.Contains(KeyCode.S))) move.z -= 1f;
+            if (held.Contains(KeyCode.RightArrow) || (Letters && held.Contains(KeyCode.D))) move.x += 1f;
+            if (held.Contains(KeyCode.LeftArrow) || (Letters && held.Contains(KeyCode.A))) move.x -= 1f;
             if (move != Vector3.zero) following = null;
             var place = following?.Invoke();
             if (place.HasValue) target = place.Value;

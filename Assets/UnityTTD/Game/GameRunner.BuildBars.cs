@@ -98,12 +98,13 @@ namespace UnityTTD.Game
                 case Tool.Orders: return new Vector2(360f, 540f);
                 case Tool.Airport:
                 case Tool.Headquarters: return new Vector2(340f, 320f);
-                case Tool.RoadBridge: return new Vector2(360f, 340f);
-                case Tool.RailBridge: return new Vector2(360f, 420f);
+                case Tool.RoadBridge: return new Vector2(380f, 430f);
+                case Tool.RailBridge: return new Vector2(380f, 480f);
                 case Tool.Bus:
                 case Tool.Truck: return new Vector2(360f, 240f);
                 case Tool.Industry: return new Vector2(320f, 260f);
                 case Tool.Tram: return new Vector2(300f, 80f);
+                case Tool.Signal: return new Vector2(300f, 100f);
                 default: return new Vector2(340f, 100f);
             }
         }

@@ -35,7 +35,13 @@ namespace UnityTTD.Game
         {
             if (e.type != EventType.KeyDown || e.keyCode != KeyCode.Escape) return;
             e.Use();
-            if (screen == Screens.None) Show(Screens.Pause);
+            // It puts down what is in the hand first, as in OpenTTD.
+            if (screen == Screens.None && playerOptions.openTtdKeys && (tool != Tool.Look || cloning.HasValue))
+            {
+                PickTool(Tool.Look);
+                cloning = null;
+            }
+            else if (screen == Screens.None) Show(Screens.Pause);
             else if (screen == Screens.Pause) Show(Screens.None);
             else if (screen == Screens.Mods) Show(Screens.Options);
             else if (screen != Screens.Title) Back();

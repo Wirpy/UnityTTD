@@ -62,7 +62,7 @@ namespace UnityTTD.Game
             GUILayout.EndHorizontal();
 
             if (GUILayout.Button("Save scenario")) OpenSaves(Screens.Save);
-            GUILayout.Label(T("Right-drag: turn. Scroll: zoom. WASD: move."));
+            GUILayout.Label(T(playerOptions.openTtdKeys ? "Right-drag: turn. Scroll: zoom. Arrow keys: move." : "Right-drag: turn. Scroll: zoom. WASD: move."));
         }
 
         private void DrawIndustryChoice()
