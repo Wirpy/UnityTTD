@@ -122,6 +122,13 @@ namespace UnityTTD.Tests
         }
 
         [Test]
+        public void VeryHighCustomMountainsStillHaveSnow()
+        {
+            var simulation = new Simulation(new GameSettings { mapSize = 128, hillHeight = 255, climate = "arctic" });
+            Assert.That(simulation.Map.HighestPoint, Is.GreaterThanOrEqualTo(simulation.SnowLine));
+        }
+
+        [Test]
         public void TheNewGameScreenPassesTheChoicesOn()
         {
             var choices = NewGameChoices.From(new GameSettings());
