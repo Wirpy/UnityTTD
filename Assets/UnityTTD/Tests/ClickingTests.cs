@@ -77,5 +77,82 @@ namespace UnityTTD.Tests
             Assert.IsTrue(bus.Parked);
             CollectionAssert.AreEqual(new IVehicle[] { bus }, simulation.VehiclesInDepot(depot));
         }
+
+        [Test]
+        public void ABusBoughtInADepotWaitsThereForOrders()
+        {
+            var simulation = new Simulation(new GameSettings());
+            var depot = Find(simulation, ClickKind.Depot).Value;
+            int before = simulation.Buses.Count;
+            double money = simulation.Company.Money;
+
+            Assert.IsTrue(simulation.Execute(new BuyRoadVehicleCommand(depot, VehicleKind.Bus)).Ok);
+            var bus = simulation.Buses[before];
+            Assert.IsTrue(bus.Parked);
+            Assert.Less(simulation.Company.Money, money);
+            CollectionAssert.Contains(simulation.VehiclesInDepot(depot), bus);
+            Run(simulation, 5f);
+            Assert.IsTrue(bus.Parked);
+
+            // Without orders it has nowhere to go.
+            Assert.IsFalse(simulation.Execute(new StartStopDepotCommand(depot, true)).Ok);
+            Assert.IsTrue(simulation.Execute(new AddOrderCommand(bus.Id, simulation.Buses[0].Orders.All[0].Tile)).Ok);
+            Assert.IsTrue(simulation.Execute(new AddOrderCommand(bus.Id, simulation.Buses[0].Orders.All[1].Tile)).Ok);
+            Assert.IsTrue(simulation.Execute(new StartStopDepotCommand(depot, true)).Ok);
+            Run(simulation, 20f);
+            Assert.IsFalse(bus.IsInDepot);
+            Assert.Greater(bus.ProfitThisYear + bus.Passengers + bus.Position, 0);
+        }
+
+        [Test]
+        public void ADepotOnlySellsWhatItKeeps()
+        {
+            var simulation = new Simulation(new GameSettings(), CargoTests.TestContent());
+            var depot = Find(simulation, ClickKind.Depot).Value;
+            Assert.IsFalse(simulation.Execute(new BuyRoadVehicleCommand(depot, VehicleKind.Tram)).Ok);
+            Assert.IsFalse(simulation.Execute(new BuyRoadVehicleCommand(depot, VehicleKind.Train)).Ok);
+            Assert.IsFalse(simulation.Execute(new BuyRoadVehicleCommand(depot, VehicleKind.Truck)).Ok);
+            Assert.IsFalse(simulation.Execute(new BuyRoadVehicleCommand(new TileCoord(-1, 0), VehicleKind.Bus)).Ok);
+            Assert.IsFalse(simulation.Execute(new BuyRoadVehicleCommand(depot, VehicleKind.Bus, "Nothing")).Ok);
+        }
+
+        [Test]
+        public void VehiclesAreClonedIntoADepotAndAllSoldAtOnce()
+        {
+            var simulation = new Simulation(new GameSettings());
+            var depot = Find(simulation, ClickKind.Depot).Value;
+            var bus = simulation.Buses[0];
+            int before = simulation.Buses.Count;
+            Assert.IsTrue(simulation.Execute(new CloneVehicleCommand(bus, true, depot)).Ok);
+            Assert.IsTrue(simulation.Execute(new CloneVehicleCommand(bus, false, depot)).Ok);
+            Assert.AreEqual(before + 2, simulation.Buses.Count);
+            Assert.IsTrue(simulation.Buses[before].Orders.SharesWith(bus.Orders));
+            Assert.IsTrue(simulation.Buses[before + 1].Parked);
+            Assert.Greater(simulation.ValueInDepot(depot, 0), 0);
+
+            double money = simulation.Company.Money;
+            Assert.IsTrue(simulation.Execute(new SellDepotCommand(depot)).Ok);
+            Run(simulation, 1f);
+            Assert.AreEqual(before, simulation.Buses.Count);
+            Assert.Greater(simulation.Company.Money, money);
+            Assert.IsFalse(simulation.Execute(new SellDepotCommand(depot)).Ok);
+        }
+
+        [Test]
+        public void SumsAreToldWithTheirPlace()
+        {
+            var simulation = new Simulation(new GameSettings { vehicleBreakdowns = 0 });
+            var depot = Find(simulation, ClickKind.Depot).Value;
+            var told = new System.Collections.Generic.List<Payment>();
+            simulation.Paid = told.Add;
+            double money = simulation.Company.Money;
+            Assert.IsTrue(simulation.Execute(new BuyRoadVehicleCommand(depot, VehicleKind.Bus)).Ok);
+            Assert.AreEqual(1, told.Count);
+            Assert.AreEqual(depot, told[0].Tile);
+            Assert.AreEqual(simulation.Company.Money - money, told[0].Sum, 0.001);
+
+            Run(simulation, 120f);
+            Assert.IsTrue(told.Exists(p => p.Sum > 0 && p.Company == 0 && simulation.StopAt(p.Tile) != null), "The first bus earns.");
+        }
     }
 }

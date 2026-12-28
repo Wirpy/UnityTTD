@@ -47,6 +47,41 @@ namespace UnityTTD.Tests
         }
 
         [Test]
+        public void VehiclesAreDraggedStraightFromOneTrainIntoAnother()
+        {
+            var simulation = New();
+            var depot = TrainTests.Line(simulation)[0].Offset(-1, 0);
+            var first = Buy(simulation, depot, 0, "coal", "goods", "");
+            var second = Buy(simulation, depot, 1, "coal");
+            CommandResult Move(int from, int index, bool chain, int to, int at) =>
+                simulation.Execute(new TransferVehiclesCommand(depot, from, index, chain, to, at));
+
+            Ok(Move(first.Id, 2, false, second.Id, 1));
+            CollectionAssert.AreEqual(new[] { "coal", "" }, first.Wagons.Select(w => w.CargoId));
+            CollectionAssert.AreEqual(new[] { "goods", "coal" }, second.Wagons.Select(w => w.CargoId));
+
+            // A wagon dropped on the engine goes in behind it.
+            Ok(Move(first.Id, 1, true, second.Id, 0));
+            Assert.AreEqual(1, first.Cars);
+            Assert.IsTrue(second.Wagons[0].CargoId == "coal" && second.Wagons[1].IsCarriage && second.Cars == 5);
+
+            // Off to the depot floor and back on.
+            Ok(Move(second.Id, 4, false, 0, 0));
+            Assert.AreEqual(1, simulation.LooseWagons(depot).Count);
+            Ok(Move(0, 0, false, first.Id, 9));
+            Assert.IsEmpty(simulation.LooseWagons(depot));
+            Assert.AreEqual(2, first.Cars);
+            Assert.IsFalse(Move(0, 0, false, first.Id, 9).Ok, "Nothing is left there.");
+            Assert.IsFalse(Move(0, 0, false, 0, 0).Ok);
+
+            // The whole of one train ends it.
+            Ok(Move(first.Id, 0, true, second.Id, 9));
+            Assert.AreEqual(1, simulation.Trains.Count);
+            Assert.AreEqual(6, second.Cars);
+            SaveTests.AssertSame(simulation, SaveGame.Read(SaveGame.Write(simulation)));
+        }
+
+        [Test]
         public void VehiclesMoveBetweenTheTrainTheDepotAndOtherTrains()
         {
             var simulation = New();
