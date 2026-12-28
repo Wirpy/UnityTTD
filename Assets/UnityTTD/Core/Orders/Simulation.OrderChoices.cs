@@ -158,7 +158,7 @@ namespace UnityTTD.Core
             int shortest = int.MaxValue;
             foreach (var airport in Airports)
             {
-                if (airport.Owner != plane.Owner || airport.Type.HelicoptersOnly || !Takes(airport, plane.Type)) continue;
+                if (airport.Owner != plane.Owner || airport.Type.HelicoptersOnly || airport.Closed || !Takes(airport, plane.Type)) continue;
                 int distance = airport.Tile.ManhattanDistance(plane.At);
                 if (distance >= shortest) continue;
                 shortest = distance;

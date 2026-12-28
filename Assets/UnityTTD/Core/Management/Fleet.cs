@@ -32,6 +32,12 @@ namespace UnityTTD.Core
         public int Owner { get; }
         public VehicleKind Kind { get; }
         public string Name { get; internal set; }
+        /// <summary>The group it is inside, or 0 at the top.</summary>
+        public int ParentId { get; internal set; }
+        /// <summary>Whether its trains drop wagons rather than grow when engines are replaced.</summary>
+        public bool KeepLength { get; internal set; }
+        /// <summary>Whether replacement rules from above it, its parents' and the company's, leave it alone.</summary>
+        public bool Protected { get; internal set; }
 
         public VehicleGroup(int id, int owner, VehicleKind kind, string name)
         {
@@ -41,6 +47,8 @@ namespace UnityTTD.Core
             Name = name;
         }
     }
+
+    public enum GroupFlag { KeepLength, Protected }
 
     /// <summary>"Replace this engine with that one", for one group or for every train.</summary>
     public class ReplaceRule

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace UnityTTD.Core
 {
-    public enum GameRule { TownGrowth, CouncilTolerance, Breakdowns, ServiceInterval, SubsidyMultiplier, SubsidyYears, FoundingTowns, Autorenew, Recessions, Disasters, PlaneCrashes, AirportNoise, ExclusiveRights, RoadWorks, Inflation, UnlimitedMoney, AllVehicles, Upkeep }
+    public enum GameRule { TownGrowth, CouncilTolerance, Breakdowns, ServiceInterval, SubsidyMultiplier, SubsidyYears, FoundingTowns, Autorenew, Recessions, Disasters, PlaneCrashes, AirportNoise, ExclusiveRights, RoadWorks, Inflation, UnlimitedMoney, AllVehicles, Upkeep, ReplaceKeepLength, RenewMonthsBefore, RenewMoney }
 
     /// <summary>The news, the figures for the graphs, and the rules that can change during a game.</summary>
     public partial class Simulation
@@ -112,18 +112,23 @@ namespace UnityTTD.Core
                 case GameRule.UnlimitedMoney: return Settings.unlimitedMoney ? 1 : 0;
                 case GameRule.AllVehicles: return Settings.allVehicles ? 1 : 0;
                 case GameRule.Upkeep: return Settings.infrastructureMaintenance ? 1 : 0;
+                case GameRule.ReplaceKeepLength: return Company.ReplaceKeepLength ? 1 : 0;
+                case GameRule.RenewMonthsBefore: return Company.RenewMonthsBefore;
+                case GameRule.RenewMoney: return Company.RenewMoney;
                 default: return Company.Autorenew ? 1 : 0;
             }
         }
 
         /// <summary>
-        /// Changes a rule of this game. Values out of range are pulled into it. Autorenew is each
-        /// company's own choice; the rest only the first company may change.
+        /// Changes a rule of this game. Values out of range are pulled into it. Autorenew and how
+        /// vehicles are replaced are each company's own choice; the rest only the first company may change.
         /// </summary>
         public CommandResult SetRule(GameRule rule, int value)
         {
             int Within(int highest) => Math.Max(0, Math.Min(highest, value));
-            if (rule != GameRule.Autorenew && acting.Id != 0) return CommandResult.Fail($"Only {companies[0].Name} can change the rules of the game.");
+            bool own = rule == GameRule.Autorenew || rule == GameRule.ReplaceKeepLength
+                || rule == GameRule.RenewMonthsBefore || rule == GameRule.RenewMoney;
+            if (!own && acting.Id != 0) return CommandResult.Fail($"Only {companies[0].Name} can change the rules of the game.");
             switch (rule)
             {
                 case GameRule.TownGrowth:
@@ -152,6 +157,11 @@ namespace UnityTTD.Core
                     Settings.sandbox |= value != 0;
                     break;
                 case GameRule.Upkeep: Settings.infrastructureMaintenance = value != 0; break;
+                case GameRule.ReplaceKeepLength: Company.ReplaceKeepLength = value != 0; break;
+                case GameRule.RenewMonthsBefore:
+                    Company.RenewMonthsBefore = Math.Max(-MostRenewMonths, Math.Min(MostRenewMonths, value));
+                    break;
+                case GameRule.RenewMoney: Company.RenewMoney = Within(MostRenewMoney); break;
                 default: Company.Autorenew = value != 0; break;
             }
             return CommandResult.Success;

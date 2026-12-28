@@ -71,6 +71,8 @@ When adding something to the game, save it in `Assets/UnityTTD/Core/Save/SaveSta
 
 As in OpenTTD, each game shifts when new models appear and how reliable they are. A new one is offered to one company for a year first, and old ones are withdrawn from sale; those you own keep running. `modelVariation` and `neverExpireVehicles` in `settings.json` switch these off.
 
+**Autoreplace** and renewal: how long before or after the end of its life a vehicle is renewed, and how much money that must leave, are each company's own choice, set where the replacements are. Groups can sit inside other groups, and a replacement set for a group covers those inside it. A group can be told to leave such rules alone. A company or a train group can be told to drop wagons so that a longer new engine does not make a train longer.
+
 Each vehicle can be given a name and its own service interval in the **Vehicles** window, where buses, trucks and trams also have **Stop**, **Turn round** and **Go to depot**. Passenger aircraft carry mail besides their people. Monorail and maglev wagons hold more.
 
 ## Running a big company
@@ -146,6 +148,9 @@ Upkeep of track, road, signals, stations, canals and airports is off, as in Open
 - **Aqueduct**: drag from a slope on one side of a valley to the slope facing it. Ships sail across; **Remove** an end to take it down.
 - **Airport**: pick a kind and click the corner of level ground. A town takes two at most. Metropolitan and international airports have two runways, the intercontinental four. Heliports, helidepots and helistations take helicopters only; the last two have a hangar.
 - **Aircraft**: click an airport to buy one, give it orders and start it. Planes circle while the runways for landing or the gates are busy.
+- **Closing an airport**: its station window has **Close airport**. Aircraft coming there circle until it opens or their orders change; those on the ground can still leave.
+- **Oil rigs**: helicopters of any company can be ordered to one, by clicking the rig while adding orders, and take its crew and cargo like a ship does.
+- A ship or aircraft stopped in its depot or hangar can be refitted there to carry something else, for nothing. What was aboard is lost.
 - An industry with the id `oil_rig` gets a dock of its own in the water beside it.
 
 - Ships and aircraft lose reliability like other vehicles. A broken down ship lies still until it is repaired. An aircraft with a fault flies at half speed to the next airport and into its hangar. Ships go to a depot for servicing when they can reach one.

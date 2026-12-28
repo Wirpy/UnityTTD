@@ -310,7 +310,7 @@ namespace UnityTTD.Game
             if (GUILayout.Button(addingCraftOrders ? "Done adding orders" : "Add orders"))
             {
                 addingCraftOrders = !addingCraftOrders;
-                message = !addingCraftOrders ? "" : tool == Tool.Ship ? "Click docks, buoys or depots in order." : "Click airports in order; a hangar to stop there.";
+                message = !addingCraftOrders ? "" : tool == Tool.Ship ? "Click docks, buoys or depots in order." : "Click airports in order; a hangar to stop there. Helicopters can use oil rigs.";
             }
             GUILayout.BeginHorizontal();
             if (GUILayout.Button(craft.Started ? "Stop" : "Start")) Do(new StartStopCraftCommand(craft.Id), r => message = r.Error ?? "");

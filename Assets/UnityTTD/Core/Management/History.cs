@@ -15,6 +15,12 @@ namespace UnityTTD.Core
         internal readonly SortedSet<string> QuarterCargo = new SortedSet<string>(StringComparer.Ordinal);
         /// <summary>Whether its old vehicles are renewed when they visit a depot.</summary>
         public bool Autorenew { get; internal set; }
+        /// <summary>How long before the end of its life a vehicle is renewed. Below zero is after it.</summary>
+        public int RenewMonthsBefore { get; internal set; }
+        /// <summary>Money that renewing and replacing must leave in the bank.</summary>
+        public int RenewMoney { get; internal set; }
+        /// <summary>Whether trains in no group drop wagons rather than grow when engines are replaced.</summary>
+        public bool ReplaceKeepLength { get; internal set; }
 
         internal void Record(QuarterStats quarter)
         {

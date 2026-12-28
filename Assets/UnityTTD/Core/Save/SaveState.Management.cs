@@ -19,6 +19,9 @@ namespace UnityTTD.Core
                 saved.Set("owner", group.Owner);
                 saved.Set("kind", group.Kind.ToString());
                 saved.Set("name", group.Name);
+                saved.Set("parent", group.ParentId);
+                saved.Set("keepLength", group.KeepLength);
+                saved.Set("protected", group.Protected);
                 return saved;
             });
             node.SetNodes("replaceRules", replaceRules, rule =>
@@ -104,7 +107,12 @@ namespace UnityTTD.Core
         {
             foreach (var saved in node.GetNodes("groups"))
             {
-                groups.Add(new VehicleGroup(saved.GetInt("id"), saved.GetInt("owner"), saved.GetEnum<VehicleKind>("kind"), saved.GetString("name")));
+                groups.Add(new VehicleGroup(saved.GetInt("id"), saved.GetInt("owner"), saved.GetEnum<VehicleKind>("kind"), saved.GetString("name"))
+                {
+                    ParentId = saved.GetInt("parent"),
+                    KeepLength = saved.GetBool("keepLength"),
+                    Protected = saved.GetBool("protected"),
+                });
             }
             foreach (var saved in node.GetNodes("replaceRules"))
             {
@@ -161,6 +169,9 @@ namespace UnityTTD.Core
         internal void ManagementToSave(SaveNode node)
         {
             node.Set("autorenew", Autorenew);
+            node.Set("renewMonths", RenewMonthsBefore);
+            node.Set("renewMoney", RenewMoney);
+            node.Set("replaceKeepLength", ReplaceKeepLength);
             node.Set("quarterIncome", QuarterIncome);
             node.Set("quarterRunning", QuarterRunning);
             node.Set("quarterDelivered", QuarterDelivered);
@@ -183,6 +194,10 @@ namespace UnityTTD.Core
         internal void RestoreManagement(SaveNode node)
         {
             Autorenew = node.GetBool("autorenew");
+            // An older save keeps what its settings said, which the company started with.
+            RenewMonthsBefore = node.GetInt("renewMonths", RenewMonthsBefore);
+            RenewMoney = node.GetInt("renewMoney", RenewMoney);
+            ReplaceKeepLength = node.GetBool("replaceKeepLength");
             QuarterIncome = node.GetDouble("quarterIncome");
             QuarterRunning = node.GetDouble("quarterRunning");
             QuarterDelivered = node.GetInt("quarterDelivered");

@@ -201,20 +201,23 @@ namespace UnityTTD.Core
     {
         public VehicleKind Kind;
         public string Name;
+        /// <summary>The group to make it inside, or 0.</summary>
+        public int Parent;
 
         public CreateGroupCommand()
         {
         }
 
-        public CreateGroupCommand(VehicleKind kind, string name = null)
+        public CreateGroupCommand(VehicleKind kind, string name = null, int parent = 0)
         {
+            Parent = parent;
             Kind = kind;
             Name = name;
         }
 
         protected internal override CommandResult Run(Simulation game) =>
             Enum.IsDefined(typeof(VehicleKind), Kind) && (Name == null || Name.Length <= 30)
-                ? game.CreateGroup(Kind, Name) : CommandResult.Fail("That group cannot be made.");
+                ? game.CreateGroup(Kind, Name, Parent) : CommandResult.Fail("That group cannot be made.");
     }
 
     public sealed class RenameGroupCommand : Command
@@ -250,6 +253,45 @@ namespace UnityTTD.Core
         }
 
         protected internal override CommandResult Run(Simulation game) => game.DeleteGroup(Group);
+    }
+
+    /// <summary>Moves a group inside another, or with 0 to the top.</summary>
+    public sealed class SetGroupParentCommand : Command
+    {
+        public int Group;
+        public int Parent;
+
+        public SetGroupParentCommand()
+        {
+        }
+
+        public SetGroupParentCommand(int group, int parent)
+        {
+            Group = group;
+            Parent = parent;
+        }
+
+        protected internal override CommandResult Run(Simulation game) => game.SetGroupParent(Group, Parent);
+    }
+
+    public sealed class SetGroupFlagCommand : Command
+    {
+        public int Group;
+        public GroupFlag Flag;
+        public bool On;
+
+        public SetGroupFlagCommand()
+        {
+        }
+
+        public SetGroupFlagCommand(int group, GroupFlag flag, bool on)
+        {
+            Group = group;
+            Flag = flag;
+            On = on;
+        }
+
+        protected internal override CommandResult Run(Simulation game) => game.SetGroupFlag(Group, Flag, On);
     }
 
     /// <summary>Replacing an engine with itself removes the rule.</summary>

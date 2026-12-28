@@ -26,6 +26,7 @@ namespace UnityTTD.Core
                 saved.Set("type", airport.Type.Id);
                 saved.Set("corner", airport.Corner);
                 saved.Set("closedDays", airport.ClosedDays);
+                saved.Set("closed", airport.Closed);
                 return saved;
             });
             node.SetTiles("shipDepots", shipDepots);
@@ -81,6 +82,7 @@ namespace UnityTTD.Core
                     AirportType.Get(saved.GetString("type")), saved.GetTile("corner"));
                 airport.Owner = saved.GetInt("owner");
                 airport.ClosedDays = saved.GetInt("closedDays");
+                airport.Closed = saved.GetBool("closed");
                 join(airport, saved);
                 airports.Add(airport);
             }

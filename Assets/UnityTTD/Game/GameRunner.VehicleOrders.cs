@@ -78,7 +78,7 @@ namespace UnityTTD.Game
         private string CraftPlace(IVehicle vehicle, Order order)
         {
             if (order.IsDepot) return $"{(vehicle is Ship ? "Depot" : "Hangar")} {order.Tile}";
-            var station = vehicle is Ship ? (HubStation)simulation.DockAt(order.Tile) : simulation.AirportAt(order.Tile);
+            var station = vehicle is Ship ? (HubStation)simulation.DockAt(order.Tile) : simulation.LandingPlaceAt(order.Tile);
             if (station != null) return simulation.StationName(station);
             foreach (var buoy in simulation.Buoys)
             {

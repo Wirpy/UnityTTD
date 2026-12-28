@@ -130,7 +130,7 @@ namespace UnityTTD.Core
                     var dock = DockAt(tile);
                     return people ? PassengerPlace(dock) : dock?.Cargo.Place;
                 case Aircraft _:
-                    var airport = AirportAt(tile);
+                    var airport = LandingPlaceAt(tile);
                     return people ? PassengerPlace(airport) : airport?.Cargo.Place;
                 default:
                     return null;
