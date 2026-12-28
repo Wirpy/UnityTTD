@@ -71,10 +71,13 @@ namespace UnityTTD.Core
             }
         }
 
-        internal override bool Reaches(TileCoord house, GameSettings settings)
+        internal override void Catchment(GameSettings settings, out int lowX, out int lowY, out int highX, out int highY)
         {
             int reach = settings.stationCatchmentTiles;
-            return house.X >= minX - reach && house.X <= maxX + reach && house.Y >= minY - reach && house.Y <= maxY + reach;
+            lowX = minX - reach;
+            lowY = minY - reach;
+            highX = maxX + reach;
+            highY = maxY + reach;
         }
     }
 }

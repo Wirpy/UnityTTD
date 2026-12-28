@@ -62,7 +62,14 @@ namespace UnityTTD.Core
         }
 
         /// <summary>Whether a house on this tile is close enough to use the station.</summary>
-        internal abstract bool Reaches(TileCoord house, GameSettings settings);
+        internal bool Reaches(TileCoord house, GameSettings settings)
+        {
+            Catchment(settings, out int lowX, out int lowY, out int highX, out int highY);
+            return house.X >= lowX && house.X <= highX && house.Y >= lowY && house.Y <= highY;
+        }
+
+        /// <summary>The rectangle of tiles whose houses can use this station, edges included.</summary>
+        internal abstract void Catchment(GameSettings settings, out int lowX, out int lowY, out int highX, out int highY);
 
         /// <summary>Whether a vehicle has called here in the last so many seconds.</summary>
         internal bool UsedWithin(float seconds) => queue.Served && queue.SincePickup < seconds;

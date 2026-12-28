@@ -134,7 +134,7 @@ namespace UnityTTD.Core
             }
         }
 
-        private List<DockSite> DockSites(Predicate<TileCoord> near)
+        private List<DockSite> DockSites(Predicate<TileCoord> near, List<SearchArea> areas)
         {
             var sites = new List<DockSite>();
             // An oil rig has its own, which anyone may use.
@@ -143,7 +143,7 @@ namespace UnityTTD.Core
                 if (dock.Owner == Nobody && near(dock.Tile)) sites.Add(new DockSite(dock.Tile, dock.Berth));
             }
             if (sites.Count > 0) return sites;
-            foreach (var tile in SiteSearchTiles(near))
+            foreach (var tile in SiteSearchTiles(near, areas))
             {
                 if (Map[tile] != TileType.Grass && Map[tile] != TileType.Trees) continue;
                 if (Map.SlopeAt(tile) == Slope.Other || Map.UnderBridge(tile)) continue;
@@ -167,33 +167,35 @@ namespace UnityTTD.Core
             int reach = Settings.dockCatchmentTiles;
             var home = source.Cells[0];
             return BuildShipRoute(t => source.Within(t, reach),
-                t => home.ManhattanDistance(t) >= ShortestVoyage && !source.Within(t, reach * 2) && Cargo.Accepts(t, reach, cargo), cargo);
+                t => home.ManhattanDistance(t) >= ShortestVoyage && !source.Within(t, reach * 2) && Cargo.Accepts(t, reach, cargo),
+                new List<SearchArea> { SearchArea.Around(source, reach) }, Destinations(source, cargo, reach, ShortestVoyage), cargo);
         }
 
         private bool BuildFerry(Town a, Town b)
         {
             int reach = Settings.dockCatchmentTiles;
             if (docks.Exists(d => d.Owner != Nobody && (NearCentre(a, d.Tile, reach) || NearCentre(b, d.Tile, reach)))) return false;
-            return BuildShipRoute(t => NearCentre(a, t, reach), t => NearCentre(b, t, reach), null);
+            return BuildShipRoute(t => NearCentre(a, t, reach), t => NearCentre(b, t, reach), Around(a.Centre, reach), Around(b.Centre, reach), null);
         }
 
         /// <summary>Two docks on the same water, a depot near the first and a ship; for people if the cargo is null.</summary>
-        private bool BuildShipRoute(Predicate<TileCoord> atStart, Predicate<TileCoord> atEnd, string cargo)
+        private bool BuildShipRoute(Predicate<TileCoord> atStart, Predicate<TileCoord> atEnd,
+            List<SearchArea> startAreas, List<SearchArea> endAreas, string cargo)
         {
             var craft = RivalCraft(Settings.ships, t => true, cargo);
             if (craft == null) return false;
             int cost = craft.price + 2 * Settings.dockCost + Settings.shipDepotCost;
             if (Company.Money + MaxLoan - Company.Loan < Price(cost) * 1.1) return false;
-            var starts = DockSites(atStart);
+            var starts = DockSites(atStart, startAreas);
             if (starts.Count == 0) return false;
-            var ends = DockSites(atEnd);
+            var ends = DockSites(atEnd, endAreas);
             if (ends.Count == 0) return false;
 
             // A few places to start from are enough, as each search covers a whole stretch of water.
             for (int i = 0; i < starts.Count && i < 3; i++)
             {
                 var start = starts[i];
-                var water = WaterFrom(start.Berth);
+                var water = WaterFrom(start.Berth, ends);
                 foreach (var end in ends)
                 {
                     if (start.Berth.Equals(end.Berth) || start.Tile.Equals(end.Tile) || !water.Contains(end.Berth)) continue;
@@ -214,21 +216,32 @@ namespace UnityTTD.Core
             return false;
         }
 
-        /// <summary>All the water a ship could sail to from here.</summary>
-        private HashSet<TileCoord> WaterFrom(TileCoord from)
+        /// <summary>
+        /// The water a ship could sail to from here, nearest first. It stops once it has found every
+        /// berth asked about, or has covered as much as a small map holds: a sea of a large map has
+        /// millions of tiles.
+        /// </summary>
+        private HashSet<TileCoord> WaterFrom(TileCoord from, List<DockSite> ends)
         {
+            var sought = new HashSet<TileCoord>();
+            foreach (var end in ends) sought.Add(end.Berth);
+            sought.Remove(from);
             var found = new HashSet<TileCoord> { from };
-            var open = new Stack<TileCoord>();
-            open.Push(from);
-            while (open.Count > 0)
+            var open = new Queue<TileCoord>();
+            open.Enqueue(from);
+            while (open.Count > 0 && sought.Count > 0 && found.Count < SearchWholeMapUpTo)
             {
-                var here = open.Pop();
+                var here = open.Dequeue();
                 for (int dy = -1; dy <= 1; dy++)
                 {
                     for (int dx = -1; dx <= 1; dx++)
                     {
                         var next = here.Offset(dx, dy);
-                        if ((dx != 0 || dy != 0) && ShipLink(here, next) && found.Add(next)) open.Push(next);
+                        if ((dx != 0 || dy != 0) && ShipLink(here, next) && found.Add(next))
+                        {
+                            sought.Remove(next);
+                            open.Enqueue(next);
+                        }
                     }
                 }
             }

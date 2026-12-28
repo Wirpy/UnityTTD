@@ -82,6 +82,20 @@ namespace UnityTTD.Tests
         }
 
         [Test]
+        public void ABlockSignalsLampsFollowItsKind()
+        {
+            var simulation = Rich();
+            var line = TrainTests.Line(simulation, 12);
+            Assert.IsTrue(simulation.BuildSignal(line[5]).Ok);
+            var signal = simulation.Signals[line[5]];
+            Assert.IsFalse(simulation.BlockSignalGreen(line[5], signal.Facing), "a path signal has no block lamps");
+            Assert.IsTrue(simulation.BuildSignal(line[5], SignalType.Block).Ok);
+            signal = simulation.Signals[line[5]];
+            Assert.IsTrue(simulation.BlockSignalGreen(line[5], signal.Facing), "an empty block");
+            Assert.IsFalse(simulation.BlockSignalGreen(line[4], signal.Facing), "no signal there");
+        }
+
+        [Test]
         public void ARailWaypointIsPassedWithoutStopping()
         {
             var simulation = Rich();

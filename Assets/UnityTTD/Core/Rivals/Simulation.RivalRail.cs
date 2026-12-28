@@ -51,9 +51,10 @@ namespace UnityTTD.Core
 
             int reach = Settings.stationCatchmentTiles;
             var home = source.Cells[0];
+            var to = Destinations(source, cargo, reach, ShortestRailHaul);
             return BuildRailway(t => source.Within(t, reach),
                 t => home.ManhattanDistance(t) >= ShortestRailHaul && !source.Within(t, reach * 2) && Cargo.Accepts(t, reach, cargo),
-                cargo, wagon.wagonCost);
+                new List<SearchArea> { SearchArea.Around(source, reach) }, to, cargo, wagon.wagonCost);
         }
 
         /// <summary>
@@ -61,7 +62,8 @@ namespace UnityTTD.Core
         /// if it is null. Where there is room and money for it, the way back is a second track,
         /// so that signals let more trains follow each other round.
         /// </summary>
-        private bool BuildRailway(Predicate<TileCoord> atStart, Predicate<TileCoord> atEnd, string cargo, int wagonCost)
+        private bool BuildRailway(Predicate<TileCoord> atStart, Predicate<TileCoord> atEnd,
+            List<SearchArea> startAreas, List<SearchArea> endAreas, string cargo, int wagonCost)
         {
             var engine = RivalEngine(cargo);
             if (engine == null) return false;
@@ -70,9 +72,9 @@ namespace UnityTTD.Core
             int train = engine.price + RivalWagons * wagonCost;
             if (Company.Money + MaxLoan - Company.Loan < Price(train + 40 * Settings.railCost)) return false;
 
-            var from = PlatformSites(true, atStart);
+            var from = PlatformSites(true, atStart, startAreas);
             if (from.Count == 0) return false;
-            var to = PlatformSites(false, atEnd);
+            var to = PlatformSites(false, atEnd, endAreas);
 
             // The search begins past the near end of a platform and ends where one can begin,
             // so that a platform to unload at is entered from the end farthest from the line's own.
@@ -92,6 +94,14 @@ namespace UnityTTD.Core
                 ends.Add((site.Tile, site.Along));
                 targets.Add(site.Tile);
             }
+            // Nor a line too long to pay for, even if it ran straight.
+            int shortest = int.MaxValue;
+            foreach (var (tile, _) in starts)
+            {
+                foreach (var target in targets) shortest = Math.Min(shortest, tile.ManhattanDistance(target));
+            }
+            if (to.Count == 0 || Company.Money + MaxLoan - Company.Loan < Price(train + shortest * RailCost(type))) return false;
+
             var way = PlanWay(false, type, engine.tilesPerSecond, starts, (t, heading) => ends.Contains((t, heading)), targets);
             if (way == null || way.Count == 0) return false;
 
@@ -331,15 +341,15 @@ namespace UnityTTD.Core
         /// Where a platform could go with one of its tiles near enough, with room before it for a
         /// depot if asked.
         /// </summary>
-        private List<PlatformSite> PlatformSites(bool withDepot, Predicate<TileCoord> near)
+        private List<PlatformSite> PlatformSites(bool withDepot, Predicate<TileCoord> near, List<SearchArea> areas)
         {
             var sites = new List<PlatformSite>();
             // Each tile is looked at many times over, so remember the answers.
-            var room = new bool?[Map.Area];
-            var nearby = new bool?[Map.Area];
-            bool Room(TileCoord t) => room[t.Y * Map.Width + t.X] ?? (room[t.Y * Map.Width + t.X] = RoomForStation(t)).Value;
-            bool Near(TileCoord t) => nearby[t.Y * Map.Width + t.X] ?? (nearby[t.Y * Map.Width + t.X] = near(t)).Value;
-            foreach (var corner in SiteSearchTiles(near))
+            var room = new Dictionary<TileCoord, bool>();
+            var nearby = new Dictionary<TileCoord, bool>();
+            bool Room(TileCoord t) => room.TryGetValue(t, out var known) ? known : room[t] = RoomForStation(t);
+            bool Near(TileCoord t) => nearby.TryGetValue(t, out var known) ? known : nearby[t] = near(t);
+            foreach (var corner in SiteSearchTiles(near, areas))
             {
                 foreach (var along in Track.Sides)
                 {

@@ -49,6 +49,7 @@ namespace UnityTTD.Game
             tiles[index] = holder;
             parent = holder;
             lamps.Remove(tile);
+            spanLamps.Remove(tile);
 
             var at = Centre(tile);
             var type = map[tile];
@@ -80,14 +81,13 @@ namespace UnityTTD.Game
             if (type == TileType.RoadDepot && !DrawRoadDepotModel(tile, at)) DrawRoadDepot(tile, at);
             if (type == TileType.Statue) DrawStatue(at);
             DrawCountryside(tile, at);
-            if (map.HasRoadWorks(tile)) DrawRoadWorks(at);
+            if (map.HasRoadWorks(tile)) DrawRoadWorks(tile, at);
             DrawTransport(tile, at);
             if (span == null) DrawTrack(tile, at);
 
             if (simulation.Depots.TryGetValue(tile, out var door) && !DrawDepotModel(tile, at, door)) DrawDepot(at, door);
-            // The signal models show path signals; the other kinds keep their own colours.
-            if (simulation.Signals.TryGetValue(tile, out var signal) && (signal.IsBlock || !DrawSignalModel(tile, signal))) DrawSignal(at, signal);
-            if (simulation.IsRailWaypoint(tile) || simulation.IsRoadWaypoint(tile)) DrawWaypoint(at);
+            if (simulation.Signals.TryGetValue(tile, out var signal) && !DrawSignalModel(tile, signal)) DrawSignal(at, signal);
+            if ((simulation.IsRailWaypoint(tile) || simulation.IsRoadWaypoint(tile)) && !DrawWaypointModel(tile, at)) DrawWaypoint(at);
             if (map.OneWayRoads.TryGetValue(tile, out var way)) DrawOneWay(at, way);
 
             if (simulation.RailStationAt(tile) != null && !DrawStationModel(tile, at))
@@ -120,8 +120,14 @@ namespace UnityTTD.Game
         }
 
         /// <summary>A heap of earth behind two striped barriers.</summary>
-        private void DrawRoadWorks(Vector3 at)
+        private void DrawRoadWorks(TileCoord tile, Vector3 at)
         {
+            if (HasModel(RoadWorksModel))
+            {
+                StraightThrough(tile, out var along);
+                Put(RoadWorksModel, at, along);
+                return;
+            }
             Shape(PrimitiveType.Sphere, at + new Vector3(0.05f, 0.03f, 0f), new Vector3(0.45f, 0.18f, 0.3f), new Color(0.45f, 0.32f, 0.2f));
             foreach (float z in new[] { -0.28f, 0.28f })
             {
@@ -134,6 +140,11 @@ namespace UnityTTD.Game
         /// <summary>A figure on a plinth.</summary>
         private void DrawStatue(Vector3 at)
         {
+            if (HasModel(StatueModel))
+            {
+                Put(StatueModel, at, Vector3.back);
+                return;
+            }
             var stone = new Color(0.75f, 0.73f, 0.68f);
             var bronze = new Color(0.35f, 0.5f, 0.4f);
             Shape(PrimitiveType.Cube, at + Vector3.up * 0.15f, new Vector3(0.4f, 0.3f, 0.4f), stone);
@@ -230,10 +241,14 @@ namespace UnityTTD.Game
                 var across = Vector3.Cross(Vector3.up, along.normalized);
                 var middle = Vector3.Lerp(start, end, 0.5f);
 
-                if (modelled && kind == RailType.Rail)
+                if (modelled && (kind == RailType.Rail || kind == RailType.Electric))
                 {
                     // Slightly long, so that bends have no gaps, and every other one a hair higher.
                     Put(TrackLength, middle + Vector3.up * (i % 2 * 0.0008f), along, along.magnitude * 1.06f / TrackLengthTiles);
+                    if (kind != RailType.Electric) continue;
+                    // Electric rail has a mast beside each run and a wire above.
+                    if (i == 0) Put(ElectricMast, start, along);
+                    Bar(middle + Vector3.up * WireHeight, along, new Vector3(0.012f, 0.012f, along.magnitude * 1.1f), Mast);
                     continue;
                 }
                 if (kind == RailType.Monorail)
@@ -254,7 +269,7 @@ namespace UnityTTD.Game
                 if (kind == RailType.Electric)
                 {
                     if (i == 0) Shape(PrimitiveType.Cube, start + across * 0.24f + Vector3.up * 0.3f, new Vector3(0.03f, 0.6f, 0.03f), Mast);
-                    Bar(middle + Vector3.up * 0.6f, along, new Vector3(0.012f, 0.012f, along.magnitude * 1.1f), Mast);
+                    Bar(middle + Vector3.up * WireHeight, along, new Vector3(0.012f, 0.012f, along.magnitude * 1.1f), Mast);
                 }
                 Bar(middle + Vector3.up * 0.015f, along, new Vector3(0.26f, 0.03f, 0.07f), sleeper);
                 foreach (float offset in new[] { -RailOffset, RailOffset })
@@ -346,6 +361,11 @@ namespace UnityTTD.Game
         /// <summary>An arrow painted on the road.</summary>
         private void DrawOneWay(Vector3 at, Side way)
         {
+            if (HasModel(OneWayModel))
+            {
+                Put(OneWayModel, at, Edge(way));
+                return;
+            }
             var ahead = Edge(way).normalized;
             var across = Vector3.Cross(Vector3.up, ahead);
             var tip = at + ahead * 0.2f + Vector3.up * 0.022f;

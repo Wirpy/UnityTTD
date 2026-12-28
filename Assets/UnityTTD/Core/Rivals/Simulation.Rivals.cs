@@ -30,6 +30,7 @@ namespace UnityTTD.Core
         private void StartRivals()
         {
             rivalRandom = new GameRandom(unchecked(Settings.seed * 137 + 21));
+            rivalPlans.Clear();
             if (Editing) return;
             for (int i = 0; i < Math.Min(Settings.rivals, MostRivals); i++) AddCompany(RivalNames[i]).Computer = true;
         }
@@ -59,11 +60,16 @@ namespace UnityTTD.Core
             int cheapest = Settings.truckStopCost * 2 + Settings.roadDepotCost + truckPrice * 2;
             if (Company.Money + Math.Max(0, MaxLoan - Company.Loan) < Price(cheapest)) return;
             // Now and then people come first, so that a map full of industries still sees some carried.
-            if (rivalRandom.Next(4) == 0 && Vehicles.Count(v => v.Owner == acting.Id) + trains.Count(t => t.Owner == acting.Id) >= 3)
+            bool people = rivalRandom.Next(4) == 0 && Vehicles.Count(v => v.Owner == acting.Id) + trains.Count(t => t.Owner == acting.Id) >= 3;
+            var cargo = new RivalAttempt { Company = acting.Id, Kind = AttemptKind.Cargo, Left = CargoTries };
+            var passengers = new RivalAttempt { Company = acting.Id, Kind = AttemptKind.Passengers };
+            rivalPlans.Add(people ? passengers : cargo);
+            rivalPlans.Add(people ? cargo : passengers);
+            // A small map is planned at once. On a large one StepRivalPlans makes one attempt a step.
+            if (Map.Area <= SearchWholeMapUpTo)
             {
-                if (!BuildPassengerRoute()) BuildCargoRoute();
+                while (rivalPlans.Count > 0) TryNextPlan();
             }
-            else if (!BuildCargoRoute()) BuildPassengerRoute();
         }
 
         /// <summary>Borrows until there is this much money. Borrows nothing if the bank will not lend enough.</summary>
@@ -98,7 +104,149 @@ namespace UnityTTD.Core
             return false;
         }
 
+        private const int CargoTries = 3;
+
+        /// <summary>What a computer company may try, to open a new route.</summary>
+        private enum AttemptKind
+        {
+            /// <summary>Picks an industry and lines up the three ways of serving it.</summary>
+            Cargo,
+            CargoRail,
+            CargoShip,
+            CargoRoad,
+            /// <summary>Lines up the ways of carrying people.</summary>
+            Passengers,
+            Air,
+            PassengerRail,
+            Ferry,
+            Bus,
+        }
+
+        /// <summary>One thing a company has still to try. They are saved, so that a loaded game carries on.</summary>
+        private sealed class RivalAttempt
+        {
+            public int Company;
+            public AttemptKind Kind;
+            /// <summary>The industry's first tile, or one town's centre.</summary>
+            public TileCoord First;
+            /// <summary>The other town's centre.</summary>
+            public TileCoord Second;
+            /// <summary>How many more industries to try.</summary>
+            public int Left;
+            /// <summary>The first tiles of those already tried.</summary>
+            public List<TileCoord> Tried = new List<TileCoord>();
+
+            public SaveNode ToSave()
+            {
+                var node = new SaveNode();
+                node.Set("company", Company);
+                node.Set("kind", Kind.ToString());
+                node.Set("first", First);
+                node.Set("second", Second);
+                node.Set("left", Left);
+                node.SetTiles("tried", Tried);
+                return node;
+            }
+
+            public static RivalAttempt FromSave(SaveNode node) => new RivalAttempt
+            {
+                Company = node.GetInt("company"),
+                Kind = node.GetEnum<AttemptKind>("kind"),
+                First = node.GetTile("first"),
+                Second = node.GetTile("second"),
+                Left = node.GetInt("left"),
+                Tried = node.GetTiles("tried"),
+            };
+        }
+
+        private readonly List<RivalAttempt> rivalPlans = new List<RivalAttempt>();
+
+        /// <summary>Makes the next attempt waiting, if there is one. Called every step.</summary>
+        private void StepRivalPlans()
+        {
+            if (rivalPlans.Count == 0) return;
+            var before = acting;
+            TryNextPlan();
+            acting = before;
+        }
+
+        private void TryNextPlan()
+        {
+            var plan = rivalPlans[0];
+            rivalPlans.RemoveAt(0);
+            var company = companies[plan.Company];
+            if (!company.Computer || company.Closed || Scripted(company.Id)) return;
+            acting = company;
+            // Once one has worked, the rest of this company's ideas are dropped.
+            if (Attempt(plan, rivalPlans)) rivalPlans.RemoveAll(p => p.Company == plan.Company);
+        }
+
+        /// <summary>Tries at once to open a cargo route for the acting company, as a script asks.</summary>
         private bool BuildCargoRoute()
+        {
+            var plans = new List<RivalAttempt> { new RivalAttempt { Company = acting.Id, Kind = AttemptKind.Cargo, Left = CargoTries } };
+            while (plans.Count > 0)
+            {
+                var plan = plans[0];
+                plans.RemoveAt(0);
+                if (Attempt(plan, plans)) return true;
+            }
+            return false;
+        }
+
+        /// <summary>Whether a route was opened. An attempt may instead put smaller ones at the head of <paramref name="queue"/>.</summary>
+        private bool Attempt(RivalAttempt plan, List<RivalAttempt> queue)
+        {
+            RivalAttempt Then(AttemptKind kind, TileCoord first = default, TileCoord second = default) =>
+                new RivalAttempt { Company = plan.Company, Kind = kind, First = first, Second = second };
+
+            switch (plan.Kind)
+            {
+                case AttemptKind.Cargo:
+                    PickSource(plan, queue);
+                    return false;
+                case AttemptKind.Passengers:
+                    var ways = new List<RivalAttempt>();
+                    // The farthest apart first, as they pay best.
+                    var pairs = new List<(Town a, Town b)>();
+                    var far = FarFlungTowns();
+                    for (int i = 0; i < far.Count; i++)
+                    {
+                        for (int j = i + 1; j < far.Count; j++) pairs.Add((far[i], far[j]));
+                    }
+                    foreach (var (a, b) in pairs.OrderByDescending(p => p.a.Centre.ManhattanDistance(p.b.Centre)).Take(3))
+                    {
+                        ways.Add(Then(AttemptKind.Air, a.Centre, b.Centre));
+                        ways.Add(Then(AttemptKind.PassengerRail, a.Centre, b.Centre));
+                        ways.Add(Then(AttemptKind.Ferry, a.Centre, b.Centre));
+                    }
+                    ways.Add(Then(AttemptKind.Bus));
+                    queue.InsertRange(0, ways);
+                    return false;
+                case AttemptKind.Bus:
+                    return BuildBusRoute();
+                case AttemptKind.Air:
+                case AttemptKind.PassengerRail:
+                case AttemptKind.Ferry:
+                    // Airports and passenger lines are slow to pay, so only a company well on its feet buys them.
+                    var from = Towns.FirstOrDefault(t => t.Centre.Equals(plan.First));
+                    var to = Towns.FirstOrDefault(t => t.Centre.Equals(plan.Second));
+                    if (from == null || to == null || Company.Money <= Company.Loan) return false;
+                    int apart = from.Centre.ManhattanDistance(to.Centre);
+                    if (plan.Kind == AttemptKind.Air) return apart >= ShortestFlight && BuildAirRoute(from, to);
+                    if (apart < ShortestRailHaul) return false;
+                    return plan.Kind == AttemptKind.PassengerRail ? BuildPassengerRail(from, to) : BuildFerry(from, to);
+                default:
+                    var source = Cargo.At(plan.First);
+                    if (source == null || string.IsNullOrEmpty(source.Type.produces)) return false;
+                    if (plan.Kind == AttemptKind.CargoRail) return BuildRailRoute(source, source.Type.produces);
+                    if (plan.Kind == AttemptKind.CargoShip) return BuildCargoShips(source, source.Type.produces);
+                    return BuildCargoTrucks(source, source.Type.produces);
+            }
+        }
+
+        /// <summary>Picks an industry at random, to try by rail, then by sea, then by road, and then another.</summary>
+        private void PickSource(RivalAttempt plan, List<RivalAttempt> queue)
         {
             var sources = new List<Industry>();
             foreach (var industry in Cargo.Industries)
@@ -106,23 +254,34 @@ namespace UnityTTD.Core
                 if (string.IsNullOrEmpty(industry.Type.produces)) continue;
                 // One route from each industry for each company.
                 // A works that nobody supplies has nothing to carry.
-                if ((industry.Rate > 0 || industry.Received > 0) && !ServedByRival(industry)) sources.Add(industry);
+                if ((industry.Rate > 0 || industry.Received > 0) && !plan.Tried.Contains(industry.Cells[0]) && !ServedByRival(industry)) sources.Add(industry);
             }
-
-            // Try them in a random order, and only a few, so that a move stays quick.
-            for (int tries = 0; tries < 3 && sources.Count > 0; tries++)
+            if (sources.Count == 0) return;
+            var tile = sources[rivalRandom.Next(sources.Count)].Cells[0];
+            var next = new List<RivalAttempt>();
+            foreach (var kind in new[] { AttemptKind.CargoRail, AttemptKind.CargoShip, AttemptKind.CargoRoad })
             {
-                var source = sources[rivalRandom.Next(sources.Count)];
-                sources.Remove(source);
-                string cargo = source.Type.produces;
-                int reach = Settings.stopCatchmentTiles;
+                next.Add(new RivalAttempt { Company = plan.Company, Kind = kind, First = tile });
+            }
+            // Only a few, so that the queue stays short.
+            if (plan.Left > 1)
+            {
+                var more = new RivalAttempt { Company = plan.Company, Kind = AttemptKind.Cargo, Left = plan.Left - 1, Tried = new List<TileCoord>(plan.Tried) };
+                more.Tried.Add(tile);
+                next.Add(more);
+            }
+            queue.InsertRange(0, next);
+        }
 
-                if (BuildRailRoute(source, cargo) || BuildCargoShips(source, cargo)) return true;
-                var type = NewestRoadType(cargo);
-                if (type == null) continue;
+        private bool BuildCargoTrucks(Industry source, string cargo)
+        {
+            var type = NewestRoadType(cargo);
+            if (type == null) return false;
+            int reach = Settings.stopCatchmentTiles;
 
-                bool Delivers(TileCoord t) => !source.Within(t, reach * 2) && Cargo.Accepts(t, reach, cargo);
-                if (BuildRoute(t => source.Within(t, reach) && Cargo.At(t) == null, Delivers, (from, to) =>
+            bool Delivers(TileCoord t) => !source.Within(t, reach * 2) && Cargo.Accepts(t, reach, cargo);
+            return BuildRoute(t => source.Within(t, reach) && Cargo.At(t) == null, Delivers,
+                new List<SearchArea> { SearchArea.Around(source, reach) }, Destinations(source, cargo, reach, 0), (from, to) =>
                 {
                     if (!BuildTruckStop(from).Ok || !BuildTruckStop(to).Ok) return false;
                     var start = TruckStopAt(from);
@@ -130,32 +289,7 @@ namespace UnityTTD.Core
                     bool bought = BuyTruck(start, end).Ok;
                     if (bought) BuyTruck(start, end);
                     return bought;
-                }, Settings.truckStopCost, type.price)) return true;
-            }
-            return false;
-        }
-
-        /// <summary>Opens one new way for people, between a pair of towns.</summary>
-        private bool BuildPassengerRoute()
-        {
-            // The farthest apart first, as they pay best.
-            var pairs = new List<(Town a, Town b)>();
-            var far = FarFlungTowns();
-            for (int i = 0; i < far.Count; i++)
-            {
-                for (int j = i + 1; j < far.Count; j++) pairs.Add((far[i], far[j]));
-            }
-            pairs = pairs.OrderByDescending(p => p.a.Centre.ManhattanDistance(p.b.Centre)).Take(3).ToList();
-
-            foreach (var (a, b) in pairs)
-            {
-                int apart = a.Centre.ManhattanDistance(b.Centre);
-                // Airports and passenger lines are slow to pay, so only a company well on its feet buys them.
-                if (Company.Money <= Company.Loan) break;
-                if (apart >= ShortestFlight && BuildAirRoute(a, b)) return true;
-                if (apart >= ShortestRailHaul && (BuildPassengerRail(a, b) || BuildFerry(a, b))) return true;
-            }
-            return BuildBusRoute();
+                }, Settings.truckStopCost, type.price);
         }
 
         /// <summary>
@@ -173,6 +307,9 @@ namespace UnityTTD.Core
             return Towns.Where(chosen.Contains).ToList();
         }
 
+        private static List<SearchArea> Around(TileCoord centre, int reach) =>
+            new List<SearchArea> { SearchArea.Around(centre, reach) };
+
         private static bool NearCentre(Town town, TileCoord t, int reach) =>
             Math.Max(Math.Abs(t.X - town.Centre.X), Math.Abs(t.Y - town.Centre.Y)) <= reach;
 
@@ -181,7 +318,8 @@ namespace UnityTTD.Core
             // Not where anyone has a station already.
             int reach = TownStationReach;
             if (railStations.Exists(s => s.Tiles.Any(t => NearCentre(a, t, reach) || NearCentre(b, t, reach)))) return false;
-            return BuildRailway(t => NearCentre(a, t, reach), t => NearCentre(b, t, reach), null, Settings.carriagePrice);
+            return BuildRailway(t => NearCentre(a, t, reach), t => NearCentre(b, t, reach),
+                Around(a.Centre, reach), Around(b.Centre, reach), null, Settings.carriagePrice);
         }
 
         private bool BuildBusRoute()
@@ -196,7 +334,8 @@ namespace UnityTTD.Core
                 first = Towns[rivalRandom.Next(Towns.Count)];
                 second = Towns.Where(t => t != first).OrderBy(t => t.Centre.ManhattanDistance(first.Centre)).First();
             }
-            return BuildRoute(t => NearCentre(first, t, 3), t => NearCentre(second, t, 3), (from, to) =>
+            return BuildRoute(t => NearCentre(first, t, 3), t => NearCentre(second, t, 3),
+                Around(first.Centre, 3), Around(second.Centre, 3), (from, to) =>
                 BuildStop(from).Ok && BuildStop(to).Ok && BuyBus(StopAt(from), StopAt(to)).Ok,
                 Settings.stopCost, type.price);
         }

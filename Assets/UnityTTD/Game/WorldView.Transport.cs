@@ -36,6 +36,11 @@ namespace UnityTTD.Game
         {
             public GameObject Red, Green;
             public Side Facing;
+            public bool Block;
+
+            /// <summary>The second head of a two-way block signal, or nothing.</summary>
+            public GameObject BackRed, BackGreen;
+            public Side Back;
         }
 
         /// <summary>Places a model facing a way, stretched along it to <paramref name="length"/> times its own.</summary>
@@ -184,40 +189,67 @@ namespace UnityTTD.Game
             // Beside the middle of the track, which may cut across a corner of the tile.
             var at = Centre(tile);
             var facing = Edge(signal.Facing);
+            var ends = (a: signal.Facing, b: signal.Facing);
             foreach (var piece in Track.All)
             {
                 if ((simulation.Map.TrackAt(tile) & piece) == 0) continue;
                 Track.Ends(piece, out var a, out var b);
                 if (a != signal.Facing && b != signal.Facing) continue;
+                ends = (a, b);
                 var entry = a == signal.Facing ? b : a;
                 simulation.TrackPoint(new RailLeg(tile, entry, signal.Facing), 0.5f, out float x, out float y, out float alongX, out float alongY);
                 at = new Vector3(x + 0.5f, 0f, y + 0.5f);
                 facing = new Vector3(alongX, 0f, alongY);
                 break;
             }
-            int kind = signal.OneWay ? Own : 0;
-            var shown = new SignalLamps
+            var shown = new SignalLamps { Facing = signal.Facing, Block = signal.IsBlock };
+            if (signal.IsBlock && HasModel(BlockSignal))
             {
-                Red = Put(kind + RedSignal, at, facing).gameObject,
-                Green = Put(kind + GreenSignal, at, facing).gameObject,
-                Facing = signal.Facing,
-            };
-            shown.Green.SetActive(false);
+                PutBlockHead(signal.Type, at, facing, out shown.Red, out shown.Green);
+                if (signal.OneWay) Put(SignalBoard, at, facing);
+                else
+                {
+                    // Turned round, it stands on the other side of the track, for trains going back.
+                    PutBlockHead(signal.Type, at, -facing, out shown.BackRed, out shown.BackGreen);
+                    shown.Back = signal.Facing == ends.a ? ends.b : ends.a;
+                }
+            }
+            else if (signal.IsBlock) return false;
+            else
+            {
+                int kind = signal.OneWay ? Own : 0;
+                shown.Red = Put(kind + RedSignal, at, facing).gameObject;
+                shown.Green = Put(kind + GreenSignal, at, facing).gameObject;
+                shown.Green.SetActive(false);
+            }
             lamps[tile] = shown;
             return true;
         }
 
-        /// <summary>A signal is green while a train has a path reserved past it, and red otherwise.</summary>
+        /// <summary>
+        /// A path signal is green while a train has a path reserved past it, and a block signal
+        /// while its block lets a train in. Red otherwise.
+        /// </summary>
         private void RefreshSignals()
         {
+            // Following a block takes a moment, so only some are looked at again each frame.
+            int stride = Mathf.Max(1, lamps.Count / BlockSignalsPerFrame), place = 0;
+            signalTurn = (signalTurn + 1) % stride;
             foreach (var pair in lamps)
             {
+                var shown = pair.Value;
+                if (shown.Block)
+                {
+                    if (place++ % stride != signalTurn) continue;
+                    Show(shown.Red, shown.Green, simulation.BlockSignalGreen(pair.Key, shown.Facing));
+                    if (shown.BackRed != null) Show(shown.BackRed, shown.BackGreen, simulation.BlockSignalGreen(pair.Key, shown.Back));
+                    continue;
+                }
                 bool green = false;
-                foreach (var train in simulation.Trains) green |= train.WillPass(pair.Key, pair.Value.Facing);
-                if (pair.Value.Green.activeSelf == green) continue;
-                pair.Value.Green.SetActive(green);
-                pair.Value.Red.SetActive(!green);
+                foreach (var train in simulation.Trains) green |= train.WillPass(pair.Key, shown.Facing);
+                Show(shown.Red, shown.Green, green);
             }
+            RefreshSpanSignals();
         }
 
         /// <summary>The stretch of a bridge over one tile, on pillars that leave the middle below free.</summary>
@@ -229,6 +261,8 @@ namespace UnityTTD.Game
             int pillar = span.Bridge == BridgeKind.Wooden ? WoodenPillar : BridgePillar;
             Put(number, deck, turned ? -along : along);
             Put(span.Road ? StraightRoad : StraightTrack, deck + Vector3.up * OnDeck, along);
+            if (!span.Road && simulation.Map.RailTypeAt(span.A) == RailType.Electric)
+                Bar(deck + Vector3.up * WireHeight, along, new Vector3(0.012f, 0.012f, 1f), Mast);
 
             foreach (float side in new[] { -0.5f, 0.5f })
             {

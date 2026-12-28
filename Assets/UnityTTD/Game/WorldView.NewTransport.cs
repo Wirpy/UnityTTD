@@ -102,6 +102,11 @@ namespace UnityTTD.Game
         private void TramRails(Vector3 start, Vector3 end)
         {
             var along = end - start;
+            if (HasModel(TramRailsModel))
+            {
+                Put(TramRailsModel, Vector3.Lerp(start, end, 0.5f) + Vector3.up * OnDeck, along, along.magnitude);
+                return;
+            }
             var across = Vector3.Cross(Vector3.up, along.normalized);
             var middle = Vector3.Lerp(start, end, 0.5f) + Vector3.up * (OnDeck + 0.02f);
             foreach (float offset in new[] { -0.07f, 0.07f })
@@ -118,6 +123,12 @@ namespace UnityTTD.Game
             if (ways.Count == 1) ways.Add(-ways[0]);
             foreach (var way in ways)
             {
+                if (HasModel(TramArm))
+                {
+                    if (alone) Put(TramBed, at, way, way.magnitude);
+                    Put(TramArm, at, way, way.magnitude);
+                    continue;
+                }
                 var across = Vector3.Cross(Vector3.up, way);
                 if (alone) Bar(at + way * 0.22f + Vector3.up * 0.004f, way, new Vector3(0.34f, 0.008f, 0.56f), Masonry);
                 foreach (float offset in new[] { -0.07f, 0.07f })
@@ -144,9 +155,12 @@ namespace UnityTTD.Game
                 return;
             }
 
-            bool runway = airport.IsRunway(cell.Y);
-            Shape(PrimitiveType.Cube, at + Vector3.up * 0.002f, new Vector3(1f, 0.008f, 1f), runway ? Asphalt : QuayStone);
-            if (runway) Shape(PrimitiveType.Cube, at + Vector3.up * 0.008f, new Vector3(0.5f, 0.004f, 0.06f), Color.white);
+            if (!DrawAirportGround(airport, cell, at))
+            {
+                bool runway = airport.IsRunway(cell.Y);
+                Shape(PrimitiveType.Cube, at + Vector3.up * 0.002f, new Vector3(1f, 0.008f, 1f), runway ? Asphalt : QuayStone);
+                if (runway) Shape(PrimitiveType.Cube, at + Vector3.up * 0.008f, new Vector3(0.5f, 0.004f, 0.06f), Color.white);
+            }
             // The buildings stand in a row with the hangar.
             if (cell.Y != hangar.Y) return;
             if (cell.X == hangar.X)
