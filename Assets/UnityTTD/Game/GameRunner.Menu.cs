@@ -64,7 +64,7 @@ namespace UnityTTD.Game
             float height = screen == Screens.NewGame ? 1180f : screen == Screens.Load || screen == Screens.Save ? 520f : screen == Screens.Pause ? 620f
                 : screen == Screens.Options ? 700f : screen == Screens.Rules ? 700f : screen == Screens.Scores ? 520f : screen == Screens.Multiplayer ? 700f : screen == Screens.Mods ? 560f : 580f;
             height = Mathf.Min(height, Screen.height / scale);
-            GUILayout.BeginArea(new Rect((Screen.width / scale - MenuWidth) / 2f, Mathf.Max(0f, (Screen.height / scale - height) / 2f), MenuWidth, height), GUI.skin.box);
+            GUILayout.BeginArea(new Rect((Screen.width / scale - MenuWidth) / 2f, Mathf.Max(0f, (Screen.height / scale - height) / 2f), MenuWidth, height), panels[(int)Tint.Grey]);
             var title = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 32, fontStyle = FontStyle.Bold };
             GUILayout.Label(GameInfo.Title, title);
             GUILayout.Space(12f);
@@ -89,17 +89,17 @@ namespace UnityTTD.Game
 
         private void DrawTitle()
         {
-            if (MenuButton("New game")) OpenNewGame();
-            if (MenuButton("Load game")) OpenSaves(Screens.Load);
-            if (MenuButton("Play scenario")) OpenScenarios(edit: false);
-            if (MenuButton("Scenario editor")) OpenNewGame(editor: true);
+            if (MenuButton("New game", "landscaping")) OpenNewGame();
+            if (MenuButton("Load game", "save")) OpenSaves(Screens.Load);
+            if (MenuButton("Play scenario", "subsidies")) OpenScenarios(edit: false);
+            if (MenuButton("Scenario editor", "map")) OpenNewGame(editor: true);
             if (MenuButton("Multiplayer"))
             {
                 networkNote = "";
                 Show(Screens.Multiplayer);
             }
-            if (MenuButton("High scores")) Show(Screens.Scores);
-            if (MenuButton("Options")) Show(Screens.Options);
+            if (MenuButton("High scores", "companies")) Show(Screens.Scores);
+            if (MenuButton("Options", "menu")) Show(Screens.Options);
             if (MenuButton("Quit")) Quit();
         }
 
@@ -227,7 +227,9 @@ namespace UnityTTD.Game
             speed = 1f;
             pending = 0f;
             tool = Tool.Look;
-            showFinances = false;
+            bar = simulation.Editing ? Bar.Editor : Bar.None;
+            if (simulation.Editing) Open(Window.Editor);
+            else if (simulation.Settings.goals.Length > 0) Open(Window.Goals);
             Show(Screens.None);
         }
 
@@ -269,9 +271,16 @@ namespace UnityTTD.Game
             return GUILayout.SelectionGrid(current, Translated(names), names.Length, GUILayout.Height(28f));
         }
 
-        private bool MenuButton(string text)
+        private bool MenuButton(string text, string icon = null)
         {
-            if (!GUILayout.Button(T(text), GUILayout.Height(40f))) return false;
+            bool pressed = GUILayout.Button(T(text), GUILayout.Height(40f));
+            // As on OpenTTD's title screen, a picture stands at the left of the words.
+            if (icon != null && HasIcons && Event.current.type == EventType.Repaint)
+            {
+                var button = GUILayoutUtility.GetLastRect();
+                DrawIcon(new Rect(button.x + 8f, button.y + 8f, 24f, button.height - 16f), icon);
+            }
+            if (!pressed) return false;
             sounds.Play(SoundId.Click);
             return true;
         }

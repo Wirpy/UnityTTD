@@ -70,13 +70,17 @@ namespace UnityTTD.Game
             switch (e.keyCode)
             {
                 case KeyCode.M:
-                case KeyCode.F4: showMap = !showMap; break;
+                case KeyCode.F4: Toggle(Window.Map); break;
                 case KeyCode.F8:
-                case KeyCode.F9: showFinances = !showFinances; break;
-                case KeyCode.F11: showLeague = !showLeague; break;
+                case KeyCode.F9: Toggle(Window.Finances); break;
+                case KeyCode.F11: Toggle(Window.Companies); break;
                 case KeyCode.X: SetSeeThrough(!seeThrough); break;
                 case KeyCode.Delete:
-                case KeyCode.Backspace: CloseWindows(_ => true); break;
+                case KeyCode.Backspace:
+                    CloseWindows(_ => true);
+                    bar = Bar.None;
+                    PickTool(Tool.Look);
+                    break;
                 case KeyCode.Space: if (!Joined) speed = speed > 0f ? 0f : 1f; break;
                 case KeyCode.Tab: if (!Joined) speed = speed > 1f ? 1f : 4f; break;
                 default: return;

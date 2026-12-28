@@ -9,8 +9,7 @@ namespace UnityTTD.Game
     /// <summary>The windows for running a big company: vehicles, stations, towns, industries, subsidies and news.</summary>
     public partial class GameRunner
     {
-        private enum Window { None, Vehicles, Stations, Towns, Industries, Subsidies, Graphs, News, Orders, Info, Chain, Keys }
-        private static readonly string[] WindowNames = { "Vehicles", "Stations", "Towns", "Industries", "Subsidies", "Graphs", "News", "Map", "Chain", "Keys" };
+        private enum Window { None, Vehicles, Stations, Towns, Industries, Subsidies, Graphs, News, Orders, Info, Chain, Keys, Finances, Companies, Goals, Map, Editor, Build, Options }
 
         private VehicleKind listKind { get => current.ListKind; set => current.ListKind = value; }
         /// <summary>The group whose vehicles are listed, or 0 for all.</summary>
@@ -18,28 +17,6 @@ namespace UnityTTD.Game
         private string groupName = "";
         /// <summary>What the next click on the map does, instead of the tool: found a town or build an industry.</summary>
         private Func<TileCoord, Command> placing;
-
-        private void DrawWindowButtons()
-        {
-            GUILayout.BeginHorizontal();
-            for (int i = 0; i < WindowNames.Length; i++)
-            {
-                if (i == 5)
-                {
-                    GUILayout.EndHorizontal();
-                    GUILayout.BeginHorizontal();
-                }
-                string name = WindowNames[i];
-                // The list of keys has no icon, and its word needs more room.
-                string icon = SpriteList.WindowIcons[i];
-                if (icon != null && HasIcons ? !IconPressed(icon, T(name), false, 46f) : !GUILayout.Button(T(name), GUILayout.Width(46f), GUILayout.Height(IconButton))) continue;
-                if (name == "Map") showMap = !showMap;
-                else if (name == "Chain") Toggle(Window.Chain);
-                else if (name == "Keys") Toggle(Window.Keys);
-                else Toggle((Window)(i + 1));
-            }
-            GUILayout.EndHorizontal();
-        }
 
         private void Report(CommandResult result, string done) => message = result.Error ?? T(done);
 
@@ -498,6 +475,8 @@ namespace UnityTTD.Game
 
         /// <summary>A large map has thousands of industries, too many to list.</summary>
         private const int MostListed = 100;
+        /// <summary>Up to this many towns, each shows its actions without being opened.</summary>
+        private const int MostTownsInPanel = 3;
 
         private void DrawTown(int t)
         {

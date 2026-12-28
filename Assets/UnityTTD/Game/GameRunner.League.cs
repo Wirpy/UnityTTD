@@ -10,10 +10,8 @@ namespace UnityTTD.Game
         private enum CompanyPage { League, Rating, Yours }
 
         private static readonly string[] CompanyPageNames = { "League", "Performance", "Your company" };
-        private static Rect LeaguePanel => new Rect(320, 10, 430, Mathf.Min(460f, Screen.height - 20f));
 
         private CompanyPage companyPage;
-        private Vector2 leagueScroll;
         /// <summary>Whose rating is shown.</summary>
         private int ratedCompany = -1;
         private string companyName, managerName;
@@ -24,14 +22,10 @@ namespace UnityTTD.Game
 
         private void DrawLeague()
         {
-            GUILayout.BeginArea(LeaguePanel, GUI.skin.box);
             companyPage = (CompanyPage)GUILayout.Toolbar((int)companyPage, CompanyPageNames);
-            leagueScroll = GUILayout.BeginScrollView(leagueScroll);
             if (companyPage == CompanyPage.Rating) DrawRating();
             else if (companyPage == CompanyPage.Yours) DrawYourCompany();
             else DrawLeagueTable();
-            GUILayout.EndScrollView();
-            GUILayout.EndArea();
         }
 
         private void DrawLeagueTable()

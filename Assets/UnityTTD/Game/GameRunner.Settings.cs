@@ -62,6 +62,9 @@ namespace UnityTTD.Game
             GUILayout.EndHorizontal();
         }
 
+        private static readonly float[] InterfaceSizes = { 0f, 1f, 1.5f, 2f };
+        private static readonly string[] InterfaceSizeNames = { "Automatic", "1x", "1.5x", "2x" };
+
         private static readonly float[] CameraSpeeds = { 0.5f, 1f, 2f, 4f };
 
         private void DrawDisplayOptions()
@@ -85,6 +88,10 @@ namespace UnityTTD.Game
             GUILayout.EndHorizontal();
             options.buildEstimates = GUILayout.Toggle(options.buildEstimates, T("Show price and reach while building"));
             options.effects = GUILayout.Toggle(options.effects, T("Smoke and explosions"));
+
+            GUILayout.Label(T("Interface size"));
+            int sizeAt = Math.Max(0, Array.IndexOf(InterfaceSizes, options.interfaceScale));
+            options.interfaceScale = InterfaceSizes[GUILayout.SelectionGrid(sizeAt, Translated(InterfaceSizeNames), InterfaceSizeNames.Length)];
 
             GUILayout.Label(T("Camera speed"));
             int speedAt = Math.Max(0, Array.IndexOf(CameraSpeeds, options.cameraSpeed));

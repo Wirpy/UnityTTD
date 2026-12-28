@@ -24,6 +24,8 @@ namespace UnityTTD.Core
         /// <summary>How fast the keys move the view, where 1 is the usual.</summary>
         public float cameraSpeed = 1f;
         public bool invertZoom;
+        /// <summary>Screen pixels to one of the interface's; 0 picks by the size of the screen.</summary>
+        public float interfaceScale;
 
         public bool Shows(NewsKind kind) => news == null || (int)kind >= news.Length || news[(int)kind];
     }

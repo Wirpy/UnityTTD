@@ -7,7 +7,6 @@ namespace UnityTTD.Game
     /// <summary>The window for depots, trains and their orders, shown with the Train tool.</summary>
     public partial class GameRunner
     {
-        private static readonly Rect TrainPanel = new Rect(320, 10, 340, 700);
         private TileCoord? depot;
         private Train train;
         private int engine;
@@ -16,13 +15,7 @@ namespace UnityTTD.Game
         private Vector2 trainScroll;
         private bool addingOrders;
 
-        private bool OverUi(Vector2 point) => Panel.Contains(point) || OverWindows(point)
-            || (showFinances && FinancePanel.Area.Contains(point))
-            || (showLeague && LeaguePanel.Contains(point))
-            || (!showFinances && (tool == Tool.Train || tool == Tool.Orders || ShowsTransportPanel) && TrainPanel.Contains(point))
-            || (!showFinances && HasBuildOptions && BuildOptions.Contains(point))
-            || (ToolPanelShown && ToolPanel.Contains(point))
-            || (ChatShown && ChatArea.Contains(point));
+        private bool OverUi(Vector2 point) => OverBars(point) || OverWindows(point) || (ChatShown && ChatArea.Contains(point));
 
         private void ResetTrainPanel()
         {
@@ -33,8 +26,6 @@ namespace UnityTTD.Game
 
         private void DrawTrainPanel()
         {
-            if (tool != Tool.Train || showFinances) return;
-            GUILayout.BeginArea(TrainPanel, GUI.skin.box);
             trainScroll = GUILayout.BeginScrollView(trainScroll);
             DrawDepot();
 
@@ -64,8 +55,10 @@ namespace UnityTTD.Game
             }
             if (train != null) DrawTrain();
             GUILayout.EndScrollView();
-            GUILayout.EndArea();
+        }
 
+        private void SendWaiting()
+        {
             foreach (var (command, done) in waiting) Do(command, done);
             waiting.Clear();
         }

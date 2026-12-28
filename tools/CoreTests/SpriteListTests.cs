@@ -26,8 +26,7 @@ namespace UnityTTD.Tests
         public void EveryIconAskedForIsThere()
         {
             var icons = Read("icons");
-            var asked = SpriteList.ToolIcons.Concat(SpriteList.WindowIcons.Where(n => n != null))
-                .Concat(new[] { "finances", "companies", "pause", "play", "fast", "menu" });
+            var asked = SpriteList.ToolIcons.Concat(SpriteList.ToolbarIcons);
             foreach (var name in asked) Assert.IsTrue(icons.ContainsKey(name), name);
         }
     }

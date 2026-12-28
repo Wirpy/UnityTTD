@@ -29,12 +29,7 @@ namespace UnityTTD.Game
             public Action Open;
         }
 
-        private static GUIStyle SignStyle()
-        {
-            var style = new GUIStyle(GUI.skin.box) { alignment = TextAnchor.MiddleCenter };
-            style.normal.textColor = Color.white;
-            return style;
-        }
+        private static GUIStyle SignStyle() => nameStyle;
 
         /// <summary>
         /// Every name in view, those that win a click last: player signs, then towns, then stations,
@@ -51,9 +46,9 @@ namespace UnityTTD.Game
                 var point = Camera.main.WorldToScreenPoint(place + Vector3.up * (world.GroundHeight(place) + above));
                 if (point.z <= 0f) return null;
                 var size = style.CalcSize(new GUIContent(text));
-                float y = Screen.height - point.y + (below ? 6f : -size.y);
-                var area = new Rect(point.x - size.x / 2f, y, size.x, size.y);
-                if (area.Overlaps(Panel)) return null;
+                float y = (Screen.height - point.y) / uiScale + (below ? 6f : -size.y);
+                var area = new Rect(point.x / uiScale - size.x / 2f, y, size.x, size.y);
+                if (OverBars(area)) return null;
                 return new MapSign { Area = area, Text = text, Open = open };
             }
 
@@ -113,7 +108,7 @@ namespace UnityTTD.Game
                 return;
             }
 
-            var vehicle = world.VehicleAt(Camera.main, new Vector2(point.x, Screen.height - point.y));
+            var vehicle = world.VehicleAt(Camera.main, new Vector2(point.x * uiScale, Screen.height - point.y * uiScale));
             if (vehicle != null) OpenInfo(Subject.Vehicle, default, IdOf(vehicle));
             else
             {
@@ -134,7 +129,6 @@ namespace UnityTTD.Game
         private void OpenInfo(Subject what, TileCoord tile, int id = 0)
         {
             Open(Window.Info, what, tile, id);
-            showFinances = false;
         }
 
         private IVehicle SubjectVehicle()

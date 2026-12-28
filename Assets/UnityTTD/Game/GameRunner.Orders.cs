@@ -7,7 +7,6 @@ namespace UnityTTD.Game
     /// <summary>The Orders tool for buses and trucks, and the choices that go with the building tools.</summary>
     public partial class GameRunner
     {
-        private static readonly Rect BuildOptions = new Rect(320, 10, 340, 80);
         private RailType railType;
         private SignalType signalType;
         private RoadVehicle vehicle;
@@ -28,8 +27,6 @@ namespace UnityTTD.Game
         /// <summary>Which kind of rail or signal to build.</summary>
         private void DrawBuildOptions()
         {
-            if (!HasBuildOptions || showFinances) return;
-            GUILayout.BeginArea(BuildOptions, GUI.skin.box);
             if (tool == Tool.Signal)
             {
                 GUILayout.Label("Kind of signal");
@@ -48,14 +45,11 @@ namespace UnityTTD.Game
                 var names = kinds.ConvertAll(kind => kind.ToString()).ToArray();
                 railType = kinds[GUILayout.SelectionGrid(kinds.IndexOf(railType), names, 4)];
             }
-            GUILayout.EndArea();
         }
 
         /// <summary>The window for buses and trucks, shown with the Orders tool.</summary>
         private void DrawOrdersPanel()
         {
-            if (tool != Tool.Orders || showFinances) return;
-            GUILayout.BeginArea(TrainPanel, GUI.skin.box);
             ordersScroll = GUILayout.BeginScrollView(ordersScroll);
 
             var mine = new List<RoadVehicle>();
@@ -96,7 +90,6 @@ namespace UnityTTD.Game
             if (vehicle != null) DrawRoadVehicle();
 
             GUILayout.EndScrollView();
-            GUILayout.EndArea();
         }
 
         private void DrawRoadVehicle()

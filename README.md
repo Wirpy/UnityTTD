@@ -10,13 +10,15 @@ A transport game in Unity, modelled on how OpenTTD plays. It has its own C# code
 
 You should see several towns, a road joining two of them and a red bus that earns money. Right-drag turns, scroll zooms, WASD moves.
 
-With the **Look** tool, click something to open its window, as in OpenTTD: a vehicle, the name of a town, station or sign, or a station, depot, hangar, industry or headquarters itself. A depot's window lists the vehicles in it and leads to buying more. **Town and station names** in the panel hides or shows the names. The **Query** tool tells what a tile is, who owns it, which council has a say and what a station there would accept and supply.
+With the **Look** tool, click something to open its window, as in OpenTTD: a vehicle, the name of a town, station or sign, or a station, depot, hangar, industry or headquarters itself. A depot's window lists the vehicles in it and leads to buying more. The **Options** menu on the toolbar hides or shows town and station names. The **Query** tool tells what a tile is, who owns it, which council has a say and what a station there would accept and supply.
 
-Pick a tool in the panel (rest the mouse on an icon for its name), then click the map:
+The screen is laid out as in OpenTTD. The **main toolbar** across the top has pause and fast forward, the menus, the lists and windows, zoom, and a button for each construction toolbar: rail, road, tram, water, air and landscaping. The **status bar** at the bottom has the date, the latest news and your money; click the last two for the news and the finances. A construction toolbar opens at the top right, and what a tool needs to be told (kind of rail, which bus, the depot's engines) opens under it. Rest the mouse on an icon for its name, press a tool a second time or close its toolbar to put it down. A tool's shortcut key opens its toolbar.
+
+Pick a tool, then click the map:
 
 - **Road** and **Remove**: click or drag.
 - **Stop**: click a straight road, or the ground beside a road for a bay that vehicles turn into (**Truck stop** too). **Remove** takes a stop down.
-- **Bus**: pick a bus in the panel (the newest is picked for you), then click two stops that a road connects.
+- **Bus**: pick a bus in the window under the toolbar (the newest is picked for you), then click two stops that a road connects.
 - **Rail**: drag across open ground, straight or diagonally. Track can cross a straight road at a right angle.
 - **Curve**: drag from where the curve starts, ahead and to one side. It builds a quarter circle 2, 3 or 5 tiles wide. **Remove** takes the whole curve. The wider it is, the faster trains take it.
 - **Station**: drag a line for one platform (up to 12 tiles), or a rectangle for several side by side. A stop, platform, dock or airport built right beside another is the same station, and they share their passengers and waiting cargo. A train loads much more slowly at a platform shorter than it is. **Remove** takes a station apart one tile at a time, with its track.
@@ -29,7 +31,7 @@ Pick a tool in the panel (rest the mouse on an icon for its name), then click th
 - **Orders**: click a bus or truck to see its orders. Press **Add orders** and click stops, road depots or road waypoints.
 - **Train**: click a depot, pick an engine, add passenger carriages and cargo wagons, and buy. A train stopped in a depot can be changed at any time (below). Press **Add orders** and click stations, depots or waypoints, then **Start**. Trains cannot turn 90 degrees. Without signals a whole line between stations takes one train at a time.
 - **Truck stop**: click a road within 3 tiles of an industry or houses.
-- **Truck**: click the stop to load at, then the stop to deliver to. If there is more than one cargo or truck to choose from, pick one in the panel.
+- **Truck**: click the stop to load at, then the stop to deliver to. If there is more than one cargo or truck to choose from, pick one in the window under the toolbar.
 - **Newer buses and trucks**: as in OpenTTD's temperate climate, there are four buses over the years and three trucks for each cargo, each faster and roomier. Trucks start in 1935. To upgrade the ones you have, use **Replace** at the bottom of the bus or truck list; they change at a depot.
 - **Road depot**: click open ground next to a road. Buying a bus or truck needs a depot connected by road; one is there from the start.
 - **Level land**: drag over an area; it takes the height of the corner where you start.
@@ -41,7 +43,7 @@ Trains, buses, trucks and trams gather speed from a standstill. A train with a w
 
 ## Menu and sound
 
-The start menu has **New game** (map width and height, how many towns, terrain, how many industries, starting year (any from 1920 to 2090), town road layout, vehicle breakdowns and map number), **Load game**, **Options** (sound volume and which sounds play) and **Quit**. During a game, press **Esc** or the **Menu** button; the game waits while the menu is open. What you pick on the new game screen replaces those values in `settings.json`.
+The start menu has **New game** (map width and height, how many towns, terrain, how many industries, starting year (any from 1920 to 2090), town road layout, vehicle breakdowns and map number), **Load game**, **Options** (sound volume and which sounds play) and **Quit**. During a game, press **Esc**, or use the menus on the toolbar; the game waits while the menu is open. What you pick on the new game screen replaces those values in `settings.json`.
 
 All sounds are made by the game's own code (`Core/Audio/SoundSynth.cs`), so there are no sound files or extra licences. To use your own, put an audio file in `Assets/Resources/Sounds/` named after the sound, for example `Cash.wav`; the names are in `Core/Audio/SoundId.cs`. The game has four tunes of its own, also made by code (`Core/Audio/MusicSynth.cs`). **Options** turns music on or off, sets its volume and skips to the next tune. Put audio files in `Assets/Resources/Music/` to play those instead.
 
@@ -73,7 +75,7 @@ Each vehicle can be given a name and its own service interval in the **Vehicles*
 
 ## Running a big company
 
-The buttons **Vehicles**, **Stations**, **Towns**, **Industries**, **Subsidies**, **Graphs**, **News**, **Map**, **Chain** and **Keys** in the panel open these. Several windows can be open at once: drag one by its title, and close it with **x**, or all of them with Delete. The vehicle, station, town and industry lists can be filtered by text and sorted.
+The toolbar opens the **Vehicles**, **Stations**, **Towns**, **Industries**, **Subsidies**, **Graphs**, **News**, **Map**, **Chain** and **Keys** windows. Several windows can be open at once: drag one by its title, and close it with the **x** left of the title, or all of them with Delete. The vehicle, station, town and industry lists can be filtered by text and sorted.
 
 - **Vehicles**: lists with each vehicle's profit, clone and sell, your own groups, and start, stop or send home every train, ship or aircraft in a group. Buses, trucks, trains, trams, ships and aircraft are all listed. Trains can have an engine replaced, and ships and aircraft their type, for all of them or one group; they call at a depot or hangar and carry on. Old vehicles can be renewed automatically. A truck can be refitted to any cargo; those its stops can handle are listed first. It pays for the change at the depot.
 - **Orders** (on any vehicle in that list): orders can be moved up and down or inserted; a train can wait until all its cargoes are full or any one of them; a place order can refit, go to the nearest depot, call at every stop or station passed on the way, and say where along a platform a train stops; a timetable can cap the speed on a leg and start on a later date; what to load and unload at each place; conditional orders that jump to another order by load, reliability, best reliability, top speed, age, life left or service; a timetable, typed in or timed from one round; and orders shared between vehicles or copied from one.
@@ -89,7 +91,7 @@ A vehicle's window (click the vehicle, or **Details** in a list) has a view that
 
 ## While building
 
-Holding the mouse still with a building tool shows what it would cost, or why it cannot be done. Station tools also outline their reach and say what would be accepted and supplied; a station's window can show its reach too. **See-through buildings** (or X) thins houses, trees and industries. **Screenshot** saves a picture without the panels, Ctrl+S one with them, both in the `screenshots` folder of Unity's persistent data path.
+Holding the mouse still with a building tool shows what it would cost, or why it cannot be done. Station tools also outline their reach and say what would be accepted and supplied; a station's window can show its reach too. **See-through buildings** (or X) thins houses, trees and industries. **Screenshot** in the toolbar's **Help** menu saves a picture without the panels, Ctrl+S one with them, both in the `screenshots` folder of Unity's persistent data path.
 
 **Game settings** in the Esc menu changes the rules of the running game. Its sandbox switches give unlimited money, or every vehicle, bridge and airport whatever the year; a game that has used them keeps no high score. **Options** sets the language, currency, speed units, names on the map, building estimates, the camera, autosave (every 10 minutes unless changed) and which news to show.
 
@@ -241,7 +243,7 @@ In `settings.json` they are `inflation`, `recessions` and `disasters`. To let an
 
 ## Computer rivals
 
-Pick 1 to 7 **Computer rivals** on the new game screen (`rivals` in `settings.json`). Each starts with the same money as you and every few weeks lays a route, or adds a truck where cargo is piling up. They pay the same prices and answer to the same councils. **Companies** in the panel lists everyone by what they are worth. As in OpenTTD, a company is in trouble while it owes more than the biggest loan, even after counting its cash. It is warned after 4 months, a rival is offered for sale after 7 and closes after 10. Playing alone, your own company is only warned.
+Pick 1 to 7 **Computer rivals** on the new game screen (`rivals` in `settings.json`). Each starts with the same money as you and every few weeks lays a route, or adds a truck where cargo is piling up. They pay the same prices and answer to the same councils. **Companies** on the toolbar lists everyone by what they are worth. As in OpenTTD, a company is in trouble while it owes more than the biggest loan, even after counting its cash. It is warned after 4 months, a rival is offered for sale after 7 and closes after 10. Playing alone, your own company is only warned.
 
 Where an industry's cargo has 14 tiles or more to go, and nobody else collects it yet, a rival lays a railway. On a short enough haul with room for it, that is a loop, one track out and one back, with one-way path signals, and the rival buys a second train for it when cargo piles up. Otherwise it is a single line with one train. Cargo that rail cannot reach, such as an oil rig's, goes by ship if the water allows, and the rest by truck. Road and rail climb slopes and take bridges and tunnels where those are cheaper than going round, or the only way.
 
@@ -321,7 +323,7 @@ Edit `Assets/Resources/content.json` to change cargo and industries, or to add y
 - To add a **cargo**, copy a line in `cargo` and give it a new `id`, `name` and `basePayment` (higher pays more).
 - To add an **industry**, copy a line in `industries`. `produces` is a cargo id or `""`; `producesAlso` and `unitsPerBatchAlso` add a second one. `keeps`, `declines`, `firstYear`, `lastYear` and `place` (`town`, `edge` or `sea`) are for industries like the bank, oil wells and oil rig. `accepts` is a list of cargo ids. An industry with both turns deliveries into its product. `unitsPerBatch` is how much it makes about every 7 seconds. `shapes` lists its possible ground plans: rows separated by `/`, with `X` for building and `.` for open ground. `count` is how many appear on the map.
 
-If the file has a mistake, the game says what is wrong in the panel.
+If the file has a mistake, the game says what is wrong above the status bar.
 
 ## Mods
 
@@ -346,7 +348,7 @@ Mods cannot load OpenTTD's NewGRF add-ons or Squirrel scripts, or run program co
 
 ## Goals
 
-A game can have goals, shown in the panel and judged at each month's end. In `settings.json`, or a mod's:
+A game can have goals, listed in the **Goals** window and judged at each month's end. In `settings.json`, or a mod's:
 
 ```json
 "goals": [ { "kind": "money", "target": 500000, "beforeYear": 1970 } ]
@@ -359,7 +361,7 @@ A game can have goals, shown in the panel and judged at each month's end. In `se
 | Folder | What is in it |
 |---|---|
 | `Assets/UnityTTD/Core` | Game logic in plain C#, one folder per module. No Unity code. |
-| `Assets/UnityTTD/Game` | Drawing, camera and on-screen panel. |
+| `Assets/UnityTTD/Game` | Drawing, camera and interface. |
 | `Assets/UnityTTD/Tests` | Game logic tests. Run them in Unity's Test Runner, or with `dotnet test tools/CoreTests`. |
 
 `tools/unity-check.sh` compiles all the C# against Unity's own libraries without Unity or a licence, which catches compile errors but runs and draws nothing. It needs Linux x86-64, and its first run downloads about 5 GB.

@@ -26,6 +26,15 @@ namespace UnityTTD.Game
         /// <summary>How fast the keys move the view, where 1 is the usual.</summary>
         public float Speed = 1f;
         public bool InvertZoom;
+        /// <summary>True for a point on the screen where the wheel belongs to the controls, not the map.</summary>
+        public Func<Vector2, bool> OverInterface;
+
+        /// <summary>Moves nearer for a factor below one, and away above it.</summary>
+        public void Zoom(float factor)
+        {
+            distance = Mathf.Clamp(distance * factor, 5f, farthest);
+            Place();
+        }
 
         /// <summary>The point being looked at.</summary>
         public Vector3 Target => target;
@@ -60,7 +69,7 @@ namespace UnityTTD.Game
                 if (!GameRunner.Typing && !e.control && !e.command) held.Add(e.keyCode);
             }
             else if (e.type == EventType.KeyUp) held.Remove(e.keyCode);
-            else if (e.type == EventType.ScrollWheel) distance = Mathf.Clamp(distance * ((e.delta.y > 0) != InvertZoom ? 1.1f : 0.9f), 5f, farthest);
+            else if (e.type == EventType.ScrollWheel && OverInterface?.Invoke(e.mousePosition) != true) distance = Mathf.Clamp(distance * ((e.delta.y > 0) != InvertZoom ? 1.1f : 0.9f), 5f, farthest);
             else if (e.type == EventType.MouseDrag && e.button == 1)
             {
                 yaw += e.delta.x * 0.3f;

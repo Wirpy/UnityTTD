@@ -192,15 +192,12 @@ namespace UnityTTD.Game
 
         private void DrawTransportPanel()
         {
-            if (!ShowsTransportPanel || showFinances) return;
-            GUILayout.BeginArea(TrainPanel, GUI.skin.box);
             if (tool == Tool.Airport) DrawAirportChoice();
             else
             {
                 DrawCraftShop();
                 DrawFleet();
             }
-            GUILayout.EndArea();
         }
 
         private void DrawAirportChoice()

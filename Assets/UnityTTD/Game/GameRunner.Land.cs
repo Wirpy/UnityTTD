@@ -4,12 +4,11 @@ using UnityTTD.Core;
 namespace UnityTTD.Game
 {
     /// <summary>
-    /// The tools for land: levelling, trees, buying land, signs and the headquarters, and the
-    /// window that goes with some tools.
+    /// The tools for land: levelling, trees, buying land, signs and the headquarters, and what
+    /// some tools ask about.
     /// </summary>
     public partial class GameRunner
     {
-        private static readonly Rect ToolPanel = new Rect(320, 100, 340, 520);
         private BridgeKind bridgeKind;
         private TileCoord? areaStart;
         private TileCoord areaEnd;
@@ -18,9 +17,6 @@ namespace UnityTTD.Game
         private string signText = "";
 
         private bool AreaTool => tool == Tool.Level || tool == Tool.Trees || tool == Tool.BuyLand;
-
-        private bool ToolPanelShown => !showFinances && (tool == Tool.RoadBridge || tool == Tool.RailBridge
-            || tool == Tool.Headquarters || signTile.HasValue);
 
         private string LandHint => tool == Tool.Level ? "Drag over an area. It takes the height where you start."
             : tool == Tool.Trees ? "Drag over grass to plant trees."
@@ -110,16 +106,6 @@ namespace UnityTTD.Game
                 PlayResult(result, SoundId.Build);
                 if (result.Ok) world.Refresh();
             });
-        }
-
-        private void DrawToolPanel()
-        {
-            if (!ToolPanelShown) return;
-            GUILayout.BeginArea(ToolPanel, GUI.skin.box);
-            if (signTile.HasValue) DrawSignEditor();
-            else if (tool == Tool.Headquarters) DrawCompany();
-            else DrawBridgeKinds();
-            GUILayout.EndArea();
         }
 
         private void DrawBridgeKinds()

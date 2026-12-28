@@ -41,6 +41,8 @@ ICONS = {
     'industries': 741, 'vehicles': 731, 'stations': 1299, 'towns': 4077, 'subsidies': 679, 'graphs': 745, 'news': 680,
     'map': 708, 'chain': ('gui', 174), 'finances': 737, 'companies': 684, 'pause': 726, 'play': 712,
     'fast': ('gui', 90), 'menu': 751,
+    'save': 724, 'zoom_in': 735, 'zoom_out': 736, 'road_vehicles': 732, 'build_rail': 727, 'build_road': 728,
+    'build_tram': ('gui', 179), 'build_water': 729, 'build_air': 730, 'landscaping': 4083, 'music': 713,
 }
 
 ENTRY = re.compile(r'\[\s*(\d+),\s*(\d+),\s*(\d+),\s*(\d+),\s*(-?\d+),\s*(-?\d+)(?:,\s*[A-Z_]+)*(?:,\s*"([^"]+)")?\s*\]')
