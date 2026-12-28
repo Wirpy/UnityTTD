@@ -511,20 +511,14 @@ namespace UnityTTD.Game
             shape.transform.position = position;
             shape.transform.localScale = scale;
 
-            var renderer = shape.GetComponent<Renderer>();
-            if (!materials.TryGetValue(colour, out var material))
-            {
-                // Copy the default material so it suits whichever render pipeline the project uses.
-                material = new Material(renderer.sharedMaterial) { color = colour, enableInstancing = true };
-                materials.Add(colour, material);
-            }
-            renderer.sharedMaterial = material;
+            shape.GetComponent<Renderer>().sharedMaterial = GroundMaterial(colour);
             return shape.transform;
         }
 
         private void OnDestroy()
         {
             foreach (var material in materials.Values) Destroy(material);
+            if (groundTemplate != null) Destroy(groundTemplate);
             foreach (var mesh in groundMeshes.Values) Destroy(mesh);
             DestroyBackdrop();
             models?.Destroy();

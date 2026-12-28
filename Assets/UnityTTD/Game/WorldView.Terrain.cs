@@ -109,12 +109,7 @@ namespace UnityTTD.Game
         private Material GroundMaterial(Color colour)
         {
             if (materials.TryGetValue(colour, out var material)) return material;
-            if (groundTemplate == null)
-            {
-                var sample = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                groundTemplate = sample.GetComponent<Renderer>().sharedMaterial;
-                Destroy(sample);
-            }
+            if (groundTemplate == null) groundTemplate = new Material(Resources.Load<Shader>("Plain/Plain"));
             material = new Material(groundTemplate) { color = colour, enableInstancing = true };
             materials.Add(colour, material);
             return material;
