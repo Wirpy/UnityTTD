@@ -113,8 +113,8 @@ namespace UnityTTD.Game
             {
                 buttons.Add(Button("towns", "Towns", _ => Toggle(Window.Towns)));
                 buttons.Add(Button("subsidies", "Subsidies", _ => Toggle(Window.Subsidies)));
-                buttons.Add(null);
                 buttons.Add(Button("stations", "Stations", _ => Toggle(Window.Stations)));
+                buttons.Add(null);
                 buttons.Add(Button("finances", "Finances", _ => Toggle(Window.Finances)));
                 buttons.Add(Button("companies", "Companies", at => Drop("companies", at,
                     Item("League", () => ShowCompanyPage(CompanyPage.League)),
@@ -310,6 +310,18 @@ namespace UnityTTD.Game
                 bars.Add(again);
                 if (GUI.Button(again, T("Your company is gone. Start a new company"))) Do(new RestartCompanyCommand(), r => message = r.Error ?? "A fresh start.");
                 above = again.y;
+            }
+            var offer = simulation.Editing || MyCompany.Closed ? null : simulation.OfferFor(localCompany);
+            if (offer != null)
+            {
+                var take = new Rect((ScreenW - 520f) / 2f, above - 30f, 520f, 28f);
+                bars.Add(take);
+                if (GUI.Button(take, $"Offered to you first, for {offer.DaysLeft} more days: {offer.Model}. Click to take it."))
+                {
+                    var model = offer.Model;
+                    Do(new AcceptOfferCommand(model), r => message = r.Error ?? $"You can buy the {model}.");
+                }
+                above = take.y;
             }
             if (string.IsNullOrEmpty(message)) return;
             var content = new GUIContent(Units.Sums(message, currency));

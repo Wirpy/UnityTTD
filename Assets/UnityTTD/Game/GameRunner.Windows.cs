@@ -176,7 +176,8 @@ namespace UnityTTD.Game
         {
             switch (kind)
             {
-                case Window.Build: return Tint.Green;
+                case Window.Build:
+                case Window.Options: return Tint.Green;
                 case Window.Towns:
                 case Window.Industries:
                 case Window.Subsidies:
@@ -230,6 +231,7 @@ namespace UnityTTD.Game
                     case Window.Chain: DrawChain(); break;
                     case Window.Keys: DrawKeys(); break;
                     case Window.Finances:
+                        if (simulation.Economy.InRecession) GUILayout.Label(T("Recession: industries send out half as much."));
                         FinancePanel.Draw(simulation, MyCompany, command => Do(command, r => message = r.Error ?? (command is BorrowCommand ? "Money borrowed." : "Loan repaid.")), Money, T);
                         break;
                     case Window.Companies: DrawLeague(); break;

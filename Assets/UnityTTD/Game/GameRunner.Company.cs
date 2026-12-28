@@ -183,15 +183,6 @@ namespace UnityTTD.Game
             GUILayout.EndHorizontal();
         }
 
-        /// <summary>A new model on offer to this company, with the button that takes it.</summary>
-        private void DrawOffer()
-        {
-            var offer = simulation.OfferFor(localCompany);
-            if (offer == null) return;
-            GUILayout.Label($"Offered to you first, for {offer.DaysLeft} more days: {offer.Model}");
-            if (GUILayout.Button("Take the offer")) Do(new AcceptOfferCommand(offer.Model), r => message = r.Error ?? $"You can buy the {offer.Model}.");
-        }
-
         private static string Doing(Craft craft) => craft is Aircraft plane && plane.Crashed ? "crashed"
             : craft.State == CraftState.InDepot ? "in depot"
             : craft.BrokenDown ? "broken down"
