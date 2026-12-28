@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Cut OpenGFX's effect sprites (smoke, sparks, explosions) and the icons for the game's buttons
-into two small pictures, with a list of where each one is. Only Pillow is needed:
+"""Cut OpenGFX's effect sprites (smoke, sparks, explosions), the icons for the game's buttons and
+side views of the vehicles into three small pictures, with a list of where each one is. Only Pillow is needed:
     python3 tools/gfx/interface.py path/to/opengfx
 """
-import glob, os, re, sys
+import glob, json, os, re, sys
 from PIL import Image
 from extract import cut
 
@@ -41,9 +41,35 @@ ICONS = {
     'industries': 741, 'vehicles': 731, 'stations': 1299, 'towns': 4077, 'subsidies': 679, 'graphs': 745, 'news': 680,
     'map': 708, 'chain': ('gui', 174), 'finances': 737, 'companies': 684, 'pause': 726, 'play': 712,
     'fast': ('gui', 90), 'menu': 751,
+    # The buttons of vehicle, depot and other windows.
+    'locate': 683, 'to_rail_depot': 685, 'to_road_depot': 686, 'to_hangar': 687, 'to_ship_depot': 688,
+    'ignore_signal': 689, 'details': 691, 'refit': 692, 'turn': 715, 'stopped': 3090, 'running': 3091,
+    'clone_train': ('gui', 106), 'clone_road': ('gui', 107), 'clone_ship': ('gui', 108), 'clone_aircraft': ('gui', 109),
+    'sell_train': ('gui', 93), 'sell_road': ('gui', 94), 'sell_ship': ('gui', 95), 'sell_aircraft': ('gui', 96),
+    'sell_all_train': ('gui', 97), 'sell_all_road': ('gui', 98), 'sell_all_ship': ('gui', 99), 'sell_all_aircraft': ('gui', 100),
+    'replace_train': ('gui', 101), 'replace_road': ('gui', 102), 'replace_ship': ('gui', 103), 'replace_aircraft': ('gui', 104),
+    'resize': ('gui', 44), 'pin_up': ('gui', 51), 'pin_down': ('gui', 52), 'shade': ('gui', 151), 'unshade': ('gui', 152),
     'save': 724, 'zoom_in': 735, 'zoom_out': 736, 'road_vehicles': 732, 'build_rail': 727, 'build_road': 728,
     'build_tram': ('gui', 179), 'build_water': 729, 'build_air': 730, 'landscaping': 4083, 'music': 713,
 }
+
+# The picture of each kind of bridge, in the game's order, and the colour it is painted in:
+# None leaves it as it is.
+GREY, RED, YELLOW = (0.95, 0.95, 0.95), (1.3, 0.55, 0.45), (1.35, 1.15, 0.35)
+BRIDGES = [(2596, None), (2598, GREY), (2597, None), (2594, GREY), (2594, None), (2594, YELLOW), (2595, None),
+           (2595, GREY), (2595, RED), (2599, None), (2600, None), (2600, YELLOW), (2600, GREY)]
+# The signals, green and seen from the front, in the game's order: path, block, entry, exit, combo.
+SIGNAL_SHEETS = 'sprites/png/infrastructure/signals/light-%s.png'
+SIGNALS = [('sprites/png/infrastructure/signals_pbs.png', (357, 6, 6, 22))] + [
+    (SIGNAL_SHEETS % name, (220, 50, 20, 30)) for name in ('generic', 'entry', 'exit', 'combo')]
+
+# Vehicles seen from the side, heading west, by the sprite number their models go by. Those cut
+# from eight views use the seventh; wagons, and engines alike at both ends, have four and use the third.
+FOUR_VIEWS = [2929, 2933, 2937, 2981, 3009, 3013, 2733, 2737, 2741, 2745, 2749, 2753, 2761, 2765, 2769, 2773, 2777]
+EIGHT_VIEWS = [2905, 2913, 2921, 2941, 2949, 2957, 2965, 2973, 2985, 2993, 3001, 3669, 3677, 3685, 3693,
+               *range(3741, 3900, 8), *(n + shape for n in range(3284, 3380, 8) for shape in (-192, 0, 192))]
+# OpenGFX's eight blues that stand for the company's colour.
+COMPANY = [(8, 24, 88), (12, 36, 104), (20, 52, 124), (28, 68, 140), (40, 92, 164), (56, 120, 188), (72, 152, 216), (100, 172, 224)]
 
 ENTRY = re.compile(r'\[\s*(\d+),\s*(\d+),\s*(\d+),\s*(\d+),\s*(-?\d+),\s*(-?\d+)(?:,\s*[A-Z_]+)*(?:,\s*"([^"]+)")?\s*\]')
 BLOCK = re.compile(r'^(base_graphics|replacenew|replace)\b([^\n{]*?)\{(.*?)\}', re.M | re.S)
@@ -108,8 +134,50 @@ def main(source):
             image = board
         icons.append((name, image, (0, 0)))
 
+    for i, (number, paint) in enumerate(BRIDGES):
+        image = picture(number)[0]
+        icons.append((f'bridge {i}', image if paint is None else painted(image, paint), (0, 0)))
+    for i, (sheet, rect) in enumerate(SIGNALS):
+        image = cut(Image.open(os.path.join(source, sheet)), rect)
+        icons.append((f'signal {i}', image.crop(image.getbbox()), (0, 0)))
+
+    vehicles()
     pack(effects, 512, os.path.join(OUT, 'effects'))
     pack(icons, 256, os.path.join(OUT, 'icons'))
+
+
+def painted(image, paint):
+    out = image.copy()
+    for x in range(image.width):
+        for y in range(image.height):
+            r, g, b, a = image.getpixel((x, y))
+            light = 0.3 * r + 0.59 * g + 0.11 * b + 12
+            out.putpixel((x, y), (*(min(255, round(light * 1.35 * part)) for part in paint), a))
+    return out
+
+
+def vehicles():
+    """Side views from the atlases extract.py made. A picture whose name ends in ":livery" has only
+    the parts in the company's colour, in grey, to be drawn over the other in that colour."""
+    listed = {s['id']: s for s in json.load(open(os.path.join(OUT, 'sprites.json')))['sprites']}
+    pages = [Image.open(os.path.join(OUT, f'atlas{i}.png')).convert('RGBA') for i in (0, 1)]
+    pictures = []
+    for first in FOUR_VIEWS + EIGHT_VIEWS:
+        sprite = listed[first + (2 if first in FOUR_VIEWS else 6)]
+        x, y, w, h = sprite['rect']
+        image = pages[sprite['atlas']].crop((x, y, x + w, y + h))
+        image = image.crop(image.getbbox())
+        livery = Image.new('RGBA', image.size)
+        for px in range(image.width):
+            for py in range(image.height):
+                pixel = image.getpixel((px, py))
+                if pixel[3] and pixel[:3] in COMPANY:
+                    shade = 70 + round(185 * COMPANY.index(pixel[:3]) / 7)
+                    livery.putpixel((px, py), (shade, shade, shade, 255))
+        pictures.append((f'{first}', image, (0, 0)))
+        if livery.getbbox():
+            pictures.append((f'{first} livery', livery, (0, 0)))
+    pack(pictures, 512, os.path.join(OUT, 'vehicles'))
 
 
 def pack(pictures, width, path):

@@ -44,16 +44,16 @@ namespace UnityTTD.Game
             {
                 case Bar.Rail:
                     return new[] { Tool.Rail, Tool.Curve, Tool.Remove, Tool.Depot, Tool.Waypoint, Tool.Station, Tool.Signal,
-                        Tool.RailBridge, Tool.RailTunnel, Tool.Convert, gap, Tool.Train, Tool.JoinStations };
+                        Tool.RailBridge, Tool.RailTunnel, Tool.Convert, gap, Tool.JoinStations };
                 case Bar.Road:
                     return new[] { Tool.Road, Tool.Remove, Tool.RoadDepot, Tool.Stop, Tool.TruckStop, Tool.Waypoint,
                         Tool.RoadBridge, Tool.RoadTunnel, Tool.OneWay, gap, Tool.Bus, Tool.Truck, Tool.Orders, Tool.JoinStations };
                 case Bar.Tram:
                     return new[] { Tool.Tramway, Tool.Remove, Tool.TramDepot, Tool.Stop, gap, Tool.Tram, Tool.Orders };
                 case Bar.Water:
-                    return new[] { Tool.Canal, Tool.Lock, Tool.Remove, Tool.ShipDepot, Tool.Dock, Tool.Buoy, Tool.Aqueduct, gap, Tool.Ship, Tool.JoinStations };
+                    return new[] { Tool.Canal, Tool.Lock, Tool.Remove, Tool.ShipDepot, Tool.Dock, Tool.Buoy, Tool.Aqueduct, gap, Tool.JoinStations };
                 case Bar.Air:
-                    return new[] { Tool.Airport, Tool.Remove, gap, Tool.Aircraft, Tool.JoinStations };
+                    return new[] { Tool.Airport, Tool.Remove, gap, Tool.JoinStations };
                 case Bar.Land:
                     return new[] { Tool.Lower, Tool.Raise, Tool.Level, Tool.Demolish, Tool.BuyLand, Tool.Trees, Tool.Sign, Tool.Headquarters };
                 case Bar.Editor:
@@ -87,7 +87,7 @@ namespace UnityTTD.Game
         }
 
         private bool HasToolOptions => signTile.HasValue || HasBuildOptions || ShowsTransportPanel || tool == Tool.RoadBridge
-            || tool == Tool.Headquarters || tool == Tool.Train || tool == Tool.Orders || tool == Tool.Bus || tool == Tool.Truck
+            || tool == Tool.Headquarters || tool == Tool.Orders || tool == Tool.Bus || tool == Tool.Truck
             || tool == Tool.Tram || tool == Tool.Industry;
 
         private Vector2 OptionsSize()
@@ -95,10 +95,7 @@ namespace UnityTTD.Game
             if (signTile.HasValue) return new Vector2(320f, 130f);
             switch (tool)
             {
-                case Tool.Train: return new Vector2(370f, 560f);
-                case Tool.Orders:
-                case Tool.Ship:
-                case Tool.Aircraft: return new Vector2(360f, 540f);
+                case Tool.Orders: return new Vector2(360f, 540f);
                 case Tool.Airport:
                 case Tool.Headquarters: return new Vector2(340f, 320f);
                 case Tool.RoadBridge: return new Vector2(360f, 340f);
@@ -189,11 +186,8 @@ namespace UnityTTD.Game
                 case Tool.RoadBridge:
                 case Tool.RailBridge: DrawBridgeKinds(); break;
                 case Tool.Headquarters: DrawCompany(); break;
-                case Tool.Train: DrawTrainPanel(); break;
                 case Tool.Orders: DrawOrdersPanel(); break;
-                case Tool.Ship:
-                case Tool.Aircraft:
-                case Tool.Airport: DrawTransportPanel(); break;
+                case Tool.Airport: DrawAirportChoice(); break;
                 case Tool.Bus: DrawBusChoice(); break;
                 case Tool.Truck:
                     fullLoad = GUILayout.Toggle(fullLoad, T("New trucks wait for a full load"));

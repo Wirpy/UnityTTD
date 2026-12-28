@@ -83,6 +83,7 @@ namespace UnityTTD.Core
         public CommandResult StartVehicle(RoadVehicle vehicle)
         {
             if (!vehicle.Parked) return CommandResult.Fail("It is not stopped in a depot.");
+            if (vehicle.Orders.All.Count == 0) return CommandResult.Fail("Give it orders first.");
             vehicle.Unpark();
             return CommandResult.Success;
         }

@@ -1,0 +1,328 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityTTD.Core;
+
+namespace UnityTTD.Game
+{
+    /// <summary>
+    /// A depot's window, as in OpenTTD: what stands in it is shown as pictures. A click opens a
+    /// vehicle; dragging moves engines and wagons between trains, or onto the button that sells.
+    /// </summary>
+    public partial class GameRunner
+    {
+        /// <summary>Something in the window that can be pressed or dropped on.</summary>
+        private struct Spot
+        {
+            public Rect Area;
+            /// <summary>The vehicle's id, or 0 for the carriages and wagons of no train.</summary>
+            public int Vehicle;
+            /// <summary>Its place in the train; <see cref="FlagSpot"/> or <see cref="RowSpot"/> for the rest of its row.</summary>
+            public int Index;
+            public int Picture;
+            public VehicleKind Kind;
+        }
+
+        private const int FlagSpot = -1, RowSpot = -2;
+        private const float RowHead = 62f, SideButton = 28f, FootHeight = 24f;
+
+        /// <summary>What is being dragged about a depot.</summary>
+        private sealed class Carried
+        {
+            public int Serial;
+            public Spot What;
+            public Vector2 From;
+            public bool Moved, Chain;
+        }
+
+        private Carried carried;
+        /// <summary>The depot that the next vehicle clicked is copied into, or null.</summary>
+        private TileCoord? cloning;
+
+        private readonly List<Spot> spots = new List<Spot>();
+
+        /// <summary>Opens a vehicle's window, or copies it if a depot is waiting for one to copy.</summary>
+        private void ClickVehicle(IVehicle vehicle)
+        {
+            if (!cloning.HasValue)
+            {
+                OpenInfo(Subject.Vehicle, default, IdOf(vehicle));
+                return;
+            }
+            bool share = Event.current != null && (Event.current.control || Event.current.command);
+            Do(new CloneVehicleCommand(vehicle, share, cloning.Value), r => Report(r, share ? "Copied, sharing its orders." : "Copied, with its orders."));
+        }
+
+        private IVehicle VehicleOf(int id)
+        {
+            foreach (var vehicle in simulation.Vehicles)
+            {
+                if (IdOf(vehicle) == id) return vehicle;
+            }
+            return null;
+        }
+
+        private static float RowHeight(DepotKind kind) => kind == DepotKind.Ship ? 34f : kind == DepotKind.Hangar ? 42f : 26f;
+
+        /// <summary>Works out where everything in the depot is, and how much room it takes.</summary>
+        private Vector2 PlaceSpots(TileCoord tile, DepotKind kind, float width)
+        {
+            spots.Clear();
+            float height = RowHeight(kind), y = 2f, widest = width;
+            foreach (var vehicle in simulation.VehiclesInDepot(tile))
+            {
+                if (vehicle.Owner != localCompany) continue;
+                int id = IdOf(vehicle);
+                spots.Add(new Spot { Area = new Rect(2f, y, 16f, height), Vehicle = id, Index = FlagSpot, Kind = vehicle.Kind });
+                float x = RowHead;
+                int index = 0;
+                foreach (int picture in PicturesOf(vehicle))
+                {
+                    var size = PictureSize(picture);
+                    spots.Add(new Spot { Area = new Rect(x, y + height - 4f - size.y, size.x, size.y), Vehicle = id, Index = index++, Picture = picture, Kind = vehicle.Kind });
+                    x += size.x + 1f;
+                }
+                widest = Mathf.Max(widest, x + 8f);
+                spots.Add(new Spot { Area = new Rect(0f, y, 10000f, height), Vehicle = id, Index = RowSpot, Kind = vehicle.Kind });
+                y += height;
+            }
+            if (kind == DepotKind.Rail)
+            {
+                // What belongs to no train stands below, on as many lines as it takes.
+                var loose = simulation.LooseWagons(tile);
+                float x = RowHead;
+                for (int i = 0; i < loose.Count; i++)
+                {
+                    int picture = PictureOf(loose[i]);
+                    var size = PictureSize(picture);
+                    if (x > RowHead && x + size.x > width)
+                    {
+                        x = RowHead;
+                        y += height;
+                    }
+                    spots.Add(new Spot { Area = new Rect(x, y + height - 4f - size.y, size.x, size.y), Index = i, Picture = picture, Kind = VehicleKind.Train });
+                    x += size.x + 1f;
+                }
+                if (loose.Count > 0) y += height;
+            }
+            return new Vector2(widest, y + 2f);
+        }
+
+        private void DrawDepotWindow()
+        {
+            var tile = current.Tile;
+            var area = current.Area;
+            var found = simulation.DepotKindAt(tile);
+            var inner = new Rect(4f, CaptionHeight + 4f, area.width - 8f, area.height - CaptionHeight - 8f);
+            if (!found.HasValue)
+            {
+                GUI.Label(inner, T("That depot is gone."));
+                return;
+            }
+            int owner = simulation.DepotOwner(tile);
+            if (owner != localCompany)
+            {
+                GUI.Label(inner, $"Belongs to {simulation.Companies[owner].Name}.");
+                return;
+            }
+
+            var kind = found.Value;
+            var view = new Rect(inner.x, inner.y, inner.width - SideButton - 2f, inner.height - FootHeight - 2f);
+            GUI.Box(view, GUIContent.none);
+            var whole = PlaceSpots(tile, kind, view.width - 18f);
+            current.Scroll = GUI.BeginScrollView(view, current.Scroll, new Rect(0f, 0f, whole.x, whole.y));
+            DrawDepotRows(kind);
+            GUI.EndScrollView();
+            if (spots.Count == 0) GUI.Label(new Rect(view.x + 6f, view.y + 4f, view.width - 12f, 40f), T("Empty. Buy something with New vehicles."));
+
+            var bin = DrawDepotSide(tile, kind, new Rect(view.xMax + 2f, view.y, SideButton, view.height));
+            DrawDepotFoot(tile, kind, new Rect(inner.x, view.yMax + 2f, inner.width - GripSize, FootHeight));
+            HandleDepotMouse(tile, kind, view, bin);
+        }
+
+        private void DrawDepotRows(DepotKind kind)
+        {
+            if (Event.current.type != EventType.Repaint) return;
+            float height = RowHeight(kind);
+            foreach (var spot in spots)
+            {
+                if (spot.Index == RowSpot)
+                {
+                    var vehicle = VehicleOf(spot.Vehicle);
+                    if (vehicle != null) GUI.Label(new Rect(20f, spot.Area.y + (height - 18f) / 2f, RowHead - 20f, 20f), vehicle.Number.ToString());
+                    // A line under each row.
+                    GUI.Box(new Rect(0f, spot.Area.yMax - 2f, 10000f, 2f), GUIContent.none);
+                }
+                else if (spot.Index == FlagSpot)
+                {
+                    var vehicle = VehicleOf(spot.Vehicle);
+                    if (vehicle != null) DrawFlag(spot.Area, Runs(vehicle));
+                }
+                else
+                {
+                    bool lifted = carried != null && carried.Moved && carried.Serial == current.Serial && carried.What.Vehicle == spot.Vehicle
+                        && (carried.What.Index == spot.Index || (carried.Chain && spot.Index > carried.What.Index));
+                    var was = GUI.color;
+                    if (lifted) GUI.color = new Color(1f, 1f, 1f, 0.35f);
+                    DrawVehiclePicture(spot.Area.x, spot.Area.yMax, spot.Picture, LiveryOf(localCompany, spot.Kind), Turned(VehicleOf(spot.Vehicle), spot.Index));
+                    GUI.color = was;
+                }
+            }
+        }
+
+        /// <summary>The buttons down the side. Returns where a vehicle is dropped to be sold.</summary>
+        private Rect DrawDepotSide(TileCoord tile, DepotKind kind, Rect area)
+        {
+            var style = barButtons[(int)Tint.Grey];
+            string end = kind == DepotKind.Rail ? "train" : kind == DepotKind.Ship ? "ship" : kind == DepotKind.Hangar ? "aircraft" : "road";
+            var bin = new Rect(area.x, area.y, SideButton, SideButton);
+            if (IconButtonAt(bin, "sell_" + end, T("Drag a vehicle here to sell it"), false, style)) message = T("Drag a vehicle here to sell it");
+            var all = new Rect(area.x, bin.yMax, SideButton, SideButton);
+            if (IconButtonAt(all, "sell_all_" + end, T("Sell everything in the depot"), false, style))
+            {
+                double value = simulation.ValueInDepot(tile, localCompany);
+                DropHere("sell all", all, Item($"{T("Sell everything for")} {Money(value)}", () => Do(new SellDepotCommand(tile), r => Report(r, "Sold."))), Item("Cancel", () => { }));
+            }
+            var replace = new Rect(area.x, all.yMax, SideButton, SideButton);
+            if (IconButtonAt(replace, "replace_" + end, T("Replace vehicles"), false, style))
+            {
+                if (kind == DepotKind.Road) DropHere("replace", replace, Item("Buses", () => OpenReplace(VehicleKind.Bus)), Item("Trucks", () => OpenReplace(VehicleKind.Truck)));
+                else if (kind != DepotKind.Tram) OpenReplace(kind == DepotKind.Rail ? VehicleKind.Train : kind == DepotKind.Ship ? VehicleKind.Ship : VehicleKind.Aircraft);
+            }
+            return bin;
+        }
+
+        private void OpenReplace(VehicleKind kind, int group = 0)
+        {
+            Open(Window.Replace, id: (int)kind);
+            var opened = Find(Window.Replace, id: (int)kind);
+            if (opened == null) return;
+            opened.ListKind = kind;
+            opened.ListGroup = group;
+        }
+
+        private void DrawDepotFoot(TileCoord tile, DepotKind kind, Rect area)
+        {
+            var style = barButtons[(int)Tint.Grey];
+            const float flag = 24f;
+            float width = Mathf.Floor((area.width - 2f * flag) / 3f);
+            if (GUI.Button(new Rect(area.x, area.y, width, area.height), T("New vehicles"), style)) OpenShop(kind, tile);
+            bool copying = cloning.HasValue && cloning.Value.Equals(tile);
+            var words = new GUIContent(T("Clone"), T("Then click a vehicle to buy one like it; with Ctrl it shares the orders"));
+            if (GUI.Toggle(new Rect(area.x + width, area.y, width, area.height), copying, words, style) != copying)
+            {
+                cloning = copying ? (TileCoord?)null : tile;
+                if (cloning.HasValue)
+                {
+                    PickTool(Tool.Look);
+                    message = T("Click the vehicle to copy, here, in a list or on the map.");
+                }
+            }
+            if (GUI.Button(new Rect(area.x + 2f * width, area.y, width, area.height), T("Location"), style)) Look(tile);
+            var stop = new Rect(area.x + 3f * width, area.y, flag, area.height);
+            if (IconButtonAt(stop, "stopped", T("Stop all in the depot"), false, style)) Do(new StartStopDepotCommand(tile, false), r => Report(r, "Stopped."));
+            var start = new Rect(stop.xMax, area.y, flag, area.height);
+            if (IconButtonAt(start, "running", T("Start all in the depot"), false, style)) Do(new StartStopDepotCommand(tile, true), r => Report(r, "Started."));
+        }
+
+        private bool SpotAt(Vector2 at, bool pieces, out Spot found)
+        {
+            foreach (var spot in spots)
+            {
+                if (!spot.Area.Contains(at) || (pieces && spot.Index < 0)) continue;
+                found = spot;
+                return true;
+            }
+            found = default;
+            return false;
+        }
+
+        private void HandleDepotMouse(TileCoord tile, DepotKind kind, Rect view, Rect bin)
+        {
+            var e = Event.current;
+            int control = GUIUtility.GetControlID(FocusType.Passive);
+            // Where the mouse is among the rows.
+            var at = e.mousePosition - view.position + current.Scroll;
+            bool over = view.Contains(e.mousePosition);
+            if (e.type == EventType.MouseDown && e.button == 0 && over && SpotAt(at, false, out var pressed))
+            {
+                carried = new Carried { Serial = current.Serial, What = pressed, From = e.mousePosition, Chain = e.control || e.command };
+                GUIUtility.hotControl = control;
+                e.Use();
+                return;
+            }
+            if (carried == null || carried.Serial != current.Serial || GUIUtility.hotControl != control) return;
+
+            if (e.type == EventType.MouseDrag)
+            {
+                carried.Moved |= carried.What.Index >= 0 && (e.mousePosition - carried.From).magnitude > 4f;
+                e.Use();
+            }
+            else if (e.type == EventType.Repaint && carried.Moved)
+            {
+                DrawVehiclePicture(e.mousePosition.x - carried.What.Area.width / 2f, e.mousePosition.y + carried.What.Area.height / 2f, carried.What.Picture,
+                    LiveryOf(localCompany, carried.What.Kind));
+            }
+            else if (e.rawType == EventType.MouseUp)
+            {
+                var done = carried;
+                carried = null;
+                GUIUtility.hotControl = 0;
+                if (!done.Moved) PressSpot(done.What, done.Chain);
+                else if (bin.Contains(e.mousePosition)) SellSpot(tile, done);
+                else if (kind == DepotKind.Rail && over) DropTrainPart(tile, done, at);
+                GUI.changed = true;
+                e.Use();
+            }
+        }
+
+        private void PressSpot(Spot spot, bool control)
+        {
+            var vehicle = spot.Vehicle == 0 ? null : VehicleOf(spot.Vehicle);
+            if (vehicle == null) return;
+            if (spot.Index == FlagSpot) StartOrStop(vehicle);
+            // As in OpenTTD, Ctrl+click turns one vehicle of a train to face the other way.
+            else if (control && !cloning.HasValue && vehicle is Train && spot.Index >= 0)
+            {
+                Do(new FlipVehicleCommand(spot.Vehicle, spot.Index), r => Report(r, "Turned."));
+            }
+            else ClickVehicle(vehicle);
+        }
+
+        private void SellSpot(TileCoord tile, Carried sold)
+        {
+            var what = sold.What;
+            Command command;
+            if (what.Kind != VehicleKind.Train)
+            {
+                var vehicle = VehicleOf(what.Vehicle);
+                if (vehicle == null) return;
+                command = new SellVehicleCommand(vehicle);
+            }
+            else if (what.Vehicle == 0) command = new SellLooseCommand(tile, what.Index);
+            else command = new SellVehiclesOfTrainCommand(what.Vehicle, what.Index, sold.Chain);
+            Do(command, r => Report(r, "Sold."));
+        }
+
+        private void DropTrainPart(TileCoord tile, Carried moved, Vector2 at)
+        {
+            var what = moved.What;
+            int to = 0, place = 0;
+            // Dropped on a vehicle it goes in there, further along the row on the end of the train.
+            if (SpotAt(at, true, out var on))
+            {
+                to = on.Vehicle;
+                place = on.Index;
+                // Past the middle of one, it goes behind it.
+                if (at.x > on.Area.center.x && (to != what.Vehicle || place < what.Index)) place++;
+                else if (to == what.Vehicle && place > what.Index && at.x < on.Area.center.x) place--;
+            }
+            else if (SpotAt(at, false, out var row))
+            {
+                to = row.Vehicle;
+                place = 1000;
+            }
+            if (to == what.Vehicle && (to == 0 || place == what.Index || moved.Chain)) return;
+            Do(new TransferVehiclesCommand(tile, what.Vehicle, what.Index, moved.Chain, to, place), r => Report(r, ""));
+        }
+    }
+}

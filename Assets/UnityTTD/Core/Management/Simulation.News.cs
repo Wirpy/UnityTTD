@@ -46,8 +46,13 @@ namespace UnityTTD.Core
             Company.QuarterDelivered += delivery.Amount;
             Company.QuarterCargo.Add(delivery.Cargo);
             FirstArrival(delivery);
-            return Subsidised(delivery, earned);
+            double paid = Subsidised(delivery, earned);
+            Paid?.Invoke(new Payment(Company.Id, delivery.To, paid * Economy.PaymentFactor));
+            return paid;
         }
+
+        /// <summary>Told of every fare, and as a sum below 0 of what each thing built or bought cost, for showing on the map.</summary>
+        public Action<Payment> Paid;
 
         private void FirstArrival(Delivery delivery)
         {

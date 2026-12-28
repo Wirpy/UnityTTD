@@ -42,13 +42,40 @@ namespace UnityTTD.Game
         private GUISkin skin;
         private GUIStyle[] windowStyles, barButtons, panels;
         private static GUIStyle mapText, nameStyle;
-        private GUIStyle closeBox;
+        private GUIStyle closeBox, shopRow, oneLine, paper, paperDate, headline;
+
+        private Font pixelFont;
+        private bool lookedForFont;
+
+        /// <summary>OpenTTD's font, if it is wanted and there.</summary>
+        private bool UsesPixelFont
+        {
+            get
+            {
+                if (!lookedForFont) pixelFont = Resources.Load<Font>("Fonts/OpenTTD-Sans");
+                lookedForFont = true;
+                return playerOptions.pixelFont && pixelFont != null;
+            }
+        }
+
+        /// <summary>The menus, which are not drawn larger on a large screen, keep the plain font.</summary>
+        private void UseFont(bool playing)
+        {
+            bool pixels = playing && UsesPixelFont;
+            // Styles without a font of their own take the skin's, at the size it was imported with.
+            skin.font = pixels ? pixelFont : null;
+            headline.fontSize = pixels ? 20 : 18;
+            // Raised to twice its size the letters should stay squares; the sheet is remade as letters are added.
+            if (pixels && pixelFont.material != null && pixelFont.material.mainTexture != null) pixelFont.material.mainTexture.filterMode = FilterMode.Point;
+        }
 
         private void FitInterface()
         {
             float chosen = playerOptions.interfaceScale;
             // By itself it grows with the height of the screen, while the toolbar still fits across.
+            // Pixel letters are only sharp at whole sizes.
             uiScale = chosen > 0f ? chosen
+                : UsesPixelFont ? Mathf.Clamp(Mathf.Round(Mathf.Min(Screen.height / 800f, Screen.width / 1000f)), 1f, 4f)
                 : Mathf.Clamp(Mathf.Min(Mathf.Floor(Screen.height / 800f * 4f) / 4f, Screen.width / 1000f), 1f, 3f);
         }
 
@@ -111,6 +138,7 @@ namespace UnityTTD.Game
         private void UseSkin()
         {
             if (skin == null) MakeSkin();
+            UseFont(screen == Screens.None);
             GUI.skin = skin;
         }
 
@@ -169,6 +197,20 @@ namespace UnityTTD.Game
             }
 
             closeBox = new GUIStyle(barButtons[(int)Tint.Grey]) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
+
+            // Rows of a list: bare until picked.
+            var bare = Picture(2, 2, (x, y) => new Color32(0, 0, 0, 0));
+            var chosen = Picture(2, 2, (x, y) => new Color32(255, 255, 255, 110));
+            shopRow = new GUIStyle(skin.label) { padding = new RectOffset(0, 0, 0, 0), margin = new RectOffset(0, 0, 0, 0) };
+            Ground(shopRow, bare, chosen, Ink);
+            shopRow.border = new RectOffset(0, 0, 0, 0);
+            oneLine = new GUIStyle(skin.label) { wordWrap = false, clipping = TextClipping.Clip };
+
+            var newsprint = Bevel(new Color32(236, 232, 218, 255));
+            paper = new GUIStyle(skin.box) { padding = new RectOffset(0, 0, 0, 0) };
+            Ground(paper, newsprint, newsprint, Ink);
+            paperDate = new GUIStyle(skin.label) { wordWrap = false };
+            headline = new GUIStyle(skin.label) { alignment = TextAnchor.UpperCenter, wordWrap = true, fontStyle = FontStyle.Bold };
 
             var shade = Picture(2, 2, (x, y) => new Color32(0, 0, 0, 150));
             nameStyle = new GUIStyle(skin.label)

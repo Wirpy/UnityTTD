@@ -17,6 +17,7 @@ The screen is laid out as in OpenTTD. The **main toolbar** across the top has pa
 Pick a tool, then click the map:
 
 - **Road** and **Remove**: click or drag. Where a tile holds several pieces of track, **Remove** takes the one you click nearest, or the one the drag runs along.
+- **Turn a train round** with the button in its window. In a depot, Ctrl+click an engine or wagon to face it the other way.
 - **Demolish** (landscaping): drag over an area to clear everything there that you may.
 - **Raise land** and **Lower land**: click a corner, or drag over an area to level it one step above or below where you start.
 - **Stop**: click a straight road, or the ground beside a road for a bay that vehicles turn into (**Truck stop** too). **Remove** takes a stop down.
