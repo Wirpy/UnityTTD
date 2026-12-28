@@ -10,6 +10,8 @@ namespace UnityTTD.Core
         private int madeThisMonth;
         private int sentThisMonth;
         private float monthsIdle;
+        /// <summary>The share of recent batches that no station took, for each of the two cargoes.</summary>
+        private float left, leftAlso;
         /// <summary>Months before a wrecked industry produces again.</summary>
         private int wreckedMonths;
 
@@ -86,6 +88,20 @@ namespace UnityTTD.Core
         }
 
         internal void Sent(int units) => sentThisMonth += units;
+
+        /// <summary>
+        /// How much of what it recently made of a cargo was not taken away, from 0 to 1. It only
+        /// decides how large a pile is drawn there: what is left is not stored or ever paid for.
+        /// </summary>
+        public float LeftBehind(string cargoId) =>
+            cargoId == Type.produces ? left : cargoId == Type.producesAlso ? leftAlso : 0f;
+
+        /// <summary>Takes in one batch, so that the pile grows or shrinks over several.</summary>
+        internal void NoteLeft(string cargoId, float share)
+        {
+            if (cargoId == Type.produces) left += (share - left) / 4f;
+            else if (cargoId == Type.producesAlso) leftAlso += (share - leftAlso) / 4f;
+        }
 
         internal void Receive(int amount)
         {

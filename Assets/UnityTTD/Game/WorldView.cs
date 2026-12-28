@@ -513,6 +513,7 @@ namespace UnityTTD.Game
             RefreshCargo();
             RefreshTransport();
             TintVehicles();
+            RefreshPiles();
             RefreshEffects();
         }
 

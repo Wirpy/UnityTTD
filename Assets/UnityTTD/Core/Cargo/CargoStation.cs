@@ -49,6 +49,8 @@ namespace UnityTTD.Core
         /// <summary>Whether it is the oldest part, which acts for the whole station where it must count once.</summary>
         internal bool IsFirst => shared.Parts[0] == this;
         public bool SameStationAs(CargoStation other) => shared == other.shared;
+        /// <summary>The same object for all parts of one station, to group them by.</summary>
+        public object Whole => shared;
 
         /// <summary>Makes this part, and any already joined to it, part of another station.</summary>
         internal void Join(CargoStation existing)

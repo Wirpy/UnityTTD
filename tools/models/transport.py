@@ -23,7 +23,6 @@ CONCRETE = paint('speckle', '#646464', '#5c5c5c', '#6c6c6c', '#707070', '#585858
 GRASS = paint('speckle', '#3c5830', '#306004', '#2c4420', '#205004', '#3c5830', '#40700c')
 PLANK = paint('planks', '#7c6848', '#68502c', '#74603c', '#846c4c')
 METAL = paint('tiles', '#484848', '#404040', '#505050', '#444444')
-CRATE = paint('planks', '#d8b888', '#c8a470', '#e0c498')
 FENCE = '#4c4c54'
 GLASS = paint('glass', '#1c448c', '#285ca4', '#3878bc', '#4898d8')
 BLUE, DEEP, STEEL, POST, DARK, LINE = '#285ca4', '#14347c', '#a8a8b0', '#d8d8d8', '#181410', '#f0f0f0'
@@ -227,7 +226,8 @@ def bus_stop():
 
 
 def truck_stop():
-    """2716: a brick loading shed with a glass roof, and a fenced yard with crates opposite."""
+    """2716: a brick loading shed with a glass roof, and a fenced yard opposite. What waits
+    there is drawn by the game."""
     m = Model()
     kerbs(m)
     for x0, x1, h in ((-15, -6, 11), (9, 11, 9.4)):
@@ -239,15 +239,11 @@ def truck_stop():
         m.face([(a + .2, 22, 9.6), (a + 3.2, 22, 9.6), (a + 3.2, 14.4, 11.4), (a + .2, 14.4, 11.4)], BLUE if i % 2 else '#3878bc', (0, .2, 1))
     for low, side in ((.05, 1), (.2, -1)):
         m.face([(-6, 22, 9.6 - low), (11, 22, 9.6 - low), (11, 14.4, 11.4 - low), (-6, 14.4, 11.4 - low)], STEEL, (0, .2 * side, side))
-    for x, y, a in ((-3.5, 18.6, 3), (.4, 18.8, 2.6), (5, 18.4, 3.4)):
-        m.box(x - a / 2, x + a / 2, y - 1.6, y + 1.6, 1.2, 1.2 + a, CRATE)
     for i in range(6):                                            # the fence
         x = -17 + 6.8 * i
         m.box(x - .3, x + .3, -22, -21.4, 1.2, 7, '#302418')
     for z in (2.4, 4.2, 6):
         m.box(-17, 17, -21.8, -21.6, z, z + .3, FENCE, base=FENCE)
-    for x, y, a in ((-10, -18, 3.6), (-5.8, -18.4, 2.8), (9, -18, 3.2)):
-        m.box(x - a / 2, x + a / 2, y - 1.6, y + 1.6, 1.2, 1.2 + a * .8, CRATE)
     lamp(m, 3, -19.5, 1.2, 1, BLUE)
     sign(m, 15, -16)
     sign(m, -17, 16)

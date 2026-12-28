@@ -118,6 +118,7 @@ It works the way OpenTTD does, in our own code:
 
 - An industry sends nothing to a stop until a truck has visited it, so the first trip leaves empty unless **wait for a full load** is ticked.
 - Each stop has a rating. Frequent visits and little waiting cargo raise it, and a better rated stop is sent more. Neglected cargo is lost.
+- What waits can be seen: heaps, sacks, logs, barrels, crates, animals and chests on platforms, truck stops, docks and airports, and people at passenger stops. They grow in steps as more waits. An industry also shows a pile along the edge of its ground while much of what it makes is not taken away. That pile is only a picture: as in OpenTTD, an industry stores nothing.
 - Pay grows with distance and drops if the cargo is slow.
 
 - Raw industries raise or cut output now and then, more often raising it if you carry most of it away. One that sinks to almost nothing closes, and so can a sawmill nobody supplies for five years.

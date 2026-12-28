@@ -873,6 +873,8 @@ namespace UnityTTD.Core
             node.Set("monthsIdle", monthsIdle);
             node.Set("transported", Transported);
             node.Set("wreckedMonths", wreckedMonths);
+            node.Set("left", left);
+            node.Set("leftAlso", leftAlso);
             return node;
         }
 
@@ -894,6 +896,8 @@ namespace UnityTTD.Core
                 monthsIdle = node.GetFloat("monthsIdle"),
                 Transported = node.GetFloat("transported"),
                 wreckedMonths = node.GetInt("wreckedMonths"),
+                left = node.GetFloat("left"),
+                leftAlso = node.GetFloat("leftAlso"),
             };
         }
     }
