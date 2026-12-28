@@ -74,7 +74,8 @@ namespace UnityTTD.Core
 
         /// <summary>Scatters industries on open ground, well away from towns and from each other.</summary>
         public static void AddIndustries(GameMap map, CargoNetwork cargo, int seed, IReadOnlyList<Town> towns, int year,
-            Predicate<IndustryType> which = null, Func<IndustryType, TileCoord, bool> suits = null)
+            Predicate<IndustryType> which = null, Func<IndustryType, TileCoord, bool> suits = null,
+            IReadOnlyDictionary<IndustryType, int> counts = null)
         {
             // Its own random numbers, so that editing the industry list does not reshape the rest of the map.
             var random = new Random(unchecked(seed * 31 + 7));
@@ -85,13 +86,61 @@ namespace UnityTTD.Core
             foreach (var type in order)
             {
                 if (!type.AvailableIn(year) || (which != null && !which(type))) continue;
-                for (int n = 0; n < type.count; n++)
+                int count = type.count;
+                if (counts != null && !counts.TryGetValue(type, out count)) continue;
+                for (int n = 0; n < count; n++)
                 {
                     // Better out of its zone than missing from the map.
-                    if (!TryAddIndustry(map, cargo, random, type, towns, suits) && suits != null)
-                    {
-                        TryAddIndustry(map, cargo, random, type, towns);
-                    }
+                    bool built = TryAddIndustry(map, cargo, random, type, towns, suits)
+                        || suits != null && TryAddIndustry(map, cargo, random, type, towns);
+                    // With no room for one there is none for the rest, and looking takes long.
+                    if (!built && counts != null) break;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Splits an exact number of industries between the kinds available in the year, in
+        /// proportion to their usual counts.
+        /// </summary>
+        public static Dictionary<IndustryType, int> IndustryShares(Content content, int year, int total)
+        {
+            var kinds = new List<IndustryType>(content.industries);
+            kinds.RemoveAll(t => t.count <= 0 || !t.AvailableIn(year));
+            var shares = new Dictionary<IndustryType, int>();
+            long usual = 0;
+            foreach (var type in kinds) usual += type.count;
+            int given = 0;
+            foreach (var type in kinds)
+            {
+                shares[type] = (int)((long)total * type.count / usual);
+                given += shares[type];
+            }
+            // What rounding left over goes to the kinds that lost most by it, first listed first.
+            var order = new List<int>();
+            for (int i = 0; i < kinds.Count; i++) order.Add(i);
+            order.Sort((a, b) =>
+            {
+                long lostA = (long)total * kinds[a].count % usual, lostB = (long)total * kinds[b].count % usual;
+                return lostA != lostB ? lostB.CompareTo(lostA) : a.CompareTo(b);
+            });
+            for (int i = 0; given < total && i < order.Count; i++, given++) shares[kinds[order[i]]]++;
+            return shares;
+        }
+
+        /// <summary>Builds more industries, of kinds there is still room for, until there are this many.</summary>
+        public static void TopUpIndustries(GameMap map, CargoNetwork cargo, int seed, IReadOnlyList<Town> towns, int year,
+            int total, Func<IndustryType, TileCoord, bool> suits)
+        {
+            var random = new Random(unchecked(seed * 31 + 2003));
+            var kinds = new List<IndustryType>(cargo.Content.industries);
+            kinds.RemoveAll(t => t.count <= 0 || !t.AvailableIn(year) || t.place == "town");
+            while (cargo.Industries.Count < total && kinds.Count > 0)
+            {
+                var type = kinds[random.Next(kinds.Count)];
+                if (!TryAddIndustry(map, cargo, random, type, towns, suits) && !TryAddIndustry(map, cargo, random, type, towns))
+                {
+                    kinds.Remove(type);
                 }
             }
         }
@@ -227,26 +276,15 @@ namespace UnityTTD.Core
         /// <summary>Free tiles between two spans along one axis.</summary>
         private static int Gap(int a, int aLength, int b, int bLength) => Math.Max(0, Math.Max(b - (a + aLength), a - (b + bLength)));
 
-        /// <summary>
-        /// Raises hills on the open ground. Call it last: every tile with something on it, other
-        /// than trees, stays at sea level.
-        /// </summary>
-        public static void AddHills(GameMap map, int seed, int hillHeight)
+        /// <summary>Smooth noise from 0 to 1: random values on a coarse grid, blended in between.</summary>
+        private static double[,] ValueNoise(Random random, int columns, int rows, int spacing)
         {
-            if (hillHeight <= 0) return;
-            hillHeight = Math.Min(hillHeight, GameMap.MaxHeight);
-            var random = new Random(unchecked(seed * 53 + 3));
-            int columns = map.Width + 1, rows = map.Height + 1;
-            var height = new int[columns, rows];
-
-            // Smooth noise: random heights on a coarse grid, blended in between.
-            // Higher hills need more room to climb, or every slope would be cut back.
-            int spacing = hillHeight <= 8 ? 8 : hillHeight * 3 / 2;
-            var grid = new double[map.Width / spacing + 2, map.Height / spacing + 2];
+            var grid = new double[(columns - 1) / spacing + 2, (rows - 1) / spacing + 2];
             for (int y = 0; y < grid.GetLength(1); y++)
             {
                 for (int x = 0; x < grid.GetLength(0); x++) grid[x, y] = random.NextDouble();
             }
+            var noise = new double[columns, rows];
             for (int y = 0; y < rows; y++)
             {
                 for (int x = 0; x < columns; x++)
@@ -255,9 +293,60 @@ namespace UnityTTD.Core
                     double fx = (x % spacing) / (double)spacing, fy = (y % spacing) / (double)spacing;
                     double south = grid[gx, gy] * (1 - fx) + grid[gx + 1, gy] * fx;
                     double north = grid[gx, gy + 1] * (1 - fx) + grid[gx + 1, gy + 1] * fx;
-                    double noise = south * (1 - fy) + north * fy;
-                    height[x, y] = (int)Math.Round(Math.Max(0, noise - 0.3) / 0.7 * (hillHeight + 1));
-                    height[x, y] = Math.Min(hillHeight, height[x, y]);
+                    noise[x, y] = south * (1 - fy) + north * fy;
+                }
+            }
+            return noise;
+        }
+
+        private static void AddNoise(double[,] noise, double[,] bumps, double strength)
+        {
+            for (int x = 0; x < noise.GetLength(0); x++)
+            {
+                for (int y = 0; y < noise.GetLength(1); y++) noise[x, y] += (bumps[x, y] - 0.5) * strength;
+            }
+        }
+
+        /// <summary>
+        /// Raises hills on the open ground. Call it last: every tile with something on it, other
+        /// than trees, stays at sea level. Smoothness and variety are as in GameSettings.
+        /// </summary>
+        public static void AddHills(GameMap map, int seed, int hillHeight, int smoothness = 1, int variety = 0)
+        {
+            if (hillHeight <= 0) return;
+            hillHeight = Math.Min(hillHeight, GameMap.MaxHeight);
+            var random = new Random(unchecked(seed * 53 + 3));
+            int columns = map.Width + 1, rows = map.Height + 1;
+
+            // Higher hills need more room to climb, or every slope would be cut back.
+            int spacing = hillHeight <= 8 ? 8 : hillHeight * 3 / 2;
+            // Past the tallest preset, a mountain still has to fit on a small map.
+            if (hillHeight > 24) spacing = Math.Min(spacing, Math.Max(36, map.ShorterSide / 3));
+            if (smoothness <= 0) spacing *= 2;
+            var noise = ValueNoise(random, columns, rows, spacing);
+
+            // Rough land adds smaller bumps on top, from their own random numbers.
+            if (smoothness >= 2)
+            {
+                var bumps = new Random(unchecked(seed * 59 + 5));
+                AddNoise(noise, ValueNoise(bumps, columns, rows, Math.Max(2, spacing / 2)), smoothness == 2 ? 0.5 : 0.6);
+                if (smoothness >= 3) AddNoise(noise, ValueNoise(bumps, columns, rows, Math.Max(2, spacing / 4)), 0.5);
+            }
+
+            // Variety flattens some regions and leaves others as high as they were.
+            double[,] region = null;
+            double flattening = Math.Max(0, Math.Min(5, variety)) / 5.0;
+            if (flattening > 0) region = ValueNoise(new Random(unchecked(seed * 61 + 7)), columns, rows, 72 - 8 * Math.Min(5, variety));
+
+            var height = new int[columns, rows];
+            for (int y = 0; y < rows; y++)
+            {
+                for (int x = 0; x < columns; x++)
+                {
+                    double level = Math.Max(0, noise[x, y] - 0.3) / 0.7 * (hillHeight + 1);
+                    // Stretched, so that regions are mostly either flat or hilly.
+                    if (region != null) level *= 1 - flattening * (1 - Math.Max(0, Math.Min(1, (region[x, y] - 0.5) * 2.5 + 0.5)));
+                    height[x, y] = Math.Min(hillHeight, (int)Math.Round(level));
                 }
             }
 

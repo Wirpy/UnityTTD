@@ -31,7 +31,7 @@ namespace UnityTTD.Core
         {
             // Its own random numbers, so that the first two towns and the trees stay as they were.
             var random = new Random(unchecked(settings.seed * 97 + 29));
-            int count = TownCount(map.Area, settings.townNumber, random);
+            int count = settings.townCount > 0 ? Math.Max(2, settings.townCount) : TownCount(map.Area, settings.townNumber, random);
             // Room for the streets and a tile to spare at the edge of the map.
             int margin = TownReach + 2;
             while (towns.Count < count)

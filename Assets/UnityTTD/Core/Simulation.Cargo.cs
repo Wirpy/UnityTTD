@@ -141,18 +141,29 @@ namespace UnityTTD.Core
             return houses;
         }
 
+        /// <summary>How many of each kind a new map is to get, or null for the content's own counts.</summary>
+        private Dictionary<IndustryType, int> IndustryShares() => Settings.industryCount > 0
+            ? MapGenerator.IndustryShares(Cargo.Content, Settings.startYear, Settings.industryCount) : null;
+
         private void CreateIndustries(Content content)
         {
             Cargo = new CargoNetwork(content ?? new Content(), HousesNear, Settings) { RatingBonus = TruckStopBonus };
             ListenForSupplies();
             // Those the climate places somewhere in particular wait until the land has its shape.
-            MapGenerator.AddIndustries(Map, Cargo, Settings.seed, Towns, Settings.startYear, type => string.IsNullOrEmpty(type.zone));
+            MapGenerator.AddIndustries(Map, Cargo, Settings.seed, Towns, Settings.startYear, type => string.IsNullOrEmpty(type.zone),
+                counts: IndustryShares());
             builder = new GameRandom(unchecked(Settings.seed * 17 + 3));
         }
 
         private void CreateZonedIndustries()
         {
-            MapGenerator.AddIndustries(Map, Cargo, unchecked(Settings.seed + 1009), Towns, Settings.startYear, type => !string.IsNullOrEmpty(type.zone), SuitsZone);
+            MapGenerator.AddIndustries(Map, Cargo, unchecked(Settings.seed + 1009), Towns, Settings.startYear, type => !string.IsNullOrEmpty(type.zone),
+                SuitsZone, IndustryShares());
+            // What had no room is made up with other kinds.
+            if (Settings.industryCount > 0)
+            {
+                MapGenerator.TopUpIndustries(Map, Cargo, Settings.seed, Towns, Settings.startYear, Settings.industryCount, SuitsZone);
+            }
             wantedIndustries = Cargo.Industries.Count;
         }
 
