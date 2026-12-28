@@ -12,7 +12,7 @@ You should see several towns, a road joining two of them and a red bus that earn
 
 With the **Look** tool, click something to open its window, as in OpenTTD: a vehicle, the name of a town, station or sign, or a station, depot, hangar, industry or headquarters itself. A depot's window lists the vehicles in it and leads to buying more. **Town and station names** in the panel hides or shows the names. The **Query** tool tells what a tile is, who owns it, which council has a say and what a station there would accept and supply.
 
-Pick a tool in the panel, then click the map:
+Pick a tool in the panel (rest the mouse on an icon for its name), then click the map:
 
 - **Road** and **Remove**: click or drag.
 - **Stop**: click a straight road, or the ground beside a road for a bay that vehicles turn into (**Truck stop** too). **Remove** takes a stop down.
@@ -46,6 +46,10 @@ The start menu has **New game** (map width and height, how many towns, terrain, 
 All sounds are made by the game's own code (`Core/Audio/SoundSynth.cs`), so there are no sound files or extra licences. To use your own, put an audio file in `Assets/Resources/Sounds/` named after the sound, for example `Cash.wav`; the names are in `Core/Audio/SoundId.cs`. The game has four tunes of its own, also made by code (`Core/Audio/MusicSynth.cs`). **Options** turns music on or off, sets its volume and skips to the next tune. Put audio files in `Assets/Resources/Music/` to play those instead.
 
 The game's name is set in one place, `Core/GameInfo.cs`.
+
+## Smoke and explosions
+
+As in OpenTTD, steam engines puff, diesels smoke as they get going, electric engines spark, broken down vehicles and aircraft in trouble smoke, the power station's chimney smokes, and crashes, disasters and clearing with **Remove** go off with a bang. Monorail and maglev engines and road vehicles show nothing unless broken down or destroyed, and ships none at all. **Options** switches it all off.
 
 ## Map size
 

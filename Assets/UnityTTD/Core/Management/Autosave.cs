@@ -19,6 +19,8 @@ namespace UnityTTD.Core
         public bool stationNames = true;
         /// <summary>The price and reach shown beside the mouse while building.</summary>
         public bool buildEstimates = true;
+        /// <summary>Smoke, sparks and explosions.</summary>
+        public bool effects = true;
         /// <summary>How fast the keys move the view, where 1 is the usual.</summary>
         public float cameraSpeed = 1f;
         public bool invertZoom;

@@ -58,7 +58,7 @@ namespace UnityTTD.Core
         }
 
         /// <summary>Tonnes of the whole train with what is aboard.</summary>
-        private static float Weight(Train train)
+        internal static float Weight(Train train)
         {
             float weight = train.Engine.weight + train.Passengers * PassengerTonnes + train.EngineMailLoad * CargoTonnes;
             foreach (var wagon in train.Wagons) weight += wagon.IsEngine ? wagon.Engine.weight : CarTonnes + wagon.Load * CargoTonnes;
@@ -180,6 +180,7 @@ namespace UnityTTD.Core
                 float vx = from.X + (to.X - from.X) * fraction, vy = from.Y + (to.Y - from.Y) * fraction;
                 if ((vx - x) * (vx - x) + (vy - y) * (vy - y) >= 0.45f * 0.45f) continue;
                 vehicles.RemoveAt(i);
+                Explode(vx + 0.5f, vy + 0.5f);
                 Cargo.Announce($"A {name} has been destroyed by a train at a level crossing.");
                 PunishStations(new TileCoord((int)Math.Round(x), (int)Math.Round(y)));
             }

@@ -47,6 +47,7 @@ Speed and power=Hastighet och effekt
 Town names=Ortnamn
 Station names=Stationsnamn
 Show price and reach while building=Visa pris och räckvidd vid byggande
+Smoke and explosions=Rök och explosioner
 Camera speed=Kamerahastighet
 Turn the zoom direction round=Vänd på zoomriktningen
 Autosave=Autospara

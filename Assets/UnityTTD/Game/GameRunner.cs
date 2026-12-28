@@ -147,6 +147,7 @@ namespace UnityTTD.Game
                 pending -= Simulation.StepSeconds;
             }
             world.ShowCompanyColour(MyCompany.Colour);
+            world.ShowEffects = playerOptions.effects;
             var orbit = Camera.main != null ? Camera.main.GetComponent<OrbitCamera>() : null;
             if (orbit != null) world.Stream(orbit.Target, orbit.Distance);
             MakeAwaitedMap();
@@ -181,6 +182,7 @@ namespace UnityTTD.Game
                 if (GUI.changed) sounds.Play(SoundId.Click);
                 // The query tool opens windows here too.
                 DrawWindows();
+                DrawTooltip();
                 HandleMapClick(Event.current);
                 return;
             }
@@ -225,17 +227,16 @@ namespace UnityTTD.Game
 
             if (listed < simulation.Towns.Count) GUILayout.Label($"{simulation.Towns.Count} towns on the map. Press Towns to see them all.");
 
-            var picked = (Tool)GUILayout.SelectionGrid((int)tool, Translated(PlayToolNames), 4);
-            PickTool(picked);
+            PickTool(ToolGrid(PlayToolList, tool, 7));
 
             DrawCompanies();
             if (Joined) GUILayout.Label("The host sets the speed.");
             else
             {
                 GUILayout.BeginHorizontal();
-                if (GUILayout.Button(T("Pause"))) speed = 0f;
-                if (GUILayout.Button("1x")) speed = 1f;
-                if (GUILayout.Button("4x")) speed = 4f;
+                if (IconPressed("pause", T("Pause"), speed == 0f, 60f)) speed = 0f;
+                if (IconPressed("play", "1x", speed == 1f, 60f)) speed = 1f;
+                if (IconPressed("fast", "4x", speed == 4f, 60f)) speed = 4f;
                 GUILayout.EndHorizontal();
             }
             fullLoad = GUILayout.Toggle(fullLoad, T("New trucks wait for a full load"));
@@ -251,9 +252,11 @@ namespace UnityTTD.Game
             DrawBusChoice();
             DrawCargoChoice();
             if (GUILayout.Button(T("Sell newest tram (via depot)"))) Do(new SellTramCommand(), r => message = r.Error ?? "Tram heading to a depot to be sold.");
-            if (GUILayout.Button(T(showFinances ? "Hide finances" : "Finances"))) showFinances = !showFinances;
-            if (GUILayout.Button(T(showLeague ? "Hide companies" : "Companies"))) showLeague = !showLeague;
-            if (GUILayout.Button(T("Menu (Esc)"))) Show(Screens.Pause);
+            GUILayout.BeginHorizontal();
+            if (IconPressed("finances", T(showFinances ? "Hide finances" : "Finances"), showFinances)) showFinances = !showFinances;
+            if (IconPressed("companies", T(showLeague ? "Hide companies" : "Companies"), showLeague)) showLeague = !showLeague;
+            if (IconPressed("menu", T("Menu (Esc)"))) Show(Screens.Pause);
+            GUILayout.EndHorizontal();
             if (GUILayout.Button(T("Screenshot"))) TakeScreenshot(withPanels: false);
             GUILayout.Label(Units.Sums(message, currency));
             var latest = LatestNews();
@@ -277,6 +280,7 @@ namespace UnityTTD.Game
             if (showFinances) FinancePanel.Draw(simulation, MyCompany, command => Do(command, r => message = r.Error ?? (command is BorrowCommand ? "Money borrowed." : "Loan repaid.")), Money, T);
             DrawWindows();
             DrawChat();
+            DrawTooltip();
             // A button, switch or choice was used.
             if (GUI.changed) sounds.Play(SoundId.Click);
 
@@ -500,8 +504,10 @@ namespace UnityTTD.Game
             // Dragging over what is already built is not worth a complaint.
             bool clicked = Event.current.type == EventType.MouseDown;
             var done = BuildSound();
+            bool clearing = tool == Tool.Remove;
             Do(command, result =>
             {
+                if (result.Ok && clearing) world.ClearedAway(tile);
                 message = result.Error ?? "";
                 if (result.Ok || clicked) PlayResult(result, done);
                 if (result.Ok) world.Refresh();
