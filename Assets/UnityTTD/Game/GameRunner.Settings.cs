@@ -128,6 +128,17 @@ namespace UnityTTD.Game
             Rule("Exclusive transport rights", GameRule.ExclusiveRights, onOff, bits);
             Rule("Paying for road works", GameRule.RoadWorks, onOff, bits);
             Rule("Upkeep of track, road and stations", GameRule.Upkeep, onOff, bits);
+            var sharing = new[] { "Manual", "Asymmetric", "Symmetric" };
+            var modes = new[] { 0, 1, 2 };
+            GUILayout.Space(8f);
+            GUILayout.Label(T("Cargo destinations: manual follows orders, symmetric sends about as much back"));
+            Rule("Passengers", GameRule.PassengerSharing, sharing, modes);
+            Rule("Mail", GameRule.MailSharing, sharing, modes);
+            Rule("Valuables", GameRule.ValuablesSharing, sharing, modes);
+            Rule("Other cargo", GameRule.CargoSharing, sharing, modes);
+            Rule("Effect of distance", GameRule.DistanceEffect, new[] { "None", "50%", "100%", "150%", "200%" }, new[] { 0, 50, 100, 150, 200 });
+            Rule("Return cargo when symmetric", GameRule.ReturnSize, new[] { "0%", "25%", "50%", "75%", "100%" }, new[] { 0, 25, 50, 75, 100 });
+            Rule("Sharing accuracy", GameRule.DestinationAccuracy, new[] { "2", "4", "8", "16", "32", "64" }, new[] { 2, 4, 8, 16, 32, 64 });
             GUILayout.Space(8f);
             GUILayout.Label(T("Sandbox (a game that uses these keeps no high score)"));
             Rule("Unlimited money", GameRule.UnlimitedMoney, onOff, bits);

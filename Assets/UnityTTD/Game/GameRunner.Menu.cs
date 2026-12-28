@@ -155,6 +155,8 @@ namespace UnityTTD.Game
             choices.MapSize = Choice("Map width (tiles, west to east)", choices.MapSize, NewGameChoices.MapSizeNames);
             choices.MapHeight = Choice("Map height (south to north)", choices.MapHeight, NewGameChoices.MapSizeNames);
             choices.Towns = Choice("Towns", choices.Towns, NewGameChoices.TownNumberNames);
+            GUILayout.Label(T("Town names"));
+            choices.TownNameLanguage = GUILayout.SelectionGrid(choices.TownNameLanguage, Translated(TownNames.LanguageNames), 5);
             choices.Terrain = Choice("Terrain", choices.Terrain, NewGameChoices.TerrainNames);
             choices.Sea = Choice("Sea", choices.Sea, NewGameChoices.SeaNames);
             choices.Rivers = Choice("Rivers", choices.Rivers, NewGameChoices.RiverNames);

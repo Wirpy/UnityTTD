@@ -53,6 +53,7 @@ namespace UnityTTD.Game
             }
 
             var legend = Legend();
+            if (mapView == MapView.CargoFlow) flowsOnMainMap = GUILayout.Toggle(flowsOnMainMap, T("Show on the main map"));
             var whole = GUILayoutUtility.GetRect(MapPixels + 10f, PictureSize.y + MapHead + LegendHeight + 6f, GUILayout.ExpandWidth(false));
             var picked = (MapView)GUI.SelectionGrid(new Rect(whole.x + 5f, whole.y + 4f, MapPixels, MapHead - 8f), (int)mapView, Translated(ViewNames), 2);
             if (picked != mapView)
@@ -114,8 +115,9 @@ namespace UnityTTD.Game
                     Entry(0xFFE600, "Stations");
                     if (mapView == MapView.CargoFlow)
                     {
-                        Entry(0x40E040, "Small capacity");
-                        Entry(0xF04030, "Large capacity");
+                        Entry(0x40E040, "Room to spare");
+                        Entry(0xF04030, "Full");
+                        Entry(0xAAAAAA, "Not run yet");
                     }
                     break;
                 case MapView.Owners:
@@ -143,21 +145,19 @@ namespace UnityTTD.Game
             if (mapView == MapView.CargoFlow) flows = simulation.Flows(localCompany);
         }
 
-        /// <summary>A line for each leg vehicles run, thicker and redder the more they carry.</summary>
+        /// <summary>A line for each leg vehicles run, thicker the more they carry and redder the fuller they are.</summary>
         private void DrawFlows(Rect area)
         {
-            int most = 1;
-            foreach (var link in flows) most = Mathf.Max(most, link.Capacity);
+            int most = MostCarried(flows);
             float scale = area.width / simulation.Map.Width;
             Vector2 Point(TileCoord tile) => new Vector2(area.x + (tile.X + 0.5f) * scale, area.yMax - (tile.Y + 0.5f) * scale);
 
             var was = GUI.color;
             foreach (var link in flows)
             {
-                float share = (float)link.Capacity / most;
                 Vector2 from = Point(link.From), along = Point(link.To) - from;
-                float width = 2f + share * 4f;
-                GUI.color = Color.Lerp(new Color32(64, 224, 64, 255), new Color32(240, 64, 48, 255), share);
+                float width = FlowWidth(link, most);
+                GUI.color = FlowColour(link);
                 // A row of small squares stays inside the scrolled window, where a turned picture would not.
                 int dots = Mathf.CeilToInt(along.magnitude / (width / 2f));
                 for (int d = 0; d <= dots; d++) Dot(from + along * (d / (float)Mathf.Max(1, dots)), width);

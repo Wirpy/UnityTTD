@@ -135,7 +135,7 @@ namespace UnityTTD.Game
         {
             placing = null;
             // These hold ids and tiles, which mean something else in another game.
-            CloseWindows(w => w.Kind == Window.Info || w.Kind == Window.Orders);
+            CloseWindows(w => w.Kind == Window.Info || w.Kind == Window.Orders || w.Kind == Window.CargoHistory);
             foreach (var open in windows)
             {
                 open.ListGroup = 0;
@@ -193,6 +193,7 @@ namespace UnityTTD.Game
         private string TitleOf(GameWindow open)
         {
             if (open.Kind == Window.Info) return T(InfoTitle());
+            if (open.Kind == Window.CargoHistory) return $"{T(HistoryTitle())}: {T("Cargo history")}";
             if (open.Kind == Window.Build) return T(BarName(bar));
             if (open.Kind == Window.Options) return OptionsTitle();
             if (open.Kind == Window.Orders)
@@ -228,6 +229,7 @@ namespace UnityTTD.Game
                     case Window.News: DrawNews(); break;
                     case Window.Orders: DrawOrdersWindow(); break;
                     case Window.Info: DrawInfo(); break;
+                    case Window.CargoHistory: DrawCargoHistory(); break;
                     case Window.Chain: DrawChain(); break;
                     case Window.Keys: DrawKeys(); break;
                     case Window.Finances:

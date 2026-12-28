@@ -9,7 +9,7 @@ namespace UnityTTD.Game
     /// <summary>The windows for running a big company: vehicles, stations, towns, industries, subsidies and news.</summary>
     public partial class GameRunner
     {
-        private enum Window { None, Vehicles, Stations, Towns, Industries, Subsidies, Graphs, News, Orders, Info, Chain, Keys, Finances, Companies, Goals, Map, Editor, Build, Options }
+        private enum Window { None, Vehicles, Stations, Towns, Industries, Subsidies, Graphs, News, Orders, Info, Chain, Keys, Finances, Companies, Goals, Map, Editor, Build, Options, CargoHistory }
 
         private VehicleKind listKind { get => current.ListKind; set => current.ListKind = value; }
         /// <summary>The group whose vehicles are listed, or 0 for all.</summary>
@@ -290,6 +290,11 @@ namespace UnityTTD.Game
             DrawRenameButton(station.Tile, simulation.StationName(station));
             GUILayout.EndHorizontal();
             DrawRenameField(station.Tile);
+            if (current != null && current.Kind == Window.Info)
+            {
+                DrawAccepts(station.Tile);
+                DrawHistoryButton(Subject.Station, station.Tile);
+            }
             DrawBoundFor("People", simulation.PassengersBoundFor(station));
             var cargo = station is RailStation rail ? rail.Cargo : (station as HubStation)?.Cargo;
             if (cargo == null) return;
@@ -315,6 +320,11 @@ namespace UnityTTD.Game
             DrawRenameButton(truckStop.Tile, simulation.TruckStopName(truckStop));
             GUILayout.EndHorizontal();
             DrawRenameField(truckStop.Tile);
+            if (current != null && current.Kind == Window.Info)
+            {
+                DrawAccepts(truckStop.Tile);
+                DrawHistoryButton(Subject.TruckStop, truckStop.Tile);
+            }
             foreach (var cargoId in truckStop.Cargo.ServedCargo)
             {
                 DrawBoundFor(simulation.Cargo.Content.Cargo(cargoId).name, simulation.CargoBoundFor(truckStop.Cargo, cargoId));
@@ -390,6 +400,7 @@ namespace UnityTTD.Game
                 GUILayout.EndVertical();
                 return;
             }
+            DrawTownFigures(t);
             if (town.ExclusiveMonths > 0) GUILayout.Label($"{simulation.Companies[town.ExclusiveCompany].Name} has exclusive transport rights for {town.ExclusiveMonths} more months.");
             if (town.RoadWorkMonths > 0) GUILayout.Label($"Road works for {town.RoadWorkMonths} more months.");
             foreach (var action in ActionOrder)
