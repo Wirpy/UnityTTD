@@ -43,6 +43,12 @@ namespace UnityTTD.Core
         }
 
         public bool Wrecked => wreckedMonths > 0;
+        /// <summary>It has announced that it is closing, and goes at the end of the month.</summary>
+        public bool Closing { get; private set; }
+        /// <summary>Whether it makes its goods from what is brought to it.</summary>
+        internal bool LivesOnSupplies => Processes;
+
+        internal void AnnounceClosure() => Closing = true;
 
         internal void Wreck(int months) => wreckedMonths = months;
 

@@ -44,6 +44,7 @@ namespace UnityTTD.Core
         private float retry;
 
         private readonly Upkeep upkeep = new Upkeep();
+        internal Upkeep OwnUpkeep => upkeep;
         private int daysOwned;
 
         public OrderList Orders { get; } = new OrderList();
@@ -426,6 +427,7 @@ namespace UnityTTD.Core
                 if (!StoppingAtDepot) return Depart(settings);
                 StoppingAtDepot = false;
                 phase = Phase.Parked;
+                upkeep.NewlyParked = true;
                 return 0;
             }
 
@@ -459,6 +461,7 @@ namespace UnityTTD.Core
             if (order.Kind == OrderKind.Depot && order.Depot == DepotChoice.Stop)
             {
                 phase = Phase.Parked;
+                upkeep.NewlyParked = true;
                 return 0;
             }
             return Depart(settings);
@@ -498,6 +501,7 @@ namespace UnityTTD.Core
             }
 
             var way = Route?.Invoke(here, order.Tile);
+            upkeep.Lost = way == null;
             if (way == null) return 0;
             path = way;
             phase = Phase.Driving;
@@ -538,6 +542,7 @@ namespace UnityTTD.Core
             List<TileCoord> way;
             if (to.Equals(order.Tile)) way = new List<TileCoord> { to };
             else way = Route?.Invoke(to, order.Tile);
+            upkeep.Lost = way == null;
             if (way == null) return;
 
             if (way.Count > 1 && way[1].Equals(from))

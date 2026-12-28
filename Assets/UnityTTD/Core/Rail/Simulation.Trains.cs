@@ -482,7 +482,9 @@ namespace UnityTTD.Core
             var start = new RailLeg(train.Depot, Track.Opposite(door), door);
             if (!IsFree(start, train)) return;
             train.Path.Add(start);
-            if (!Extend(train, Arrival(destination.Value), out _))
+            bool found = Extend(train, Arrival(destination.Value), out bool blocked);
+            train.Upkeep.Lost = !found && blocked;
+            if (!found)
             {
                 train.Path.Clear();
                 return;
@@ -520,7 +522,9 @@ namespace UnityTTD.Core
             // Reserve further on before the front gets to the end of what it has.
             if (!atEnd && train.Path.Count - train.Head <= 1f)
             {
-                if (!Extend(train, arrived, out bool noWay))
+                bool found = Extend(train, arrived, out bool noWay);
+                train.Upkeep.Lost = !found && noWay;
+                if (!found)
                 {
                     if (train.Head >= train.Path.Count - 0.001f)
                     {
@@ -577,7 +581,11 @@ namespace UnityTTD.Core
                 {
                     train.HeadingToDepot = null;
                     // Sent by the player it stays; gone for a service it carries on.
-                    if (!train.Servicing) train.Started = false;
+                    if (!train.Servicing)
+                    {
+                        train.Started = false;
+                        train.Upkeep.NewlyParked = true;
+                    }
                     train.Servicing = false;
                 }
                 else
@@ -585,7 +593,11 @@ namespace UnityTTD.Core
                     var order = train.Orders.Current;
                     if (order != null && order.IsDepot)
                     {
-                        if (order.Depot == DepotChoice.Stop) train.Started = false;
+                        if (order.Depot == DepotChoice.Stop)
+                        {
+                            train.Started = false;
+                            train.Upkeep.NewlyParked = true;
+                        }
                         RefitWagons(train, order, null);
                     }
                     train.Orders.Arrived(Settings.daySeconds);

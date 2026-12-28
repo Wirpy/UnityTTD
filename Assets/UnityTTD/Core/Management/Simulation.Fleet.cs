@@ -568,6 +568,7 @@ namespace UnityTTD.Core
 
         private void StartFleetYear()
         {
+            WarnOfLosses();
             foreach (var bus in buses) (bus.ProfitLastYear, bus.ProfitThisYear) = (bus.ProfitThisYear, 0);
             foreach (var tram in trams) (tram.ProfitLastYear, tram.ProfitThisYear) = (tram.ProfitThisYear, 0);
             foreach (var truck in trucks) (truck.ProfitLastYear, truck.ProfitThisYear) = (truck.ProfitThisYear, 0);

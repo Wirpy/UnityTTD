@@ -81,6 +81,16 @@ namespace UnityTTD.Core
             Stand(industry);
         }
 
+        private readonly List<Industry> closing = new List<Industry>();
+
+        /// <summary>Industries that have announced closing since this was last called.</summary>
+        internal List<Industry> TakeClosing()
+        {
+            var result = new List<Industry>(closing);
+            closing.Clear();
+            return result;
+        }
+
         /// <summary>Industries that have closed since this was last called.</summary>
         internal List<Industry> TakeClosed()
         {
@@ -359,11 +369,17 @@ namespace UnityTTD.Core
             foreach (var industry in industries.ToArray())
             {
                 int before = industry.Rate;
-                if (!industry.EndMonth(random))
+                if (industry.Closing)
                 {
                     TakeAway(industry);
                     closed.Add(industry);
                     news.Add($"The {industry.Type.name.ToLowerInvariant()} has closed.");
+                }
+                else if (!industry.EndMonth(random))
+                {
+                    // As in OpenTTD, a month's warning comes before it goes.
+                    industry.AnnounceClosure();
+                    closing.Add(industry);
                 }
                 else if (industry.Rate != before)
                 {

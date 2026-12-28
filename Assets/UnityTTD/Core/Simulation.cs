@@ -127,6 +127,7 @@ namespace UnityTTD.Core
                 StepScriptDay();
                 StepDestinationDay();
                 DailyModels();
+                DailyWarnings();
             }
 
             StepRivalPlans();
