@@ -38,6 +38,8 @@ namespace UnityTTD.Game
         private List<Choosable> menu;
         private Rect menuArea;
         private string menuName;
+        /// <summary>The menu that the mouse press now under way shut.</summary>
+        private string justShut;
         /// <summary>Set when the button just pressed has a drop-down.</summary>
         private bool dropped;
         private string seenMessage = "";
@@ -54,9 +56,10 @@ namespace UnityTTD.Game
         private void Drop(string name, Rect under, params Choosable[] items)
         {
             dropped = true;
-            if (menu != null && menuName == name)
+            // Pressed while its own menu was open, which that press shut.
+            if (justShut == name)
             {
-                menu = null;
+                justShut = null;
                 return;
             }
             menuName = name;
@@ -65,15 +68,6 @@ namespace UnityTTD.Game
             var style = GUI.skin.button;
             foreach (var item in items) width = Mathf.Max(width, style.CalcSize(new GUIContent("✓ " + item.Text)).x + 16f);
             menuArea = new Rect(Mathf.Clamp(under.x, 0f, Mathf.Max(0f, ScreenW - width)), under.yMax, width, items.Length * MenuRow + 4f);
-        }
-
-        private void ShowVehicleList(VehicleKind kind)
-        {
-            Open(Window.Vehicles);
-            var list = Find(Window.Vehicles);
-            if (list == null) return;
-            list.ListKind = kind;
-            list.ListGroup = 0;
         }
 
         private void Zoom(float factor)
@@ -236,9 +230,13 @@ namespace UnityTTD.Game
             toolbarBottom = rows.Count * BarHeight;
         }
 
+        /// <summary>The mouse in the units of the interface, for use before those are in force.</summary>
+        private static Vector2 MousePlace(Event e) => e.mousePosition / uiScale;
+
         /// <summary>A click anywhere else shuts the drop-down menu. Called before anything is drawn.</summary>
         private void CloseMenuOnClick(Event e)
         {
+            if (e.type == EventType.MouseDown) justShut = null;
             if (menu == null) return;
             if (e.type == EventType.KeyDown && e.keyCode == KeyCode.Escape)
             {
@@ -246,8 +244,9 @@ namespace UnityTTD.Game
                 e.Use();
                 return;
             }
-            // The toolbar buttons look after themselves, so that a second press shuts the menu.
-            if (e.type == EventType.MouseDown && !menuArea.Contains(e.mousePosition) && !bars.Exists(b => b.Contains(e.mousePosition))) menu = null;
+            if (e.type != EventType.MouseDown || menuArea.Contains(MousePlace(e))) return;
+            justShut = menuName;
+            menu = null;
         }
 
         private void DrawMenuList()
@@ -268,7 +267,7 @@ namespace UnityTTD.Game
             GUI.BringWindowToFront(MenuWindowId);
         }
 
-        private const int MenuWindowId = 1, TipWindowId = 2;
+        private const int MenuWindowId = 1, TipWindowId = 2, PaperWindowId = 3;
 
         private void DrawStatusBar()
         {

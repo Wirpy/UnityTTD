@@ -71,6 +71,7 @@ namespace UnityTTD.Game
             if (world != null) Destroy(world.gameObject);
 
             simulation = game;
+            simulation.Paid = NoteSum;
             // Someone only watching sees the first company's numbers.
             localCompany = Math.Max(0, session?.Company ?? 0);
             watcher = new SoundWatcher(simulation, localCompany);
@@ -94,7 +95,6 @@ namespace UnityTTD.Game
             pending = 0f;
             busFrom = null;
             truckFrom = null;
-            ResetTrainPanel();
             ResetWindows();
             autosave.Reset();
             ResetTransportPanel();
@@ -199,6 +199,7 @@ namespace UnityTTD.Game
                 DrawCargoLabels();
                 DrawMainFlows();
                 DrawMapSigns();
+                DrawSums();
             }
             DrawToolbar();
             DrawStatusBar();
@@ -209,6 +210,7 @@ namespace UnityTTD.Game
             }
             NoteTooltip();
             DrawWindows();
+            DrawPaper();
             SendWaiting();
             DrawMenuList();
             DrawTooltip();
@@ -237,8 +239,7 @@ namespace UnityTTD.Game
                 placing = null;
                 busFrom = null;
                 truckFrom = null;
-                ResetTrainPanel();
-                ResetOrdersPanel();
+                    ResetOrdersPanel();
                 ResetTransportPanel();
                 drag.Clear();
                 ResetLandTools();
@@ -413,11 +414,6 @@ namespace UnityTTD.Game
             else if (tool == Tool.Orders)
             {
                 ClickWithOrdersTool(tile);
-                return;
-            }
-            else if (tool == Tool.Train)
-            {
-                ClickWithTrainTool(tile);
                 return;
             }
             else

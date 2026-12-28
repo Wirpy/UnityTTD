@@ -15,4 +15,12 @@ public class OpenGfxImporter : AssetPostprocessor
         importer.maxTextureSize = 4096;
         importer.alphaIsTransparency = true;
     }
+
+    /// <summary>The pixel font has one true size, and its letters no grey edges.</summary>
+    private void OnPreprocessAsset()
+    {
+        if (!assetPath.StartsWith("Assets/Resources/Fonts/") || !(assetImporter is TrueTypeFontImporter font)) return;
+        font.fontSize = 10;
+        font.fontRenderingMode = FontRenderingMode.HintedRaster;
+    }
 }

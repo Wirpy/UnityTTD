@@ -115,7 +115,7 @@ namespace UnityTTD.Game
             }
 
             var vehicle = world.VehicleAt(Camera.main, new Vector2(point.x * uiScale, Screen.height - point.y * uiScale));
-            if (vehicle != null) OpenInfo(Subject.Vehicle, default, IdOf(vehicle));
+            if (vehicle != null) ClickVehicle(vehicle);
             else
             {
                 if (!TileUnder(point, out var tile)) return;
@@ -140,17 +140,10 @@ namespace UnityTTD.Game
 
         private void OpenInfo(Subject what, TileCoord tile, int id = 0)
         {
-            Open(Window.Info, what, tile, id);
+            Open(what == Subject.Vehicle ? Window.Vehicle : what == Subject.Depot ? Window.Depot : Window.Info, what, tile, id);
         }
 
-        private IVehicle SubjectVehicle()
-        {
-            foreach (var vehicle in simulation.Vehicles)
-            {
-                if (IdOf(vehicle) == subjectId) return vehicle;
-            }
-            return null;
-        }
+        private IVehicle SubjectVehicle() => VehicleOf(subjectId);
 
         private Industry SubjectIndustry()
         {
@@ -191,7 +184,6 @@ namespace UnityTTD.Game
         {
             switch (subject)
             {
-                case Subject.Vehicle: DrawVehicleInfo(); break;
                 case Subject.Town: DrawTown(subjectId); break;
                 case Subject.Station:
                     var station = simulation.StationAt(subjectTile);
@@ -213,7 +205,6 @@ namespace UnityTTD.Game
                         DrawReachButton(subjectTile);
                     }
                     break;
-                case Subject.Depot: DrawDepotInfo(); break;
                 case Subject.Industry: DrawIndustryInfo(); break;
                 case Subject.Headquarters: DrawHeadquartersInfo(); break;
                 case Subject.Tile: DrawTileInfo(); break;
@@ -227,64 +218,6 @@ namespace UnityTTD.Game
             {
                 GUILayout.Label($"Belongs to {simulation.Companies[company].Name}.");
             }
-        }
-
-        private void DrawDepotInfo()
-        {
-            var kind = simulation.DepotKindAt(subjectTile);
-            if (!kind.HasValue)
-            {
-                GUILayout.Label("That depot is gone.");
-                return;
-            }
-            int owner = simulation.DepotOwner(subjectTile);
-            if (owner != localCompany)
-            {
-                DrawOwner(owner);
-                return;
-            }
-
-            // Buying is done with the tool for that kind of vehicle.
-            var tile = subjectTile;
-            GUILayout.BeginHorizontal();
-            if (kind == DepotKind.Rail && Small("Buy a train here"))
-            {
-                BuyWith(Tool.Train);
-                depot = tile;
-            }
-            if (kind == DepotKind.Ship && Small("Buy a ship here"))
-            {
-                BuyWith(Tool.Ship);
-                depotTile = new Vector2Int(tile.X, tile.Y);
-            }
-            if (kind == DepotKind.Hangar && Small("Buy an aircraft here"))
-            {
-                BuyWith(Tool.Aircraft);
-                depotTile = new Vector2Int(tile.X, tile.Y);
-            }
-            if (kind == DepotKind.Road)
-            {
-                if (Small("Buy a bus")) BuyWith(Tool.Bus);
-                if (Small("Buy a truck")) BuyWith(Tool.Truck);
-            }
-            if (kind == DepotKind.Tram && Small("Buy a tram")) BuyWith(Tool.Tram);
-            GUILayout.EndHorizontal();
-
-            var inside = simulation.VehiclesInDepot(tile);
-            if (inside.Count == 0) GUILayout.Label("No vehicles in here.");
-            foreach (var vehicle in inside)
-            {
-                if (vehicle.Owner != localCompany) continue;
-                DrawVehicle(vehicle);
-                if (vehicle is Train train && Small(train.Started ? "Stop" : "Start")) Do(new StartStopTrainCommand(train.Id), r => Report(r, ""));
-                if (vehicle is RoadVehicle road && road.Parked && Small("Start")) Do(new StartVehicleCommand(road.Id), r => Report(r, ""));
-            }
-        }
-
-        private void BuyWith(Tool picked)
-        {
-            PickTool(picked);
-            current.Closed = true;
         }
 
         private void DrawIndustryInfo()

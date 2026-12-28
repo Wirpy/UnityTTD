@@ -8,23 +8,13 @@ namespace UnityTTD.Game
     public partial class GameRunner
     {
         private BusStop tramFrom;
-        private Vector2Int? depotTile;
-        private int craftId;
-        private int craftType;
-        private int craftCargo;
         private int airportType;
-        private bool addingCraftOrders;
 
-        private bool ShowsTransportPanel => tool == Tool.Ship || tool == Tool.Aircraft || tool == Tool.Airport;
+        private bool ShowsTransportPanel => tool == Tool.Airport;
 
         private void ResetTransportPanel()
         {
             tramFrom = null;
-            depotTile = null;
-            craftId = 0;
-            craftType = 0;
-            craftCargo = 0;
-            addingCraftOrders = false;
         }
 
         private static string TransportHint(Tool picked)
@@ -39,9 +29,7 @@ namespace UnityTTD.Game
                 case Tool.Dock: return "Click land beside water.";
                 case Tool.ShipDepot: return "Click water.";
                 case Tool.Buoy: return "Click water.";
-                case Tool.Ship: return "Click a ship depot, or a ship.";
                 case Tool.Airport: return "Pick a kind, then click the corner of flat ground.";
-                case Tool.Aircraft: return "Click an airport to buy, or pick an aircraft.";
                 default: return null;
             }
         }
@@ -87,10 +75,6 @@ namespace UnityTTD.Game
                 case Tool.Tram:
                     PickTramStop(tile);
                     return true;
-                case Tool.Ship:
-                case Tool.Aircraft:
-                    ClickWithCraftTool(tile);
-                    return true;
                 default: return false;
             }
 
@@ -124,82 +108,6 @@ namespace UnityTTD.Game
             }
         }
 
-        private Craft Chosen()
-        {
-            if (tool == Tool.Ship)
-            {
-                foreach (var ship in simulation.Ships)
-                {
-                    if (ship.Id == craftId) return ship;
-                }
-            }
-            else
-            {
-                foreach (var plane in simulation.Aircraft)
-                {
-                    if (plane.Id == craftId) return plane;
-                }
-            }
-            return null;
-        }
-
-        private List<Craft> Fleet()
-        {
-            var fleet = new List<Craft>();
-            if (tool == Tool.Ship)
-            {
-                foreach (var ship in simulation.Ships)
-                {
-                    if (ship.Owner == localCompany) fleet.Add(ship);
-                }
-            }
-            else
-            {
-                foreach (var plane in simulation.Aircraft)
-                {
-                    if (plane.Owner == localCompany) fleet.Add(plane);
-                }
-            }
-            return fleet;
-        }
-
-        private void ClickWithCraftTool(TileCoord tile)
-        {
-            var craft = Chosen();
-            if (addingCraftOrders && craft != null)
-            {
-                Do(new AddCraftOrderCommand(craft.Id, tile), r => message = r.Error ?? "Order added.");
-                return;
-            }
-
-            if (tool == Tool.Ship)
-            {
-                foreach (var depot in simulation.ShipDepots)
-                {
-                    if (depot.Equals(tile)) depotTile = new Vector2Int(tile.X, tile.Y);
-                }
-                foreach (var ship in simulation.Ships)
-                {
-                    if (ship.Owner == localCompany && ship.State != CraftState.InDepot && ship.Tile.Equals(tile)) craftId = ship.Id;
-                }
-            }
-            else
-            {
-                var airport = simulation.AirportAt(tile);
-                if (airport != null && airport.Type.HasHangar) depotTile = new Vector2Int(tile.X, tile.Y);
-            }
-        }
-
-        private void DrawTransportPanel()
-        {
-            if (tool == Tool.Airport) DrawAirportChoice();
-            else
-            {
-                DrawCraftShop();
-                DrawFleet();
-            }
-        }
-
         private void DrawAirportChoice()
         {
             for (int i = 0; i < AirportType.All.Length; i++)
@@ -211,112 +119,6 @@ namespace UnityTTD.Game
                 string mark = i == airportType ? "> " : "";
                 if (GUILayout.Button($"{mark}{type.Name} {type.Width}x{type.Depth}: {Money(simulation.AirportPrice(type))}")) airportType = i;
             }
-        }
-
-        private void DrawCraftShop()
-        {
-            bool ship = tool == Tool.Ship;
-            if (!depotTile.HasValue)
-            {
-                GUILayout.Label(ship ? "Click a ship depot to buy a ship." : "Click an airport to buy an aircraft.");
-                return;
-            }
-
-            var types = ship ? simulation.Settings.ships : simulation.Settings.planes;
-            // The kind picked may not be on sale, or may be left over from the other list.
-            if (craftType >= types.Length || !simulation.CanBuy(types[craftType], localCompany))
-            {
-                craftType = Mathf.Max(0, System.Array.FindIndex(types, t => simulation.CanBuy(t, localCompany)));
-            }
-            shopScroll = GUILayout.BeginScrollView(shopScroll, GUILayout.Height(200));
-            for (int i = 0; i < types.Length; i++)
-            {
-                if (!simulation.CanBuy(types[i], localCompany)) continue;
-                string mark = i == craftType ? "> " : "";
-                if (GUILayout.Button($"{mark}{types[i].name}: {Money(types[i].price)}")) craftType = i;
-            }
-            GUILayout.EndScrollView();
-            var type = types[craftType];
-            if (!simulation.CanBuy(type, localCompany))
-            {
-                GUILayout.Label("Nothing is on sale yet.");
-                return;
-            }
-
-            // What it can be fitted for.
-            var ids = new List<string>();
-            var names = new List<string>();
-            if (type.passengers > 0)
-            {
-                ids.Add("");
-                names.Add("Passengers");
-            }
-            if (type.cargo > 0)
-            {
-                foreach (var cargo in simulation.Cargo.Content.cargo)
-                {
-                    if (!type.Carries(cargo.id)) continue;
-                    ids.Add(cargo.id);
-                    names.Add(cargo.name);
-                }
-            }
-            if (ids.Count == 0) return;
-            craftCargo = GUILayout.SelectionGrid(Mathf.Min(craftCargo, ids.Count - 1), names.ToArray(), 3);
-            int capacity = ids[craftCargo] == "" ? type.passengers : type.cargo;
-            if (GUILayout.Button($"Buy {type.name.ToLowerInvariant()} ({capacity} aboard)"))
-            {
-                var at = new TileCoord(depotTile.Value.x, depotTile.Value.y);
-                Do(new BuyCraftCommand(ship, at, type.name, ids[craftCargo]), result =>
-                {
-                    message = result.Error ?? "Give it orders, then start it.";
-                    if (!result.Ok) return;
-                    var fleet = Fleet();
-                    if (fleet.Count > 0) craftId = fleet[fleet.Count - 1].Id;
-                });
-            }
-        }
-
-        private Vector2 craftScroll, shopScroll;
-
-        private void DrawFleet()
-        {
-            var fleet = Fleet();
-            var names = new string[fleet.Count];
-            int selected = -1;
-            for (int i = 0; i < fleet.Count; i++)
-            {
-                names[i] = $"{(tool == Tool.Ship ? "Ship" : "Plane")} {fleet[i].Number}";
-                if (fleet[i].Id == craftId) selected = i;
-            }
-            if (fleet.Count > 0)
-            {
-                int picked = GUILayout.SelectionGrid(selected, names, 4);
-                if (picked >= 0 && picked != selected)
-                {
-                    craftId = fleet[picked].Id;
-                    addingCraftOrders = false;
-                }
-            }
-
-            var craft = Chosen();
-            if (craft == null) return;
-            string aboard = craft.CargoId == null ? "people" : simulation.Cargo.Content.Cargo(craft.CargoId).name.ToLowerInvariant();
-            GUILayout.Label($"{craft.Type.name}, {(craft.State == CraftState.InDepot ? "in depot" : craft.State == CraftState.Lost ? "lost" : craft.State == CraftState.AtStation ? "loading" : "on the way")}, {craft.Load} {aboard}");
-
-            craftScroll = GUILayout.BeginScrollView(craftScroll);
-            DrawOrderList(craft, false);
-            GUILayout.EndScrollView();
-
-            if (GUILayout.Button(addingCraftOrders ? "Done adding orders" : "Add orders"))
-            {
-                addingCraftOrders = !addingCraftOrders;
-                message = !addingCraftOrders ? "" : tool == Tool.Ship ? "Click docks, buoys or depots in order." : "Click airports in order; a hangar to stop there.";
-            }
-            GUILayout.BeginHorizontal();
-            if (GUILayout.Button(craft.Started ? "Stop" : "Start")) Do(new StartStopCraftCommand(craft.Id), r => message = r.Error ?? "");
-            if (GUILayout.Button("Go to depot")) Do(new SendCraftToDepotCommand(craft.Id), r => message = r.Error ?? "On its way.");
-            if (GUILayout.Button("Sell")) Do(new SellCraftCommand(craft.Id), r => message = r.Error ?? "Sold.");
-            GUILayout.EndHorizontal();
         }
 
         /// <summary>What waits at each dock and airport.</summary>
