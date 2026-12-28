@@ -31,7 +31,7 @@ namespace UnityTTD.Core
             bool crossing = type == TileType.Road || type == TileType.Tramway;
             if (crossing)
             {
-                allowed = MayChange(type == TileType.Road ? Map.RoadOwnerAt(tile) : Map.TramOwnerAt(tile));
+                allowed = MayCross(type == TileType.Road ? Map.RoadOwnerAt(tile) : Map.TramOwnerAt(tile));
                 if (!allowed.Ok) return allowed;
                 if (existing != TrackPieces.None || StopAt(tile) != null || Map.IsBay(tile) || IsRoadWaypoint(tile)
                     || (type == TileType.Road && !CanCross(tile, piece)) || (Map.HasTram(tile) && !TramCanCross(tile, piece)))

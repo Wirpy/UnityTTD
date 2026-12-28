@@ -73,10 +73,12 @@ namespace UnityTTD.Core
                 signal.Set("facing", pair.Value.Facing.ToString());
                 signal.Set("oneWay", pair.Value.OneWay);
                 signal.Set("type", pair.Value.Type.ToString());
+                signal.Set("semaphore", pair.Value.Semaphore);
                 return signal;
             });
 
             node.SetTiles("signalledSpans", signalledSpans);
+            node.SetTiles("semaphoreSpans", semaphoreSpans);
             node.SetTiles("railWaypoints", railWaypoints);
             node.SetTiles("roadWaypoints", roadWaypoints);
             ScriptsToSave(node);
@@ -274,10 +276,11 @@ namespace UnityTTD.Core
             foreach (var saved in node.GetNodes("signals"))
             {
                 signals.Add(saved.GetTile("tile"), new Signal(saved.GetEnum<Side>("facing"), saved.GetBool("oneWay"),
-                    saved.GetEnum("type", SignalType.Path)));
+                    saved.GetEnum("type", SignalType.Path), saved.GetBool("semaphore")));
             }
 
             if (node.Has("signalledSpans")) signalledSpans.AddRange(node.GetTiles("signalledSpans"));
+            if (node.Has("semaphoreSpans")) semaphoreSpans.AddRange(node.GetTiles("semaphoreSpans"));
             if (node.Has("railWaypoints")) railWaypoints.AddRange(node.GetTiles("railWaypoints"));
             if (node.Has("roadWaypoints")) roadWaypoints.AddRange(node.GetTiles("roadWaypoints"));
             foreach (var saved in node.GetNodes("curves")) curves.Add(TrackCurve.FromSave(saved));
@@ -1251,6 +1254,7 @@ namespace UnityTTD.Core
             node.Set("reckless", Reckless);
             node.Set("servicing", Servicing);
             node.Set("wreck", Wreck);
+            node.Set("leadFlipped", LeadFlipped);
             Upkeep.ToSave(node);
             if (HeadingToDepot.HasValue) node.Set("headingToDepot", HeadingToDepot.Value);
             if (CalledAt.HasValue) node.Set("calledAt", CalledAt.Value);
@@ -1306,6 +1310,7 @@ namespace UnityTTD.Core
                 HeadingToDepot = node.Has("headingToDepot") ? node.GetTile("headingToDepot") : (TileCoord?)null,
                 CalledAt = node.Has("calledAt") ? node.GetTile("calledAt") : (TileCoord?)null,
                 OnTheWayCall = node.GetBool("onTheWayCall"),
+                LeadFlipped = node.GetBool("leadFlipped"),
             };
             train.Orders.Restore(node.GetNode("orders"));
             train.Number = node.GetInt("number");
@@ -1347,6 +1352,7 @@ namespace UnityTTD.Core
             saved.SetPackets("aboard", Aboard);
             saved.Set("unloading", Unloading);
             saved.Set("transferred", Transferred);
+            saved.Set("flipped", Flipped);
             return saved;
         }
 
@@ -1359,6 +1365,7 @@ namespace UnityTTD.Core
                 Age = node.GetFloat("age", age),
                 Unloading = node.GetBool("unloading"),
                 Transferred = node.GetBool("transferred"),
+                Flipped = node.GetBool("flipped"),
             };
             if (node.Has("aboard")) node.GetPackets("aboard", wagon.Aboard);
             else CargoPacket.Add(wagon.Aboard, node.GetInt("load"), node.GetTile("from"), node.GetFloat("seconds"));

@@ -19,6 +19,7 @@ namespace UnityTTD.Core
             Height = height;
         }
 
+        protected internal override bool AllowedInEditor => true;
         protected internal override CommandResult Run(Simulation game) => game.LevelLand(From, To, Height);
     }
 

@@ -16,6 +16,14 @@ namespace UnityTTD.Core
 
         public IReadOnlyList<TileCoord> SignalledSpans => signalledSpans;
 
+        /// <summary>The entrances, among those above, whose signals are semaphores.</summary>
+        private readonly List<TileCoord> semaphoreSpans = new List<TileCoord>();
+
+        public bool IsSemaphoreSpan(TileCoord entrance) => semaphoreSpans.Contains(entrance);
+
+        /// <summary>Whether a signal put up now would be a semaphore.</summary>
+        public bool BuildsSemaphores => Calendar.Date.Year < Settings.semaphoreBuildBefore;
+
         public bool IsSignalled(Span span, out TileCoord entrance)
         {
             foreach (var end in signalledSpans)
@@ -53,11 +61,11 @@ namespace UnityTTD.Core
             if (!signals.TryGetValue(tile, out var old))
             {
                 var result = Pay(Settings.signalCost);
-                if (result.Ok) signals[tile] = new Signal(a, true, type);
+                if (result.Ok) signals[tile] = new Signal(a, true, type, BuildsSemaphores);
                 return result;
             }
-            if (old.Type != type) signals[tile] = new Signal(old.Facing, old.OneWay, type);
-            else signals[tile] = old.Facing == a ? new Signal(b, old.OneWay, type) : new Signal(a, !old.OneWay, type);
+            if (old.Type != type) signals[tile] = new Signal(old.Facing, old.OneWay, type, old.Semaphore);
+            else signals[tile] = old.Facing == a ? new Signal(b, old.OneWay, type, old.Semaphore) : new Signal(a, !old.OneWay, type, old.Semaphore);
             return CommandResult.Success;
         }
 
@@ -70,10 +78,15 @@ namespace UnityTTD.Core
             {
                 if (old.Equals(entrance)) return CommandResult.Fail("It already has signals this way.");
                 signalledSpans[signalledSpans.IndexOf(old)] = entrance;
+                if (semaphoreSpans.Remove(old)) semaphoreSpans.Add(entrance);
                 return CommandResult.Success;
             }
             var result = Pay(Settings.signalCost * (1 + span.Length / Settings.spanSignalSpacing));
-            if (result.Ok) signalledSpans.Add(entrance);
+            if (result.Ok)
+            {
+                signalledSpans.Add(entrance);
+                if (BuildsSemaphores) semaphoreSpans.Add(entrance);
+            }
             return result;
         }
 
@@ -88,7 +101,11 @@ namespace UnityTTD.Core
         {
             if (trains.Exists(t => t.Path.Exists(leg => leg.Span == span))) return CommandResult.Fail("A train uses it.");
             var result = Pay(Settings.removeSignalCost);
-            if (result.Ok) signalledSpans.Remove(entrance);
+            if (result.Ok)
+            {
+                signalledSpans.Remove(entrance);
+                semaphoreSpans.Remove(entrance);
+            }
             return result;
         }
 

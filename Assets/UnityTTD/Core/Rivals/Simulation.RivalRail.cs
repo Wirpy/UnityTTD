@@ -279,7 +279,7 @@ namespace UnityTTD.Core
             {
                 if (i % SignalSpacing != 0 && i != places.Count - 1) continue;
                 if (!Pay(Settings.signalCost).Ok) return false;
-                signals[places[i].Tile] = new Signal(places[i].Exit, true);
+                signals[places[i].Tile] = new Signal(places[i].Exit, true, SignalType.Path, BuildsSemaphores);
                 Map.changedTiles.Add(places[i].Tile);
             }
             return true;

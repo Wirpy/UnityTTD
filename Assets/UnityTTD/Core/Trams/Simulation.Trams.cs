@@ -29,7 +29,7 @@ namespace UnityTTD.Core
             if (span != null) return BuildTramOnSpan(span);
             if (Map.TrackAt(tile) != TrackPieces.None)
             {
-                var owns = MayChange(Map.OwnerAt(tile));
+                var owns = MayCross(Map.OwnerAt(tile));
                 if (!owns.Ok) return owns;
                 if (!Map.IsFlat(tile)) return CommandResult.Fail(NeedsFlat);
                 if (RailStationAt(tile) != null || IsRailWaypoint(tile) || signals.ContainsKey(tile) || OnCurve(tile)

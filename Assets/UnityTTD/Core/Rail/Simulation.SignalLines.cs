@@ -20,13 +20,14 @@ namespace UnityTTD.Core
         {
             if (!Enum.IsDefined(typeof(SignalType), type)) return CommandResult.Fail("There is no such signal.");
             if (tiles.Count < 2) return CommandResult.Fail("Drag along the track.");
-            bool oneWay = type == SignalType.Path, forward = true;
+            bool oneWay = type == SignalType.Path, forward = true, semaphore = BuildsSemaphores;
             if (signals.TryGetValue(tiles[0], out var first))
             {
                 // As in OpenTTD, an entry or exit signal is carried on as a plain block signal.
                 type = first.Type == SignalType.Entry || first.Type == SignalType.Exit ? SignalType.Block : first.Type;
                 oneWay = first.OneWay;
                 forward = first.Facing == Track.Toward(tiles[0], tiles[1]);
+                semaphore = first.Semaphore;
             }
 
             var problem = CommandResult.Fail("There is no place for a signal along there.");
@@ -78,7 +79,7 @@ namespace UnityTTD.Core
                         break;
                     }
                 }
-                signals[tile] = new Signal(facing, oneWay, type);
+                signals[tile] = new Signal(facing, oneWay, type, semaphore);
                 done = true;
                 since = 0;
             }

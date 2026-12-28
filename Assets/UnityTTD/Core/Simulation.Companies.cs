@@ -86,6 +86,14 @@ namespace UnityTTD.Core
         private CommandResult MayChange(int owner) =>
             owner == Nobody || owner == acting.Id ? CommandResult.Success : NotYours(owner);
 
+        /// <summary>A drive-through stop may go on a competitor's road, unless the game says not.</summary>
+        private CommandResult MayStopOn(TileCoord road) =>
+            Settings.roadStopOnCompetitorRoad ? CommandResult.Success : MayChange(Map.RoadOwnerAt(road));
+
+        /// <summary>Road and track of different companies may cross, unless the game says not.</summary>
+        private CommandResult MayCross(int owner) =>
+            Settings.crossingWithCompetitor ? CommandResult.Success : MayChange(owner);
+
         internal CommandResult NotYours(int owner) => CommandResult.Fail($"That belongs to {companies[owner].Name}.");
 
         /// <summary>Whether tiles from a command are on the map and no longer than a drag can be.</summary>
