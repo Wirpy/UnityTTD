@@ -186,8 +186,7 @@ namespace UnityTTD.Game
                 HandleMapClick(Event.current);
                 return;
             }
-            GUILayout.BeginArea(Panel, GUI.skin.box);
-            panelScroll = GUILayout.BeginScrollView(panelScroll);
+            BeginPanel();
             GUILayout.Label($"{simulation.Calendar.Date:d MMM yyyy}");
             GUILayout.Label($"{T("Money")}: {Money(MyCompany.Money)}");
             if (MyCompany.Closed)
@@ -264,8 +263,7 @@ namespace UnityTTD.Game
             GUILayout.Label(T("Right-drag: turn. Scroll: zoom. WASD: move."));
             GUILayout.Label(T("F1: shortcut keys."));
             GUILayout.Label(T("With Look, click a vehicle, name, station, depot or industry to open it."));
-            GUILayout.EndScrollView();
-            GUILayout.EndArea();
+            EndPanel();
             DrawTrainPanel();
             DrawOrdersPanel();
             DrawBuildOptions();
@@ -288,6 +286,34 @@ namespace UnityTTD.Game
         }
 
         private const int MostTownsInPanel = 3;
+
+        /// <summary>
+        /// The panel scrolls up and down only. Its contents are held to its width, so that long
+        /// lines wrap and nothing is pushed out to the side.
+        /// </summary>
+        private void BeginPanel()
+        {
+            GUILayout.BeginArea(Panel, GUI.skin.box);
+            panelScroll = GUILayout.BeginScrollView(panelScroll, false, false, GUIStyle.none, GUI.skin.verticalScrollbar);
+            // Room is left for the box's edges and the scrollbar.
+            GUILayout.BeginVertical(GUILayout.Width(Panel.width - 30f));
+        }
+
+        private static void EndPanel()
+        {
+            GUILayout.EndVertical();
+            GUILayout.EndScrollView();
+            GUILayout.EndArea();
+        }
+
+        private static GUIStyle wrappingButton;
+
+        /// <summary>For a button whose words may not fit on one line of the panel.</summary>
+        private static bool LongButton(string words)
+        {
+            if (wrappingButton == null) wrappingButton = new GUIStyle(GUI.skin.button) { wordWrap = true };
+            return GUILayout.Button(words, wrappingButton);
+        }
 
         private void PickTool(Tool picked)
         {

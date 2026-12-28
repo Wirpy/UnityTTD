@@ -25,7 +25,7 @@ namespace UnityTTD.Game
 
         private void DrawEditor()
         {
-            GUILayout.BeginArea(Panel, GUI.skin.box);
+            BeginPanel();
             GUILayout.Label("Scenario editor");
             var picked = ToolGrid(EditorTools, tool, 7);
             if (picked != tool)
@@ -85,7 +85,7 @@ namespace UnityTTD.Game
             if (GUILayout.Button("Menu (Esc)")) Show(Screens.Pause);
             GUILayout.Label(message);
             GUILayout.Label("Right-drag: turn. Scroll: zoom. WASD: move.");
-            GUILayout.EndArea();
+            EndPanel();
         }
 
         private void ChangeStartYear(int year) => Do(new EditStartYearCommand(year), r => message = r.Error ?? "");
