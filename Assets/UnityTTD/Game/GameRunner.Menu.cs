@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityTTD.Core;
 
@@ -155,13 +156,27 @@ namespace UnityTTD.Game
             choices.MapSize = Choice("Map width (tiles, west to east)", choices.MapSize, NewGameChoices.MapSizeNames);
             choices.MapHeight = Choice("Map height (south to north)", choices.MapHeight, NewGameChoices.MapSizeNames);
             choices.Towns = Choice("Towns", choices.Towns, NewGameChoices.TownNumberNames);
+            if (choices.Towns == NewGameChoices.CustomTowns)
+            {
+                choices.TownCount = NumberField("Number of towns", choices.TownCount, 2, NewGameChoices.MostTowns);
+            }
             GUILayout.Label(T("Town names"));
             choices.TownNameLanguage = GUILayout.SelectionGrid(choices.TownNameLanguage, Translated(TownNames.LanguageNames), 5);
             choices.Terrain = Choice("Terrain", choices.Terrain, NewGameChoices.TerrainNames);
+            if (choices.Terrain == NewGameChoices.CustomTerrain)
+            {
+                choices.MountainHeight = NumberField("Highest mountains (1 to 255)", choices.MountainHeight, 1, GameMap.MaxHeight);
+            }
             choices.Sea = Choice("Sea", choices.Sea, NewGameChoices.SeaNames);
+            if (choices.Sea == NewGameChoices.ChosenEdges) DrawWaterEdges();
             choices.Rivers = Choice("Rivers", choices.Rivers, NewGameChoices.RiverNames);
             DrawHeightmapChoice();
+            DrawLandOptions();
             choices.Industries = Choice("Industries", choices.Industries, NewGameChoices.IndustryNames);
+            if (choices.Industries == NewGameChoices.CustomIndustries)
+            {
+                choices.IndustryCount = NumberField("Number of industries", choices.IndustryCount, 1, NewGameChoices.MostIndustries);
+            }
             DrawStartYear();
             choices.TownRoads = Choice("Town roads", choices.TownRoads, NewGameChoices.TownRoadNames);
             choices.Rivals = Choice("Computer rivals", choices.Rivals, NewGameChoices.RivalNames);
@@ -187,6 +202,7 @@ namespace UnityTTD.Game
             if (mapAwaited > 0) GUILayout.Label("Making the map. A very large one can take a minute or more.");
             else if (MenuButton("Start"))
             {
+                ClampNumbers();
                 if (int.TryParse(seedText, out var seed)) choices.Seed = seed;
                 LeaveNetworkGame();
                 // Making a large map holds everything up, so say so on screen first.
@@ -194,6 +210,56 @@ namespace UnityTTD.Game
                 else if (TryNewGame(choices)) Play();
             }
             if (MenuButton("Back")) Back();
+        }
+
+        private bool landOptions;
+        /// <summary>What is being typed in each number field, which may not be a number in range yet.</summary>
+        private readonly Dictionary<string, string> numberTexts = new Dictionary<string, string>();
+
+        /// <summary>A field for an exact number. What is out of range is moved into it on Start.</summary>
+        private int NumberField(string label, int current, int least, int most)
+        {
+            if (!numberTexts.TryGetValue(label, out var text)) text = current.ToString();
+            GUILayout.BeginHorizontal();
+            GUILayout.Label(T(label));
+            text = GUILayout.TextField(text, 5, GUILayout.Width(100f), GUILayout.Height(28f));
+            GUILayout.EndHorizontal();
+            numberTexts[label] = text;
+            return int.TryParse(text, out var typed) ? Mathf.Clamp(typed, least, most) : current;
+        }
+
+        /// <summary>Shows in each field the number that will be used.</summary>
+        private void ClampNumbers() => numberTexts.Clear();
+
+        private void DrawWaterEdges()
+        {
+            GUILayout.BeginHorizontal();
+            for (int edge = 0; edge < NewGameChoices.EdgeNames.Length; edge++)
+            {
+                bool wet = (choices.WaterEdges & 1 << edge) != 0;
+                if (GUILayout.Toggle(wet, T(NewGameChoices.EdgeNames[edge])) != wet) choices.WaterEdges ^= 1 << edge;
+            }
+            GUILayout.EndHorizontal();
+        }
+
+        /// <summary>The finer choices about the land, folded away until asked for.</summary>
+        private void DrawLandOptions()
+        {
+            if (GUILayout.Button(T(landOptions ? "Fewer land options" : "More land options"), GUILayout.Height(28f))) landOptions = !landOptions;
+            // A heightmap decides the land itself.
+            if (!landOptions) return;
+            if (heightmapFile != null)
+            {
+                GUILayout.Label(T("The heightmap decides the land."));
+                return;
+            }
+            choices.Smoothness = Choice("Smoothness of hills", choices.Smoothness, NewGameChoices.SmoothnessNames);
+            choices.Variety = Choice("Variety (plains and mountains)", choices.Variety, NewGameChoices.VarietyNames);
+            choices.SeaLevel = Choice("Sea level (share of the map that is water)", choices.SeaLevel, NewGameChoices.SeaLevelNames);
+            if (choices.SeaLevel == NewGameChoices.CustomSeaLevel)
+            {
+                choices.SeaPercent = NumberField("Water, percent (1 to 90)", choices.SeaPercent, 1, 90);
+            }
         }
 
         /// <summary>Frames left until the large map that was asked for is made, or 0.</summary>

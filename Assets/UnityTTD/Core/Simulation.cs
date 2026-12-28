@@ -42,9 +42,14 @@ namespace UnityTTD.Core
             var (origin, span) = MapGenerator.TownArea(Map);
             var westCentre = origin.Offset(span.X / 5, span.Y / 3);
             var eastCentre = origin.Offset(span.X * 4 / 5, span.Y / 2);
-            if (heightmap == null)
+            if (heightmap == null && settings.seaPercent > 0)
             {
-                MapGenerator.AddSea(Map, settings.seed, settings.seaCoasts, westCentre, eastCentre);
+                int edges = MapGenerator.SeaEdges(settings.seed, settings.seaCoasts, settings.waterEdges);
+                MapGenerator.AddSeaByLevel(Map, settings.seed, settings.seaPercent, edges, westCentre, eastCentre);
+            }
+            else if (heightmap == null)
+            {
+                MapGenerator.AddSea(Map, settings.seed, settings.seaCoasts, settings.waterEdges, westCentre, eastCentre);
                 MapGenerator.AddLake(Map, random);
             }
             else
@@ -84,7 +89,7 @@ namespace UnityTTD.Core
                 CreateIndustries(content);
                 if (!settings.editing) AddStartingRoadDepot(road);
                 MapGenerator.AddTrees(Map, random);
-                MapGenerator.AddHills(Map, settings.seed, settings.hillHeight);
+                MapGenerator.AddHills(Map, settings.seed, settings.hillHeight, settings.smoothness, settings.variety);
                 MapGenerator.AddRivers(Map, settings.seed, settings.rivers);
                 CreateZonedIndustries();
 

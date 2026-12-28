@@ -11,17 +11,27 @@ namespace UnityTTD.Core
         /// <summary>The lengths a side can have, the same as in OpenTTD.</summary>
         public static readonly int[] MapSizes = { 64, 128, 256, 512, 1024, 2048, 4096 };
         public static readonly string[] MapSizeNames = { "64", "128", "256", "512", "1024", "2048", "4096" };
-        public static readonly string[] TownNumberNames = { "Very few", "Few", "Normal", "Many" };
+        public static readonly string[] TownNumberNames = { "Very few", "Few", "Normal", "Many", "Custom" };
         public static readonly int[] HillHeights = { 0, 2, 4, 8, 24 };
-        public static readonly string[] TerrainNames = { "Flat", "Low", "Hilly", "Mountainous", "Alpine" };
-        public static readonly string[] SeaNames = { "None", "One coast", "Two coasts", "Island" };
+        public static readonly string[] TerrainNames = { "Flat", "Low", "Hilly", "Mountainous", "Alpine", "Custom" };
+        public static readonly string[] SeaNames = { "None", "One coast", "Two coasts", "Island", "Random", "Choose" };
+        /// <summary>By bit of the chosen water edges.</summary>
+        public static readonly string[] EdgeNames = { "South", "West", "East", "North" };
+        public static readonly string[] SeaLevelNames = { "Auto", "Very low", "Low", "Medium", "High", "Custom" };
+        /// <summary>The percentages of water OpenTTD's levels stand for. Auto is 0; Custom is typed in.</summary>
+        public static readonly int[] SeaLevelPercents = { 0, 7, 17, 27, 42 };
+        public static readonly string[] SmoothnessNames = { "Very smooth", "Smooth", "Rough", "Very rough" };
+        public static readonly string[] VarietyNames = { "None", "Very low", "Low", "Medium", "High", "Very high" };
         public static readonly string[] RiverNames = { "None", "Few", "Many" };
         public static readonly string[] RivalNames = { "None", "1", "2", "3", "5", "7" };
         public static readonly int[] RivalCounts = { 0, 1, 2, 3, 5, 7 };
         public static readonly string[] Climates = { "temperate", "arctic", "tropic", "toyland" };
         public static readonly string[] ClimateNames = { "Temperate", "Arctic", "Tropical", "Toyland" };
-        public static readonly float[] IndustryAmounts = { 0f, 0.5f, 1f, 2f };
-        public static readonly string[] IndustryNames = { "None", "Few", "Normal", "Many" };
+        // Custom builds up as many new ones over the years as Normal.
+        public static readonly float[] IndustryAmounts = { 0f, 0.5f, 1f, 2f, 1f };
+        public static readonly string[] IndustryNames = { "None", "Few", "Normal", "Many", "Custom" };
+        public const int CustomTowns = 4, CustomTerrain = 5, ChosenEdges = 5, CustomSeaLevel = 5, CustomIndustries = 4;
+        public const int MostTowns = 5000, MostIndustries = 5000;
         public const int FirstStartYear = 1920;
         public const int LastStartYear = 2090;
         /// <summary>Every year a new game can start in.</summary>
@@ -44,6 +54,22 @@ namespace UnityTTD.Core
         public int Industries = 2;
         /// <summary>Index into TownNumberNames.</summary>
         public int Towns;
+        /// <summary>The number of towns when Towns is custom.</summary>
+        public int TownCount = 20;
+        /// <summary>The number of industries when Industries is custom.</summary>
+        public int IndustryCount = 40;
+        /// <summary>The height of the mountains when Terrain is custom.</summary>
+        public int MountainHeight = 40;
+        /// <summary>The chosen water edges, one bit each as in GameSettings, when Sea is Choose.</summary>
+        public int WaterEdges = 1;
+        /// <summary>Index into SeaLevelNames.</summary>
+        public int SeaLevel;
+        /// <summary>The percentage of water when SeaLevel is custom.</summary>
+        public int SeaPercent = 30;
+        /// <summary>Index into SmoothnessNames.</summary>
+        public int Smoothness = 1;
+        /// <summary>Index into VarietyNames.</summary>
+        public int Variety;
         public int StartYear;
         /// <summary>Index into TownRoadNames.</summary>
         public int TownRoads = 1;
@@ -62,9 +88,21 @@ namespace UnityTTD.Core
         {
             MapSize = Closest(MapSizes, settings.mapSize),
             // The screen does not offer -1, so it shows Normal.
-            Towns = settings.townNumber < 0 ? 2 : Math.Min(TownNumberNames.Length - 1, settings.townNumber),
+            Towns = settings.townCount > 0 ? CustomTowns : settings.townNumber < 0 ? 2 : Math.Min(CustomTowns - 1, settings.townNumber),
+            TownCount = settings.townCount > 0 ? Math.Max(2, Math.Min(MostTowns, settings.townCount)) : 20,
+            Industries = settings.industryCount > 0 ? CustomIndustries : 2,
+            IndustryCount = settings.industryCount > 0 ? Math.Min(MostIndustries, settings.industryCount) : 40,
+            MountainHeight = Array.IndexOf(HillHeights, settings.hillHeight) < 0 && settings.hillHeight > 0
+                ? Math.Min(GameMap.MaxHeight, settings.hillHeight) : 40,
+            WaterEdges = settings.seaCoasts == ChosenEdges ? settings.waterEdges & 15 : 1,
+            SeaLevel = settings.seaPercent <= 0 ? 0
+                : Array.IndexOf(SeaLevelPercents, settings.seaPercent) > 0 ? Array.IndexOf(SeaLevelPercents, settings.seaPercent) : CustomSeaLevel,
+            SeaPercent = settings.seaPercent > 0 ? Math.Min(90, settings.seaPercent) : 30,
+            Smoothness = Math.Max(0, Math.Min(SmoothnessNames.Length - 1, settings.smoothness)),
+            Variety = Math.Max(0, Math.Min(VarietyNames.Length - 1, settings.variety)),
             MapHeight = Closest(MapSizes, settings.mapHeight > 0 ? settings.mapHeight : settings.mapSize),
-            Terrain = Closest(HillHeights, settings.hillHeight),
+            Terrain = settings.hillHeight > 0 && Array.IndexOf(HillHeights, settings.hillHeight) < 0
+                ? CustomTerrain : Closest(HillHeights, settings.hillHeight),
             Sea = Math.Max(0, Math.Min(SeaNames.Length - 1, settings.seaCoasts)),
             Rivers = Math.Max(0, Math.Min(RiverNames.Length - 1, settings.rivers)),
             StartYear = Closest(StartYears, settings.startYear),
@@ -86,10 +124,16 @@ namespace UnityTTD.Core
         public void Apply(GameSettings settings, Content content)
         {
             settings.mapSize = MapSizes[MapSize];
-            settings.townNumber = Towns;
+            settings.townNumber = Math.Min(Towns, CustomTowns - 1);
+            settings.townCount = Towns == CustomTowns ? Math.Max(2, Math.Min(MostTowns, TownCount)) : 0;
+            settings.industryCount = Industries == CustomIndustries ? Math.Max(1, Math.Min(MostIndustries, IndustryCount)) : 0;
             settings.mapHeight = MapSizes[MapHeight];
-            settings.hillHeight = HillHeights[Terrain];
+            settings.hillHeight = Terrain == CustomTerrain ? Math.Max(1, Math.Min(GameMap.MaxHeight, MountainHeight)) : HillHeights[Terrain];
+            settings.smoothness = Smoothness;
+            settings.variety = Variety;
             settings.seaCoasts = Sea;
+            settings.waterEdges = WaterEdges;
+            settings.seaPercent = SeaLevel == CustomSeaLevel ? Math.Max(1, Math.Min(90, SeaPercent)) : SeaLevelPercents[SeaLevel];
             settings.rivers = Rivers;
             settings.startYear = StartYears[StartYear];
             settings.townRoadLayout = TownRoads;
@@ -107,11 +151,14 @@ namespace UnityTTD.Core
 
             float amount = IndustryAmounts[Industries];
             // A bigger map gets more industries, and more open later to keep it that way.
+            // An exact number is shared out by the content's own counts, so those stay as they are.
+            bool exact = Industries == CustomIndustries;
             float scale = amount * MapGenerator.IndustryArea(settings.mapSize * settings.mapHeight) / (48f * 48f);
             settings.newIndustriesPerDecade *= scale;
             foreach (var industry in content.industries)
             {
                 // Banks stay at one a town. There are many kinds, so each gets only half its share of the room.
+                if (exact) continue;
                 if (scale <= 0f) industry.count = 0;
                 else if (industry.place != "town") industry.count = Math.Max(1, (int)Math.Round(industry.count * scale / 2f));
             }

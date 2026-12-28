@@ -23,7 +23,10 @@ namespace UnityTTD.Core
 
         private int MonthNumber => Calendar.Date.Year * 12 + Calendar.Date.Month;
 
-        public int SnowLine => Settings.snowLine > 0 ? Settings.snowLine : Math.Max(1, (Settings.hillHeight + 1) / 2);
+        /// <summary>The snow comes no higher up than on alpine land, so that a custom height still has some.</summary>
+        private const int TallestPreset = 24;
+
+        public int SnowLine => Settings.snowLine > 0 ? Settings.snowLine : Math.Max(1, (Math.Min(Settings.hillHeight, TallestPreset) + 1) / 2);
 
         public Zone ZoneAt(TileCoord tile)
         {

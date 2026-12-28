@@ -14,24 +14,36 @@ namespace UnityTTD.Core
         private const int CourseSearchLimit = 12000;
 
         /// <summary>
-        /// Floods a ragged strip along some of the edges, leaving room around the towns. Which
-        /// edges they are depends on the map number.
+        /// Which edges have sea, one bit each: 1 south, 2 west, 4 east, 8 north. For one or two
+        /// coasts and for random edges it depends on the map number.
         /// </summary>
-        public static void AddSea(GameMap map, int seed, int coasts, params TileCoord[] towns)
+        public static int SeaEdges(int seed, int coasts, int chosen = 0) => SeaEdges(new Random(unchecked(seed * 71 + 13)), coasts, chosen);
+
+        private static int SeaEdges(Random random, int coasts, int chosen)
         {
-            if (coasts <= 0) return;
-            var random = new Random(unchecked(seed * 71 + 13));
             // One coast is the south or the west; a second is the edge across a corner from it.
             int first = random.Next(2);
-            bool[] wet = new bool[4];
-            for (int edge = 0; edge < 4; edge++) wet[edge] = coasts >= 3;
-            wet[first] = true;
-            if (coasts == 2) wet[first + 2] = true;
+            switch (coasts)
+            {
+                case 1: return 1 << first;
+                case 2: return 5 << first;
+                case 3: return 15;
+                case 4: return random.Next(1, 16);
+                case 5: return chosen & 15;
+                default: return 0;
+            }
+        }
+
+        /// <summary>Floods a ragged strip along the water edges, leaving room around the towns.</summary>
+        public static void AddSea(GameMap map, int seed, int coasts, int chosen, params TileCoord[] towns)
+        {
+            var random = new Random(unchecked(seed * 71 + 13));
+            int wet = SeaEdges(random, coasts, chosen);
 
             int shallowest = 2, deepest = Math.Max(shallowest + 2, Math.Min(map.ShorterSide, LargestCoastSide) / 8);
             for (int edge = 0; edge < 4; edge++)
             {
-                if (!wet[edge]) continue;
+                if ((wet & 1 << edge) == 0) continue;
                 int depth = (shallowest + deepest) / 2;
                 // Edges 0 and 3 are the south and north, which run west to east.
                 int length = edge == 0 || edge == 3 ? map.Width : map.Height;

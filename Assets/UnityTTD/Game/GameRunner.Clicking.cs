@@ -170,7 +170,7 @@ namespace UnityTTD.Game
                     return stop == null ? "Truck stop" : simulation.TruckStopName(stop);
                 case Subject.Depot:
                     var kind = simulation.DepotKindAt(subjectTile);
-                    return !kind.HasValue ? "Depot" : kind == DepotKind.Hangar ? "Hangar" : $"{kind} depot";
+                    return !kind.HasValue ? "Depot" : kind == DepotKind.Hangar ? "Hangar" : simulation.PlaceNameAt(subjectTile);
                 case Subject.Industry: return SubjectIndustry()?.Type.name ?? "Industry";
                 case Subject.Tile: return "Land information";
                 case Subject.Place:

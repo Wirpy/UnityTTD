@@ -126,6 +126,11 @@ namespace UnityTTD.Game
             }
 
             var kind = found.Value;
+            if (renamingPlace.HasValue && renamingPlace.Value.Equals(tile))
+            {
+                DrawDepotNaming(tile, new Rect(inner.x, inner.y, inner.width, FootHeight - 2f));
+                inner.yMin += FootHeight;
+            }
             var view = new Rect(inner.x, inner.y, inner.width - SideButton - 2f, inner.height - FootHeight - 2f);
             GUI.Box(view, GUIContent.none);
             var whole = PlaceSpots(tile, kind, view.width - 18f);
@@ -188,7 +193,30 @@ namespace UnityTTD.Game
                 if (kind == DepotKind.Road) DropHere("replace", replace, Item("Buses", () => OpenReplace(VehicleKind.Bus)), Item("Trucks", () => OpenReplace(VehicleKind.Truck)));
                 else if (kind != DepotKind.Tram) OpenReplace(kind == DepotKind.Rail ? VehicleKind.Train : kind == DepotKind.Ship ? VehicleKind.Ship : VehicleKind.Aircraft);
             }
+            // A hangar goes by its airport's name.
+            var rename = new Rect(area.x, replace.yMax, SideButton, SideButton);
+            if (kind != DepotKind.Hangar && GUI.Button(rename, new GUIContent("Aa", T("Rename the depot")), style))
+            {
+                renamingPlace = tile;
+                placeText = simulation.PlaceNameAt(tile);
+            }
             return bin;
+        }
+
+        /// <summary>The name field along the top while the depot is being renamed.</summary>
+        private void DrawDepotNaming(TileCoord tile, Rect area)
+        {
+            const float button = 62f;
+            placeText = TextBoxAt(new Rect(area.x, area.y, area.width - 2f * button - 4f, area.height), "text depot " + current.Serial,
+                placeText, Simulation.MaxPlaceNameLength);
+            var style = barButtons[(int)Tint.Grey];
+            if (GUI.Button(new Rect(area.xMax - 2f * button - 2f, area.y, button, area.height), T("Save name"), style))
+            {
+                // An empty name goes back to the usual one.
+                Do(new RenamePlaceCommand(tile, placeText), r => Report(r, "Renamed."));
+                renamingPlace = null;
+            }
+            if (GUI.Button(new Rect(area.xMax - button, area.y, button, area.height), T("Cancel"), style)) renamingPlace = null;
         }
 
         private void OpenReplace(VehicleKind kind, int group = 0)
