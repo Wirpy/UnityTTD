@@ -155,6 +155,7 @@ namespace UnityTTD.Game
             buttons.Add(Button("music", "Sound and music", at => Drop("music", at,
                 Item("Music", () => { sounds.Options.music = !sounds.Options.music; sounds.SaveOptions(); }, sounds.Options.music),
                 Item("Next tune", () => music.Next()),
+                Item("Music player", () => Open(Window.Music)),
                 Item("Sound options", () => Show(Screens.Options)))));
             if (!editing) buttons.Add(Button("news", "News", _ => Toggle(Window.News)));
             buttons.Add(Button("query", "Help", at => Drop("help", at,

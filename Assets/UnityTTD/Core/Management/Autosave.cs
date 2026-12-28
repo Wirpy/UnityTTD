@@ -21,6 +21,8 @@ namespace UnityTTD.Core
         public bool buildEstimates = true;
         /// <summary>Smoke, sparks and explosions.</summary>
         public bool effects = true;
+        /// <summary>Open the finances window when a year ends.</summary>
+        public bool yearEndFinances = true;
         /// <summary>How fast the keys move the view, where 1 is the usual.</summary>
         public float cameraSpeed = 1f;
         public bool invertZoom;

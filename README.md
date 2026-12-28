@@ -45,9 +45,13 @@ Trains, buses, trucks and trams gather speed from a standstill. A train with a w
 
 The start menu has **New game** (map width and height, how many towns, terrain, how many industries, starting year (any from 1920 to 2090), town road layout, vehicle breakdowns and map number), **Load game**, **Options** (sound volume and which sounds play) and **Quit**. During a game, press **Esc**, or use the menus on the toolbar; the game waits while the menu is open. What you pick on the new game screen replaces those values in `settings.json`.
 
-All sounds are made by the game's own code (`Core/Audio/SoundSynth.cs`), so there are no sound files or extra licences. To use your own, put an audio file in `Assets/Resources/Sounds/` named after the sound, for example `Cash.wav`; the names are in `Core/Audio/SoundId.cs`. The game has four tunes of its own, also made by code (`Core/Audio/MusicSynth.cs`). **Options** turns music on or off, sets its volume and skips to the next tune. Put audio files in `Assets/Resources/Music/` to play those instead.
+All sounds are made by the game's own code (`Core/Audio/SoundSynth.cs`), so there are no sound files or extra licences. To use your own, put an audio file in `Assets/Resources/Sounds/` named after the sound, for example `Cash.wav`; the names are in `Core/Audio/SoundId.cs`. The game has four tunes of its own, also made by code (`Core/Audio/MusicSynth.cs`). **Options** turns music on or off, sets its volume and skips to the next tune. **Music player** under the sound button picks a track, keeps two playlists of your own and can shuffle. Crashes and explosions, and industries and farm animals in view, each have their own switch. Put audio files in `Assets/Resources/Music/` to play those instead.
 
 The game's name is set in one place, `Core/GameInfo.cs`.
+
+## Warnings
+
+As in OpenTTD, the news tells you when a vehicle is lost, loses money over a year, grows old, waits in a depot or has bad orders, when one of your stations starts or stops accepting a cargo, and a month before an industry closes. The finances window opens when a year ends, which **Options** can switch off.
 
 ## Smoke and explosions
 

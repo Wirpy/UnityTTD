@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace UnityTTD.Core
@@ -17,6 +18,22 @@ namespace UnityTTD.Core
         private int year;
         private double income;
         private int news;
+        private int blasts;
+        private DateTime day;
+        private readonly Random dice = new Random(3);
+        private readonly Dictionary<Train, bool> inTunnel = new Dictionary<Train, bool>();
+        private readonly HashSet<Train> wrecked = new HashSet<Train>();
+        private readonly Dictionary<Ship, CraftState> ships = new Dictionary<Ship, CraftState>();
+        private readonly Dictionary<Aircraft, FlightPhase> planes = new Dictionary<Aircraft, FlightPhase>();
+
+        /// <summary>
+        /// Says whether a place is near enough to the view to be heard. Null means everywhere is.
+        /// It does not bear on departures from stops, income or news.
+        /// </summary>
+        public Func<float, float, bool> InView;
+
+        /// <summary>The chance, in one in so many a game day, that an industry in view is heard.</summary>
+        internal int IndustryOdds = 40;
 
         /// <param name="company">Whose money is listened to.</param>
         public SoundWatcher(Simulation simulation, int company = 0)
@@ -24,6 +41,9 @@ namespace UnityTTD.Core
             this.simulation = simulation;
             this.company = company;
             year = simulation.Companies[company].ThisYear.Year;
+            day = simulation.Calendar.Date;
+            blasts = simulation.BlastsMade;
+            news = simulation.NewsPosted;
             Look(new List<SoundId>());
         }
 
@@ -48,15 +68,123 @@ namespace UnityTTD.Core
                 if (trains.TryGetValue(train, out var before) && train.State == TrainState.Running &&
                     (before == TrainState.InDepot || before == TrainState.Loading))
                 {
-                    heard.Add(train.Engine.name.Contains("Steam") ? SoundId.SteamDeparture : SoundId.DieselDeparture);
+                    heard.Add(Departure(train.Engine));
                 }
                 trains[train] = train.State;
+                WatchTunnelAndCrash(train, heard);
             }
 
             WatchCrossings(heard);
             WatchMoney(heard);
+            WatchShips(heard);
+            WatchAircraft(heard);
+            WatchBlasts(heard);
+            WatchIndustries(heard);
+            WatchNews(heard);
+        }
 
-            if (simulation.NewsPosted > news) heard.Add(SoundId.News);
+        private static SoundId Departure(EngineType engine) =>
+            engine.railType == RailType.Maglev ? SoundId.MaglevDeparture
+            : engine.railType == RailType.Monorail ? SoundId.MonorailDeparture
+            : engine.railType == RailType.Electric ? SoundId.ElectricDeparture
+            : engine.name.Contains("Steam") ? SoundId.SteamDeparture
+            : SoundId.DieselDeparture;
+
+        private bool Near(float x, float y) => InView == null || InView(x, y);
+
+        /// <summary>As in OpenTTD, only steam engines whistle going into a tunnel.</summary>
+        private void WatchTunnelAndCrash(Train train, List<SoundId> heard)
+        {
+            bool seen = train.GetCar(0, out var leg, out _);
+            bool inside = seen && leg.Span != null && leg.Span.Tunnel;
+            if (inside && inTunnel.TryGetValue(train, out bool was) && !was && Departure(train.Engine) == SoundId.SteamDeparture
+                && Near(leg.Tile.X + 0.5f, leg.Tile.Y + 0.5f))
+            {
+                heard.Add(SoundId.Tunnel);
+            }
+            inTunnel[train] = inside;
+
+            if (train.State != TrainState.Crashed) return;
+            if (wrecked.Add(train) && seen && Near(leg.Tile.X + 0.5f, leg.Tile.Y + 0.5f)) heard.Add(SoundId.TrainCrash);
+        }
+
+        private void WatchShips(List<SoundId> heard)
+        {
+            foreach (var ship in simulation.Ships)
+            {
+                if (ships.TryGetValue(ship, out var before) && before == CraftState.AtStation && ship.State == CraftState.Moving
+                    && Near(ship.Tile.X + 0.5f, ship.Tile.Y + 0.5f))
+                {
+                    heard.Add(ship.CargoId == null ? SoundId.FerryHorn : SoundId.CargoShipHorn);
+                }
+                ships[ship] = ship.State;
+            }
+        }
+
+        private void WatchAircraft(List<SoundId> heard)
+        {
+            foreach (var plane in simulation.Aircraft)
+            {
+                var now = plane.Phase;
+                if (planes.TryGetValue(plane, out var before) && before != now && Near(plane.X, plane.Y))
+                {
+                    if (now == FlightPhase.TakingOff)
+                    {
+                        heard.Add(plane.Type.helicopter ? SoundId.HelicopterTakeoff
+                            : plane.Type.jet ? SoundId.JetTakeoff : SoundId.PropellerTakeoff);
+                    }
+                    else if (now == FlightPhase.Crashed) heard.Add(SoundId.Explosion);
+                    else if (before == FlightPhase.Landing && now == FlightPhase.Rolling) heard.Add(SoundId.Touchdown);
+                }
+                planes[plane] = now;
+            }
+        }
+
+        private void WatchBlasts(List<SoundId> heard)
+        {
+            if (simulation.BlastsMade == blasts) return;
+            blasts = simulation.BlastsMade;
+            // A train crash has a sound of its own.
+            if (!heard.Contains(SoundId.TrainCrash) && Near(simulation.LastBlast.X, simulation.LastBlast.Y)) heard.Add(SoundId.Explosion);
+        }
+
+        /// <summary>Now and then an industry in view is heard at work, or a farm's animals.</summary>
+        private void WatchIndustries(List<SoundId> heard)
+        {
+            if (simulation.Calendar.Date == day) return;
+            day = simulation.Calendar.Date;
+            foreach (var industry in simulation.Cargo.Industries)
+            {
+                SoundId sound;
+                switch (industry.Type.id)
+                {
+                    case "factory": sound = SoundId.FactoryWhistle; break;
+                    case "coal_mine":
+                    case "iron_mine": sound = SoundId.MineHeadgear; break;
+                    case "power_station": sound = SoundId.PowerSpark; break;
+                    case "sawmill": sound = SoundId.Sawmill; break;
+                    case "farm": sound = SoundId.Sheep; break;
+                    default: continue;
+                }
+                if (industry.Wrecked || !Near(industry.Tile.X + industry.Width / 2f, industry.Tile.Y + industry.Depth / 2f)) continue;
+                if (dice.Next(IndustryOdds) != 0) continue;
+                if (sound == SoundId.Sheep) sound = new[] { SoundId.Sheep, SoundId.Cow, SoundId.Horse }[dice.Next(3)];
+                heard.Add(sound);
+                // One at a time is plenty.
+                return;
+            }
+        }
+
+        /// <summary>Applause for a station's first arrival, and a chime for other news of this company.</summary>
+        private void WatchNews(List<SoundId> heard)
+        {
+            var items = simulation.News;
+            for (int i = Math.Max(0, items.Count - (simulation.NewsPosted - news)); i < items.Count; i++)
+            {
+                if (items[i].Company != Simulation.Nobody && items[i].Company != company) continue;
+                var sound = items[i].Kind == NewsKind.Station ? SoundId.Applause : SoundId.News;
+                if (!heard.Contains(sound)) heard.Add(sound);
+            }
             news = simulation.NewsPosted;
         }
 
