@@ -23,9 +23,11 @@ namespace UnityTTD.Core
         /// Lays road from a stop near one place to a stop near another, with a depot beside it,
         /// and then has <paramref name="open"/> put the stops and vehicles on it.
         /// </summary>
-        private bool BuildRoute(Predicate<TileCoord> atStart, Predicate<TileCoord> atEnd, Func<TileCoord, TileCoord, bool> open, int stopCost, int vehicleCost)
+        private bool BuildRoute(Predicate<TileCoord> atStart, Predicate<TileCoord> atEnd,
+            List<SearchArea> startAreas, List<SearchArea> endAreas,
+            Func<TileCoord, TileCoord, bool> open, int stopCost, int vehicleCost)
         {
-            var way = PlanRoad(atStart, atEnd);
+            var way = PlanRoad(atStart, atEnd, startAreas, endAreas);
             if (way == null) return false;
 
             int missing = 0;
@@ -92,10 +94,10 @@ namespace UnityTTD.Core
             Map.Contains(t) && Map.IsFlat(t) && Map.LayersAt(t).Count == 0 && Map.TrackAt(t) == TrackPieces.None
             && (Map[t] == TileType.Grass || Map[t] == TileType.Trees || Map[t] == TileType.Road && !Map.IsBay(t));
 
-        private List<StopSite> Sites(Predicate<TileCoord> near)
+        private List<StopSite> Sites(Predicate<TileCoord> near, List<SearchArea> areas)
         {
             var sites = new List<StopSite>();
-            foreach (var tile in SiteSearchTiles(near))
+            foreach (var tile in SiteSearchTiles(near, areas))
             {
                 if (tile.X < 1 || tile.Y < 1 || tile.X >= Map.Width - 1 || tile.Y >= Map.Height - 1) continue;
                 if (!CanCarryRoad(tile) || !near(tile) || StopAt(tile) != null || TruckStopAt(tile) != null) continue;
@@ -119,10 +121,11 @@ namespace UnityTTD.Core
         /// The way from a stop site at one place to one at the other, with a tile beyond each stop
         /// so that both stand on straight road. Null if there is none.
         /// </summary>
-        private List<Stretch> PlanRoad(Predicate<TileCoord> atStart, Predicate<TileCoord> atEnd)
+        private List<Stretch> PlanRoad(Predicate<TileCoord> atStart, Predicate<TileCoord> atEnd,
+            List<SearchArea> startAreas, List<SearchArea> endAreas)
         {
             var starts = new List<(TileCoord, Side)>();
-            foreach (var site in Sites(atStart))
+            foreach (var site in Sites(atStart, startAreas))
             {
                 foreach (var heading in new[] { site.Along, Track.Opposite(site.Along) })
                 {
@@ -131,7 +134,7 @@ namespace UnityTTD.Core
             }
             var ends = new HashSet<(TileCoord, Side)>();
             var targets = new List<TileCoord>();
-            foreach (var site in Sites(atEnd))
+            foreach (var site in Sites(atEnd, endAreas))
             {
                 ends.Add((site.Tile, site.Along));
                 ends.Add((site.Tile, Track.Opposite(site.Along)));

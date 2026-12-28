@@ -33,6 +33,43 @@ namespace UnityTTD.Core
             public Span Span;
         }
 
+        /// <summary>The places still to look from: the lowest total first, then the first found.</summary>
+        private sealed class PlanQueue
+        {
+            private readonly List<long> heap = new List<long>();
+            public int Count => heap.Count;
+
+            public void Add(int total, int order)
+            {
+                long item = (long)total << 32 | (uint)order;
+                int i = heap.Count;
+                heap.Add(item);
+                for (; i > 0 && heap[(i - 1) / 2] > item; i = (i - 1) / 2) heap[i] = heap[(i - 1) / 2];
+                heap[i] = item;
+            }
+
+            /// <summary>Removes the first and returns its order.</summary>
+            public int Take()
+            {
+                long first = heap[0], last = heap[heap.Count - 1];
+                heap.RemoveAt(heap.Count - 1);
+                if (heap.Count > 0)
+                {
+                    int i = 0;
+                    while (2 * i + 1 < heap.Count)
+                    {
+                        int child = 2 * i + 1;
+                        if (child + 1 < heap.Count && heap[child + 1] < heap[child]) child++;
+                        if (heap[child] >= last) break;
+                        heap[i] = heap[child];
+                        i = child;
+                    }
+                    heap[i] = last;
+                }
+                return (int)first;
+            }
+        }
+
         private sealed class PlanNode
         {
             public TileCoord Tile;
@@ -65,17 +102,19 @@ namespace UnityTTD.Core
             int Ahead(TileCoord t) => perTile * (Math.Max(0, Math.Max(lowX - t.X, t.X - highX)) + Math.Max(0, Math.Max(lowY - t.Y, t.Y - highY)));
 
             // Ties go to whichever was found first, so every computer plans the same way.
-            var open = new SortedSet<(int total, int order)>();
+            var open = new PlanQueue();
             var nodes = new List<PlanNode>();
-            var best = new Dictionary<(TileCoord, Side, int), int>();
+            var best = new Dictionary<int, int>();
+            // Four headings and four bends to a tile: 4096 by 4096 tiles still fit.
+            int Key(TileCoord t, Side heading, int bend) => (t.Y * Map.Width + t.X) * 16 + (int)heading * 4 + bend;
 
             void Push(PlanNode back, Stretch step, TileCoord tile, Side heading, int bend, int cost)
             {
                 if (!Map.Contains(tile)) return;
-                var key = (tile, heading, bend);
+                int key = Key(tile, heading, bend);
                 if (best.TryGetValue(key, out var known) && known <= cost) return;
                 best[key] = cost;
-                open.Add((cost + Ahead(tile), nodes.Count));
+                open.Add(cost + Ahead(tile), nodes.Count);
                 nodes.Add(new PlanNode { Tile = tile, Heading = heading, Bend = bend, Cost = cost, Back = back, Step = step });
             }
 
@@ -83,10 +122,8 @@ namespace UnityTTD.Core
 
             for (int steps = 0; open.Count > 0 && steps < MostPlanningSteps; steps++)
             {
-                var first = open.Min;
-                open.Remove(first);
-                var node = nodes[first.order];
-                if (node.Cost > best[(node.Tile, node.Heading, node.Bend)]) continue;
+                var node = nodes[open.Take()];
+                if (node.Cost > best[Key(node.Tile, node.Heading, node.Bend)]) continue;
                 if (arrived(node.Tile, node.Heading))
                 {
                     var way = new List<Stretch>();

@@ -37,9 +37,13 @@ namespace UnityTTD.Core
         public bool Covers(TileCoord tile) =>
             tile.X >= Corner.X && tile.Y >= Corner.Y && tile.X < Corner.X + Width && tile.Y < Corner.Y + Depth;
 
-        internal override bool Reaches(TileCoord house, GameSettings settings) =>
-            house.X >= Corner.X - catchment && house.X < Corner.X + Width + catchment &&
-            house.Y >= Corner.Y - catchment && house.Y < Corner.Y + Depth + catchment;
+        internal override void Catchment(GameSettings settings, out int lowX, out int lowY, out int highX, out int highY)
+        {
+            lowX = Corner.X - catchment;
+            lowY = Corner.Y - catchment;
+            highX = Corner.X + Width + catchment - 1;
+            highY = Corner.Y + Depth + catchment - 1;
+        }
     }
 
     /// <summary>A quay on land with a berth in the water beside it.</summary>
