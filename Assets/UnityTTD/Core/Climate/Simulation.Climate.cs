@@ -79,6 +79,8 @@ namespace UnityTTD.Core
             Cargo.MovedIn = Map.IsFinishedHouse;
             Cargo.HouseAccepts = HouseAccepts;
             Cargo.HouseSends = tile => HouseOn(tile).Mail;
+            Cargo.HousesSent = CountMailMade;
+            Cargo.HouseCarried = CountMailCarried;
         }
 
         private int OwnerOf(CargoStation station) =>

@@ -70,6 +70,7 @@ namespace UnityTTD.Core
                 settings.startYear = (int)Math.Max(FirstStartYear, Math.Min(LastStartYear, year));
             }
             Map = new GameMap(settings.mapSize);
+            Map.BuildYear = settings.startYear;
             Calendar = new Calendar(settings.startYear, settings.daySeconds);
             breakdownRandom = new GameRandom(unchecked(settings.seed * 101 + 11));
             management = ManagementRandom(settings.seed);

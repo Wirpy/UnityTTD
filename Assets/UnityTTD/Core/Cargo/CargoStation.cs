@@ -25,6 +25,8 @@ namespace UnityTTD.Core
             /// <summary>Cargo put off here to wait for another vehicle, on top of Waiting.</summary>
             public List<CargoPacket> Transfers = new List<CargoPacket>();
             public int VehicleSpeed;
+            /// <summary>By month: waiting at its end, and picked up.</summary>
+            public MonthLog History = new MonthLog(2);
         }
 
         /// <summary>
@@ -66,6 +68,7 @@ namespace UnityTTD.Core
                 g.Waiting = Math.Min(MostWaiting, g.Waiting + pair.Value.Waiting);
                 g.Served |= pair.Value.Served;
                 g.Transfers.AddRange(pair.Value.Transfers);
+                g.History.Absorb(pair.Value.History);
             }
             theirs.Name ??= mine.Name;
             theirs.PeriodsSinceUnload = Math.Min(theirs.PeriodsSinceUnload, mine.PeriodsSinceUnload);
@@ -203,6 +206,7 @@ namespace UnityTTD.Core
 
             int taken = Math.Max(0, Math.Min(most, g.Waiting));
             g.Waiting -= taken;
+            g.History.Add(1, taken);
             ageSeconds = g.AgeSeconds;
             return taken;
         }
@@ -216,6 +220,7 @@ namespace UnityTTD.Core
         {
             var g = Entry(cargoId);
             int moved = transfersToo ? (int)CargoPacket.Move(g.Transfers, aboard, Math.Max(0, most), boards) : 0;
+            g.History.Add(1, moved);
             int fresh = Load(cargoId, most - moved, vehicleAgeYears, out float age, vehicleSpeed);
             CargoPacket.Add(aboard, fresh, Place, age);
             return moved + fresh;
@@ -235,12 +240,31 @@ namespace UnityTTD.Core
             g.Waiting = (int)fresh;
         }
 
+        internal void Unbind(string cargoId)
+        {
+            if (!goods.TryGetValue(cargoId, out var g)) return;
+            foreach (var packet in g.Transfers) packet.Bound = false;
+        }
+
         /// <summary>Cargo put off by a vehicle, to wait here for another.</summary>
         internal void Receive(string cargoId, CargoPacket packet)
         {
             var g = Entry(cargoId);
             g.Served = true;
             CargoPacket.Add(g.Transfers, packet.Units, packet.Origin, packet.Seconds, packet.Bound ? packet.Destination : (TileCoord?)null, packet.FeederShare);
+        }
+
+        /// <summary>What waited and was picked up, month by month, or null for a cargo never seen here.</summary>
+        public MonthLog HistoryOf(string cargoId) => goods.TryGetValue(cargoId, out var g) ? g.History : null;
+
+        /// <summary>Call once a month for each station, not for each of its parts.</summary>
+        internal void CloseMonth()
+        {
+            foreach (var pair in goods)
+            {
+                pair.Value.History.Set(0, Waiting(pair.Key));
+                pair.Value.History.Close();
+            }
         }
 
         /// <summary>Lowers every rating, as after an accident nearby.</summary>

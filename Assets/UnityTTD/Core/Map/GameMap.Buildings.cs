@@ -10,6 +10,15 @@ namespace UnityTTD.Core
 
         private readonly SortedSet<int> buildingCorners = new SortedSet<int>();
 
+        /// <summary>The year each house tile was built, by tile index. Tiles without one are left out.</summary>
+        private readonly SortedDictionary<int, int> houseYears = new SortedDictionary<int, int>();
+
+        /// <summary>The year houses put up now are built in, which the game sets. 0 none yet.</summary>
+        internal int BuildYear;
+
+        /// <summary>The year the house on a tile was built, or 0 if nobody knows.</summary>
+        public int HouseYear(TileCoord c) => houseYears.TryGetValue(c.Y * Width + c.X, out int year) ? year : 0;
+
         /// <summary>The building on a tile, or null for an ordinary finished house or no house at all.</summary>
         public Building BuildingAt(TileCoord c) => buildings[c.Y * Width + c.X];
 

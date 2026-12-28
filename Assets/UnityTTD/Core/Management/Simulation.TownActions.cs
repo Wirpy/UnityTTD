@@ -214,6 +214,6 @@ namespace UnityTTD.Core
             return result;
         }
 
-        private string NewTownName() => TownNames.Pick(Towns, management.Next);
+        private string NewTownName() => TownNames.Pick(Towns, management.Next, Settings.townNames);
     }
 }

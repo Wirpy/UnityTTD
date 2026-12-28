@@ -45,7 +45,7 @@ namespace UnityTTD.Core
                     site = centre;
                 }
                 if (site == null) return;
-                string name = TownNames.Pick(towns, random.Next);
+                string name = TownNames.Pick(towns, random.Next, settings.townNames);
                 towns.Add(AddTown(map, random, name, site.Value, settings.housesPerTown));
             }
         }

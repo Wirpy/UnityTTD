@@ -135,6 +135,7 @@ namespace UnityTTD.Core
                 return saved;
             });
             SubmarinesToSave(node);
+            FiguresToSave(node);
             node.Set("daysToDisaster", daysToDisaster);
             node.Set("disasterRandom", unchecked((long)disasterRandom.State));
             return node;
@@ -202,6 +203,7 @@ namespace UnityTTD.Core
             Map = GameMap.FromSave(node.GetNode("map"));
             Calendar = new Calendar(Settings.startYear, Settings.daySeconds);
             Calendar.Restore(node.GetNode("calendar"));
+            Map.BuildYear = Calendar.Date.Year;
             acting = new Company(0);
             acting.Restore(node.GetNode("company"));
             companies.Add(acting);
@@ -360,6 +362,7 @@ namespace UnityTTD.Core
             foreach (var saved in node.GetNodes("roadWorks")) Map.roadWorks[saved.GetTile("tile")] = saved.GetInt("days");
             SubmarinesFromSave(node);
             UpdateHousesInReach();
+            RestoreFigures(node);
             RestoreTowns(node);
             landscape = LandscapeRandom(Settings.seed);
             if (node.Has("landscapeRandom")) landscape.State = unchecked((ulong)node.GetLong("landscapeRandom"));
@@ -473,6 +476,19 @@ namespace UnityTTD.Core
                 if (!span.Tunnel) saved.Set("bridge", span.Bridge.ToString());
                 return saved;
             });
+            var years = new SortedDictionary<int, List<TileCoord>>();
+            foreach (var pair in houseYears)
+            {
+                if (!years.TryGetValue(pair.Value, out var tiles)) years.Add(pair.Value, tiles = new List<TileCoord>());
+                tiles.Add(new TileCoord(pair.Key % Width, pair.Key / Width));
+            }
+            node.SetNodes("houseYears", years, pair =>
+            {
+                var saved = new SaveNode();
+                saved.Set("year", pair.Key);
+                saved.SetTiles("tiles", pair.Value);
+                return saved;
+            });
             node.SetTiles("foundations", foundations);
             node.SetNodes("buildings", Buildings, building =>
             {
@@ -551,6 +567,11 @@ namespace UnityTTD.Core
                     // Bridges saved before there were kinds never slowed anyone, so they stay fast.
                     saved.GetEnum("bridge", saved.GetBool("tunnel") ? BridgeKind.Wooden : BridgeKind.FastCantilever), saved.GetBool("water")));
             }
+            foreach (var saved in node.GetNodes("houseYears"))
+            {
+                int year = saved.GetInt("year");
+                foreach (var tile in saved.GetTiles("tiles")) map.houseYears[tile.Y * map.Width + tile.X] = year;
+            }
             foreach (var tile in node.GetTiles("foundations")) map.SetFoundation(tile, true);
             foreach (var saved in node.GetNodes("buildings"))
             {
@@ -612,6 +633,7 @@ namespace UnityTTD.Core
             node.Set("exclusiveCompany", ExclusiveCompany);
             node.Set("progress", Progress);
             node.Set("rebuildIn", RebuildIn);
+            node.Set("figures", Figures.ToSave());
             node.SetNodes("supplied", Supplied, pair =>
             {
                 var saved = new SaveNode();
@@ -643,6 +665,7 @@ namespace UnityTTD.Core
             for (int i = 0; i < built.Count && i < town.statues.Length; i++) town.statues[i] = (bool)built[i];
             var shunned = node.GetList("unwanted");
             for (int i = 0; i < shunned.Count && i < town.unwanted.Length; i++) town.unwanted[i] = Convert.ToInt32(shunned[i]);
+            town.Figures.Restore(node.GetNode("figures"));
             foreach (var saved in node.GetNodes("supplied")) town.Supplied[saved.GetString("cargo")] = saved.GetInt("month");
             return town;
         }
@@ -777,6 +800,7 @@ namespace UnityTTD.Core
             node.Set("rating", queue.Rating);
             node.Set("served", queue.Served);
             node.SetPackets("transfers", queue.Transfers);
+            node.Set("history", queue.History.ToSave());
             return node;
         }
 
@@ -791,6 +815,7 @@ namespace UnityTTD.Core
             queue.Rating = node.GetInt("rating", StationRating.Initial);
             queue.Served = node.GetBool("served");
             node.GetPackets("transfers", queue.Transfers);
+            queue.History.Restore(node.GetNode("history"));
         }
     }
 
@@ -873,6 +898,7 @@ namespace UnityTTD.Core
             node.Set("monthsIdle", monthsIdle);
             node.Set("transported", Transported);
             node.Set("wreckedMonths", wreckedMonths);
+            node.Set("figures", Figures.ToSave());
             return node;
         }
 
@@ -884,7 +910,7 @@ namespace UnityTTD.Core
 
             var tile = node.GetTile("tile");
             var shape = node.GetTiles("cells").ConvertAll(c => c.Offset(-tile.X, -tile.Y));
-            return new Industry(type, tile, shape)
+            var industry = new Industry(type, tile, shape)
             {
                 Rate = node.GetInt("rate"),
                 Received = node.GetInt("received"),
@@ -895,6 +921,8 @@ namespace UnityTTD.Core
                 Transported = node.GetFloat("transported"),
                 wreckedMonths = node.GetInt("wreckedMonths"),
             };
+            industry.Figures.Restore(node.GetNode("figures"));
+            return industry;
         }
     }
 
@@ -930,6 +958,7 @@ namespace UnityTTD.Core
                 saved.Set("vehicleAgeYears", pair.Value.VehicleAgeYears);
                 saved.Set("vehicleSpeed", pair.Value.VehicleSpeed);
                 saved.SetPackets("transfers", pair.Value.Transfers);
+                saved.Set("history", pair.Value.History.ToSave());
                 return saved;
             });
             return node;
@@ -956,6 +985,7 @@ namespace UnityTTD.Core
                     VehicleSpeed = saved.GetInt("vehicleSpeed"),
                 };
                 saved.GetPackets("transfers", goods.Transfers);
+                goods.History.Restore(saved.GetNode("history"));
                 station.goods.Add(saved.GetString("cargo"), goods);
             }
             return station;

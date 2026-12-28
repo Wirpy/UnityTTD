@@ -51,6 +51,8 @@ namespace UnityTTD.Core
         public int Seed;
         /// <summary>Index into RivalCounts.</summary>
         public int Rivals;
+        /// <summary>Index into TownNames.Languages.</summary>
+        public int TownNameLanguage;
         public bool Inflation;
         public bool Recessions;
         public bool Disasters;
@@ -74,6 +76,7 @@ namespace UnityTTD.Core
             CargoDestinations = settings.cargoDestinations,
             Climate = Math.Max(0, Array.IndexOf(Climates, settings.climate)),
             Rivals = Closest(RivalCounts, settings.rivals),
+            TownNameLanguage = Math.Max(0, Array.IndexOf(TownNames.Languages, settings.townNames)),
             Inflation = settings.inflation,
             Recessions = settings.recessions,
             Disasters = settings.disasters,
@@ -97,6 +100,7 @@ namespace UnityTTD.Core
             settings.cargoDestinations = CargoDestinations;
             settings.climate = Climates[Climate];
             settings.rivals = RivalCounts[Rivals];
+            settings.townNames = TownNames.Languages[TownNameLanguage];
             settings.inflation = Inflation;
             settings.recessions = Recessions;
             settings.disasters = Disasters;
