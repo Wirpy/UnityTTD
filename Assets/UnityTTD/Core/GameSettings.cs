@@ -12,8 +12,22 @@ namespace UnityTTD.Core
         public int mapHeight = 0;
         /// <summary>How high hills can get, in levels. 0 is a flat map, which the tests use.</summary>
         public int hillHeight = 0;
-        /// <summary>Sea along the edges of a new map: 0 none, 1 one coast, 2 two coasts, 3 all round.</summary>
+        /// <summary>
+        /// Sea along the edges of a new map: 0 none, 1 one coast, 2 two coasts, 3 all round,
+        /// 4 edges picked by the map number, 5 the edges in waterEdges.
+        /// </summary>
         public int seaCoasts = 0;
+        /// <summary>The water edges when seaCoasts is 5, added up: 1 south, 2 west, 4 east, 8 north.</summary>
+        public int waterEdges = 0;
+        /// <summary>
+        /// The share of a new map that is sea and lakes, in percent from 1 to 90. 0 leaves it to
+        /// seaCoasts: a strip of sea along those edges and one lake.
+        /// </summary>
+        public int seaPercent = 0;
+        /// <summary>How rough new hills are: 0 very smooth, 1 smooth, 2 rough, 3 very rough.</summary>
+        public int smoothness = 1;
+        /// <summary>From 0, hills all over, to 5, a new map with both plains and mountains.</summary>
+        public int variety = 0;
         /// <summary>Rivers on a new map: 0 none, 1 few, 2 many.</summary>
         public int rivers = 0;
         /// <summary>Prices and payments creep up from 1920 to 2090.</summary>
@@ -71,6 +85,10 @@ namespace UnityTTD.Core
         /// -1 is only the two the game starts with. settings.json sets the game's own choice.
         /// </summary>
         public int townNumber = -1;
+        /// <summary>Exactly this many towns on a new map, at least 2, as far as there is room. 0 goes by townNumber.</summary>
+        public int townCount = 0;
+        /// <summary>Exactly this many industries on a new map, as far as there is room. 0 goes by the content's counts.</summary>
+        public int industryCount = 0;
         /// <summary>One town in this many is a city, which starts larger and grows twice as fast. 0 none.</summary>
         public int largerTowns;
         /// <summary>How many times a town's houses a city starts with.</summary>

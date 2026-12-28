@@ -8,11 +8,13 @@ A transport game in Unity, modelled on how OpenTTD plays. It has its own C# code
 2. If asked about the editor version, pick your installed 6.3.
 3. Press **Play**. The game builds itself, so the empty scene is fine. A start menu appears: pick **New game**.
 
-You should see several towns, a road joining two of them and a red bus that earns money. Right-drag turns, scroll zooms, WASD moves.
+You should see several towns, a road joining two of them and a red bus that earns money. Right-drag turns, scroll zooms, the arrow keys move.
 
-With the **Look** tool, click something to open its window, as in OpenTTD: a vehicle, the name of a town, station or sign, or a station, depot, hangar, industry or headquarters itself. A depot's window lists the vehicles in it and leads to buying more. The **Options** menu on the toolbar hides or shows town and station names. The **Query** tool tells what a tile is, who owns it, which council has a say and what a station there would accept and supply.
+With the **Look** tool, click something to open its window, as in OpenTTD: a vehicle, the name of a town, station or sign, or a station, depot, hangar, industry or headquarters itself. The **Options** menu on the toolbar hides or shows town and station names. The **Query** tool tells what a tile is, who owns it, which council has a say and what a station there would accept and supply.
 
 The screen is laid out as in OpenTTD. The **main toolbar** across the top has pause and fast forward, the menus, the lists and windows, zoom, and a button for each construction toolbar: rail, road, tram, water, air and landscaping. The **status bar** at the bottom has the date, the latest news and your money; click the last two for the news and the finances. A construction toolbar opens at the top right, and what a tool needs to be told (kind of rail, which bus, the depot's engines) opens under it. Rest the mouse on an icon for its name, press a tool a second time or close its toolbar to put it down. A tool's shortcut key opens its toolbar.
+
+**Windows** are dragged by their title and resized by the bottom right corner, which is remembered (press the corner twice for the usual size). The boxes at the right of the title roll a window up and pin it, so that Delete leaves it open; Shift+Delete closes pinned ones too. Big events come up as a **newspaper**: click it to go there. What you earn and spend floats up from where it happened. **Options** turns those two off, and also OpenTTD's pixel font and shortcut keys; without the last, WASD moves and most tools have a letter.
 
 Pick a tool, then click the map:
 
@@ -29,7 +31,7 @@ Pick a tool, then click the map:
 - **One-way**: click straight road. Click again to turn the direction, and once more for two-way.
 - **Convert rail**: pick a kind of rail, then drag over your track. Electric rail, monorail and maglev appear when their first engines do.
 - **Orders**: click a bus or truck to see its orders. Press **Add orders** and click stops, road depots or road waypoints.
-- **Train**: click a depot, pick an engine, add passenger carriages and cargo wagons, and buy. A train stopped in a depot can be changed at any time (below). Press **Add orders** and click stations, depots or waypoints, then **Start**. Trains cannot turn 90 degrees. Without signals a whole line between stations takes one train at a time.
+- **Train**: with **Look**, click a depot, press **New vehicles** and buy an engine, then carriages and wagons, which join it. A train stopped in a depot can be changed at any time (below). Press **Add orders** and click stations, depots or waypoints, then **Start**. Trains cannot turn 90 degrees. Without signals a whole line between stations takes one train at a time.
 - **Truck stop**: click a road within 3 tiles of an industry or houses.
 - **Truck**: click the stop to load at, then the stop to deliver to. If there is more than one cargo or truck to choose from, pick one in the window under the toolbar.
 - **Newer buses and trucks**: as in OpenTTD's temperate climate, there are four buses over the years and three trucks for each cargo, each faster and roomier. Trucks start in 1935. To upgrade the ones you have, use **Replace** at the bottom of the bus or truck list; they change at a depot.
@@ -43,7 +45,7 @@ Trains, buses, trucks and trams gather speed from a standstill. A train with a w
 
 ## Menu and sound
 
-The start menu has **New game** (map width and height, how many towns, terrain, how many industries, starting year (any from 1920 to 2090), town road layout, vehicle breakdowns and map number), **Load game**, **Options** (sound volume and which sounds play) and **Quit**. During a game, press **Esc**, or use the menus on the toolbar; the game waits while the menu is open. What you pick on the new game screen replaces those values in `settings.json`.
+The start menu has **New game** (map width and height, how many towns, terrain, sea and which edges have it, how many industries, starting year (any from 1920 to 2090), town road layout, vehicle breakdowns and map number; **Custom** takes an exact number of towns or industries or a mountain height up to 255, and **More land options** has the smoothness and variety of the hills and the share of the map that is water, as OpenTTD does), **Load game**, **Options** (sound volume and which sounds play) and **Quit**. During a game, press **Esc**, or use the menus on the toolbar; the game waits while the menu is open. What you pick on the new game screen replaces those values in `settings.json`.
 
 All sounds are made by the game's own code (`Core/Audio/SoundSynth.cs`), so there are no sound files or extra licences. To use your own, put an audio file in `Assets/Resources/Sounds/` named after the sound, for example `Cash.wav`; the names are in `Core/Audio/SoundId.cs`. The game has four tunes of its own, also made by code (`Core/Audio/MusicSynth.cs`). **Options** turns music on or off, sets its volume and skips to the next tune. Put audio files in `Assets/Resources/Music/` to play those instead.
 
@@ -57,7 +59,7 @@ As in OpenTTD, steam engines puff, diesels smoke as they get going, electric eng
 
 As in OpenTTD, each side of a map can be 64, 128, 256, 512, 1024, 2048 or 4096 tiles, and the two can differ. The first two towns stand by the middle of the map.
 
-Above 128 by 128, only the land around the camera is drawn in detail, with a rough picture of the rest under it, and you cannot zoom out as far. Click the small **Map** to jump across, or hold Shift with WASD to move faster. Above 256 by 256, computer companies plan one thing per step instead of a whole move at once, and only deliver to the few industries and towns nearest to what they carry.
+Above 128 by 128, only the land around the camera is drawn in detail, with a rough picture of the rest under it, and you cannot zoom out as far. Click the small **Map** to jump across, or hold Shift with the arrow keys to move faster. Above 256 by 256, computer companies plan one thing per step instead of a whole move at once, and only deliver to the few industries and towns nearest to what they carry.
 
 Very large maps are heavy: 4096 by 4096 takes about a minute to make, several gigabytes of memory, and a few seconds for each save.
 
@@ -71,7 +73,7 @@ When adding something to the game, save it in `Assets/UnityTTD/Core/Save/SaveSta
 
 As in OpenTTD, each game shifts when new models appear and how reliable they are. A new one is offered to one company for a year first, and old ones are withdrawn from sale; those you own keep running. `modelVariation` and `neverExpireVehicles` in `settings.json` switch these off.
 
-Each vehicle can be given a name and its own service interval in the **Vehicles** window, where buses, trucks and trams also have **Stop**, **Turn round** and **Go to depot**. Passenger aircraft carry mail besides their people. Monorail and maglev wagons hold more.
+Each vehicle can be given a name and its own service interval in the details of its window. Passenger aircraft carry mail besides their people. Monorail and maglev wagons hold more.
 
 ## Running a big company
 
@@ -85,9 +87,13 @@ The toolbar opens the **Vehicles**, **Stations**, **Towns**, **Industries**, **S
 - **Graphs**: income, profit, deliveries, company value and what each cargo pays.
 - **Map**: a small map; click it to move there. Its views are terrain, vehicles, industries, routes, owners, vegetation and cargo flow. Cargo flow shows the capacity of the vehicles ordered between each pair of stations, not what has been carried.
 - **Chain**: which industry makes what and who takes it.
-- **Keys**: the shortcut keys (also F1).
+- **Shortcut keys** (in the **Help** menu): what every key does.
 
-A vehicle's window (click the vehicle, or **Details** in a list) has a view that stays on it, its figures, and **Follow**, which makes the main view go with it until you move.
+A **depot's window** shows what stands in it as pictures. Click a vehicle to open it, or its flag to start or stop it. Drag engines and wagons between trains, or onto the top button at the side to sell them; with Ctrl, everything behind the one dragged comes too. The other buttons sell everything, replace models, start or stop all, and **Clone** a vehicle clicked next (Ctrl shares its orders).
+
+The list of **New vehicles** can be sorted, filtered by cargo and searched. Models can be hidden from it or given names of your own, on this computer only.
+
+A **vehicle's window** has a view that stays on it, buttons down the side to find it (with Ctrl, to follow it), send it to a depot, refit it and give it orders, and a bar at the bottom that says what it is doing and starts or stops it.
 
 ## While building
 
@@ -142,10 +148,10 @@ Upkeep of track, road, signals, stations, canals and airports is off, as in Open
 - **Tramway**: click or drag, on roads or open ground. Click the end of a road bridge or tunnel to carry it over or through, or lay it straight across a railway for a level crossing. **Tram depot** beside it, a **Bus stop** on a straight piece, then **Tram** and click two stops. Trams carry 45 and are faster than buses.
 - **Canal**: dig water on flat ground, at any height. **Lock**: click a slope that rises one way, to take ships up or down a level.
 - **Dock**: click land beside water. **Ship depot** and **Buoy**: click water.
-- **Ship**: click a ship depot and buy a ferry, hovercraft, cargo ship or tanker, fitted for passengers or one cargo (a tanker takes only oil). **Add orders**, click docks, buoys or depots, then **Start**.
+- **Ship**: with **Look**, click a ship depot, press **New vehicles** and buy a ferry, hovercraft, cargo ship or tanker, fitted for passengers or one cargo (a tanker takes only oil). **Add orders**, click docks, buoys or depots, then **Start**.
 - **Aqueduct**: drag from a slope on one side of a valley to the slope facing it. Ships sail across; **Remove** an end to take it down.
 - **Airport**: pick a kind and click the corner of level ground. A town takes two at most. Metropolitan and international airports have two runways, the intercontinental four. Heliports, helidepots and helistations take helicopters only; the last two have a hangar.
-- **Aircraft**: click an airport to buy one, give it orders and start it. Planes circle while the runways for landing or the gates are busy.
+- **Aircraft**: with **Look**, click an airport and press **New vehicles** to buy one, give it orders and start it. Planes circle while the runways for landing or the gates are busy.
 - An industry with the id `oil_rig` gets a dock of its own in the water beside it.
 
 - Ships and aircraft lose reliability like other vehicles. A broken down ship lies still until it is repaired. An aircraft with a fault flies at half speed to the next airport and into its hangar. Ships go to a depot for servicing when they can reach one.
@@ -185,7 +191,7 @@ Built to behave like OpenTTD, with our own code:
 - Rail, electric rail, monorail and maglev. Trains slow on climbs, break down, and crash if you send them past a signal into another train.
 - Unlike OpenTTD, bridges and tunnels can have signals along them.
 - Trains are bought in depots and follow orders, with full load. Engines appear in their year.
-- A train is any mix of engines, carriages and wagons, up to 14. Select one stopped in a depot to buy more onto it, move vehicles up or down, take them off, sell them or join another train on. Carriages and wagons taken off wait in the depot; an engine taken off becomes a new train. Engines add their power and running costs, and the slowest one sets the speed. An electric engine gives no power without wires. Unlike OpenTTD, a train is always led by an engine.
+- A train is any mix of engines, carriages and wagons, up to 14. Drag them about in the depot's window to change the order, take them off, sell them or join trains. Carriages and wagons taken off wait in the depot; an engine taken off becomes a new train. Engines add their power and running costs, and the slowest one sets the speed. An electric engine gives no power without wires. Unlike OpenTTD, a train is always led by an engine.
 - Adjacent stops and platforms make one station. Unlike OpenTTD, two stations already built can be joined, but a bus stop and a truck stop by themselves cannot.
 - Unlike OpenTTD, a bay takes any number of vehicles one behind another, and flooding only takes open ground.
 - Track, station, train and running costs use OpenTTD's low setting.
