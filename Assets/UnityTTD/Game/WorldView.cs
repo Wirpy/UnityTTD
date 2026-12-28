@@ -247,7 +247,7 @@ namespace UnityTTD.Game
                     Put(TrackLength, middle + Vector3.up * (i % 2 * 0.0008f), along, along.magnitude * 1.06f / TrackLengthTiles);
                     if (kind != RailType.Electric) continue;
                     // Electric rail has a mast beside each run and a wire above.
-                    if (i == 0) Put(ElectricMast, start, along);
+                    if (i == 0 && HasModel(ElectricMast)) Put(ElectricMast, start, along);
                     Bar(middle + Vector3.up * WireHeight, along, new Vector3(0.012f, 0.012f, along.magnitude * 1.1f), Mast);
                     continue;
                 }
