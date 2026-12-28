@@ -122,6 +122,11 @@ namespace UnityTTD.Game
             camera.farClipPlane = 2000f;
             world.Stream(orbit.Target, orbit.Distance, allAtOnce: true);
 
+            // Without this the sides turned from the sun are all but black: the scene the game
+            // starts in has no baked sky light.
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
+            RenderSettings.ambientLight = new Color(0.38f, 0.4f, 0.44f);
+
             if (FindAnyObjectByType<Light>() == null)
             {
                 var sun = new GameObject("Sun").AddComponent<Light>();
