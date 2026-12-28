@@ -16,7 +16,9 @@ The screen is laid out as in OpenTTD. The **main toolbar** across the top has pa
 
 Pick a tool, then click the map:
 
-- **Road** and **Remove**: click or drag.
+- **Road** and **Remove**: click or drag. Where a tile holds several pieces of track, **Remove** takes the one you click nearest, or the one the drag runs along.
+- **Demolish** (landscaping): drag over an area to clear everything there that you may.
+- **Raise land** and **Lower land**: click a corner, or drag over an area to level it one step above or below where you start.
 - **Stop**: click a straight road, or the ground beside a road for a bay that vehicles turn into (**Truck stop** too). **Remove** takes a stop down.
 - **Bus**: pick a bus in the window under the toolbar (the newest is picked for you), then click two stops that a road connects.
 - **Rail**: drag across open ground, straight or diagonally. Track can cross a straight road at a right angle.
@@ -24,8 +26,10 @@ Pick a tool, then click the map:
 - **Station**: drag a line for one platform (up to 12 tiles), or a rectangle for several side by side. A stop, platform, dock or airport built right beside another is the same station, and they share their passengers and waiting cargo. A train loads much more slowly at a platform shorter than it is. **Remove** takes a station apart one tile at a time, with its track.
 - **Join stations**: click a station, then the one it is to be part of; they need not touch. The **Stations** list can rename a station.
 - **Rail depot**: click next to the end of a track.
-- **Signal**: pick a kind (path, block, entry, exit or combo), then click plain track, or the end of a rail bridge or tunnel to signal its whole length. Click again to turn it. Drag along track to put one every 4 tiles (`dragSignalSpacing` in `settings.json`). Path signals are yellow if one-way and white if two-way; the others are square and coloured by kind.
-- **Waypoint**: click straight road or track, then add it to a vehicle's orders to route it that way.
+- **Signal**: pick a kind (path, block, entry, exit or combo), then click plain track, or the end of a rail bridge or tunnel to signal its whole length. Click again to turn it. Drag along track to put one every 4 tiles (`dragSignalSpacing` in `settings.json`). Path signals are yellow if one-way and white if two-way; the others are square and coloured by kind. Signals put up before 1950 are old arm semaphores (`semaphoreBuildBefore` in `settings.json`).
+- **Other companies' roads**: as in OpenTTD, you can put drive-through stops on them and cross them with track (`roadStopOnCompetitorRoad` and `crossingWithCompetitor` in `settings.json`).
+- **Traffic side**: the new game screen chooses whether road vehicles keep right or left. Signals stand on the same side.
+- **Waypoint**: click straight road or track, then add it to a vehicle's orders to route it that way. Drag across tracks side by side for one rail waypoint over all of them; a train may pass any of them.
 - **One-way**: click straight road. Click again to turn the direction, and once more for two-way.
 - **Convert rail**: pick a kind of rail, then drag over your track. Electric rail, monorail and maglev appear when their first engines do.
 - **Orders**: click a bus or truck to see its orders. Press **Add orders** and click stops, road depots or road waypoints.

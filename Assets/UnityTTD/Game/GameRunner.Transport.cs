@@ -46,30 +46,6 @@ namespace UnityTTD.Game
             }
         }
 
-        /// <summary>What the Remove tool does to tramway, water works and airports; null for anything else.</summary>
-        private Command TransportRemoval(TileCoord tile)
-        {
-            var map = simulation.Map;
-            if (simulation.DockAt(tile) != null) return new RemoveWaterWorkCommand(tile);
-            foreach (var buoy in simulation.Buoys)
-            {
-                if (buoy.Equals(tile)) return new RemoveWaterWorkCommand(tile);
-            }
-            switch (map[tile])
-            {
-                case TileType.Airport: return new RemoveAirportCommand(tile);
-                case TileType.ShipDepot:
-                case TileType.Aqueduct:
-                case TileType.Lock:
-                case TileType.Water: return new RemoveWaterWorkCommand(tile);
-                case TileType.TramDepot:
-                case TileType.Tramway: return new RemoveTramCommand(tile);
-                default:
-                    // Rails on a road come up first, and the road with a second click.
-                    return map.HasTram(tile) ? new RemoveTramCommand(tile) : null;
-            }
-        }
-
         /// <summary>Handles a click or drag with one of these tools. False if the tool is another.</summary>
         private bool ApplyTransport(TileCoord tile)
         {

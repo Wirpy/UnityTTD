@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityTTD.Core;
 
@@ -16,9 +17,15 @@ namespace UnityTTD.Game
         private TileCoord? signTile;
         private string signText = "";
 
-        private bool AreaTool => tool == Tool.Level || tool == Tool.Trees || tool == Tool.BuyLand;
+        private bool AreaTool => tool == Tool.Level || tool == Tool.Raise || tool == Tool.Lower || tool == Tool.Demolish
+            || tool == Tool.Trees || tool == Tool.BuyLand;
+        /// <summary>The corner of the ground nearest to where a drag began.</summary>
+        private Vector2Int areaCorner;
 
         private string LandHint => tool == Tool.Level ? "Drag over an area. It takes the height where you start."
+            : tool == Tool.Raise ? "Click a corner to raise it, or drag over an area."
+            : tool == Tool.Lower ? "Click a corner to lower it, or drag over an area."
+            : tool == Tool.Demolish ? "Drag over an area to clear it."
             : tool == Tool.Trees ? "Drag over grass to plant trees."
             : tool == Tool.BuyLand ? "Drag over land to buy it."
             : tool == Tool.Sign ? "Click where the sign goes, or on a sign to change it."
@@ -30,6 +37,20 @@ namespace UnityTTD.Game
             CloseSign();
         }
 
+        /// <summary>
+        /// What a drag from one tile to another does. Raising and lowering level the area one step
+        /// above or below where it began, as in OpenTTD, and on a single tile move one corner.
+        /// </summary>
+        private Command AreaCommand(TileCoord from, TileCoord to)
+        {
+            int step = tool == Tool.Raise ? 1 : tool == Tool.Lower ? -1 : 0;
+            if (step != 0 && from.Equals(to)) return new ChangeHeightCommand(areaCorner.x, areaCorner.y, step);
+            if (step != 0 || tool == Tool.Level) return new LevelLandCommand(from, to, levelHeight + step);
+            if (tool == Tool.Demolish) return new DemolishAreaCommand(from, to);
+            if (tool == Tool.Trees) return new PlantTreesCommand(from, to);
+            return new BuyLandCommand(from, to);
+        }
+
         /// <summary>Level, trees and buying land work on the rectangle the mouse was dragged over.</summary>
         private void HandleAreaDrag(Event e)
         {
@@ -38,7 +59,8 @@ namespace UnityTTD.Game
                 areaStart = null;
                 if (OverUi(e.mousePosition) || !TileUnder(e.mousePosition, out var start)) return;
                 areaStart = areaEnd = start;
-                levelHeight = simulation.Map.CornerHeight(Mathf.RoundToInt(lastHit.x), Mathf.RoundToInt(lastHit.z));
+                areaCorner = new Vector2Int(Mathf.RoundToInt(lastHit.x), Mathf.RoundToInt(lastHit.z));
+                levelHeight = simulation.Map.CornerHeight(areaCorner.x, areaCorner.y);
             }
             else if (e.type == EventType.MouseDrag && areaStart.HasValue)
             {
@@ -51,16 +73,38 @@ namespace UnityTTD.Game
                 var from = areaStart.Value;
                 areaStart = null;
                 var to = areaEnd;
-                Command command = tool == Tool.Level ? new LevelLandCommand(from, to, levelHeight)
-                    : tool == Tool.Trees ? new PlantTreesCommand(from, to)
-                    : (Command)new BuyLandCommand(from, to);
-                int margin = tool == Tool.Level ? Mathf.Max(levelHeight, simulation.Map.HighestPoint) + 1 : 1;
+                // One corner moves its neighbours too, so it has its own redrawing.
+                if ((tool == Tool.Raise || tool == Tool.Lower) && from.Equals(to))
+                {
+                    ChangeLand(areaCorner.x, areaCorner.y, tool == Tool.Raise ? 1 : -1);
+                    return;
+                }
+                var command = AreaCommand(from, to);
+                var removed = new List<TileCoord>();
+                if (tool == Tool.Demolish)
+                {
+                    foreach (var tile in Between(from, to)) removed.AddRange(TilesRemovedWith(tile));
+                }
+                bool land = tool == Tool.Level || tool == Tool.Raise || tool == Tool.Lower;
+                int margin = land ? Mathf.Max(levelHeight + 1, simulation.Map.HighestPoint) + 1 : 1;
+                var sound = tool == Tool.Demolish ? SoundId.Demolish : SoundId.Build;
                 Do(command, result =>
                 {
                     message = result.Error ?? "";
-                    PlayResult(result, SoundId.Build);
-                    if (result.Ok) DrawArea(from, to, margin);
+                    PlayResult(result, sound);
+                    if (!result.Ok) return;
+                    DrawArea(from, to, margin);
+                    foreach (var tile in removed) world.DrawAround(tile);
+                    world.Refresh();
                 });
+            }
+        }
+
+        private IEnumerable<TileCoord> Between(TileCoord from, TileCoord to)
+        {
+            for (int y = Mathf.Min(from.Y, to.Y); y <= Mathf.Max(from.Y, to.Y); y++)
+            {
+                for (int x = Mathf.Min(from.X, to.X); x <= Mathf.Max(from.X, to.X); x++) yield return new TileCoord(x, y);
             }
         }
 

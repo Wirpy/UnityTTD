@@ -17,8 +17,8 @@ namespace UnityTTD.Game
         private float pending;
         private float speed = 1f;
 
-        private enum Tool { Look, Road, Remove, Stop, Bus, Rail, Station, Signal, Depot, Train, TruckStop, Truck, RoadDepot, Curve, Raise, Lower, RoadBridge, RailBridge, RoadTunnel, RailTunnel, Waypoint, OneWay, Convert, Orders, Tramway, TramDepot, Tram, Canal, Lock, Dock, ShipDepot, Buoy, Ship, Airport, Aircraft, Level, Trees, BuyLand, Sign, Headquarters, Query, JoinStations, Aqueduct, Water, House, Industry }
-        private static readonly string[] ToolNames = { "Look", "Road", "Remove", "Bus stop", "Bus", "Rail", "Station", "Signal", "Rail depot", "Train", "Truck stop", "Truck", "Road depot", "Curve", "Raise land", "Lower land", "Road bridge", "Rail bridge", "Road tunnel", "Rail tunnel", "Waypoint", "One-way", "Convert rail", "Orders", "Tramway", "Tram depot", "Tram", "Canal", "Lock", "Dock", "Ship depot", "Buoy", "Ship", "Airport", "Aircraft", "Level land", "Plant trees", "Buy land", "Sign", "HQ, colour", "Query", "Join stations", "Aqueduct", "Water", "House", "Industry" };
+        private enum Tool { Look, Road, Remove, Stop, Bus, Rail, Station, Signal, Depot, Train, TruckStop, Truck, RoadDepot, Curve, Raise, Lower, RoadBridge, RailBridge, RoadTunnel, RailTunnel, Waypoint, OneWay, Convert, Orders, Tramway, TramDepot, Tram, Canal, Lock, Dock, ShipDepot, Buoy, Ship, Airport, Aircraft, Level, Trees, BuyLand, Sign, Headquarters, Query, JoinStations, Aqueduct, Demolish, Water, House, Industry }
+        private static readonly string[] ToolNames = { "Look", "Road", "Remove", "Bus stop", "Bus", "Rail", "Station", "Signal", "Rail depot", "Train", "Truck stop", "Truck", "Road depot", "Curve", "Raise land", "Lower land", "Road bridge", "Rail bridge", "Road tunnel", "Rail tunnel", "Waypoint", "One-way", "Convert rail", "Orders", "Tramway", "Tram depot", "Tram", "Canal", "Lock", "Dock", "Ship depot", "Buoy", "Ship", "Airport", "Aircraft", "Level land", "Plant trees", "Buy land", "Sign", "HQ, colour", "Query", "Join stations", "Aqueduct", "Demolish", "Water", "House", "Industry" };
         /// <summary>The last tools belong to the scenario editor alone.</summary>
         private const int PlayTools = (int)Tool.Water;
         private Tool tool;
@@ -248,7 +248,7 @@ namespace UnityTTD.Game
                     : tool == Tool.Bus ? "Click the first stop." : tool == Tool.Rail ? "Drag to lay track." : tool == Tool.Curve ? "Drag ahead and to one side."
                     : tool == Tool.Station ? "Drag along the platforms." : tool == Tool.Depot ? "Click next to a track end."
                     : tool == Tool.Signal ? "Click to place or turn a signal. Drag along track for a line of them."
-                    : tool == Tool.Waypoint ? "Click straight road or track."
+                    : tool == Tool.Waypoint ? "Click straight road or track. Drag across tracks side by side."
                     : tool == Tool.OneWay ? "Click straight road. Click again to turn it, then to make it two-way."
                     : tool == Tool.Convert ? "Drag over the rail to convert."
                     : tool == Tool.Orders ? "Click a bus or truck, or pick one from the list."
@@ -278,7 +278,7 @@ namespace UnityTTD.Game
                 return;
             }
             if (placing == null && (tool == Tool.Rail || tool == Tool.Station || tool == Tool.Curve || tool == Tool.RoadBridge || tool == Tool.RailBridge || tool == Tool.Convert
-                || tool == Tool.Signal || tool == Tool.Aqueduct))
+                || tool == Tool.Signal || tool == Tool.Aqueduct || tool == Tool.Waypoint))
             {
                 HandleDrag(e);
                 return;
@@ -304,9 +304,12 @@ namespace UnityTTD.Game
                 var step = lastTile;
                 while (!step.Equals(tile))
                 {
-                    step = step.Offset(Math.Sign(tile.X - step.X), Math.Sign(tile.Y - step.Y));
+                    int dx = Math.Sign(tile.X - step.X), dy = Math.Sign(tile.Y - step.Y);
+                    step = step.Offset(dx, dy);
+                    dragAlong = dy == 0 ? TrackPieces.WestEast : dx == 0 ? TrackPieces.SouthNorth : TrackPieces.None;
                     Apply(step);
                 }
+                dragAlong = TrackPieces.None;
                 lastTile = tile;
                 return;
             }
@@ -317,11 +320,6 @@ namespace UnityTTD.Game
 
         private void Apply(TileCoord tile)
         {
-            if (tool == Tool.Raise || tool == Tool.Lower)
-            {
-                ChangeLand();
-                return;
-            }
             if (tool == Tool.Sign)
             {
                 ClickWithSignTool(tile);
@@ -355,39 +353,8 @@ namespace UnityTTD.Game
             else if (tool == Tool.Industry) command = new EditIndustryCommand(editorIndustry, tile);
             else if (tool == Tool.Remove)
             {
-                foreach (var curve in simulation.Curves)
-                {
-                    foreach (var leg in curve.Legs) changed.Add(leg.Tile);
-                }
-                var station = simulation.RailStationAt(tile);
-                if (station != null) changed.AddRange(station.Tiles);
-                var span = simulation.Map.SpanAt(tile);
-                if (span != null)
-                {
-                    changed.AddRange(span.Between());
-                    changed.Add(span.Other(tile));
-                }
-                var type = simulation.Map[tile];
-                var removal = TransportRemoval(tile);
-                if (simulation.StopAt(tile) != null || simulation.TruckStopAt(tile) != null) command = new RemoveStopCommand(tile);
-                else if (station != null) command = new RemoveStationTileCommand(tile);
-                else if (removal != null) command = removal;
-                else if (simulation.Editing && type == TileType.Water) command = new EditWaterCommand(tile, false);
-                else if (simulation.Editing && type == TileType.Industry)
-                {
-                    var industry = simulation.Cargo.At(tile);
-                    if (industry != null) changed.AddRange(industry.Cells);
-                    command = new EditRemoveIndustryCommand(tile);
-                }
-                else if (type == TileType.House) command = new DemolishHouseCommand(tile);
-                else if (type == TileType.OwnedLand) command = new SellLandCommand(tile);
-                else if (type == TileType.Headquarters)
-                {
-                    message = "A headquarters can only be moved.";
-                    return;
-                }
-                else if (type == TileType.Road || type == TileType.RoadDepot) command = new RemoveRoadCommand(tile);
-                else command = new RemoveRailCommand(tile);
+                changed.AddRange(TilesRemovedWith(tile));
+                command = RemovalAt(tile);
             }
             else if (tool == Tool.Stop) command = new BuildStopCommand(tile, SideClicked(tile));
             else if (tool == Tool.TruckStop) command = new BuildTruckStopCommand(tile, SideClicked(tile));
@@ -404,11 +371,6 @@ namespace UnityTTD.Game
             }
             else if (tool == Tool.Depot) command = new BuildRailDepotCommand(tile, railType);
             else if (tool == Tool.OneWay) command = new ToggleOneWayCommand(tile);
-            else if (tool == Tool.Waypoint)
-            {
-                if (simulation.Map[tile] == TileType.Road) command = new BuildRoadWaypointCommand(tile);
-                else command = new BuildRailWaypointCommand(tile);
-            }
             else if (tool == Tool.Orders)
             {
                 ClickWithOrdersTool(tile);
@@ -454,6 +416,46 @@ namespace UnityTTD.Game
             });
         }
 
+        /// <summary>The straight piece that runs the way a drag is going, while one is being applied.</summary>
+        private TrackPieces dragAlong;
+
+        /// <summary>
+        /// What the Remove tool takes from a tile: of several pieces of track, the one the drag
+        /// runs along or else the nearest to the mouse, and otherwise whatever is on top.
+        /// </summary>
+        private Command RemovalAt(TileCoord tile)
+        {
+            var pieces = simulation.Map.TrackAt(tile);
+            if (Track.Count(pieces) < 2) return new ClearTileCommand(tile);
+            var piece = (pieces & dragAlong) != 0 ? dragAlong : Track.Nearest(pieces, lastHit.x - tile.X, lastHit.z - tile.Y);
+            return new RemoveRailPieceCommand(tile, piece);
+        }
+
+        /// <summary>Tiles besides this one that change look when what is on it goes.</summary>
+        private IEnumerable<TileCoord> TilesRemovedWith(TileCoord tile)
+        {
+            foreach (var curve in simulation.Curves)
+            {
+                foreach (var leg in curve.Legs) yield return leg.Tile;
+            }
+            var station = simulation.RailStationAt(tile);
+            if (station != null)
+            {
+                foreach (var part in station.Tiles) yield return part;
+            }
+            var span = simulation.Map.SpanAt(tile);
+            if (span != null)
+            {
+                foreach (var between in span.Between()) yield return between;
+                yield return span.Other(tile);
+            }
+        }
+
+        private Command WaypointCommand(TileCoord first, TileCoord last) =>
+            simulation.Map[first] == TileType.Road ? new BuildRoadWaypointCommand(first)
+                : first.Equals(last) ? new BuildRailWaypointCommand(first)
+                : (Command)new BuildRailWaypointLineCommand(first, last);
+
         /// <summary>Track and platforms are built from where the button went down to where it came up.</summary>
         private void HandleDrag(Event e)
         {
@@ -479,6 +481,7 @@ namespace UnityTTD.Game
                 else if (used == Tool.Convert) command = new ConvertRailCommand(first, last, railType);
                 else if (used == Tool.Signal) command = tiles.Count > 1 ? (Command)new BuildSignalLineCommand(tiles, signalType) : new BuildSignalCommand(first, signalType);
                 else if (used == Tool.Aqueduct) command = new BuildAqueductCommand(first, last);
+                else if (used == Tool.Waypoint) command = WaypointCommand(first, last);
                 else command = new BuildBridgeCommand(first, last, used == Tool.RoadBridge, bridgeKind, railType);
                 var sound = BuildSound();
                 Do(command, result =>
@@ -526,11 +529,10 @@ namespace UnityTTD.Game
             foreach (var tile in span.Between()) world.DrawTile(tile);
         }
 
-        /// <summary>Raises or lowers the tile corner nearest the last point clicked.</summary>
-        private void ChangeLand()
+        /// <summary>Raises or lowers one corner of the ground.</summary>
+        private void ChangeLand(int x, int y, int change)
         {
-            int x = Mathf.RoundToInt(lastHit.x), y = Mathf.RoundToInt(lastHit.z);
-            Do(new ChangeHeightCommand(x, y, tool == Tool.Raise ? 1 : -1), result =>
+            Do(new ChangeHeightCommand(x, y, change), result =>
             {
                 message = result.Error ?? "";
                 PlayResult(result, SoundId.Build);

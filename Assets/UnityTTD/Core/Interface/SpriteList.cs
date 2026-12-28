@@ -45,7 +45,7 @@ namespace UnityTTD.Core
             "look", "road", "remove", "bus_stop", "bus", "rail", "station", "signal", "rail_depot", "train", "truck_stop", "truck",
             "road_depot", "curve", "raise", "lower", "road_bridge", "rail_bridge", "road_tunnel", "rail_tunnel", "waypoint",
             "one_way", "convert", "orders", "tramway", "tram_depot", "tram", "canal", "lock", "dock", "ship_depot", "buoy", "ship",
-            "airport", "aircraft", "level", "trees", "buy_land", "sign", "headquarters", "query", "join", "aqueduct", "water",
+            "airport", "aircraft", "level", "trees", "buy_land", "sign", "headquarters", "query", "join", "aqueduct", "remove", "water",
             "house", "industry",
         };
 

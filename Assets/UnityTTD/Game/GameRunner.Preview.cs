@@ -57,6 +57,11 @@ namespace UnityTTD.Game
                 case Tool.RoadBridge: return new BuildBridgeCommand(from, to, true, bridgeKind, railType);
                 case Tool.RailBridge: return new BuildBridgeCommand(from, to, false, bridgeKind, railType);
                 case Tool.Level: return new LevelLandCommand(from, to, levelHeight);
+                // Priced only while they are being dragged.
+                case Tool.Raise:
+                case Tool.Lower:
+                case Tool.Demolish: return areaStart.HasValue ? AreaCommand(from, to) : null;
+                case Tool.Waypoint: return drag.Count > 0 ? WaypointCommand(from, to) : null;
                 case Tool.Trees: return new PlantTreesCommand(from, to);
                 case Tool.BuyLand: return new BuyLandCommand(from, to);
                 default: return null;
