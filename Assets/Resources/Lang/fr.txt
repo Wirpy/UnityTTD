@@ -47,6 +47,7 @@ Speed and power=Vitesse et puissance
 Town names=Noms des villes
 Station names=Noms des gares
 Show price and reach while building=Afficher prix et portée en construisant
+Smoke and explosions=Fumée et explosions
 Camera speed=Vitesse de la caméra
 Turn the zoom direction round=Inverser le zoom
 Autosave=Sauvegarde automatique

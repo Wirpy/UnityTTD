@@ -513,6 +513,7 @@ namespace UnityTTD.Game
             RefreshCargo();
             RefreshTransport();
             TintVehicles();
+            RefreshEffects();
         }
 
         private void Place(Transform shape, RoadVehicle vehicle)
@@ -547,6 +548,7 @@ namespace UnityTTD.Game
             foreach (var material in materials.Values) Destroy(material);
             foreach (var mesh in groundMeshes.Values) Destroy(mesh);
             DestroyBackdrop();
+            DestroyEffects();
             models?.Destroy();
         }
     }

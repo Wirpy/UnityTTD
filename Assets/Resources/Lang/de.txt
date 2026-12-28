@@ -47,6 +47,7 @@ Speed and power=Geschwindigkeit und Leistung
 Town names=Städtenamen
 Station names=Stationsnamen
 Show price and reach while building=Preis und Einzugsgebiet beim Bauen zeigen
+Smoke and explosions=Rauch und Explosionen
 Camera speed=Kamerageschwindigkeit
 Turn the zoom direction round=Zoomrichtung umkehren
 Autosave=Automatisch speichern

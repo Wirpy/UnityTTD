@@ -21,19 +21,24 @@ namespace UnityTTD.Game
 
         private void DrawWindowButtons()
         {
-            for (int row = 0; row < WindowNames.Length; row += 4)
+            GUILayout.BeginHorizontal();
+            for (int i = 0; i < WindowNames.Length; i++)
             {
-                GUILayout.BeginHorizontal();
-                for (int i = row; i < row + 4 && i < WindowNames.Length; i++)
+                if (i == 5)
                 {
-                    if (!GUILayout.Button(T(WindowNames[i]))) continue;
-                    if (WindowNames[i] == "Map") showMap = !showMap;
-                    else if (WindowNames[i] == "Chain") Toggle(Window.Chain);
-                    else if (WindowNames[i] == "Keys") Toggle(Window.Keys);
-                    else Toggle((Window)(i + 1));
+                    GUILayout.EndHorizontal();
+                    GUILayout.BeginHorizontal();
                 }
-                GUILayout.EndHorizontal();
+                string name = WindowNames[i];
+                // The list of keys has no icon, and its word needs more room.
+                string icon = SpriteList.WindowIcons[i];
+                if (icon != null && HasIcons ? !IconPressed(icon, T(name), false, 46f) : !GUILayout.Button(T(name), GUILayout.Width(46f), GUILayout.Height(IconButton))) continue;
+                if (name == "Map") showMap = !showMap;
+                else if (name == "Chain") Toggle(Window.Chain);
+                else if (name == "Keys") Toggle(Window.Keys);
+                else Toggle((Window)(i + 1));
             }
+            GUILayout.EndHorizontal();
         }
 
         private void Report(CommandResult result, string done) => message = result.Error ?? T(done);

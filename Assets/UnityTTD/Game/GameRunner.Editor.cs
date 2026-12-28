@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using UnityEngine;
 using UnityTTD.Core;
 
@@ -13,15 +14,7 @@ namespace UnityTTD.Game
             Tool.House, Tool.Industry, Tool.RoadBridge, Tool.RoadTunnel, Tool.Trees, Tool.Query,
         };
 
-        private static string[] PlayToolNames
-        {
-            get
-            {
-                var names = new string[PlayTools];
-                Array.Copy(ToolNames, names, PlayTools);
-                return names;
-            }
-        }
+        private static readonly Tool[] PlayToolList = Enumerable.Range(0, PlayTools).Select(i => (Tool)i).ToArray();
 
         /// <summary>Whether the new game screen is making a scenario.</summary>
         private bool forEditor;
@@ -32,15 +25,13 @@ namespace UnityTTD.Game
 
         private void DrawEditor()
         {
-            GUILayout.BeginArea(Panel, GUI.skin.box);
+            BeginPanel();
             GUILayout.Label("Scenario editor");
-            var names = Array.ConvertAll(EditorTools, t => ToolNames[(int)t]);
-            int at = Array.IndexOf(EditorTools, tool);
-            int picked = GUILayout.SelectionGrid(at, names, 3);
-            if (picked != at && picked >= 0)
+            var picked = ToolGrid(EditorTools, tool, 7);
+            if (picked != tool)
             {
                 placing = null;
-                PickTool(EditorTools[picked]);
+                PickTool(picked);
             }
 
             var industries = simulation.Cargo.Content.industries;
@@ -94,7 +85,7 @@ namespace UnityTTD.Game
             if (GUILayout.Button("Menu (Esc)")) Show(Screens.Pause);
             GUILayout.Label(message);
             GUILayout.Label("Right-drag: turn. Scroll: zoom. WASD: move.");
-            GUILayout.EndArea();
+            EndPanel();
         }
 
         private void ChangeStartYear(int year) => Do(new EditStartYearCommand(year), r => message = r.Error ?? "");

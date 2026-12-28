@@ -26,7 +26,7 @@ namespace UnityTTD.Game
             foreach (var type in buses)
             {
                 string mark = type.name == picked ? "> " : "";
-                if (GUILayout.Button($"{mark}{type.name}: {Offer(type)}")) busModel = type.name;
+                if (LongButton($"{mark}{type.name}: {Offer(type)}")) busModel = type.name;
             }
         }
 
@@ -75,7 +75,7 @@ namespace UnityTTD.Game
                 var name = simulation.Cargo.Content.Cargo(cargoId).name;
                 foreach (var type in simulation.RoadTypesOnSale(cargoId, localCompany))
                 {
-                    if (!GUILayout.Button($"{name}: {type.name}, {Offer(type)}")) continue;
+                    if (!LongButton($"{name}: {type.name}, {Offer(type)}")) continue;
                     BuyTruckFor(truckTo, cargoId, type.name);
                     return;
                 }

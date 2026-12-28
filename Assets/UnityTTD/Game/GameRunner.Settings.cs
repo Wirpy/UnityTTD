@@ -84,6 +84,7 @@ namespace UnityTTD.Game
             options.stationNames = GUILayout.Toggle(options.stationNames, T("Station names"));
             GUILayout.EndHorizontal();
             options.buildEstimates = GUILayout.Toggle(options.buildEstimates, T("Show price and reach while building"));
+            options.effects = GUILayout.Toggle(options.effects, T("Smoke and explosions"));
 
             GUILayout.Label(T("Camera speed"));
             int speedAt = Math.Max(0, Array.IndexOf(CameraSpeeds, options.cameraSpeed));

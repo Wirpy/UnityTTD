@@ -147,6 +147,7 @@ namespace UnityTTD.Game
                 pending -= Simulation.StepSeconds;
             }
             world.ShowCompanyColour(MyCompany.Colour);
+            world.ShowEffects = playerOptions.effects;
             var orbit = Camera.main != null ? Camera.main.GetComponent<OrbitCamera>() : null;
             if (orbit != null) world.Stream(orbit.Target, orbit.Distance);
             MakeAwaitedMap();
@@ -181,11 +182,11 @@ namespace UnityTTD.Game
                 if (GUI.changed) sounds.Play(SoundId.Click);
                 // The query tool opens windows here too.
                 DrawWindows();
+                DrawTooltip();
                 HandleMapClick(Event.current);
                 return;
             }
-            GUILayout.BeginArea(Panel, GUI.skin.box);
-            panelScroll = GUILayout.BeginScrollView(panelScroll);
+            BeginPanel();
             GUILayout.Label($"{simulation.Calendar.Date:d MMM yyyy}");
             GUILayout.Label($"{T("Money")}: {Money(MyCompany.Money)}");
             if (MyCompany.Closed)
@@ -225,17 +226,16 @@ namespace UnityTTD.Game
 
             if (listed < simulation.Towns.Count) GUILayout.Label($"{simulation.Towns.Count} towns on the map. Press Towns to see them all.");
 
-            var picked = (Tool)GUILayout.SelectionGrid((int)tool, Translated(PlayToolNames), 4);
-            PickTool(picked);
+            PickTool(ToolGrid(PlayToolList, tool, 7));
 
             DrawCompanies();
             if (Joined) GUILayout.Label("The host sets the speed.");
             else
             {
                 GUILayout.BeginHorizontal();
-                if (GUILayout.Button(T("Pause"))) speed = 0f;
-                if (GUILayout.Button("1x")) speed = 1f;
-                if (GUILayout.Button("4x")) speed = 4f;
+                if (IconPressed("pause", T("Pause"), speed == 0f, 60f)) speed = 0f;
+                if (IconPressed("play", "1x", speed == 1f, 60f)) speed = 1f;
+                if (IconPressed("fast", "4x", speed == 4f, 60f)) speed = 4f;
                 GUILayout.EndHorizontal();
             }
             fullLoad = GUILayout.Toggle(fullLoad, T("New trucks wait for a full load"));
@@ -251,9 +251,11 @@ namespace UnityTTD.Game
             DrawBusChoice();
             DrawCargoChoice();
             if (GUILayout.Button(T("Sell newest tram (via depot)"))) Do(new SellTramCommand(), r => message = r.Error ?? "Tram heading to a depot to be sold.");
-            if (GUILayout.Button(T(showFinances ? "Hide finances" : "Finances"))) showFinances = !showFinances;
-            if (GUILayout.Button(T(showLeague ? "Hide companies" : "Companies"))) showLeague = !showLeague;
-            if (GUILayout.Button(T("Menu (Esc)"))) Show(Screens.Pause);
+            GUILayout.BeginHorizontal();
+            if (IconPressed("finances", T(showFinances ? "Hide finances" : "Finances"), showFinances)) showFinances = !showFinances;
+            if (IconPressed("companies", T(showLeague ? "Hide companies" : "Companies"), showLeague)) showLeague = !showLeague;
+            if (IconPressed("menu", T("Menu (Esc)"))) Show(Screens.Pause);
+            GUILayout.EndHorizontal();
             if (GUILayout.Button(T("Screenshot"))) TakeScreenshot(withPanels: false);
             GUILayout.Label(Units.Sums(message, currency));
             var latest = LatestNews();
@@ -261,8 +263,7 @@ namespace UnityTTD.Game
             GUILayout.Label(T("Right-drag: turn. Scroll: zoom. WASD: move."));
             GUILayout.Label(T("F1: shortcut keys."));
             GUILayout.Label(T("With Look, click a vehicle, name, station, depot or industry to open it."));
-            GUILayout.EndScrollView();
-            GUILayout.EndArea();
+            EndPanel();
             DrawTrainPanel();
             DrawOrdersPanel();
             DrawBuildOptions();
@@ -277,6 +278,7 @@ namespace UnityTTD.Game
             if (showFinances) FinancePanel.Draw(simulation, MyCompany, command => Do(command, r => message = r.Error ?? (command is BorrowCommand ? "Money borrowed." : "Loan repaid.")), Money, T);
             DrawWindows();
             DrawChat();
+            DrawTooltip();
             // A button, switch or choice was used.
             if (GUI.changed) sounds.Play(SoundId.Click);
 
@@ -284,6 +286,34 @@ namespace UnityTTD.Game
         }
 
         private const int MostTownsInPanel = 3;
+
+        /// <summary>
+        /// The panel scrolls up and down only. Its contents are held to its width, so that long
+        /// lines wrap and nothing is pushed out to the side.
+        /// </summary>
+        private void BeginPanel()
+        {
+            GUILayout.BeginArea(Panel, GUI.skin.box);
+            panelScroll = GUILayout.BeginScrollView(panelScroll, false, false, GUIStyle.none, GUI.skin.verticalScrollbar);
+            // Room is left for the box's edges and the scrollbar.
+            GUILayout.BeginVertical(GUILayout.Width(Panel.width - 30f));
+        }
+
+        private static void EndPanel()
+        {
+            GUILayout.EndVertical();
+            GUILayout.EndScrollView();
+            GUILayout.EndArea();
+        }
+
+        private static GUIStyle wrappingButton;
+
+        /// <summary>For a button whose words may not fit on one line of the panel.</summary>
+        private static bool LongButton(string words)
+        {
+            if (wrappingButton == null) wrappingButton = new GUIStyle(GUI.skin.button) { wordWrap = true };
+            return GUILayout.Button(words, wrappingButton);
+        }
 
         private void PickTool(Tool picked)
         {
@@ -500,8 +530,10 @@ namespace UnityTTD.Game
             // Dragging over what is already built is not worth a complaint.
             bool clicked = Event.current.type == EventType.MouseDown;
             var done = BuildSound();
+            bool clearing = tool == Tool.Remove;
             Do(command, result =>
             {
+                if (result.Ok && clearing) world.ClearedAway(tile);
                 message = result.Error ?? "";
                 if (result.Ok || clicked) PlayResult(result, done);
                 if (result.Ok) world.Refresh();

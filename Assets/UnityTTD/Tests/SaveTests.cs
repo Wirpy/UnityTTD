@@ -293,7 +293,7 @@ namespace UnityTTD.Tests
         // there, then name it here. Classes of plain public fields are saved without help.
         private static readonly Dictionary<string, string> Accounted = new Dictionary<string, string>
         {
-            { "Simulation", "Settings Map companies acting nextVehicleId Calendar Towns Cargo stops buses houseStops roadDepots breakdownRandom railStations trains loose depots signals truckStops trucks wantedIndustries builder curves townRoads changedTiles growth signalledSpans railWaypoints roadWaypoints groups replaceRules subsidies news cargoNewsSeen NewsPosted visited management trams tramDepots docks shipDepots buoys ships airports aircraft Economy disasterRandom daysToDisaster goalStates rivalRandom rivalPlans signs routingRandom routes submarines townSquares townsIndexed steppingTowns housesChanged offers passedOver lowLand untilFlood Networked houseWeights landscape scripts" },
+            { "Simulation", "Settings Map companies acting nextVehicleId Calendar Towns Cargo stops buses houseStops roadDepots breakdownRandom railStations trains loose depots signals truckStops trucks wantedIndustries builder curves townRoads changedTiles growth signalledSpans railWaypoints roadWaypoints groups replaceRules subsidies news cargoNewsSeen NewsPosted visited management trams tramDepots docks shipDepots buoys ships airports aircraft Economy disasterRandom daysToDisaster goalStates rivalRandom rivalPlans signs routingRandom routes submarines townSquares townsIndexed steppingTowns housesChanged offers passedOver lowLand untilFlood Networked houseWeights landscape scripts blasts" },
             { "ModelOffer", "Model Company DaysLeft Accepted Asked" },
             { "GameMap", "Width Height houseTiles trackTiles buildingCorners tiles track owner roadOwner changedTiles heights layers spans ends railTypes oneWay tram canal tramOwner foundations roadWorks buildings bays cover saplings" },
             { "Building", "Tile Kind Width Depth Rebuilt Age" },
@@ -356,6 +356,8 @@ namespace UnityTTD.Tests
             if (a is Delegate || b is Delegate) return;
             // What the view has yet to redraw. A loaded game is drawn whole.
             if (path.EndsWith(".changedTiles")) return;
+            // Explosions the view has yet to show.
+            if (path == "game.blasts") return;
             // Route maps are drawn afresh each step.
             if (path == "game.routes") return;
             // Worked out from the towns when first asked for.

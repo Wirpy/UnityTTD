@@ -76,6 +76,7 @@ namespace UnityTTD.Core
             if (count == 0) return;
             int pick = disasterRandom.Next(count);
             bool bus = pick < buses.Count;
+            Explode(bus ? (RoadVehicle)buses[pick] : trucks[pick - buses.Count]);
             if (bus) buses.RemoveAt(pick);
             else trucks.RemoveAt(pick - buses.Count);
             Cargo.Announce($"A small UFO has destroyed a {(bus ? "bus" : "truck")}.");
@@ -96,6 +97,12 @@ namespace UnityTTD.Core
             var target = PickIndustry(kind);
             if (target == null) return;
             target.Wreck(RebuildingMonths);
+            int cell = 0;
+            foreach (var tile in target.Cells)
+            {
+                // Not so many that they hide one another.
+                if (cell++ % 3 == 0) Explode(tile);
+            }
             Cargo.Announce(string.Format(news, target.Type.name.ToLowerInvariant()));
         }
 
@@ -147,6 +154,8 @@ namespace UnityTTD.Core
             var airport = airports.Find(x => x.Type.Id == "small" || x.Type.Id == "city");
             if (airport == null) return;
             airport.ClosedDays = ZeppelinDays;
+            Explode(airport.Corner.X + 1.2f, airport.Corner.Y + 0.5f);
+            Explode(airport.Corner.X + 2.1f, airport.Corner.Y + 0.6f, large: false);
             changedTiles.Add(airport.Tile);
             Post(NewsKind.Town, $"A zeppelin has crashed at {airport.Town.Name} airport and blocks the runway.", airport.Tile);
         }
@@ -188,6 +197,9 @@ namespace UnityTTD.Core
                 if (leg.Tile.ManhattanDistance(landing) <= BigUfoReach) train.Upkeep.Break(seconds);
             }
 
+            Explode(landing);
+            Explode(landing.X - 1.5f, landing.Y - 1.5f, large: false);
+            Explode(landing.X + 2.5f, landing.Y + 1.5f, large: false);
             bool houses = false;
             for (int y = -3; y < 3; y++)
             {

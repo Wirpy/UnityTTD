@@ -6,3 +6,7 @@ repository). OpenGFX's readme lists the contributors. Do not edit these files by
 rebuild them with `tools/gfx/build.sh`.
 `houses.json` (block shapes for 35 houses) comes from `tools/gfx/houses.py`. The game reads
 `models.bytes`, `houses.png` and `palette.png`, written by `tools/gfx/meshes.py`.
+
+`effects.png` (smoke, sparks and explosions) and `icons.png` (the game's buttons) are cut from
+OpenGFX by `tools/gfx/interface.py`, with their lists `effects.txt` and `icons.txt`. Where two
+buttons would look alike, a second OpenGFX picture is laid in the corner of one.
