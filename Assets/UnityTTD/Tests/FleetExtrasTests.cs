@@ -59,7 +59,7 @@ namespace UnityTTD.Tests
         {
             var (simulation, rig) = Rig();
             var (a, _) = TransportTests.TwoAirports(simulation, "city");
-            Ok(simulation.BuyAircraft(a.Corner, simulation.Settings.planes[Planes(simulation, "Coleman Count")]));
+            Ok(simulation.BuyAircraft(a.Corner, simulation.Settings.planes[Planes(simulation, "Bakewell Luckett LB80")]));
             Assert.IsFalse(simulation.AddAircraftOrder(simulation.Aircraft[0], rig).Ok);
         }
 
