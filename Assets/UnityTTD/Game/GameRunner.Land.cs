@@ -135,7 +135,7 @@ namespace UnityTTD.Game
             }
             int tiles = 5;
             bool road = tool == Tool.RoadBridge;
-            GUILayout.Label($"This one costs {Money(simulation.BridgePrice(BridgeType.Of(bridgeKind), tiles, road))} for {tiles} tiles, ends included.");
+            GUILayout.Label($"This one costs {Money(simulation.Price(simulation.BridgePrice(BridgeType.Of(bridgeKind), tiles, road)))} for {tiles} tiles, ends included.");
         }
 
         private void DrawCompany()

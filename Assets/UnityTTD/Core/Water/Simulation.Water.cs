@@ -398,7 +398,7 @@ namespace UnityTTD.Core
             {
                 acting = companies[ship.Owner];
                 ship.Grow(StepSeconds);
-                double cost = ship.Type.runningCostPerYear * Economy.PriceFactor * (StepSeconds / (Settings.daySeconds * 365.0));
+                double cost = ship.Type.runningCostPerYear * RunningFactor * (StepSeconds / (Settings.daySeconds * 365.0));
                 Company.SpendRunning(VehicleKind.Ship, cost);
                 ship.ProfitThisYear -= cost;
                 if (ship.Started && ship.State != CraftState.InDepot) ship.Orders.Clock(StepSeconds);

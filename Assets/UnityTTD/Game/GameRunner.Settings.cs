@@ -113,6 +113,8 @@ namespace UnityTTD.Game
             Rule("Renew old vehicles", GameRule.Autorenew, new[] { "Off", "On" }, new[] { 0, 1 });
             var onOff = new[] { "Off", "On" };
             var bits = new[] { 0, 1 };
+            Rule("Computer rivals", GameRule.Rivals, NewGameChoices.RivalNames, NewGameChoices.RivalCounts);
+            Rule("Time between rivals starting", GameRule.RivalInterval, NewGameChoices.RivalIntervalNames, NewGameChoices.RivalIntervals);
             Rule("Inflation", GameRule.Inflation, onOff, bits);
             Rule("Recessions", GameRule.Recessions, onOff, bits);
             Rule("Disasters", GameRule.Disasters, onOff, bits);

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace UnityTTD.Core
 {
-    public enum GameRule { TownGrowth, CouncilTolerance, Breakdowns, ServiceInterval, SubsidyMultiplier, SubsidyYears, FoundingTowns, Autorenew, Recessions, Disasters, PlaneCrashes, AirportNoise, ExclusiveRights, RoadWorks, Inflation, UnlimitedMoney, AllVehicles, Upkeep }
+    public enum GameRule { TownGrowth, CouncilTolerance, Breakdowns, ServiceInterval, SubsidyMultiplier, SubsidyYears, FoundingTowns, Autorenew, Recessions, Disasters, PlaneCrashes, AirportNoise, ExclusiveRights, RoadWorks, Inflation, UnlimitedMoney, AllVehicles, Upkeep, Rivals, RivalInterval }
 
     /// <summary>The news, the figures for the graphs, and the rules that can change during a game.</summary>
     public partial class Simulation
@@ -112,6 +112,8 @@ namespace UnityTTD.Core
                 case GameRule.UnlimitedMoney: return Settings.unlimitedMoney ? 1 : 0;
                 case GameRule.AllVehicles: return Settings.allVehicles ? 1 : 0;
                 case GameRule.Upkeep: return Settings.infrastructureMaintenance ? 1 : 0;
+                case GameRule.Rivals: return Settings.rivals;
+                case GameRule.RivalInterval: return Settings.rivalStartInterval;
                 default: return Company.Autorenew ? 1 : 0;
             }
         }
@@ -152,6 +154,15 @@ namespace UnityTTD.Core
                     Settings.sandbox |= value != 0;
                     break;
                 case GameRule.Upkeep: Settings.infrastructureMaintenance = value != 0; break;
+                case GameRule.Rivals:
+                    Settings.rivals = Within(MostRivals);
+                    // All at once means now, not at the next look for a gap.
+                    if (Settings.rivalStartInterval == 0) nextRivalDay = 0;
+                    break;
+                case GameRule.RivalInterval:
+                    Settings.rivalStartInterval = Within(500);
+                    ScheduleRival();
+                    break;
                 default: Company.Autorenew = value != 0; break;
             }
             return CommandResult.Success;

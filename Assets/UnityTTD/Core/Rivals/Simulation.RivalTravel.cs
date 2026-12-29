@@ -8,6 +8,10 @@ namespace UnityTTD.Core
     public partial class Simulation
     {
         private const int ShortestFlight = 24;
+        /// <summary>Helicopters are worth it for shorter trips than aeroplanes.</summary>
+        private const int ShortestHop = 16;
+        /// <summary>How far a corner may be moved to make room for an airport.</summary>
+        private const int MostLevelling = 2;
         private const int ShortestVoyage = 14;
         private const int MostShipsPerRoute = 4;
 
@@ -48,73 +52,217 @@ namespace UnityTTD.Core
             int cost = craft.price + 2 * AirportPrice(field);
             if (Company.Money + MaxLoan - Company.Loan < Price(cost) * 1.1) return false;
 
-            if (!AirportSite(a, field, out var from) || !AirportSite(b, field, out var to)) return false;
-            if (!Afford(Price(cost) * 1.1)) return false;
-            if (!BuildAirport(from, field).Ok) return false;
-            if (!BuildAirport(to, field).Ok)
-            {
-                RemoveAirport(from);
-                return false;
-            }
-            return BuyRivalPlane(AirportAt(from), AirportAt(to), craft);
+            if (!AirportSite(a, field, out var from, out int levelFrom) || !AirportSite(b, field, out var to, out int levelTo)) return false;
+            return BuildAirports(from, field, levelFrom, to, field, levelTo, cost)
+                && BuyRivalPlane(AirportAt(from.Corner), AirportAt(to.Corner), craft, null);
         }
 
-        /// <summary>Level open ground for an airport close to the middle of a town.</summary>
-        private bool AirportSite(Town town, AirportType type, out TileCoord corner)
+        /// <summary>Somewhere an airport could go, and the height to level it to, or -1 if it is level already.</summary>
+        private readonly struct AirfieldSite
         {
-            corner = default;
-            if (!AllowsNewStation(town.Centre).Ok) return false;
-            if (CouncilsObject && airports.FindAll(p => p.Town == town).Count >= Settings.airportsPerTown) return false;
-            // Near enough for the houses to use it.
-            int reach = type.Catchment + 5, best = int.MaxValue;
-            for (int y = town.Centre.Y - reach - type.Depth; y <= town.Centre.Y + reach; y++)
+            public readonly TileCoord Corner;
+            public readonly int Height;
+
+            public AirfieldSite(TileCoord corner, int height)
             {
-                for (int x = town.Centre.X - reach - type.Width; x <= town.Centre.X + reach; x++)
+                Corner = corner;
+                Height = height;
+            }
+        }
+
+        /// <summary>Levels the ground if need be and builds both airports, or neither.</summary>
+        private bool BuildAirports(AirfieldSite from, AirportType first, int levelFrom, AirfieldSite to, AirportType second, int levelTo, int cost)
+        {
+            // Two that would get in each other's way.
+            if (from.Corner.X < to.Corner.X + second.Width && to.Corner.X < from.Corner.X + first.Width
+                && from.Corner.Y < to.Corner.Y + second.Depth && to.Corner.Y < from.Corner.Y + first.Depth) return false;
+            if (!Afford(Price(cost + (levelFrom + levelTo) * Settings.terraformCost) * 1.1)) return false;
+            void Level(AirfieldSite site, AirportType type)
+            {
+                if (site.Height >= 0) LevelLand(site.Corner, site.Corner.Offset(type.Width - 1, type.Depth - 1), site.Height);
+            }
+            Level(from, first);
+            if (!BuildAirport(from.Corner, first).Ok) return false;
+            Level(to, second);
+            if (!BuildAirport(to.Corner, second).Ok)
+            {
+                RemoveAirport(from.Corner);
+                return false;
+            }
+            return true;
+        }
+
+        private bool AirportSite(Town town, AirportType type, out AirfieldSite site, out int corners) =>
+            AirportSite(town.Centre, town, type.Catchment + 5, type, at => true, out site, out corners);
+
+        /// <summary>
+        /// Open ground for an airport close to a place: level already if there is any, or else what
+        /// takes the least digging. <paramref name="corners"/> is how much digging that is.
+        /// </summary>
+        private bool AirportSite(TileCoord near, Town town, int reach, AirportType type, Predicate<TileCoord> suits,
+            out AirfieldSite site, out int corners)
+        {
+            site = default;
+            corners = 0;
+            if (town != null && CouncilsObject && !Settings.airportNoise
+                && airports.FindAll(p => p.Town == town).Count >= Settings.airportsPerTown) return false;
+            int best = int.MaxValue, digging = int.MaxValue;
+            for (int y = near.Y - reach - type.Depth; y <= near.Y + reach; y++)
+            {
+                for (int x = near.X - reach - type.Width; x <= near.X + reach; x++)
                 {
                     var at = new TileCoord(x, y);
                     var middle = at.Offset(type.Width / 2, type.Depth / 2);
-                    int far = middle.ManhattanDistance(town.Centre);
-                    if (far >= best || !NearCentre(town, middle, reach) || !Map.Contains(at)) continue;
-                    bool fits = true;
-                    for (int dy = 0; fits && dy < type.Depth; dy++)
-                    {
-                        for (int dx = 0; fits && dx < type.Width; dx++)
-                        {
-                            var tile = at.Offset(dx, dy);
-                            fits = Map.Contains(tile) && (Map[tile] == TileType.Grass || Map[tile] == TileType.Trees) && Map.IsFlat(tile)
-                                && Map.TileHeight(tile) == Map.TileHeight(at) && !Map.UnderBridge(tile);
-                        }
-                    }
-                    if (!fits || NearestTown(at) != town || !AllowsNewStation(at).Ok) continue;
-                    corner = at;
+                    int far = middle.ManhattanDistance(near);
+                    if (Math.Max(Math.Abs(middle.X - near.X), Math.Abs(middle.Y - near.Y)) > reach || !Map.Contains(at)) continue;
+                    // Nothing level beats nothing to dig; after that the nearest.
+                    if (digging == 0 && far >= best) continue;
+                    if (!FieldFits(at, type, out int height, out int work)) continue;
+                    if (work > digging || work == digging && far >= best) continue;
+                    if (!AllowsNewStation(at).Ok || !suits(at)) continue;
+                    var there = NearestTown(at);
+                    if (town != null && there != town) continue;
+                    if (Settings.airportNoise && TownNoise(there) + NoiseAt(type, at, there) > AllowedNoise(there)) continue;
+                    site = new AirfieldSite(at, height);
                     best = far;
+                    digging = work;
                 }
             }
-            return best < int.MaxValue;
+            if (best == int.MaxValue) return false;
+            corners = digging;
+            return true;
         }
 
-        private bool BuyRivalPlane(Airport from, Airport to, CraftType type)
+        /// <summary>
+        /// Whether an airport could stand with this corner: on level open ground (height -1), or on
+        /// open ground that can be levelled by moving corners, <paramref name="work"/> steps in all.
+        /// </summary>
+        private bool FieldFits(TileCoord at, AirportType type, out int height, out int work)
         {
-            if (!BuyAircraft(from.Tile, type).Ok) return false;
+            height = -1;
+            work = 0;
+            bool Open(TileCoord t) => Map.Contains(t) && (Map[t] == TileType.Grass || Map[t] == TileType.Trees)
+                && !Map.UnderBridge(t) && Map.SpanAt(t) == null && Map.LayersAt(t).Count == 0;
+            bool level = true;
+            for (int dy = 0; dy < type.Depth; dy++)
+            {
+                for (int dx = 0; dx < type.Width; dx++)
+                {
+                    var tile = at.Offset(dx, dy);
+                    if (!Open(tile)) return false;
+                    level &= Map.IsFlat(tile) && Map.TileHeight(tile) == Map.TileHeight(at);
+                }
+            }
+            if (level) return true;
+
+            var heights = new List<int>();
+            for (int y = at.Y; y <= at.Y + type.Depth; y++)
+            {
+                for (int x = at.X; x <= at.X + type.Width; x++) heights.Add(Map.CornerHeight(x, y));
+            }
+            heights.Sort();
+            // The middle height takes the least work. Never down to the sea, which would flood it.
+            int target = Math.Max(1, heights[heights.Count / 2]);
+            if (target - heights[0] > MostLevelling || heights[heights.Count - 1] - target > MostLevelling) return false;
+            // Ground round about moves too, so nothing may stand there.
+            for (int dy = -MostLevelling; dy < type.Depth + MostLevelling; dy++)
+            {
+                for (int dx = -MostLevelling; dx < type.Width + MostLevelling; dx++)
+                {
+                    if (!Open(at.Offset(dx, dy))) return false;
+                }
+            }
+            height = target;
+            foreach (int h in heights) work += Math.Abs(h - target);
+            return true;
+        }
+
+        private bool BuyRivalPlane(Airport from, Airport to, CraftType type, string cargo)
+        {
+            if (!BuyAircraft(from.Tile, type, cargo).Ok) return false;
             var plane = aircraft[aircraft.Count - 1];
             AddAircraftOrder(plane, from.Tile);
             AddAircraftOrder(plane, to.Tile);
+            if (cargo != null) plane.Orders.All[0].FullLoad = true;
             StartStopAircraft(plane);
             return true;
+        }
+
+        // Helicopters.
+
+        /// <summary>A pad with a hangar at one town, and a heliport or another pad at the other.</summary>
+        private bool BuildHelicopterRoute(Town a, Town b)
+        {
+            bool Served(Town town) => airports.Exists(p => p.Owner == acting.Id && p.Town == town);
+            if (Served(a) || Served(b)) return false;
+            AirportType home = null, pad = null;
+            foreach (var type in AirportType.All)
+            {
+                if (!CanBuild(type) || !type.HelicoptersOnly) continue;
+                if (type.HasHangar && (home == null || type.Width * type.Depth < home.Width * home.Depth)) home = type;
+                if (pad == null || type.Width * type.Depth < pad.Width * pad.Depth) pad = type;
+            }
+            if (home == null) return false;
+            var craft = RivalCraft(Settings.planes, t => t.helicopter, null);
+            if (craft == null) return false;
+            int cost = craft.price + AirportPrice(home) + AirportPrice(pad);
+            if (Company.Money + MaxLoan - Company.Loan < Price(cost) * 1.1) return false;
+            if (!AirportSite(a, home, out var from, out int levelFrom) || !AirportSite(b, pad, out var to, out int levelTo)) return false;
+            return BuildAirports(from, home, levelFrom, to, pad, levelTo, cost)
+                && BuyRivalPlane(AirportAt(from.Corner), AirportAt(to.Corner), craft, null);
+        }
+
+        // Cargo planes.
+
+        /// <summary>The cargoes OpenTTD's aircraft can be fitted for, besides people and mail.</summary>
+        private static bool FliesWell(string cargo) => cargo == "goods" || cargo == "valuables";
+
+        /// <summary>An airfield by an industry, another by a town far off that takes what it makes.</summary>
+        private bool BuildCargoPlanes(Industry source, string cargo)
+        {
+            if (!FliesWell(cargo)) return false;
+            AirportType field = null;
+            foreach (var type in AirportType.All)
+            {
+                if (CanBuild(type) && !type.HelicoptersOnly && (field == null || type.Width * type.Depth < field.Width * field.Depth)) field = type;
+            }
+            if (field == null) return false;
+            var craft = RivalCraft(Settings.planes, t => !(t.jet && field.ShortRunway) && !t.helicopter, cargo);
+            if (craft == null) return false;
+            int cost = craft.price + 2 * AirportPrice(field);
+            if (Company.Money + MaxLoan - Company.Loan < Price(cost) * 1.1) return false;
+
+            // How far the airport's catchment goes from its middle.
+            int reach = field.Catchment + Math.Max(field.Width, field.Depth) / 2;
+            TileCoord Middle(TileCoord at) => at.Offset(field.Width / 2, field.Depth / 2);
+            var home = source.Cells[0];
+            if (!AirportSite(home, null, reach, field, at => source.Within(Middle(at), reach), out var from, out int levelFrom)) return false;
+            // The farthest towns first, as they pay best.
+            foreach (var town in Towns.OrderByDescending(t => t.Centre.ManhattanDistance(home)).Take(3))
+            {
+                if (town.Centre.ManhattanDistance(home) < ShortestFlight) break;
+                if (!AirportSite(town.Centre, town, field.Catchment + 5, field,
+                    at => !source.Within(Middle(at), reach * 2) && Cargo.Accepts(Middle(at), reach, cargo), out var to, out int levelTo)) continue;
+                return BuildAirports(from, field, levelFrom, to, field, levelTo, cost)
+                    && BuyRivalPlane(AirportAt(from.Corner), AirportAt(to.Corner), craft, cargo);
+            }
+            return false;
         }
 
         private bool AddPlaneWhereNeeded()
         {
             foreach (var first in aircraft)
             {
-                if (first.Owner != acting.Id || first.CargoId != null || first.Orders.All.Count < 2) continue;
+                if (first.Owner != acting.Id || first.Orders.All.Count < 2) continue;
                 var from = AirportAt(first.Orders.All[0].Tile);
                 var to = AirportAt(first.Orders.All[1].Tile);
                 if (from == null || to == null) continue;
                 int running = aircraft.Count(p => p.Owner == acting.Id && p.Orders.All.Count > 0 && p.Orders.All[0].Tile.Equals(from.Tile));
                 // Fewer than it has gates, so that they need not circle.
-                if (running >= from.Type.Gates || Math.Max(from.Waiting, to.Waiting) < first.Capacity * 2) continue;
-                return Company.Money >= Price(first.Type.price) && BuyRivalPlane(from, to, first.Type);
+                // Nor more than the smaller end has room for.
+                int waiting = first.CargoId == null ? Math.Max(from.Waiting, to.Waiting) : from.Cargo.Waiting(first.CargoId);
+                if (running >= Math.Min(from.Type.Gates, to.Type.Gates) + (from.Type.HelicoptersOnly ? 1 : 0) || waiting < first.Capacity * 2) continue;
+                return Company.Money >= Price(first.Type.price) && BuyRivalPlane(from, to, first.Type, first.CargoId);
             }
             return false;
         }
@@ -200,20 +348,142 @@ namespace UnityTTD.Core
                 {
                     if (start.Berth.Equals(end.Berth) || start.Tile.Equals(end.Tile) || !water.Contains(end.Berth)) continue;
                     if (!ShipDepotSite(start, end, out var depot)) break;
-                    if (!Afford(Price(cost) * 1.1)) return false;
-                    var from = DockAt(start.Tile) ?? (BuildDock(start.Tile).Ok ? DockAt(start.Tile) : null);
-                    if (from == null) return false;
-                    var to = DockAt(end.Tile) ?? (BuildDock(end.Tile).Ok ? DockAt(end.Tile) : null);
-                    if (to == null || !BuildShipDepot(depot).Ok || !BuyRivalShip(depot, craft, cargo, from, to))
-                    {
-                        if (from.Owner == acting.Id) RemoveWaterWork(from.Tile);
-                        if (to != null && to.Owner == acting.Id) RemoveWaterWork(to.Tile);
-                        return false;
-                    }
-                    return true;
+                    return OpenShipRoute(start, end, depot, null, craft, cargo, cost);
+                }
+            }
+            // No two on the same water: dig from one water to another.
+            int tries = 0;
+            for (int i = 0; i < starts.Count && i < 3; i++)
+            {
+                var start = starts[i];
+                foreach (var end in ends)
+                {
+                    if (tries >= CanalTries) return false;
+                    if (start.Berth.Equals(end.Berth) || start.Tile.Equals(end.Tile)
+                        || start.Berth.ManhattanDistance(end.Berth) > LongestCanalVoyage) continue;
+                    tries++;
+                    var works = PlanCanal(start, end);
+                    if (works == null || !ShipDepotSite(start, end, out var depot, throughWater: false)) continue;
+                    int dug = 0;
+                    foreach (var work in works) dug += work.Lock ? Settings.lockCost : Settings.canalCost;
+                    return OpenShipRoute(start, end, depot, works, craft, cargo, cost + dug);
                 }
             }
             return false;
+        }
+
+        /// <summary>Builds the docks, any canal between them, the depot and the ship, or takes it all up again.</summary>
+        private bool OpenShipRoute(DockSite start, DockSite end, TileCoord depot, List<(TileCoord Tile, bool Lock)> works,
+            CraftType craft, string cargo, int cost)
+        {
+            if (!Afford(Price(cost) * 1.1)) return false;
+            var from = DockAt(start.Tile) ?? (BuildDock(start.Tile).Ok ? DockAt(start.Tile) : null);
+            if (from == null) return false;
+            var to = DockAt(end.Tile) ?? (BuildDock(end.Tile).Ok ? DockAt(end.Tile) : null);
+            var dug = new List<TileCoord>();
+            bool done = to != null;
+            foreach (var work in works ?? new List<(TileCoord Tile, bool Lock)>())
+            {
+                if (!done) break;
+                done = (work.Lock ? BuildLock(work.Tile) : BuildCanal(work.Tile)).Ok;
+                if (done) dug.Add(work.Tile);
+            }
+            done = done && FindWaterRoute(from.Berth, to.Berth) != null && BuildShipDepot(depot).Ok
+                && BuyRivalShip(depot, craft, cargo, from, to);
+            if (done) return true;
+            if (shipDepots.Contains(depot) && MayChange(Map.OwnerAt(depot)).Ok) RemoveWaterWork(depot);
+            foreach (var tile in dug) RemoveWaterWork(tile);
+            if (from.Owner == acting.Id) RemoveWaterWork(from.Tile);
+            if (to != null && to.Owner == acting.Id) RemoveWaterWork(to.Tile);
+            return false;
+        }
+
+        /// <summary>How many canal tiles and locks a computer company will dig for one route.</summary>
+        private const int LongestCanal = 16;
+        private const int LongestCanalVoyage = 64;
+        private const int CanalTries = 4;
+        private const int CanalWeight = 10;
+        private const int LockWeight = 30;
+        private const int MostCanalSteps = 6000;
+
+        /// <summary>
+        /// The canal tiles and locks that would join one berth's water to the other's, or null if
+        /// there is no short way. Canals run level over open ground, and locks take them up or down.
+        /// </summary>
+        private List<(TileCoord Tile, bool Lock)> PlanCanal(DockSite start, DockSite end)
+        {
+            var open = new PlanQueue();
+            var nodes = new List<(TileCoord tile, int back, int cost, int dug, TileCoord? gate)>();
+            var best = new Dictionary<TileCoord, int>();
+            void Push(int back, TileCoord tile, int cost, int dug, TileCoord? gate)
+            {
+                if (dug > LongestCanal || best.TryGetValue(tile, out var known) && known <= cost) return;
+                best[tile] = cost;
+                open.Add(cost, nodes.Count);
+                nodes.Add((tile, back, cost, dug, gate));
+            }
+            bool Diggable(TileCoord t) => Map.Contains(t) && OpenForCompany(t) && !Map.UnderBridge(t) && Map.SpanAt(t) == null
+                && Map.LayersAt(t).Count == 0 && !t.Equals(start.Tile) && !t.Equals(end.Tile);
+
+            Push(-1, start.Berth, 0, 0, null);
+            for (int steps = 0; open.Count > 0 && steps < MostCanalSteps; steps++)
+            {
+                int index = open.Take();
+                var node = nodes[index];
+                if (node.cost > best[node.tile]) continue;
+                if (node.tile.Equals(end.Berth))
+                {
+                    var works = new List<(TileCoord Tile, bool Lock)>();
+                    var used = new HashSet<TileCoord>();
+                    for (int i = index; i >= 0; i = nodes[i].back)
+                    {
+                        var at = nodes[i];
+                        // A way that doubles back on itself at another height would not work.
+                        if (!used.Add(at.tile) || at.gate.HasValue && !used.Add(at.gate.Value)) return null;
+                        if (Map[at.tile] != TileType.Water && !ShipCanEnter(at.tile)) works.Add((at.tile, false));
+                        if (at.gate.HasValue && Map[at.gate.Value] != TileType.Lock) works.Add((at.gate.Value, true));
+                    }
+                    works.Reverse();
+                    return works.Count == 0 ? null : works;
+                }
+
+                var here = node.tile;
+                int height = Map.TileHeight(here);
+                foreach (var side in Track.Sides)
+                {
+                    var next = Track.Next(here, side);
+                    if (!Map.Contains(next)) continue;
+                    if (ShipCanEnter(next))
+                    {
+                        // Water that is there already, or a canal already dug.
+                        if (Map[next] != TileType.Lock && Map[next] != TileType.Aqueduct && Map.TileHeight(next) == height)
+                        {
+                            Push(index, next, node.cost + 1, node.dug, null);
+                        }
+                        continue;
+                    }
+                    if (!Diggable(next)) continue;
+                    if (Map.IsFlat(next))
+                    {
+                        if (Map.TileHeight(next) == height) Push(index, next, node.cost + CanalWeight, node.dug + 1, null);
+                        continue;
+                    }
+                    // A lock: straight over a slope to flat ground or water a level away.
+                    bool alongX = side == Side.East || side == Side.West;
+                    if (Map.SlopeAt(next) != (alongX ? Slope.AlongX : Slope.AlongY)) continue;
+                    var far = Track.Next(next, side);
+                    if (!Map.Contains(far) || !Map.IsFlat(far)) continue;
+                    int low = Map.TileHeight(next);
+                    bool forward = side == Side.East || side == Side.North;
+                    int ahead = Map.CornerHeight(next.X + (alongX && forward ? 1 : 0), next.Y + (!alongX && forward ? 1 : 0));
+                    int before = ahead > low ? low : low + 1, after = ahead > low ? low + 1 : low;
+                    if (height != before || Map.TileHeight(far) != after) continue;
+                    bool wet = ShipCanEnter(far) && Map[far] != TileType.Lock && Map[far] != TileType.Aqueduct;
+                    if (!wet && !Diggable(far)) continue;
+                    Push(index, far, node.cost + LockWeight + (wet ? 1 : CanalWeight), node.dug + (wet ? 1 : 2), next);
+                }
+            }
+            return null;
         }
 
         /// <summary>
@@ -248,7 +518,7 @@ namespace UnityTTD.Core
             return found;
         }
 
-        private bool ShipDepotSite(DockSite start, DockSite end, out TileCoord depot)
+        private bool ShipDepotSite(DockSite start, DockSite end, out TileCoord depot, bool throughWater = true)
         {
             for (int reach = 2; reach <= 4; reach++)
             {
@@ -261,7 +531,7 @@ namespace UnityTTD.Core
                         if (DockAt(depot) != null || buoys.Contains(depot) || Map.UnderBridge(depot) || !MayChange(Map.OwnerAt(depot)).Ok) continue;
                         var tile = depot;
                         if (ships.Exists(s => s.State != CraftState.InDepot && s.Uses(tile))) continue;
-                        if (FindWaterRoute(depot, start.Berth) != null) return true;
+                        if (FindWaterRoute(depot, start.Berth) != null && (!throughWater || FindWaterRoute(depot, end.Berth) != null)) return true;
                     }
                 }
             }

@@ -47,8 +47,10 @@ namespace UnityTTD.Core
         public bool allVehicles;
         /// <summary>Set once a sandbox option has been used. Such a game keeps no high score.</summary>
         public bool sandbox;
-        /// <summary>Computer companies, up to 7.</summary>
+        /// <summary>Computer companies, up to 14.</summary>
         public int rivals;
+        /// <summary>Real minutes from one computer company starting to the next. 0 starts them all at once.</summary>
+        public int rivalStartInterval;
         /// <summary>"temperate", "arctic", "tropic" or "toyland".</summary>
         public string climate = "temperate";
         /// <summary>Arctic land this high is under snow. 0 picks half the height of the hills.</summary>
@@ -71,6 +73,10 @@ namespace UnityTTD.Core
         public int maxLoan = 300000;
         public int loanStep = 10000;
         public float loanInterestPercentPerYear = 2f;
+        /// <summary>What building and buying costs: 0 low, 1 medium, 2 high, as in OpenTTD.</summary>
+        public int buildingCosts;
+        /// <summary>What running vehicles and upkeep cost: 0 low, 1 medium, 2 high.</summary>
+        public int runningCosts;
         public int companyFeePerMonth = 25;
         /// <summary>Whether owning track, road, stations and canals costs money each month. OpenTTD's default is off.</summary>
         public bool infrastructureMaintenance;
