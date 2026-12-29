@@ -416,6 +416,30 @@ namespace UnityTTD.Tests
         }
 
         [Test]
+        public void ATrainUpOnAPlatformKeepsTheWholeStationFromBeingLifted()
+        {
+            var simulation = Rich();
+            var at = Viaduct(simulation);
+            var near = at.Offset(3, 0);
+            var far = at.Offset(12, 0);
+            Assert.IsTrue(simulation.BuildRailStation(near, near.Offset(2, 0)).Ok);
+            Assert.IsTrue(simulation.BuildRailStation(far, far.Offset(2, 0)).Ok);
+            // A platform on the ground beside the raised one is part of the same station.
+            var below = near.Offset(0, 1);
+            var joined = simulation.BuildRailStation(below, below.Offset(2, 0));
+            Assert.IsTrue(joined.Ok, joined.Error);
+            Assert.AreSame(simulation.RailStationAt(near), simulation.RailStationAt(below));
+
+            var train = TrainTests.Start(simulation, at, near, far);
+            for (int i = 0; i < (int)(60f / Simulation.StepSeconds) && train.State != TrainState.Loading; i++) simulation.Step();
+            Assert.AreEqual(TrainState.Loading, train.State);
+
+            Assert.IsFalse(simulation.RemoveRail(below).Ok, "A train stands on the platform above.");
+            Assert.IsTrue(simulation.Map.FreeTrackAt(near).Count > 0);
+            Assert.IsNotNull(simulation.RailStationAt(below));
+        }
+
+        [Test]
         public void ARaisedStationIsTakenDownWithItsTrack()
         {
             var simulation = Rich();

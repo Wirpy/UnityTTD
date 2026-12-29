@@ -160,7 +160,12 @@ namespace UnityTTD.Core
 
             var station = GroundStationAt(tile);
             var tiles = station == null ? new List<TileCoord> { tile } : new List<TileCoord>(station.Tiles);
-            if (trains.Exists(t => tiles.Exists(t.Uses))) return CommandResult.Fail("A train uses that track.");
+            // The whole station goes, so a train on a platform above or below the ground holds it too.
+            if (trains.Exists(t => tiles.Exists(t.Uses)
+                || station != null && t.Path.Exists(leg => leg.Free != null && station.Holds(leg.Free))))
+            {
+                return CommandResult.Fail("A train uses that track.");
+            }
             if (station == null && signals.ContainsKey(tile)) return RemoveSignal(tile);
             // A wide curve comes up as a whole, the newest first.
             var curve = curves.FindLast(c => Covers(c, tile));
