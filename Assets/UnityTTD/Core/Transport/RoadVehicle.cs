@@ -633,10 +633,10 @@ namespace UnityTTD.Core
 
         private bool StartsIndoors(TileCoord from, TileCoord to) => IsRoadDepot != null && IsRoadDepot(from);
 
-        /// <summary>Turns towards a new destination from between two tiles.</summary>
         /// <summary>How many tiles short of a stop a driver looks whether it is free.</summary>
         private const float LooksForBay = 3f;
 
+        /// <summary>Turns towards a new destination from between two tiles.</summary>
         private void Replan()
         {
             replan = false;
@@ -649,6 +649,13 @@ namespace UnityTTD.Core
             var goal = CallTile(order);
             if (to.Equals(goal)) way = new List<TileCoord> { to };
             else way = Route?.Invoke(to, goal);
+            if (way == null && !goal.Equals(order.Tile))
+            {
+                // No way to the free stop: make for the one in the orders after all, not skip the call.
+                bay = null;
+                goal = order.Tile;
+                way = to.Equals(goal) ? new List<TileCoord> { to } : Route?.Invoke(to, goal);
+            }
             upkeep.Lost = way == null;
             if (way == null) return;
 
