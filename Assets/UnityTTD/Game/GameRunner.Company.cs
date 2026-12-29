@@ -9,7 +9,7 @@ namespace UnityTTD.Game
     /// <summary>The windows for running a big company: vehicles, stations, towns, industries, subsidies and news.</summary>
     public partial class GameRunner
     {
-        private enum Window { None, Vehicles, Stations, Towns, Industries, Subsidies, Graphs, News, Orders, Info, Chain, Keys, Finances, Companies, Goals, Map, Editor, Build, Options, Vehicle, Details, Refit, Replace, Depot, Buy }
+        private enum Window { None, Vehicles, Stations, Towns, Industries, Subsidies, Graphs, News, Orders, Info, Chain, Keys, Finances, Companies, Goals, Map, Editor, Build, Options, Vehicle, Details, Refit, Replace, Depot, Buy, Music }
 
         private VehicleKind listKind { get => current.ListKind; set => current.ListKind = value; }
         /// <summary>The group whose vehicles are listed, or 0 for all.</summary>

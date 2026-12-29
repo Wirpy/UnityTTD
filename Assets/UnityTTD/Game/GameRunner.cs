@@ -37,7 +37,7 @@ namespace UnityTTD.Game
             sounds = new SoundPlayer(gameObject);
             LoadPlayerOptions();
             ApplyLanguageAndCurrency();
-            music = new MusicPlayer(gameObject);
+            music = new MusicPlayer(gameObject, sounds.Options);
             NewGame();
             Show(Screens.Title);
         }
@@ -74,7 +74,7 @@ namespace UnityTTD.Game
             simulation.Paid = NoteSum;
             // Someone only watching sees the first company's numbers.
             localCompany = Math.Max(0, session?.Company ?? 0);
-            watcher = new SoundWatcher(simulation, localCompany);
+            watcher = new SoundWatcher(simulation, localCompany) { InView = InEarshot };
             world = new GameObject("World").AddComponent<WorldView>();
             world.transform.SetParent(transform);
             world.Build(simulation);
@@ -164,6 +164,7 @@ namespace UnityTTD.Game
             UpdateVehicleViews();
             CheckFinalYear();
             PlayGameSounds();
+            ShowYearEndFinances();
             TickAutosave();
             music.Update(sounds.Options.music, sounds.Options.musicVolume);
         }

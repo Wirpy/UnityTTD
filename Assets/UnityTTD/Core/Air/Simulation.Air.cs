@@ -553,12 +553,17 @@ namespace UnityTTD.Core
                         plane.HeadingToDepot = null;
                         // One called in to be replaced carries on; one the player sent in stops.
                         plane.Started = plane.Servicing;
+                        plane.Upkeep.NewlyParked = !plane.Started;
                         plane.Servicing = false;
                     }
                     else if (plane.Servicing) plane.Servicing = false;
                     else
                     {
-                        if (plane.Orders.Current?.Depot == DepotChoice.Stop) plane.Started = false;
+                        if (plane.Orders.Current?.Depot == DepotChoice.Stop)
+                        {
+                            plane.Started = false;
+                            plane.Upkeep.NewlyParked = true;
+                        }
                         RefitCraft(plane, plane.Orders.Current, null);
                         plane.Orders.Arrived(Settings.daySeconds);
                         plane.Orders.Leaving(Settings.daySeconds);

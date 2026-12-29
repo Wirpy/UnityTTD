@@ -15,26 +15,50 @@ namespace UnityTTD.Game
         private readonly AudioClip[] files;
         private readonly Dictionary<int, AudioClip> made = new Dictionary<int, AudioClip>();
         private Task<float[]> making;
-        private int current;
         private int makingTune;
         private bool started;
 
-        public MusicPlayer(GameObject owner)
+        public Playlist List { get; }
+        private int current => List.Current;
+
+        public MusicPlayer(GameObject owner, SoundOptions options)
         {
             source = owner.AddComponent<AudioSource>();
             source.playOnAwake = false;
             source.spatialBlend = 0f;
             files = ModAssets.Music();
             if (files.Length == 0) files = Resources.LoadAll<AudioClip>("Music");
+            var names = new List<string>();
+            foreach (var file in files) names.Add(file.name);
+            if (files.Length == 0)
+            {
+                foreach (var tune in MusicSynth.Tunes) names.Add(tune.Name);
+            }
+            List = new Playlist(options, names, System.Environment.TickCount);
         }
 
-        private int Count => files.Length > 0 ? files.Length : MusicSynth.Tunes.Count;
-
-        public string Name => files.Length > 0 ? files[current].name : MusicSynth.Tunes[current].Name;
+        public string Name => List.Tunes[current];
 
         public void Next()
         {
-            current = (current + 1) % Count;
+            List.Next();
+            Restart();
+        }
+
+        public void Previous()
+        {
+            List.Previous();
+            Restart();
+        }
+
+        public void Play(int tune)
+        {
+            List.Pick(tune);
+            Restart();
+        }
+
+        private void Restart()
+        {
             source.Stop();
             source.clip = null;
             started = false;

@@ -322,6 +322,8 @@ namespace UnityTTD.Game
             options.vehicles = GUILayout.Toggle(options.vehicles, T("Vehicles and income"));
             options.levelCrossings = GUILayout.Toggle(options.levelCrossings, T("Level crossing bells"));
             options.news = GUILayout.Toggle(options.news, T("News and end of year"));
+            options.disasters = GUILayout.Toggle(options.disasters, T("Crashes and explosions"));
+            options.ambient = GUILayout.Toggle(options.ambient, T("Industries and animals"));
             GUILayout.Space(12f);
             DrawPlayerOptions();
             GUILayout.Space(8f);

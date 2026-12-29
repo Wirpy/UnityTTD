@@ -876,6 +876,7 @@ namespace UnityTTD.Core
             node.Set("monthsIdle", monthsIdle);
             node.Set("transported", Transported);
             node.Set("wreckedMonths", wreckedMonths);
+            if (Closing) node.Set("closing", Closing);
             return node;
         }
 
@@ -897,6 +898,7 @@ namespace UnityTTD.Core
                 monthsIdle = node.GetFloat("monthsIdle"),
                 Transported = node.GetFloat("transported"),
                 wreckedMonths = node.GetInt("wreckedMonths"),
+                Closing = node.GetBool("closing"),
             };
         }
     }
@@ -919,6 +921,7 @@ namespace UnityTTD.Core
             }
             node.Set("periodsSinceUnload", shared.PeriodsSinceUnload);
             node.Set("name", shared.Name);
+            if (shared.Accepted != null) node.Set("accepts", shared.Accepted);
             // In the order they were first seen, which is the order ratings draw random numbers.
             node.SetNodes("goods", goods, pair =>
             {
@@ -945,6 +948,7 @@ namespace UnityTTD.Core
             if (node.Has("high")) station.Cover(node.GetTile("high"));
             station.shared.PeriodsSinceUnload = node.GetInt("periodsSinceUnload", ForgetAfterPeriods);
             station.shared.Name = node.GetString("name");
+            if (node.Has("accepts")) station.shared.Accepted = node.GetString("accepts");
             foreach (var saved in node.GetNodes("goods"))
             {
                 var goods = new Goods
@@ -1090,6 +1094,11 @@ namespace UnityTTD.Core
             node.Set("best", best);
             node.Set("fresh", fresh);
             if (Interval > 0) node.Set("serviceEvery", Interval);
+            if (Lost) node.Set("lost", Lost);
+            if (NewlyParked) node.Set("newlyParked", NewlyParked);
+            if (LostTold) node.Set("lostTold", LostTold);
+            if (AgeStageTold > 0) node.Set("ageTold", AgeStageTold);
+            if (OrderFaultTold > 0) node.Set("faultTold", OrderFaultTold);
             if (!string.IsNullOrEmpty(Name)) node.Set("vehicleName", Name);
         }
 
@@ -1099,6 +1108,11 @@ namespace UnityTTD.Core
             best = node.GetInt("best", NewReliability);
             fresh = node.GetBool("fresh");
             Interval = node.GetInt("serviceEvery");
+            Lost = node.GetBool("lost");
+            NewlyParked = node.GetBool("newlyParked");
+            LostTold = node.GetBool("lostTold");
+            AgeStageTold = node.GetInt("ageTold");
+            OrderFaultTold = node.GetInt("faultTold");
             Name = node.GetString("vehicleName", null);
             daysSinceService = node.GetInt("daysSinceService");
             breakdownRisk = node.GetInt("breakdownRisk");

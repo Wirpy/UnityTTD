@@ -208,6 +208,7 @@ namespace UnityTTD.Core
                 if (!Economy.InRecession) ConsiderNewIndustry();
             }
 
+            foreach (var industry in Cargo.TakeClosing()) WarnOfClosure(industry);
             foreach (var industry in Cargo.TakeClosed())
             {
                 foreach (var cell in industry.Cells) Map[cell] = industry.Type.place == "sea" ? TileType.Water : TileType.Grass;

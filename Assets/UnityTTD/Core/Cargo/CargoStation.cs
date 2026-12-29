@@ -37,6 +37,8 @@ namespace UnityTTD.Core
             public readonly List<CargoStation> Parts = new List<CargoStation>();
             public int PeriodsSinceUnload = ForgetAfterPeriods;
             public string Name;
+            /// <summary>The cargo it was last seen to accept, to tell of changes. Null until looked at.</summary>
+            public string Accepted;
         }
 
         private Shared shared = new Shared();
@@ -48,6 +50,7 @@ namespace UnityTTD.Core
         public string CustomName { get => shared.Name; internal set => shared.Name = value; }
         /// <summary>Whether it is the oldest part, which acts for the whole station where it must count once.</summary>
         internal bool IsFirst => shared.Parts[0] == this;
+        internal string Accepted { get => shared.Accepted; set => shared.Accepted = value; }
         public bool SameStationAs(CargoStation other) => shared == other.shared;
 
         /// <summary>Makes this part, and any already joined to it, part of another station.</summary>

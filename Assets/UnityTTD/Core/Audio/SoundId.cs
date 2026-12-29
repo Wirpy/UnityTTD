@@ -17,6 +17,26 @@ namespace UnityTTD.Core
         News,
         GoodYear,
         BadYear,
+        Applause,
+        Explosion,
+        TrainCrash,
+        ElectricDeparture,
+        MonorailDeparture,
+        MaglevDeparture,
+        Tunnel,
+        PropellerTakeoff,
+        JetTakeoff,
+        HelicopterTakeoff,
+        Touchdown,
+        CargoShipHorn,
+        FerryHorn,
+        FactoryWhistle,
+        MineHeadgear,
+        PowerSpark,
+        Sheep,
+        Cow,
+        Horse,
+        Sawmill,
     }
 
     /// <summary>Sounds the player can switch off together.</summary>
@@ -26,5 +46,8 @@ namespace UnityTTD.Core
         Vehicles,
         LevelCrossings,
         News,
+        Disasters,
+        /// <summary>Industries at work and farm animals.</summary>
+        Ambient,
     }
 }

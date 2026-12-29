@@ -41,6 +41,8 @@ namespace UnityTTD.Game
             int at = Math.Max(0, Array.IndexOf(AutosaveMinutes, playerOptions.autosaveMinutes));
             playerOptions.autosaveMinutes = AutosaveMinutes[GUILayout.SelectionGrid(at, Translated(AutosaveNames), AutosaveNames.Length)];
 
+            playerOptions.yearEndFinances = GUILayout.Toggle(playerOptions.yearEndFinances, T("Show finances at the end of the year"));
+
             GUILayout.Label(T("News to show"));
             var kinds = (NewsKind[])Enum.GetValues(typeof(NewsKind));
             if (playerOptions.news == null || playerOptions.news.Length != kinds.Length)

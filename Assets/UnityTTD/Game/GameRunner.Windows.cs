@@ -98,6 +98,7 @@ namespace UnityTTD.Game
                 case Window.Keys: return new Vector2(320f, 520f);
                 case Window.Finances: return new Vector2(380f, 560f);
                 case Window.Goals: return new Vector2(360f, 200f);
+                case Window.Music: return new Vector2(380f, 420f);
                 case Window.Map: return new Vector2(MapPixels + 18f, 440f);
                 case Window.Editor: return new Vector2(320f, 420f);
                 case Window.Build: return new Vector2(360f, CaptionHeight + ToolButton + 7f);
@@ -385,6 +386,7 @@ namespace UnityTTD.Game
                         break;
                     case Window.Companies: DrawLeague(); break;
                     case Window.Goals: DrawGoals(); break;
+                    case Window.Music: DrawMusic(); break;
                     case Window.Map: DrawMap(); break;
                     case Window.Editor: DrawEditor(); break;
                     case Window.Options: DrawToolOptions(); break;

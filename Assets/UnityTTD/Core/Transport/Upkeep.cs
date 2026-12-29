@@ -15,6 +15,14 @@ namespace UnityTTD.Core
         /// <summary>How much steadier vehicles are when breakdowns are set to reduced.</summary>
         private const int ReducedBonus = 26214;
 
+        /// <summary>Set while the vehicle can find no way to where it is meant to go.</summary>
+        internal bool Lost;
+        /// <summary>Set when it has stopped in a depot and the owner has not been told.</summary>
+        internal bool NewlyParked;
+        /// <summary>What the owner has been told of, so that it is said once.</summary>
+        internal bool LostTold;
+        internal int AgeStageTold, OrderFaultTold;
+
         private int reliability = NewReliability;
         private int daysSinceService;
         private int breakdownRisk;
