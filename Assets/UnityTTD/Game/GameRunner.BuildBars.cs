@@ -106,7 +106,7 @@ namespace UnityTTD.Game
                 case Tool.Truck: return new Vector2(360f, 240f);
                 case Tool.Industry: return new Vector2(320f, 260f);
                 case Tool.Tram: return new Vector2(300f, 80f);
-                case Tool.Signal: return new Vector2(300f, 100f);
+                case Tool.Signal: return new Vector2(320f, 160f);
                 default: return new Vector2(340f, 100f);
             }
         }

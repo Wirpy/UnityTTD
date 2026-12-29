@@ -76,10 +76,13 @@ namespace UnityTTD.Core
             if (count == 0) return;
             int pick = disasterRandom.Next(count);
             bool bus = pick < buses.Count;
-            Explode(bus ? (RoadVehicle)buses[pick] : trucks[pick - buses.Count]);
+            var wrecked = bus ? (RoadVehicle)buses[pick] : trucks[pick - buses.Count];
+            wrecked.GetSegment(out var at, out _, out _);
+            Saw(SightKind.SmallUfo, at);
+            Explode(wrecked);
             if (bus) buses.RemoveAt(pick);
             else trucks.RemoveAt(pick - buses.Count);
-            Cargo.Announce($"A small UFO has destroyed a {(bus ? "bus" : "truck")}.");
+            Cargo.Announce($"A small UFO has destroyed a {(bus ? "bus" : "truck")}.", NewsKind.Accident, at);
         }
 
         private Industry PickIndustry(string disaster)
@@ -97,13 +100,14 @@ namespace UnityTTD.Core
             var target = PickIndustry(kind);
             if (target == null) return;
             target.Wreck(RebuildingMonths);
+            Saw(kind == "airplane" ? SightKind.Jet : SightKind.Gunship, target.Tile);
             int cell = 0;
             foreach (var tile in target.Cells)
             {
                 // Not so many that they hide one another.
                 if (cell++ % 3 == 0) Explode(tile);
             }
-            Cargo.Announce(string.Format(news, target.Type.name.ToLowerInvariant()));
+            Cargo.Announce(string.Format(news, target.Type.name.ToLowerInvariant()), NewsKind.Accident, target.Tile);
         }
 
         /// <summary>The ground gives way in a line from a mine, taking track and houses with it.</summary>
@@ -126,7 +130,7 @@ namespace UnityTTD.Core
                 changedTiles.Add(tile);
             }
             if (houses) UpdateHousesInReach();
-            Cargo.Announce($"The ground has subsided at the {mine.Type.name.ToLowerInvariant()}.");
+            Cargo.Announce($"The ground has subsided at the {mine.Type.name.ToLowerInvariant()}.", NewsKind.Accident, mine.Tile);
         }
 
         private void PullDownHouse(TileCoord tile)
@@ -140,6 +144,7 @@ namespace UnityTTD.Core
             Map.SetTrack(tile, TrackPieces.None);
             Map.SetOwner(tile, Nobody);
             signals.Remove(tile);
+            secondSignals.Remove(tile);
             if (Map[tile] == TileType.Rail) Map[tile] = TileType.Grass;
         }
 
@@ -152,12 +157,17 @@ namespace UnityTTD.Core
         internal void ZeppelinCrash()
         {
             var airport = airports.Find(x => x.Type.Id == "small" || x.Type.Id == "city");
-            if (airport == null) return;
+            if (airport == null)
+            {
+                Saw(SightKind.Zeppelin, Map.Width / 2f, Map.Height / 2f);
+                return;
+            }
+            Saw(SightKind.Zeppelin, airport.Corner.X + 1.5f, airport.Corner.Y + 0.5f);
             airport.ClosedDays = ZeppelinDays;
             Explode(airport.Corner.X + 1.2f, airport.Corner.Y + 0.5f);
             Explode(airport.Corner.X + 2.1f, airport.Corner.Y + 0.6f, large: false);
             changedTiles.Add(airport.Tile);
-            Post(NewsKind.Town, $"A zeppelin has crashed at {airport.Town.Name} airport and blocks the runway.", airport.Tile);
+            Post(NewsKind.Accident, $"A zeppelin has crashed at {airport.Town.Name} airport and blocks the runway.", airport.Tile);
         }
 
         private void ClearWreckage()
@@ -197,6 +207,7 @@ namespace UnityTTD.Core
                 if (leg.Tile.ManhattanDistance(landing) <= BigUfoReach) train.Upkeep.Break(seconds);
             }
 
+            Saw(SightKind.LargeUfo, landing);
             Explode(landing);
             Explode(landing.X - 1.5f, landing.Y - 1.5f, large: false);
             Explode(landing.X + 2.5f, landing.Y + 1.5f, large: false);
@@ -219,7 +230,7 @@ namespace UnityTTD.Core
                 }
             }
             if (houses) UpdateHousesInReach();
-            Post(NewsKind.Town, $"A large UFO has landed near {NearestTown(landing).Name} and been destroyed by the air force.", landing);
+            Post(NewsKind.Accident, $"A large UFO has landed near {NearestTown(landing).Name} and been destroyed by the air force.", landing);
         }
 
         /// <summary>Comes in from the top or bottom edge of the map, if there is sea where it tries.</summary>

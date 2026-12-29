@@ -284,7 +284,7 @@ namespace UnityTTD.Game
         {
             var lines = new List<string>
             {
-                $"{T("Cost")}: {Money(simulation.Price(model.Price))}" + (model.Weight > 0 ? $"   {T("Weight")}: {model.Weight} t" : ""),
+                $"{T("Cost")}: {Money(simulation.Price(model.Price))}" + (model.Weight > 0 ? $"   {T("Weight")}: {Units.Weight(model.Weight, playerOptions.weightUnit)}" : ""),
             };
             if (model.Kmh > 0f) lines.Add($"{T("Top speed")}: {Units.Speed(model.Kmh, playerOptions.speedUnit)}" + (model.Power > 0 ? $"   {T("Power")}: {Units.Power(model.Power, playerOptions.speedUnit)}" : ""));
             if (model.Running > 0) lines.Add($"{T("Running cost a year")}: {Money(model.Running * simulation.RunningFactor)}");

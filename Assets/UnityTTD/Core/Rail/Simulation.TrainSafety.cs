@@ -134,7 +134,7 @@ namespace UnityTTD.Core
                 {
                     if (other == train || other.State == TrainState.InDepot || other.Path.Count == 0 || !Hits(x, y, leading, train.Head - (int)train.Head, other)) continue;
                     int dead = Crash(train) + Crash(other);
-                    Cargo.Announce($"Train crash! {dead} die in the collision.");
+                    Cargo.Announce($"Train crash! {dead} die in the collision.", NewsKind.Accident, new TileCoord((int)Math.Round(x), (int)Math.Round(y)));
                     PunishStations(new TileCoord((int)Math.Round(x), (int)Math.Round(y)));
                     break;
                 }
@@ -192,7 +192,8 @@ namespace UnityTTD.Core
                 if ((vx - x) * (vx - x) + (vy - y) * (vy - y) >= 0.45f * 0.45f) continue;
                 vehicles.RemoveAt(i);
                 Explode(vx + 0.5f, vy + 0.5f);
-                Cargo.Announce($"A {name} has been destroyed by a train at a level crossing.");
+                Saw(SightKind.Wreck, vx + 0.5f, vy + 0.5f);
+                Cargo.Announce($"A {name} has been destroyed by a train at a level crossing.", NewsKind.Accident, new TileCoord((int)Math.Round(x), (int)Math.Round(y)));
                 PunishStations(new TileCoord((int)Math.Round(x), (int)Math.Round(y)));
             }
         }

@@ -48,11 +48,12 @@ namespace UnityTTD.Core
             if (!Map.Contains(tile) || Map[tile] != TileType.House) return CommandResult.Fail("There is no house there.");
             var town = NearestTown(tile);
             if (CouncilsObject && town.RatingOf(acting.Id) < Settings.houseRemovalRating) return Refused(town);
-            var result = Pay(Settings.clearHouseCost);
+            var house = HouseOn(tile);
+            var result = Pay(Settings.clearHouseCost * house.RemovalCost / 100);
             if (!result.Ok) return result;
             Map[tile] = TileType.Grass;
             town.Houses--;
-            town.ChangeRating(acting.Id, -Settings.houseRemovalRating, Town.LowestRating);
+            town.ChangeRating(acting.Id, -Settings.houseRemovalRating * house.RemovalRating / 100, Town.LowestRating);
             UpdateHousesInReach();
             return result;
         }

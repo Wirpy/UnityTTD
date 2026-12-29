@@ -57,7 +57,7 @@ def main():
         image.putdata([pixel for line in reversed(rows) for pixel in line])
         sheet.paste(image, (column * size, row * size))
         seen = [pixel for line in rows for pixel in line if pixel[3]]
-        averages.putpixel((column, row), tuple(round(sum(p[i] for p in seen) / len(seen)) for i in range(3)) + (textures.MARK if sum(p[3] == textures.MARK for p in seen) * 2 > len(seen) else 255,))
+        averages.putpixel((column, row), tuple(round(sum(p[i] for p in seen) / len(seen)) for i in range(3)) + (next((mark for mark in (textures.MARK, textures.GLOW) if sum(p[3] == mark for p in seen) * 2 > len(seen)), 255),))
     os.makedirs(OUT, exist_ok=True)
     with open(os.path.join(OUT, 'models.bytes'), 'wb') as f:
         f.write(b''.join(out))

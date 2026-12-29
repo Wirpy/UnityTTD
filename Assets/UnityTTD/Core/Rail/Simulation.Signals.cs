@@ -44,14 +44,14 @@ namespace UnityTTD.Core
         /// one is asked for, else one-way in either direction, then two-way in either direction.
         /// On the end of a bridge or tunnel it signals the whole length, entered from that end.
         /// </summary>
-        public CommandResult BuildSignal(TileCoord tile, SignalType type = SignalType.Path)
+        public CommandResult BuildSignal(TileCoord tile, SignalType type = SignalType.Path, Side? toward = null, SignalLook look = SignalLook.ByYear)
         {
             if (!Enum.IsDefined(typeof(SignalType), type)) return CommandResult.Fail("There is no such signal.");
             var span = Map.Contains(tile) ? Map.SpanAt(tile) : null;
             if (span != null && !span.Road && !span.Water) return SignalSpan(span, tile);
             // Raised track is what shows from above, so a signal goes on it before the ground.
             var top = Map.Contains(tile) ? TopFreeTrack(tile) : null;
-            if (top != null && (Map.IsRaised(top) || !CanTakeSignal(tile))) return SignalFree(top, type);
+            if (top != null && (Map.IsRaised(top) || !CanTakeSignal(tile))) return SignalFree(top, type, look);
             if (!Map.Contains(tile) || !CanTakeSignal(tile))
             {
                 return CommandResult.Fail("A signal goes on a plain piece of track.");
@@ -60,15 +60,70 @@ namespace UnityTTD.Core
             if (!allowed.Ok) return allowed;
             if (trains.Exists(t => t.Uses(tile))) return CommandResult.Fail("A train uses that track.");
 
-            Track.Ends(Map.TrackAt(tile), out var a, out var b);
-            if (!signals.TryGetValue(tile, out var old))
+            var piece = SignalPiece(tile, toward);
+            Track.Ends(piece, out var a, out var b);
+            if (!SignalFor(tile, a, out var old))
             {
                 var result = Pay(Settings.signalCost);
-                if (result.Ok) signals[tile] = new Signal(a, true, type, BuildsSemaphores);
+                if (result.Ok) PutSignal(tile, new Signal(a, true, type, IsSemaphore(look)));
                 return result;
             }
-            signals[tile] = Turned(old, type, a, b);
+            var turned = Turned(old, type, a, b);
+            // Asking for the other look only changes the look.
+            if (look != SignalLook.ByYear && old.Semaphore != IsSemaphore(look) && old.Type == type)
+            {
+                turned = new Signal(old.Facing, old.OneWay, type, IsSemaphore(look));
+            }
+            PutSignal(tile, turned);
             return CommandResult.Success;
+        }
+
+        private bool IsSemaphore(SignalLook look) => look == SignalLook.ByYear ? BuildsSemaphores : look == SignalLook.Semaphore;
+
+        /// <summary>The signals of the second of two parallel diagonal tracks on a tile that has two.</summary>
+        private readonly SortedDictionary<TileCoord, Signal> secondSignals = new SortedDictionary<TileCoord, Signal>(TileOrder.ByRow);
+
+        public IReadOnlyDictionary<TileCoord, Signal> SecondSignals => secondSignals;
+
+        private static bool Parallel(TrackPieces pieces) =>
+            pieces == (TrackPieces.NorthEast | TrackPieces.SouthWest) || pieces == (TrackPieces.NorthWest | TrackPieces.SouthEast);
+
+        /// <summary>
+        /// The piece a signal is meant for: the only one, or of two parallel ones the one that goes
+        /// to this side, or else the first without a signal.
+        /// </summary>
+        private TrackPieces SignalPiece(TileCoord tile, Side? toward)
+        {
+            var pieces = Map.TrackAt(tile);
+            if (!Parallel(pieces)) return pieces;
+            var first = (TrackPieces)((int)pieces & -(int)pieces);
+            var second = pieces & ~first;
+            if (toward.HasValue) return Track.Touches(first, toward.Value) ? first : second;
+            Track.Ends(first, out var a, out _);
+            return !SignalFor(tile, a, out _) ? first : second;
+        }
+
+        /// <summary>The signal on the track of a tile that goes to this side.</summary>
+        private bool SignalFor(TileCoord tile, Side side, out Signal signal)
+        {
+            if (!signals.TryGetValue(tile, out signal)) return false;
+            var pieces = Map.TrackAt(tile);
+            if (!Parallel(pieces) || SamePiece(pieces, signal.Facing, side)) return true;
+            return secondSignals.TryGetValue(tile, out signal) && SamePiece(pieces, signal.Facing, side);
+        }
+
+        private static bool SamePiece(TrackPieces pieces, Side a, Side b)
+        {
+            var first = (TrackPieces)((int)pieces & -(int)pieces);
+            return Track.Touches(first, a) == Track.Touches(first, b);
+        }
+
+        private void PutSignal(TileCoord tile, Signal signal)
+        {
+            var pieces = Map.TrackAt(tile);
+            if (!signals.TryGetValue(tile, out var there) || !Parallel(pieces) || SamePiece(pieces, there.Facing, signal.Facing)) signals[tile] = signal;
+            else secondSignals[tile] = signal;
+            Map.Redraw(tile);
         }
 
         /// <summary>The next of a signal's settings, on a piece between these two sides.</summary>
@@ -89,18 +144,22 @@ namespace UnityTTD.Core
             return true;
         }
 
-        private CommandResult SignalFree(FreeTrack free, SignalType type)
+        private CommandResult SignalFree(FreeTrack free, SignalType type, SignalLook look)
         {
             if (!CanTakeSignal(free)) return CommandResult.Fail("A signal goes on a plain piece of track.");
             var allowed = MayChange(free.Owner);
             if (!allowed.Ok) return allowed;
             if (trains.Exists(t => t.Path.Exists(leg => leg.Free == free))) return CommandResult.Fail("A train uses that track.");
-            if (free.Signal is Signal old) free.Signal = Turned(old, type, free.A, free.B);
+            if (free.Signal is Signal old)
+            {
+                free.Signal = look != SignalLook.ByYear && old.Semaphore != IsSemaphore(look) && old.Type == type
+                    ? new Signal(old.Facing, old.OneWay, type, IsSemaphore(look)) : Turned(old, type, free.A, free.B);
+            }
             else
             {
                 var result = Pay(Settings.signalCost);
                 if (!result.Ok) return result;
-                free.Signal = new Signal(free.A, true, type, BuildsSemaphores);
+                free.Signal = new Signal(free.A, true, type, IsSemaphore(look));
             }
             Map.Redraw(free.Tile);
             return CommandResult.Success;
@@ -111,7 +170,7 @@ namespace UnityTTD.Core
         {
             signal = default;
             if (leg.Span != null) return false;
-            if (leg.Free == null) return signals.TryGetValue(leg.Tile, out signal);
+            if (leg.Free == null) return SignalFor(leg.Tile, leg.Out, out signal);
             if (!(leg.Free.Signal is Signal there)) return false;
             signal = there;
             return true;
@@ -141,7 +200,8 @@ namespace UnityTTD.Core
         private CommandResult RemoveSignal(TileCoord tile)
         {
             var result = Pay(Settings.removeSignalCost);
-            if (result.Ok) signals.Remove(tile);
+            if (result.Ok && !secondSignals.Remove(tile)) signals.Remove(tile);
+            if (result.Ok) Map.Redraw(tile);
             return result;
         }
 
@@ -162,7 +222,7 @@ namespace UnityTTD.Core
         /// For drawing its lamps; false where there is no block signal.
         /// </summary>
         public bool BlockSignalGreen(TileCoord tile, Side leaving) =>
-            signals.TryGetValue(tile, out var signal) && signal.IsBlock
+            SignalFor(tile, leaving, out var signal) && signal.IsBlock
             && IsGreen(tile, leaving, null, signal.Type, null, new HashSet<(TileCoord, Side, FreeTrack)>());
 
         /// <summary>The same for a signal on raised or sunken track.</summary>
@@ -273,9 +333,9 @@ namespace UnityTTD.Core
                 if (!Track.Touches(pieces, entry)) continue;
                 if (Map.SpanAt(next)?.Inward(next) == entry) continue;
 
-                if (signals.TryGetValue(next, out var signal) && !(on == null && next.Equals(start)))
+                if (SignalFor(next, entry, out var signal) && !(on == null && next.Equals(start)))
                 {
-                    Track.Ends(pieces, out var a, out var b);
+                    Track.Ends(Parallel(pieces) ? SignalPiece(next, entry) : pieces, out var a, out var b);
                     var other = a == entry ? b : a;
                     bool isExit = signal.Type == SignalType.Exit || signal.Type == SignalType.Combo;
                     if (isExit && signal.Applies(other)) exits.Add((next, other, null, signal.Type));

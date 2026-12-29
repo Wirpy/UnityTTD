@@ -79,13 +79,19 @@ namespace UnityTTD.Core
         {
         }
 
-        public BuildSignalLineCommand(List<TileCoord> tiles, SignalType type = SignalType.Path)
+        public SignalLook Look;
+        /// <summary>Tiles between signals, or 0 for the setting.</summary>
+        public int Spacing;
+
+        public BuildSignalLineCommand(List<TileCoord> tiles, SignalType type = SignalType.Path, SignalLook look = SignalLook.ByYear, int spacing = 0)
         {
             Tiles = tiles;
             Type = type;
+            Look = look;
+            Spacing = spacing;
         }
 
-        protected internal override CommandResult Run(Simulation game) => game.TilesOk(Tiles) ? game.BuildSignalLine(Tiles, Type) : CommandResult.Fail("Drag from tile to tile.");
+        protected internal override CommandResult Run(Simulation game) => game.TilesOk(Tiles) ? game.BuildSignalLine(Tiles, Type, Look, Spacing) : CommandResult.Fail("Drag from tile to tile.");
     }
 
     public sealed class BuildAqueductCommand : Command

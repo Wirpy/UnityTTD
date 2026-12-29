@@ -250,6 +250,28 @@ namespace UnityTTD.Core
             return RailPathFinder.Find(train.Path[0].Backwards(), following, depot);
         }
 
+        /// <summary>
+        /// What a leg adds to a way, weighted as OpenTTD's pathfinder is, in tenths of a tile:
+        /// its length, a turn, a climb, running through a station and a red signal close ahead.
+        /// </summary>
+        private int LegCost(Train train, RailLeg start, RailLeg from, RailLeg to, Func<RailLeg, bool> arrived)
+        {
+            int cost = to.In == Track.Opposite(to.Out) ? RailPathFinder.StraightLeg : 7;
+            if (Heading(from) != Heading(to)) cost += 10;
+            if (!to.OnGround) return cost;
+            if (from.OnGround && Map.TileHeight(to.Tile) > Map.TileHeight(from.Tile)) cost += 20;
+            if (RailStationAt(to.Tile) != null && !arrived(to)) cost += 30;
+            if (start.Tile.ManhattanDistance(to.Tile) <= 10 && SignalOn(to, out var signal) && !IsGreen(to, signal, train)) cost += 100;
+            return cost;
+        }
+
+        private static (int, int) Heading(RailLeg leg)
+        {
+            Track.Offset(Track.Opposite(leg.In), out int x, out int y);
+            Track.Offset(leg.Out, out int x2, out int y2);
+            return (x + x2, y + y2);
+        }
+
         private Func<RailLeg, IEnumerable<RailLeg>> FollowingFor(Train train) => leg => Following(leg, train.RailType);
 
         /// <summary>The legs a train can take after this one, obeying bends, depot doors and one-way signals.</summary>
@@ -313,7 +335,7 @@ namespace UnityTTD.Core
             {
                 var next = new RailLeg(tile, entry, exit);
                 if (Track.IsRightAngle(leg, next)) continue;
-                if (signals.TryGetValue(tile, out var signal) && signal.OneWay && signal.Facing != exit) continue;
+                if (SignalFor(tile, exit, out var signal) && signal.OneWay && signal.Facing != exit) continue;
                 yield return next;
             }
         }
@@ -380,8 +402,9 @@ namespace UnityTTD.Core
             var last = train.Path[train.Path.Count - 1];
             var following = FollowingFor(train);
             // Prefer a way no other train is using, such as an empty platform.
-            var route = RailPathFinder.Find(last, leg => Free(following(leg), train), arrived)
-                ?? RailPathFinder.Find(last, following, arrived);
+            Func<RailLeg, RailLeg, int> cost = (from, to) => LegCost(train, last, from, to, arrived);
+            var route = RailPathFinder.Find(last, leg => Free(following(leg), train), arrived, cost)
+                ?? RailPathFinder.Find(last, following, arrived, cost);
             noWay = route == null;
             if (noWay) return false;
 
@@ -460,7 +483,8 @@ namespace UnityTTD.Core
                     continue;
                 }
                 train.Orders.Clock(StepSeconds);
-                train.Upkeep.Wear(StepSeconds, Settings, breakdownRandom, train.State == TrainState.Loading, train.State != TrainState.Running);
+                train.Upkeep.Wear(StepSeconds, Settings, breakdownRandom, train.State == TrainState.Loading, train.State != TrainState.Running,
+                    Upkeep.DeclineAt((int)(train.Age / Settings.daySeconds), Settings.trainLifeYears));
                 if (train.BrokenDown)
                 {
                     train.Upkeep.Mend(StepSeconds);
@@ -574,6 +598,7 @@ namespace UnityTTD.Core
             train.State = TrainState.Running;
             float speed = Speed(train);
             if (!train.HeadingToDepot.HasValue) speed = Math.Min(speed, OrderedSpeed(train.Orders));
+            speed = Math.Min(speed, BrakingSpeed(train, arrived));
             float step = speed * StepSeconds;
             bool intoDepot = atEnd && IsDepot(destination.Value);
             float short_ = intoDepot ? 0.5f : atEnd ? ShortOfFarEnd(train, destination.Value) : 0f;
@@ -599,6 +624,19 @@ namespace UnityTTD.Core
             if (RailPathFinder.Find(train.Path[0].Backwards(), FollowingFor(train), arrived) == null) return false;
             train.Reverse();
             return true;
+        }
+
+        /// <summary>
+        /// As in OpenTTD, a train coming in to where it stops slows down: at most 120 km/h as it
+        /// nears the station, less with every tile, and 25 km/h on the last.
+        /// </summary>
+        private float BrakingSpeed(Train train, Func<RailLeg, bool> arrived)
+        {
+            var last = train.Path[train.Path.Count - 1];
+            if (!arrived(last) || RailStationAt(last.Tile) == null) return float.MaxValue;
+            float togo = train.Path.Count - train.Head;
+            if (togo > 5f) return float.MaxValue;
+            return Math.Max(1f, togo) * 25f / KmhPerTilePerSecond;
         }
 
         private void Arrive(Train train, TileCoord destination)
@@ -631,6 +669,11 @@ namespace UnityTTD.Core
                         {
                             train.Started = false;
                             train.Upkeep.NewlyParked = true;
+                        }
+                        else if (order.Depot == DepotChoice.Unbunch)
+                        {
+                            train.Started = false;
+                            train.Orders.StartUnbunching();
                         }
                         RefitWagons(train, order, null);
                     }
@@ -734,13 +777,13 @@ namespace UnityTTD.Core
             for (int i = 0; i < train.Riding.Count; i++)
             {
                 var packet = train.Riding[i];
-                var move = plan.Unloading(packet, station.Tile, choice, true);
+                var move = plan.Unloading(packet, station.Tile, choice, plan.Accepted);
                 if (move == PacketMove.Keep) continue;
                 station.Visit(train.AgeYears(Settings), SpeedRating(train));
                 if (move == PacketMove.Transfer)
                 {
-                    train.ProfitThisYear += packet.Transfer(Fares.ForPassengers((int)packet.Units,
-                        packet.Origin.ManhattanDistance(station.Tile), packet.Seconds, Settings), Settings) * Economy.PaymentFactor;
+                    train.ProfitThisYear += train.HandedOn(packet.Transfer(Fares.ForPassengers((int)packet.Units,
+                        packet.Origin.ManhattanDistance(station.Tile), packet.Seconds, Settings), Settings) * Economy.PaymentFactor);
                     station.Receive(packet);
                     train.Transferred = true;
                 }
@@ -881,9 +924,9 @@ namespace UnityTTD.Core
             {
                 if (plan.Unloading(packet, station.Cargo.Place, choice, accepted) == PacketMove.Transfer)
                 {
-                    train.ProfitThisYear += packet.Transfer(CargoPayment.Income(type.basePayment,
+                    train.ProfitThisYear += train.HandedOn(packet.Transfer(CargoPayment.Income(type.basePayment,
                         packet.Origin.ManhattanDistance(station.Tile), (int)packet.Units, (int)(packet.Seconds / Settings.daySeconds),
-                        type.fastPeriods, type.slowPeriods, Settings.cargoAgeing), Settings) * Economy.PaymentFactor;
+                        type.fastPeriods, type.slowPeriods, Settings.cargoAgeing), Settings) * Economy.PaymentFactor);
                     station.Cargo.Receive(wagon.CargoId, packet);
                     wagon.Transferred = true;
                     continue;

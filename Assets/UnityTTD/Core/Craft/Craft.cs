@@ -73,6 +73,15 @@ namespace UnityTTD.Core
         private bool transferred;
         private bool mailTransferred;
         internal float Age;
+        /// <summary>Everything it has been credited with for handing cargo on, for the sum shown on the map.</summary>
+        public double HandedOnTotal { get; private set; }
+
+        internal double HandedOn(double share)
+        {
+            HandedOnTotal += share;
+            return share;
+        }
+
         /// <summary>Feeder shares to add to its profit, less those paid out of it, taken straight after a step.</summary>
         internal double FeederCredit;
         internal float UntilSlice;
@@ -124,12 +133,12 @@ namespace UnityTTD.Core
                 for (int i = 0; i < Hold.Count; i++)
                 {
                     var packet = Hold[i];
-                    var move = plan.Unloading(packet, station.Tile, choice, true);
+                    var move = plan.Unloading(packet, station.Tile, choice, plan.Accepted);
                     if (move == PacketMove.Keep) continue;
                     if (move == PacketMove.Transfer)
                     {
-                        FeederCredit += packet.Transfer(Fares.ForPassengers((int)packet.Units,
-                            packet.Origin.ManhattanDistance(station.Tile), packet.Seconds, settings), settings);
+                        FeederCredit += HandedOn(packet.Transfer(Fares.ForPassengers((int)packet.Units,
+                            packet.Origin.ManhattanDistance(station.Tile), packet.Seconds, settings), settings));
                         station.Receive(packet);
                         transferred = true;
                     }
@@ -163,8 +172,8 @@ namespace UnityTTD.Core
             {
                 if (plan.Unloading(packet, station.Cargo.Place, choice, accepted) == PacketMove.Transfer)
                 {
-                    FeederCredit += packet.Transfer(CargoPayment.Income(type.basePayment, packet.Origin.ManhattanDistance(station.Tile),
-                        (int)packet.Units, (int)(packet.Seconds / settings.daySeconds), type.fastPeriods, type.slowPeriods, settings.cargoAgeing), settings);
+                    FeederCredit += HandedOn(packet.Transfer(CargoPayment.Income(type.basePayment, packet.Origin.ManhattanDistance(station.Tile),
+                        (int)packet.Units, (int)(packet.Seconds / settings.daySeconds), type.fastPeriods, type.slowPeriods, settings.cargoAgeing), settings));
                     station.Cargo.Receive(CargoId, packet);
                     transferred = true;
                     continue;

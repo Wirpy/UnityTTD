@@ -13,7 +13,8 @@ namespace UnityTTD.Core
         public const int MonthsUntilWarning = 4;
         public const int MonthsUntilForSale = 7;
         public const int MonthsUntilClosed = 10;
-        private const int StationWorth = 100;
+        /// <summary>What each facility of a station counts for, as in OpenTTD.</summary>
+        private const int StationWorth = 2500;
 
         /// <summary>Whether others can join this game, set by the host and by those who join.</summary>
         public bool Networked { get; internal set; }
@@ -23,18 +24,34 @@ namespace UnityTTD.Core
 
         public bool IsForSale(Company company) => CanGoBankrupt(company) && company.MonthsInTrouble >= MonthsUntilForSale;
 
-        /// <summary>Cash after the loan, plus its vehicles and stations.</summary>
-        public double CompanyValue(Company company)
+        /// <summary>As in OpenTTD, a computer company can be bought out even while it does well, when playing alone.</summary>
+        public bool CanBeBought(Company company) =>
+            company.Id != acting.Id && !company.Closed && (IsForSale(company) || company.Computer && !Networked);
+
+        /// <summary>The same, never below 1.</summary>
+        public double CompanyValue(Company company) => System.Math.Max(1, NetWorth(company));
+
+        /// <summary>
+        /// As in OpenTTD: cash after the loan, each kind of facility of each station, and one and a
+        /// half times what the vehicles are worth. It may be below zero.
+        /// </summary>
+        private double NetWorth(Company company)
         {
             double value = company.Money - company.Loan;
-            foreach (var vehicle in Vehicles) value += vehicle.Owner == company.Id ? vehicle.Value : 0;
+            double vehicles = 0;
+            foreach (var vehicle in Vehicles) vehicles += vehicle.Owner == company.Id ? vehicle.Value : 0;
             foreach (var pair in loose)
             {
                 if (Map.OwnerAt(pair.Key) != company.Id) continue;
-                foreach (var wagon in pair.Value) value += LooseValue(wagon);
+                foreach (var wagon in pair.Value) vehicles += LooseValue(wagon);
             }
-            foreach (var station in Stations) value += station.Owner == company.Id ? Inflated(StationWorth) : 0;
+            var facilities = new HashSet<(object, System.Type)>();
+            foreach (var station in Parts())
+            {
+                if (station.Owner == company.Id) facilities.Add((station.Whole, station.GetType()));
+            }
             foreach (var stop in truckStops) value += stop.Owner == company.Id ? Inflated(StationWorth) : 0;
+            value += facilities.Count * Inflated(StationWorth) + vehicles * 1.5;
             return value;
         }
 
@@ -56,18 +73,31 @@ namespace UnityTTD.Core
         }
 
         /// <summary>What it costs to buy a company that is for sale.</summary>
-        public int TakeoverPrice(Company company) => (int)System.Math.Max(Inflated(1000), System.Math.Round(CompanyValue(company)));
+        public int TakeoverPrice(Company company)
+        {
+            double price = IsForSale(company) ? CompanyValue(company) : NetWorth(company);
+            if (!IsForSale(company))
+            {
+                // What it has, leaving its cash aside, its debt, and two years of what its vehicles earn.
+                price += 2.0 * company.Loan - company.Money;
+                if (company.Money < 0) price -= company.Money;
+                double earned = 0;
+                foreach (var vehicle in Vehicles) earned += vehicle.Owner == company.Id ? vehicle.ProfitLastYear : 0;
+                price += 2 * System.Math.Max(0, earned);
+            }
+            return (int)System.Math.Min(int.MaxValue / 2, System.Math.Max(Inflated(1000), System.Math.Round(price)));
+        }
 
         internal CommandResult BuyCompany(int id)
         {
-            if (id < 0 || id >= companies.Count || id == acting.Id || !IsForSale(companies[id])) return CommandResult.Fail("That company is not for sale.");
+            if (id < 0 || id >= companies.Count || id == acting.Id || !CanBeBought(companies[id])) return CommandResult.Fail("That company is not for sale.");
             var bought = companies[id];
             int price = TakeoverPrice(bought);
             if (Company.Money < price) return CommandResult.Fail($"You need {price} money to buy {bought.Name}.");
             Company.Spend(price, FinanceCategory.Other);
             PassOn(id, acting.Id);
             bought.Closed = true;
-            Cargo.Announce($"{acting.Name} has bought {bought.Name}.");
+            Cargo.Announce($"{acting.Name} has bought {bought.Name}.", NewsKind.Company);
             return CommandResult.Success;
         }
 
@@ -85,7 +115,7 @@ namespace UnityTTD.Core
             companies[old.Id] = company;
             // The councils do not hold the old company against the new one.
             foreach (var town in Towns) town.Forget(company.Id);
-            Cargo.Announce($"{company.Name} is starting again.");
+            Cargo.Announce($"{company.Name} is starting again.", NewsKind.Company);
             return CommandResult.Success;
         }
 
@@ -205,13 +235,13 @@ namespace UnityTTD.Core
             foreach (var company in companies)
             {
                 if (company.Closed) continue;
-                if (company.MonthsInTrouble == MonthsUntilWarning) Cargo.Announce($"{company.Name} is in trouble: it owes more than the bank would lend.");
+                if (company.MonthsInTrouble == MonthsUntilWarning) Cargo.Announce($"{company.Name} is in trouble: it owes more than the bank would lend.", NewsKind.Company);
                 if (!CanGoBankrupt(company)) continue;
-                if (company.MonthsInTrouble == MonthsUntilForSale) Cargo.Announce($"{company.Name} is in trouble and can be bought.");
+                if (company.MonthsInTrouble == MonthsUntilForSale) Cargo.Announce($"{company.Name} is in trouble and can be bought.", NewsKind.Company);
                 if (company.MonthsInTrouble < MonthsUntilClosed) continue;
                 PassOn(company.Id, Nobody);
                 company.Closed = true;
-                Cargo.Announce($"{company.Name} has gone out of business.");
+                Cargo.Announce($"{company.Name} has gone out of business.", NewsKind.Company);
             }
         }
     }

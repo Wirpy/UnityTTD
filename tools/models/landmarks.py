@@ -282,7 +282,7 @@ def bar(m, a, b, r, colour):
 def transmitter():
     """2601: a steel lattice mast on guy wires, with three dishes at the top."""
     m, c, half, top = Model(), TILE / 2, 3.4, 58
-    steel, shadow, dish, red = '#b4b4b4', '#787878', '#505050', '#c81818'
+    steel, shadow, dish, red = '#b4b4b4', '#787878', '#505050', paint('glow', '#c81818', '#f83030', '#901010')
     corners = [(c - half, c - half), (c + half, c - half), (c + half, c + half), (c - half, c + half)]
     for x, y in corners:
         bar(m, (x, y, 0), (x, y, up(top)), .4, steel)
@@ -306,7 +306,7 @@ def lighthouse():
     """2602: a white tower with a dark band and a lantern, and the keeper's cottage beside it."""
     m = Model()
     x, y = TILE * .62, TILE * .62
-    band, lamp = '#606470', '#e8d820'
+    band, lamp = '#606470', paint('glow', '#e8d820', '#f8f080', '#e0c010')
     for z0, z1, r0, r1, colour in ((0, 15, 7.6, 6.8, WHITE), (15, 26, 6.8, 6.1, band), (26, 37, 6.1, 5.4, WHITE)):
         m.tube('z', (x, y), up(z0), up(z1), r0, colour, r1=r1)
     m.tube('z', (x, y), up(37), up(39), 7, '#303030')

@@ -23,9 +23,11 @@ namespace UnityTTD.Game
             foreach (var open in windows)
             {
                 if (open.View == null || open.Kind == Window.ExtraView) continue;
+                if (open.Kind == Window.Info) continue;
                 open.View.Fit((int)(ViewRoom(open).width * uiScale), (int)(ViewRoom(open).height * uiScale));
                 open.View.Watch(open.Closed || open.Rolled ? null : PlaceOf(open.Id));
             }
+            UpdatePlaceViews();
             UpdatePaperView();
             UpdateExtraViews();
         }
@@ -55,6 +57,10 @@ namespace UnityTTD.Game
                 GUI.Label(new Rect(inner.x + 4f, inner.y + 2f, inner.width - 8f, 22f), T("Out of sight in a depot"));
                 DrawVehicleStrip(new Rect(inner.x + 8f, inner.center.y - 20f, inner.width - 16f, 40f), vehicle);
             }
+
+            var bound = OrdersOf(vehicle).Current;
+            if (bound != null && bound.Kind != OrderKind.Conditional && !bound.Nearest
+                && GUI.Button(new Rect(view.xMax - 26f, view.y + 2f, 24f, 20f), new GUIContent("»", T("Show where it is heading")))) Look(bound.Tile);
 
             bool mine = vehicle.Owner == localCompany;
             var side = new Rect(view.xMax + 2f, view.y, SideButton, Mathf.Min(SideButton, Mathf.Floor(view.height / 6f)));
@@ -106,7 +112,7 @@ namespace UnityTTD.Game
                     Do(new CloneVehicleCommand(vehicle, Event.current.control || Event.current.command), r => Report(r, "Cloned."));
                 }
             }
-            else if (pressed(home, "Send to a depot", vehicle is RoadVehicle going && going.StoppingAtDepot)) SendHome(vehicle);
+            else if (pressed(home, "Send to a depot; with Ctrl, only for servicing", vehicle is RoadVehicle going && going.StoppingAtDepot)) SendHome(vehicle);
 
             if (vehicle is Train train)
             {
@@ -163,7 +169,7 @@ namespace UnityTTD.Game
             if (vehicle is Train)
             {
                 Figure("Power", Units.Power(facts.Horsepower, playerOptions.speedUnit));
-                Figure("Weight", $"{facts.Weight} t");
+                Figure("Weight", Units.Weight(facts.Weight, playerOptions.weightUnit));
             }
             Figure("Aboard", $"{facts.Load} / {facts.Capacity}");
             Figure("Running cost a year", Money(facts.RunningCostPerYear));
@@ -171,6 +177,7 @@ namespace UnityTTD.Game
             Figure("Profit this year", Money(vehicle.ProfitThisYear));
             Figure("Profit last year", Money(vehicle.ProfitLastYear));
             if (vehicle is Train loaded) DrawLoads(loaded);
+            if (Small("Sound horn")) Honk(vehicle);
             // Another company's vehicle can be looked at, and no more.
             if (vehicle.Owner != localCompany) return;
 

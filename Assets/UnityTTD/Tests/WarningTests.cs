@@ -47,7 +47,7 @@ namespace UnityTTD.Tests
         [Test]
         public void AnOldVehicleIsToldOfAYearAheadAtTheEndAndAfter()
         {
-            var simulation = Rich(s => s.roadVehicleLifeYears = 2);
+            var simulation = Rich(s => { s.roadVehicleLifeYears = 2; s.autorenew = false; });
             var told = Run(simulation, Month * 12 * 3 + Month);
             Assert.AreEqual(1, Count(told, "Bus 1 is getting old."));
             Assert.AreEqual(1, Count(told, "Bus 1 is getting very old."));

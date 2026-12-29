@@ -25,6 +25,7 @@ namespace UnityTTD.Game
             models = Models.Load();
             // Everything is about to be drawn.
             simulation.TakeChangedTiles();
+            RememberIndustries();
 
             if (Streamed) BuildBackdrop();
             else
@@ -86,6 +87,7 @@ namespace UnityTTD.Game
             Mark(holder, before, SeeKind.Structures);
             DrawCountryside(tile, at);
             if (map.HasRoadWorks(tile)) DrawRoadWorks(tile, at);
+            DrawCrossing(tile, at, holder);
             DrawTransport(tile, at);
             if (span == null) DrawTrack(tile, at);
 
@@ -94,6 +96,7 @@ namespace UnityTTD.Game
             // The track that runs into a depot stays.
             Mark(holder, before, SeeKind.Buildings);
             if (simulation.Signals.TryGetValue(tile, out var signal) && !DrawSignalModel(tile, signal)) DrawSignal(at, signal);
+            if (simulation.SecondSignals.TryGetValue(tile, out var second) && !DrawSignalModel(tile, second)) DrawSignal(at, second);
             if ((simulation.IsRailWaypoint(tile) || simulation.IsRoadWaypoint(tile)) && !DrawWaypointModel(tile, at)) DrawWaypoint(at);
             if (map.OneWayRoads.TryGetValue(tile, out var way)) DrawOneWay(at, way);
 
@@ -139,9 +142,10 @@ namespace UnityTTD.Game
         /// <summary>A heap of earth behind two striped barriers.</summary>
         private void DrawRoadWorks(TileCoord tile, Vector3 at)
         {
+            StraightThrough(tile, out var along);
+            AddDozer(at, along);
             if (HasModel(RoadWorksModel))
             {
-                StraightThrough(tile, out var along);
                 Put(RoadWorksModel, at, along);
                 return;
             }
@@ -438,7 +442,7 @@ namespace UnityTTD.Game
                         var wagon = i == 0 || rear ? null : train.Wagons[i - 1];
                         var engine = rear ? rears[i - train.Cars] : i == 0 ? train.Engine : wagon.Engine;
                         var colour = engine != null ? new Color(0.12f, 0.2f, 0.55f) : new Color(0.85f, 0.85f, 0.8f);
-                        cars[i] = (engine != null ? VehicleModel(EngineModel(engine.name), 0.17f) : WagonModel(wagon.CargoId, 0.17f))
+                        cars[i] = (engine != null ? VehicleModel(EngineModel(engine.name), 0.17f) : WagonModel(wagon.CargoId, 0.17f, train.RailType))
                             ?? Shape(PrimitiveType.Cube, Vector3.zero, new Vector3(0.28f, 0.3f, 0.4f), colour);
                     }
                     trains.Add(train, cars);
@@ -486,7 +490,7 @@ namespace UnityTTD.Game
 
         private static string Arrangement(Train train)
         {
-            var made = new System.Text.StringBuilder(train.Engine.name);
+            var made = new System.Text.StringBuilder(train.Engine.name).Append((int)train.RailType);
             foreach (var wagon in train.Wagons) made.Append('|').Append(wagon.IsEngine ? wagon.Engine.name : wagon.CargoId);
             return made.ToString();
         }
@@ -548,6 +552,7 @@ namespace UnityTTD.Game
             TintVehicles();
             RefreshPiles();
             RefreshEffects();
+            RefreshAlive();
         }
 
         private void Place(Transform shape, RoadVehicle vehicle)

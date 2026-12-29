@@ -101,7 +101,7 @@ namespace UnityTTD.Core
             var allowed = MayChange(Map.RoadOwnerAt(tile));
             if (!allowed.Ok) return allowed;
             if (IsRoadWaypoint(tile)) return CommandResult.Fail("There is already a waypoint there.");
-            var result = Pay(Settings.waypointCost);
+            var result = Pay(Settings.stopCost);
             if (result.Ok)
             {
                 roadWaypoints.Add(tile);

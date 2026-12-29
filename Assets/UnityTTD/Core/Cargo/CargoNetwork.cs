@@ -118,6 +118,7 @@ namespace UnityTTD.Core
         public CargoStation AddStation(TileCoord tile, int reach)
         {
             var station = new CargoStation(tile, reach);
+            station.MayLoad = () => MayReceive(station);
             stations.Add(station);
             return station;
         }
@@ -365,6 +366,7 @@ namespace UnityTTD.Core
                         sum += station.Rating(type.id);
                     }
                     int total = (int)(type.perHouse * HouseSends(house) * (settings.townCargoScale / 100f) * (best + 1) / 256);
+                    if (InRecession()) total = (total + 1) / 2;
                     foreach (var station in reaching[house])
                     {
                         shares.TryGetValue(station, out int share);
@@ -407,7 +409,32 @@ namespace UnityTTD.Core
             return result;
         }
 
-        internal void Announce(string text) => news.Add(text);
+        internal void Announce(string text, NewsKind kind = NewsKind.Industry, TileCoord? tile = null)
+        {
+            about[news.Count] = (kind, tile);
+            news.Add(text);
+            Announced?.Invoke();
+        }
+
+        /// <summary>Told of each line, so that it is collected at once and what it is about is never left to be saved.</summary>
+        internal Action Announced;
+
+        /// <summary>
+        /// What each line of news is about and where. Not saved, as every line is collected in the step it is written.
+        /// </summary>
+        private readonly Dictionary<int, (NewsKind, TileCoord?)> about = new Dictionary<int, (NewsKind, TileCoord?)>();
+
+        internal (NewsKind, TileCoord?) About(int line) => about.Remove(line, out var found) ? found : (NewsKind.Industry, null);
+
+        /// <summary>The name of the town nearest a place, or null.</summary>
+        internal Func<TileCoord, string> TownNear = _ => null;
+
+        private string Named(Industry industry)
+        {
+            var town = TownNear(industry.Tile);
+            var name = industry.Type.name.ToLowerInvariant();
+            return town == null ? name : $"{name} near {town}";
+        }
 
         /// <summary>
         /// A batch at the game's industry cargo amount. What is left over after the division
@@ -430,7 +457,7 @@ namespace UnityTTD.Core
                 {
                     TakeAway(industry);
                     closed.Add(industry);
-                    news.Add($"The {industry.Type.name.ToLowerInvariant()} has closed.");
+                    Announce($"The {Named(industry)} has closed.", NewsKind.Industry, industry.Tile);
                 }
                 else if (!industry.EndMonth(random, settings.economyType == SmoothEconomy)) Close(industry);
                 else ReportChange(industry, before);
@@ -462,7 +489,7 @@ namespace UnityTTD.Core
 
         private void ReportChange(Industry industry, int before)
         {
-            if (industry.Rate != before) news.Add($"{industry.Type.name} production {(industry.Rate > before ? "rose" : "fell")}.");
+            if (industry.Rate != before) Announce($"The {Named(industry)} production {(industry.Rate > before ? "rose" : "fell")}.", NewsKind.Industry, industry.Tile);
         }
 
         private bool Takes(CargoStation station, Industry industry, string cargoId) =>

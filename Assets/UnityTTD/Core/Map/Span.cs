@@ -19,7 +19,7 @@ namespace UnityTTD.Core
         /// <summary>The height of the bridge deck or the tunnel floor.</summary>
         public readonly int Level;
         /// <summary>What kind of bridge it is. It means nothing for a tunnel.</summary>
-        public readonly BridgeKind Bridge;
+        public BridgeKind Bridge { get; internal set; }
 
         /// <summary>The fastest anything may cross, in tiles a second.</summary>
         public float SpeedLimit => Tunnel ? float.MaxValue : BridgeType.Of(Bridge).TilesPerSecond;
@@ -88,6 +88,31 @@ namespace UnityTTD.Core
                 }
             }
             return false;
+        }
+
+        /// <summary>
+        /// Whether whatever passes over a tile is high enough for a station: only ordinary bridges,
+        /// each at least this many levels above the surface.
+        /// </summary>
+        public bool RoomUnderBridges(TileCoord c, int surface, int levels)
+        {
+            foreach (var free in FreeRoadAt(c))
+            {
+                if (IsRaised(free)) return false;
+            }
+            foreach (var free in FreeTrackAt(c))
+            {
+                if (IsRaised(free)) return false;
+            }
+            foreach (var span in spans)
+            {
+                if (span.Tunnel || span.Level - surface >= levels) continue;
+                foreach (var tile in span.Between())
+                {
+                    if (tile.Equals(c)) return false;
+                }
+            }
+            return true;
         }
 
         internal void AddSpan(Span span)

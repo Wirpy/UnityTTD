@@ -86,6 +86,21 @@ namespace UnityTTD.Core
             }
         }
 
+        /// <summary>
+        /// What makes a step worse than its length, in tiles, weighted as OpenTTD's pathfinder is:
+        /// turning, climbing, crossing a railway and driving through a stop on the way.
+        /// </summary>
+        private static float Penalty(GameMap map, TileCoord? before, TileCoord current, TileCoord next, TileCoord to)
+        {
+            float penalty = 0f;
+            if (before.HasValue && (current.X - before.Value.X != next.X - current.X || current.Y - before.Value.Y != next.Y - current.Y))
+                penalty += 0.5f;
+            if (map.TileHeight(next) > map.TileHeight(current)) penalty += 2f;
+            if (map.TrackAt(next) != TrackPieces.None) penalty += 3f;
+            if (!next.Equals(to) && map.StopPenalty != null) penalty += map.StopPenalty(next);
+            return penalty;
+        }
+
         private static List<TileCoord> Shortest(GameMap map, bool tram, TileCoord from, TileCoord to, Func<TileCoord, IEnumerable<TileCoord>> links)
         {
             var distance = new Dictionary<TileCoord, float> { { from, 0f } };
@@ -116,7 +131,8 @@ namespace UnityTTD.Core
 
                 foreach (var next in links(current))
                 {
-                    float total = distance[current] + StepLength(map, current, next, tram);
+                    float total = distance[current] + StepLength(map, current, next, tram)
+                        + Penalty(map, cameFrom.TryGetValue(current, out var before) ? before : (TileCoord?)null, current, next, to);
                     if (distance.TryGetValue(next, out var known) && known <= total) continue;
                     distance[next] = total;
                     cameFrom[next] = current;

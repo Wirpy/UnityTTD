@@ -209,7 +209,7 @@ namespace UnityTTD.Core
             airport.Wipe();
             airport.Cargo.Wipe();
             string runway = plane.Type.jet && airport.Type.ShortRunway ? " on a short runway" : "";
-            Cargo.Announce($"Plane crash{runway}! {dead} die at {airport.Town.Name} airport.");
+            Cargo.Announce($"Plane crash{runway}! {dead} die at {airport.Town.Name} airport.", NewsKind.Accident, airport.Corner);
         }
 
         /// <summary>Adds an airport to the orders, or its hangar if that is where the click was.</summary>
@@ -291,7 +291,7 @@ namespace UnityTTD.Core
                 var order = plane.Orders.Current;
                 if (order.Kind == OrderKind.Conditional) break;
                 // A hangar only wanted for a service that is not due is passed by.
-                if (order.IsDepot && order.Depot == DepotChoice.ServiceIfNeeded && !plane.Upkeep.Due(Settings))
+                if (order.IsDepot && order.Depot == DepotChoice.ServiceIfNeeded && !plane.Upkeep.Due(Settings, Settings.aircraftServiceDays))
                 {
                     plane.Orders.Advance();
                     continue;
@@ -370,7 +370,8 @@ namespace UnityTTD.Core
                     bool airborne = plane.Phase == FlightPhase.TakingOff || plane.Phase == FlightPhase.Flying
                         || plane.Phase == FlightPhase.Holding || plane.Phase == FlightPhase.Landing;
                     // A fault is only mended in a hangar, so there is no waiting it out.
-                    plane.Upkeep.Wear(StepSeconds, Settings, breakdownRandom, !airborne, !airborne);
+                    plane.Upkeep.Wear(StepSeconds, Settings, breakdownRandom, !airborne, !airborne,
+                        Upkeep.DeclineAt(plane.AgeDays, Settings.aircraftLifeYears));
                 }
                 Fly(plane);
             }
@@ -380,7 +381,7 @@ namespace UnityTTD.Core
         {
             var airport = AirportAt(plane.At);
             var target = AircraftTarget(plane, out bool hangar);
-            float speed = Math.Min(plane.Type.tilesPerSecond, OrderedSpeed(plane.Orders)) * (plane.BrokenDown ? FaultySpeed : 1f);
+            float speed = Math.Min(plane.Type.tilesPerSecond / Math.Max(1, Math.Min(4, Settings.planeSpeedDivisor)), OrderedSpeed(plane.Orders)) * (plane.BrokenDown ? FaultySpeed : 1f);
             if (airport == null)
             {
                 FlyAtRig(plane, target, speed);
@@ -441,7 +442,7 @@ namespace UnityTTD.Core
                             plane.Orders.Leaving(Settings.daySeconds);
                             plane.Orders.Advance();
                             // Into the hangar for a service or repair, and then on its way.
-                            if (plane.BrokenDown || plane.Upkeep.Due(Settings))
+                            if (plane.BrokenDown || plane.Upkeep.Due(Settings, Settings.aircraftServiceDays))
                             {
                                 plane.Servicing = true;
                                 plane.State = CraftState.Moving;
@@ -564,6 +565,11 @@ namespace UnityTTD.Core
                         {
                             plane.Started = false;
                             plane.Upkeep.NewlyParked = true;
+                        }
+                        else if (plane.Orders.Current?.Depot == DepotChoice.Unbunch)
+                        {
+                            plane.Started = false;
+                            plane.Orders.StartUnbunching();
                         }
                         RefitCraft(plane, plane.Orders.Current, null);
                         plane.Orders.Arrived(Settings.daySeconds);

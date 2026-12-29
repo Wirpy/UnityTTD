@@ -27,6 +27,8 @@ namespace UnityTTD.Game
             public Rect Area;
             public string Text;
             public Action Open;
+            /// <summary>The owner's colour for the board of a station.</summary>
+            public Color? Board;
         }
 
         private static GUIStyle SignStyle() => nameStyle;
@@ -53,8 +55,11 @@ namespace UnityTTD.Game
                 return new MapSign { Area = area, Text = text, Open = open };
             }
 
+            bool Wanted(int owner) => playerOptions.rivalSigns || owner == localCompany || owner < 0;
+
             foreach (var sign in simulation.Signs)
             {
+                if (!Wanted(sign.Owner)) continue;
                 var tile = sign.Tile;
                 var shown = At(tile, 0.3f, false, sign.Text, () => ClickWithSignTool(tile));
                 if (shown.HasValue) yield return shown.Value;
@@ -63,33 +68,51 @@ namespace UnityTTD.Game
             {
                 var town = simulation.Towns[i];
                 int index = i;
-                var shown = At(town.Centre, 1.6f, false, $"{town.Name} ({town.Houses})", () => OpenInfo(Subject.Town, default, index));
+                var shown = At(town.Centre, 1.6f, false, $"{town.Name} ({town.Population})", () => OpenInfo(Subject.Town, default, index));
                 if (shown.HasValue) yield return shown.Value;
             }
 
-            if (!playerOptions.stationNames) yield break;
             foreach (var tile in WaypointsAndBuoys())
             {
+                if (!playerOptions.waypointNames) break;
+                if (!Wanted(simulation.Map.OwnerAt(tile))) continue;
                 var at = tile;
                 var shown = At(tile, 0f, true, simulation.PlaceNameAt(tile), () => OpenInfo(Subject.Place, at));
                 if (shown.HasValue) yield return shown.Value;
             }
+            if (!playerOptions.stationNames) yield break;
             var stations = new List<Station>(simulation.Stations);
             foreach (var station in stations)
             {
+                if (!Wanted(station.Owner)) continue;
                 var tile = station.Tile;
-                var shown = At(simulation.NamePlaceOf(tile), 0f, true, simulation.StationName(station), () => OpenInfo(Subject.Station, tile));
-                if (shown.HasValue) yield return shown.Value;
+                var icons = station is RailStation ? TrainIcon : station is Dock ? ShipIcon : station is Airport ? PlaneIcon : BusIcon;
+                var shown = At(simulation.NamePlaceOf(tile), 0f, true, Iconed(icons, simulation.StationName(station)), () => OpenInfo(Subject.Station, tile));
+                if (shown.HasValue) yield return Boarded(shown.Value, tile);
             }
             foreach (var stop in simulation.TruckStops)
             {
+                if (!Wanted(stop.Owner)) continue;
                 // One built beside a train station, dock or airport goes by that station's name.
                 if (stations.Exists(s => (s is RailStation rail && rail.Cargo.SameStationAs(stop.Cargo))
                     || (s is HubStation hub && hub.Cargo.SameStationAs(stop.Cargo)))) continue;
                 var tile = stop.Tile;
-                var shown = At(simulation.NamePlaceOf(tile), 0f, true, simulation.TruckStopName(stop), () => OpenInfo(Subject.TruckStop, tile));
-                if (shown.HasValue) yield return shown.Value;
+                var shown = At(simulation.NamePlaceOf(tile), 0f, true, Iconed(LorryIcon, simulation.TruckStopName(stop)), () => OpenInfo(Subject.TruckStop, tile));
+                if (shown.HasValue) yield return Boarded(shown.Value, tile);
             }
+        }
+
+        // OpenTTD's little pictures, where its font has them.
+        private const string TrainIcon = "\uE2B4", LorryIcon = "\uE2B5", BusIcon = "\uE2B6", PlaneIcon = "\uE2B7", ShipIcon = "\uE2B8";
+
+        private string Iconed(string icon, string name) => playerOptions.pixelFont ? $"{name} {icon}" : name;
+
+        private MapSign Boarded(MapSign sign, TileCoord tile)
+        {
+            int owner = simulation.Map.OwnerAt(tile);
+            if (owner >= 0 && owner < simulation.Companies.Count)
+                sign.Board = WorldView.CompanyColours[(int)simulation.Companies[owner].Colour];
+            return sign;
         }
 
         private void DrawMapSigns()
@@ -100,7 +123,13 @@ namespace UnityTTD.Game
             foreach (var sign in MapSigns())
             {
                 if (style == mapText) GUI.Label(sign.Area, sign.Text, style);
-                else GUI.Box(sign.Area, sign.Text, style);
+                else
+                {
+                    var was = GUI.backgroundColor;
+                    if (sign.Board.HasValue) GUI.backgroundColor = sign.Board.Value;
+                    GUI.Box(sign.Area, sign.Text, style);
+                    GUI.backgroundColor = was;
+                }
             }
         }
 
@@ -188,6 +217,7 @@ namespace UnityTTD.Game
 
         private void DrawInfo()
         {
+            if (PlacePictured(current) != null) DrawPlacePicture();
             switch (subject)
             {
                 case Subject.Town: DrawTown(subjectId); break;
@@ -200,6 +230,7 @@ namespace UnityTTD.Game
                         DrawStation(station);
                         DrawReachButton(subjectTile);
                         DrawAirportClosure(station);
+                        DrawCallers(subjectTile);
                     }
                     break;
                 case Subject.TruckStop:
@@ -210,6 +241,7 @@ namespace UnityTTD.Game
                         DrawOwner(stop.Owner);
                         DrawTruckStop(stop);
                         DrawReachButton(subjectTile);
+                        DrawCallers(subjectTile);
                     }
                     break;
                 case Subject.Industry: DrawIndustryInfo(); break;

@@ -9,14 +9,27 @@ namespace UnityTTD.Core
         /// <summary>Minutes of play between autosaves; 0 is off.</summary>
         public int autosaveMinutes = 10;
         /// <summary>One switch for each <see cref="NewsKind"/>, in order.</summary>
-        public bool[] news = { true, true, true, true, true, true };
+        public bool[] news = { true, true, true, true, true, true, true, true, true };
+        /// <summary>Of the kinds shown, those kept to the status bar rather than made a newspaper of.</summary>
+        public bool[] tickerOnly = { false, false, false, false, false, true, false, false, false };
         /// <summary>The language file to use; empty is English.</summary>
         public string language = "";
+        /// <summary>Weights in short tons (0), tonnes (1) or kilograms (2).</summary>
+        public int weightUnit = 1;
+        /// <summary>Heights in feet rather than metres.</summary>
+        public bool heightInFeet;
         public string currency = "GBP";
         public SpeedUnit speedUnit = SpeedUnit.Kmh;
         /// <summary>Names written on the map.</summary>
         public bool townNames = true;
         public bool stationNames = true;
+        public bool waypointNames = true;
+        /// <summary>Signs and station names of other companies.</summary>
+        public bool rivalSigns = true;
+        /// <summary>Industry names and output, written over the map. Off, as OpenTTD writes none.</summary>
+        public bool industryNames;
+        /// <summary>Waiting cargo and vehicle loads, written over the map. Off, as OpenTTD writes none.</summary>
+        public bool cargoLabels;
         /// <summary>The price and reach shown beside the mouse while building.</summary>
         public bool buildEstimates = true;
         /// <summary>Smoke, sparks and explosions.</summary>
@@ -34,6 +47,8 @@ namespace UnityTTD.Core
         public bool newspapers = true;
         /// <summary>What is earned and paid rising from where it happened.</summary>
         public bool floatingSums = true;
+        /// <summary>A percentage over each vehicle while it loads.</summary>
+        public bool loadingPercent = true;
         /// <summary>OpenTTD's shortcut keys, with the arrows moving the view, rather than the first set.</summary>
         public bool openTtdKeys = true;
         /// <summary>Shortcut keys that have been changed, as <see cref="KeyBindings"/> writes them.</summary>
@@ -48,6 +63,7 @@ namespace UnityTTD.Core
         public string[] modelNames = new string[0];
 
         public bool Shows(NewsKind kind) => news == null || (int)kind >= news.Length || news[(int)kind];
+        public bool TickerOnly(NewsKind kind) => tickerOnly != null && (int)kind < tickerOnly.Length ? tickerOnly[(int)kind] : kind == NewsKind.Advice;
     }
 
     /// <summary>Saves the game every so often, taking turns between a few slots.</summary>

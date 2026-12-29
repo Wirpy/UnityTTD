@@ -72,6 +72,9 @@ namespace UnityTTD.Core
             Tile = tile;
         }
 
+        /// <summary>Another company holds the town's transport rights, so nobody boards here, as in OpenTTD.</summary>
+        private bool ShutOut => Owner >= 0 && Town != null && !Town.MaySendTo(Owner);
+
         /// <summary>Whether a house on this tile is close enough to use the station.</summary>
         internal bool Reaches(TileCoord house, GameSettings settings)
         {
@@ -142,6 +145,7 @@ namespace UnityTTD.Core
         internal int Board(int space, int vehicleAge, int speed = 0)
         {
             Visit(vehicleAge, speed);
+            if (ShutOut) return 0;
             int boarding = Math.Max(0, Math.Min(space, (int)queue.Waiting));
             queue.Waiting -= boarding;
             queue.History.Add(1, boarding);
@@ -155,7 +159,7 @@ namespace UnityTTD.Core
         internal int Board(List<CargoPacket> aboard, int space, int vehicleAge, int speed, bool transfersToo,
             Func<CargoPacket, bool> boards = null)
         {
-            int moved = transfersToo ? (int)CargoPacket.Move(queue.Transfers, aboard, Math.Max(0, space), boards) : 0;
+            int moved = transfersToo && !ShutOut ? (int)CargoPacket.Move(queue.Transfers, aboard, Math.Max(0, space), boards) : 0;
             queue.History.Add(1, moved);
             if (!transfersToo) Visit(vehicleAge, speed);
             int fresh = Board(space - moved, vehicleAge, speed);

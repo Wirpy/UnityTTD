@@ -29,7 +29,7 @@ namespace UnityTTD.Game
         private const int Load = 200000;
         private const int Carriage = 2733;
 
-        /// <summary>The first two looks of a building site; after them the building itself stands.</summary>
+        /// <summary>The looks of a building site: footings, then an empty shell.</summary>
         private static readonly int[] Sites = { 1421, 1422 };
         private Models models;
 
@@ -40,16 +40,15 @@ namespace UnityTTD.Game
         {
             if (models == null) return false;
             var building = simulation.Map.BuildingAt(tile);
-            if (building != null && building.Stage < Sites.Length)
-            {
-                if (!models.Has(Sites[building.Stage])) return false;
-                models.Add(Sites[building.Stage], parent, at);
-                return true;
-            }
+            if (building != null && !building.IsFinished && DrawSite(tile, at, building, simulation.HouseOn(tile).Model)) return true;
             int number = simulation.HouseOn(tile).Model;
             if (!models.Has(number)) return false;
             // A large building is one model on all of its tiles, and is placed from the first.
-            if (building == null || building.Kind == BuildingKind.House || tile.Equals(building.Tile)) models.Add(number, parent, at);
+            if (building == null || building.Kind == BuildingKind.House || tile.Equals(building.Tile))
+            {
+                var house = models.Add(number, parent, at);
+                if (number == LiftHouse) AddLift(house);
+            }
             return true;
         }
 
@@ -83,13 +82,21 @@ namespace UnityTTD.Game
                 if (!models.Has(number)) return false;
             }
 
-            int next = 0;
+            int next = 0, stage = SiteStage(industry);
             foreach (var cell in industry.Cells)
             {
                 var at = OnGround(Centre(cell));
+                if (stage < 2 && models.Has(Sites[0]))
+                {
+                    models.Add(Sites[0], parent, at);
+                    if (stage == 1) models.Add(pieces[next % pieces.Length], parent, at).localScale = new Vector3(1f, 0.5f, 1f);
+                    next++;
+                    continue;
+                }
                 int number = pieces[next++ % pieces.Length];
                 var shape = models.Add(number, parent, at);
                 if (models.Has(Ironwork + number)) models.Add(Ironwork + number, parent, at);
+                AddIndustryMotion(number, at, shape, industry);
                 // The bank's two halves join along the north axis; turn them when it lies east to west.
                 if (industry.Type.id == "bank" && industry.Width > industry.Depth) shape.RotateAround(shape.position, Vector3.up, 90f);
                 if (number != 2077) continue;
@@ -108,7 +115,8 @@ namespace UnityTTD.Game
             if (models == null) return false;
             for (int i = 0; i < 3; i++)
             {
-                int number = TreeKinds[Mix(tile.X, tile.Y, 3 + i) % TreeKinds.Length];
+                int chosen = simulation.Map.SpeciesAt(tile);
+                int number = TreeKinds[chosen >= 0 ? chosen % TreeKinds.Length : Mix(tile.X, tile.Y, 3 + i) % TreeKinds.Length];
                 if (!models.Has(number)) return false;
                 var spot = new Vector3(Mix(tile.X, tile.Y, 10 + i) % 100 / 160f - 0.31f, 0f, Mix(tile.X, tile.Y, 20 + i) % 100 / 160f - 0.31f);
                 var tree = models.Add(number, parent, at + spot);
@@ -157,6 +165,9 @@ namespace UnityTTD.Game
 
         internal static int BusNumber(int shape) => BusModel + ShapeStep(shape);
 
+        /// <summary>Added to a wagon's or depot's number for monorail and maglev.</summary>
+        internal static int RailKind(RailType kind) => kind == RailType.Monorail ? 400000 : kind == RailType.Maglev ? 500000 : 0;
+
         internal static int WagonNumber(string cargo) => string.IsNullOrEmpty(cargo) ? Carriage
             : Wagons.TryGetValue(cargo, out var found) ? found : Wagons["goods"];
 
@@ -173,9 +184,16 @@ namespace UnityTTD.Game
             return holder;
         }
 
-        private Transform WagonModel(string cargo, float lift) =>
-            cargo.Length == 0 ? VehicleModel(Carriage, lift)
-                : LoadedModel(WagonNumber(cargo), cargo, lift);
+        private Transform WagonModel(string cargo, float lift, RailType rail = RailType.Rail)
+        {
+            int number = cargo.Length == 0 ? Carriage : WagonNumber(cargo), own = RailKind(rail) + number;
+            var holder = VehicleModel(HasModel(own) ? own : number, lift);
+            if (holder == null || cargo.Length == 0) return holder;
+            holder.name = cargo;
+            // Its load, hidden until there is something aboard.
+            if (models.Has(Load + number)) models.Add(Load + number, holder, Vector3.down * lift).gameObject.SetActive(false);
+            return holder;
+        }
 
         private static void ShowLoad(Transform truck, bool loaded)
         {

@@ -6,6 +6,7 @@ namespace UnityTTD.Core
     {
         public TileCoord From;
         public TileCoord To;
+        public bool Diagonal;
         public int Height;
 
         public LevelLandCommand()
@@ -20,13 +21,16 @@ namespace UnityTTD.Core
         }
 
         protected internal override bool AllowedInEditor => true;
-        protected internal override CommandResult Run(Simulation game) => game.LevelLand(From, To, Height);
+        protected internal override CommandResult Run(Simulation game) => game.LevelLand(From, To, Height, Diagonal);
     }
 
     public sealed class PlantTreesCommand : Command
     {
         public TileCoord From;
         public TileCoord To;
+        public bool Diagonal;
+        /// <summary>The kind of tree, or -1 for a mixed wood.</summary>
+        public int Species = -1;
 
         public PlantTreesCommand()
         {
@@ -39,13 +43,33 @@ namespace UnityTTD.Core
         }
 
         protected internal override bool AllowedInEditor => true;
-        protected internal override CommandResult Run(Simulation game) => game.PlantTrees(From, To);
+        protected internal override CommandResult Run(Simulation game) => game.PlantTrees(From, To, Diagonal, Species);
+    }
+
+    public sealed class ScatterForestCommand : Command
+    {
+        public TileCoord Centre;
+        public int Species = -1;
+
+        public ScatterForestCommand()
+        {
+        }
+
+        public ScatterForestCommand(TileCoord centre, int species)
+        {
+            Centre = centre;
+            Species = species;
+        }
+
+        protected internal override bool AllowedInEditor => true;
+        protected internal override CommandResult Run(Simulation game) => game.ScatterForest(Centre, Species);
     }
 
     public sealed class BuyLandCommand : Command
     {
         public TileCoord From;
         public TileCoord To;
+        public bool Diagonal;
 
         public BuyLandCommand()
         {
@@ -57,7 +81,7 @@ namespace UnityTTD.Core
             To = to;
         }
 
-        protected internal override CommandResult Run(Simulation game) => game.BuyLand(From, To);
+        protected internal override CommandResult Run(Simulation game) => game.BuyLand(From, To, Diagonal);
     }
 
     public sealed class SellLandCommand : Command

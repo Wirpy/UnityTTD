@@ -197,6 +197,7 @@ namespace UnityTTD.Core
                         int turn = growth.Next(2) == 0 ? 1 : -1;
                         if (TryLayTownRoad(town, at, -dy * turn, dx * turn)) return true;
                     }
+                    if (growth.Next(4) == 0 && TryTownTunnel(town, at, dx, dy)) return true;
                     if (TryLayTownRoad(town, at, dx, dy)) return true;
                     continue;
                 }
@@ -261,7 +262,8 @@ namespace UnityTTD.Core
         private bool TryBuildHouse(Town town, TileCoord tile, bool atOnce)
         {
             if (!IsOpenGround(tile) || NearestTown(tile) != town || OnGridStreet(town, tile)) return false;
-            if (!Map.IsFlat(tile) && !LevelTownLand(tile)) return false;
+            // On a slope a house stands on a foundation, unless the town flattens the ground first.
+            if (!Map.IsFlat(tile) && !LevelTownLand(tile) && !TryFound(tile)) return false;
             RaiseBuilding(town, tile, 0, atOnce);
             return true;
         }

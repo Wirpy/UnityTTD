@@ -139,6 +139,17 @@ namespace UnityTTD.Core
         public bool StoppingAtDepot { get; private set; }
 
         public bool AtStop => phase == Phase.AtStop && calling;
+
+        /// <summary>Another stop of the station in the order, taken because the one named was busy, and that order's tile.</summary>
+        private TileCoord? bay;
+        private TileCoord bayFor;
+        /// <summary>Set by the game: a free stop of the same station, where the one on this tile is taken. Else null.</summary>
+        internal Func<TileCoord, TileCoord?> FreeStop { get; set; }
+
+        private TileCoord CallTile(Order order) => bay.HasValue && bayFor.Equals(order.Tile) ? bay.Value : order.Tile;
+        private Order AsCalled(Order order) => CallTile(order).Equals(order.Tile) ? order : order.At(CallTile(order));
+        /// <summary>The stop it is calling at or making for at the end of its way.</summary>
+        internal TileCoord? HeadedFor => path == null || path.Count == 0 ? (TileCoord?)null : End;
         public bool GoingToDepot => phase == Phase.GoingHome || phase == Phase.InDepot;
         /// <summary>Stopped in a depot by an order, until started again.</summary>
         public bool Parked => phase == Phase.Parked;
@@ -377,7 +388,8 @@ namespace UnityTTD.Core
                 Stopped = true;
                 return 0;
             }
-            if (!Waiting) upkeep.Wear(seconds, settings, random, calling, Stopped);
+            if (!Waiting) upkeep.Wear(seconds, settings, random, calling, Stopped,
+                Upkeep.DeclineAt(AgeDays, settings.roadVehicleLifeYears));
 
             double earned = 0;
             if (BrokenDown)
@@ -402,7 +414,7 @@ namespace UnityTTD.Core
                 }
                 if (calling)
                 {
-                    if (Busy(seconds, Orders.Current, settings, ref earned)) return earned;
+                    if (Busy(seconds, AsCalled(Orders.Current), settings, ref earned)) return earned;
                     // Early for its timetable, it waits.
                     if (!Orders.MayLeave(settings.daySeconds)) return earned;
                     calling = false;
@@ -420,6 +432,18 @@ namespace UnityTTD.Core
                 Halt();
                 Stopped = true;
                 return earned;
+            }
+            var bound = Orders.Current;
+            if (phase == Phase.Driving && !servicing && !leaving && !replan && bound != null && bound.Kind == OrderKind.Station
+                && CallTile(bound).Equals(End) && path.Count - 1 - Position <= LooksForBay)
+            {
+                var free = FreeStop?.Invoke(End);
+                if (free.HasValue)
+                {
+                    bay = free;
+                    bayFor = bound.Tile;
+                    replan = true;
+                }
             }
             if (replan && phase == Phase.Driving && !servicing && !leaving) Replan();
 
@@ -516,14 +540,14 @@ namespace UnityTTD.Core
                 phase = Phase.AtStop;
                 return 0;
             }
-            if (order.Kind == OrderKind.Conditional || !order.Tile.Equals(End)) return Depart(settings);
+            if (order.Kind == OrderKind.Conditional || !CallTile(order).Equals(End)) return Depart(settings);
             Orders.Arrived(settings.daySeconds);
 
             if (order.Kind == OrderKind.Station)
             {
                 phase = Phase.AtStop;
                 calling = true;
-                return Arrive(order, settings);
+                return Arrive(AsCalled(order), settings);
             }
 
             if (order.Kind == OrderKind.Depot)
@@ -535,10 +559,11 @@ namespace UnityTTD.Core
             if (order.Kind == OrderKind.Depot) RefitInDepot(order);
             Orders.Leaving(settings.daySeconds);
             Orders.Advance();
-            if (order.Kind == OrderKind.Depot && order.Depot == DepotChoice.Stop)
+            if (order.Kind == OrderKind.Depot && (order.Depot == DepotChoice.Stop || order.Depot == DepotChoice.Unbunch))
             {
                 phase = Phase.Parked;
-                upkeep.NewlyParked = true;
+                if (order.Depot == DepotChoice.Unbunch) Orders.StartUnbunching();
+                else upkeep.NewlyParked = true;
                 return 0;
             }
             return Depart(settings);
@@ -549,6 +574,7 @@ namespace UnityTTD.Core
         {
             phase = Phase.AtStop;
             retry = RetrySeconds;
+            bay = null;
             // A depot only wanted for a service that is not due is passed by.
             for (int i = 0; i < Orders.All.Count; i++)
             {
@@ -607,6 +633,9 @@ namespace UnityTTD.Core
 
         private bool StartsIndoors(TileCoord from, TileCoord to) => IsRoadDepot != null && IsRoadDepot(from);
 
+        /// <summary>How many tiles short of a stop a driver looks whether it is free.</summary>
+        private const float LooksForBay = 3f;
+
         /// <summary>Turns towards a new destination from between two tiles.</summary>
         private void Replan()
         {
@@ -617,8 +646,16 @@ namespace UnityTTD.Core
             if (order == null || order.Kind == OrderKind.Conditional || order.Nearest && !IsRoadDepot(order.Tile)) return;
             PathSegment(out var from, out var to, out var fraction);
             List<TileCoord> way;
-            if (to.Equals(order.Tile)) way = new List<TileCoord> { to };
-            else way = Route?.Invoke(to, order.Tile);
+            var goal = CallTile(order);
+            if (to.Equals(goal)) way = new List<TileCoord> { to };
+            else way = Route?.Invoke(to, goal);
+            if (way == null && !goal.Equals(order.Tile))
+            {
+                // No way to the free stop: make for the one in the orders after all, not skip the call.
+                bay = null;
+                goal = order.Tile;
+                way = to.Equals(goal) ? new List<TileCoord> { to } : Route?.Invoke(to, goal);
+            }
             upkeep.Lost = way == null;
             if (way == null) return;
 

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityTTD.Core;
 
@@ -45,24 +46,61 @@ namespace UnityTTD.Game
 
             GUILayout.Label(T("News to show"));
             var kinds = (NewsKind[])Enum.GetValues(typeof(NewsKind));
-            if (playerOptions.news == null || playerOptions.news.Length != kinds.Length)
+            if (playerOptions.news == null || playerOptions.news.Length != kinds.Length || playerOptions.tickerOnly == null || playerOptions.tickerOnly.Length != kinds.Length)
             {
                 var all = new bool[kinds.Length];
-                for (int i = 0; i < all.Length; i++) all[i] = playerOptions.Shows((NewsKind)i);
+                var ticker = new bool[kinds.Length];
+                for (int i = 0; i < all.Length; i++)
+                {
+                    all[i] = playerOptions.Shows((NewsKind)i);
+                    ticker[i] = playerOptions.TickerOnly((NewsKind)i);
+                }
                 playerOptions.news = all;
+                playerOptions.tickerOnly = ticker;
             }
             GUILayout.BeginHorizontal();
             for (int i = 0; i < kinds.Length; i++)
             {
-                if (i == 3)
+                if (i > 0 && i % 3 == 0)
                 {
                     GUILayout.EndHorizontal();
                     GUILayout.BeginHorizontal();
                 }
-                playerOptions.news[i] = GUILayout.Toggle(playerOptions.news[i], T(kinds[i].ToString()));
+                // Off, in the status bar only, or in the newspaper too.
+                int how = !playerOptions.news[i] ? 0 : playerOptions.tickerOnly[i] ? 1 : 2;
+                if (GUILayout.Button($"{T(kinds[i].ToString())}: {T(NewsWays[how])}"))
+                {
+                    how = (how + 1) % NewsWays.Length;
+                    playerOptions.news[i] = how > 0;
+                    playerOptions.tickerOnly[i] = how == 1;
+                }
             }
             GUILayout.EndHorizontal();
         }
+
+        /// <summary>Full screen and resolution, which Unity itself remembers.</summary>
+        private void DrawScreenOptions()
+        {
+            bool full = GUILayout.Toggle(Screen.fullScreen, T("Full screen"));
+            if (full != Screen.fullScreen) Screen.fullScreen = full;
+            var sizes = new List<Vector2Int>();
+            foreach (var one in Screen.resolutions)
+            {
+                var size = new Vector2Int(one.width, one.height);
+                if (!sizes.Contains(size)) sizes.Add(size);
+            }
+            if (sizes.Count == 0) return;
+            int at = sizes.IndexOf(new Vector2Int(Screen.width, Screen.height));
+            GUILayout.BeginHorizontal();
+            GUILayout.Label($"{T("Resolution")}: {Screen.width} x {Screen.height}");
+            int step = Small("<") ? -1 : Small(">") ? 1 : 0;
+            GUILayout.EndHorizontal();
+            if (step == 0) return;
+            var picked = sizes[Mathf.Clamp(at < 0 ? sizes.Count - 1 : at + step, 0, sizes.Count - 1)];
+            Screen.SetResolution(picked.x, picked.y, Screen.fullScreen);
+        }
+
+        private static readonly string[] NewsWays = { "off", "ticker", "full" };
 
         private static readonly float[] InterfaceSizes = { 0f, 1f, 1.5f, 2f, 3f };
         private static readonly string[] InterfaceSizeNames = { "Automatic", "1x", "1.5x", "2x", "3x" };
@@ -82,17 +120,30 @@ namespace UnityTTD.Game
             options.currency = codes[GUILayout.SelectionGrid(Math.Max(0, Array.IndexOf(codes, options.currency)), codes, codes.Length)];
             GUILayout.Label(T("Speed and power"));
             options.speedUnit = (SpeedUnit)GUILayout.SelectionGrid((int)options.speedUnit, new[] { "km/h, kW", "mph, hp", "m/s, kW" }, 3);
+            GUILayout.Label(T("Weight and height"));
+            options.weightUnit = GUILayout.SelectionGrid(options.weightUnit, new[] { "tons", "t", "kg" }, 3);
+            options.heightInFeet = GUILayout.SelectionGrid(options.heightInFeet ? 1 : 0, new[] { "m", "ft" }, 2) == 1;
             ApplyLanguageAndCurrency();
+            DrawScreenOptions();
 
             GUILayout.BeginHorizontal();
             options.townNames = GUILayout.Toggle(options.townNames, T("Town names"));
             options.stationNames = GUILayout.Toggle(options.stationNames, T("Station names"));
+            GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal();
+            options.waypointNames = GUILayout.Toggle(options.waypointNames, T("Waypoint names"));
+            options.rivalSigns = GUILayout.Toggle(options.rivalSigns, T("Rivals' names and signs"));
+            GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal();
+            options.industryNames = GUILayout.Toggle(options.industryNames, T("Industry names"));
+            options.cargoLabels = GUILayout.Toggle(options.cargoLabels, T("Waiting cargo and loads"));
             GUILayout.EndHorizontal();
             options.buildEstimates = GUILayout.Toggle(options.buildEstimates, T("Show price and reach while building"));
             options.effects = GUILayout.Toggle(options.effects, T("Smoke and explosions"));
 
             options.newspapers = GUILayout.Toggle(options.newspapers, T("Show big events as a newspaper"));
             options.floatingSums = GUILayout.Toggle(options.floatingSums, T("Show income and costs on the map"));
+            options.loadingPercent = GUILayout.Toggle(options.loadingPercent, T("Show how full loading vehicles are"));
             options.pixelFont = GUILayout.Toggle(options.pixelFont, T("OpenTTD's pixel font"));
             options.openTtdKeys = GUILayout.Toggle(options.openTtdKeys, T("OpenTTD's shortcut keys (the arrows move the view)"));
 
@@ -140,6 +191,13 @@ namespace UnityTTD.Game
             Rule("Exclusive transport rights", GameRule.ExclusiveRights, onOff, bits);
             Rule("Paying for road works", GameRule.RoadWorks, onOff, bits);
             Rule("Upkeep of track, road and stations", GameRule.Upkeep, onOff, bits);
+            Rule("Plane speed", GameRule.PlaneSpeed, new[] { "Full", "Half", "Third", "Quarter" }, new[] { 1, 2, 3, 4 });
+            Rule("No electric rail", GameRule.NoElectricRail, onOff, bits);
+            Rule("Trees spread", GameRule.TreeGrowth, onOff, bits);
+            Rule("Stuck trains turn round", GameRule.ReverseAtSignals, onOff, bits);
+            Rule("Stops on other companies' roads", GameRule.StopsOnRivalRoads, onOff, bits);
+            Rule("Crossing other companies' track", GameRule.CrossRivalTrack, onOff, bits);
+            Rule("Semaphores before", GameRule.SemaphoresBefore, new[] { "Never", "1950", "1975", "2000", "Always" }, new[] { 0, 1950, 1975, 2000, 5000 });
             GUILayout.Space(8f);
             Rule("Economy", GameRule.EconomyType, NewGameChoices.EconomyNames, NewGameChoices.EconomyTypes);
             if (simulation.Settings.timeInMinutes) Rule("A calendar year takes", GameRule.MinutesPerYear, NewGameChoices.YearLengthNames, NewGameChoices.YearLengths);

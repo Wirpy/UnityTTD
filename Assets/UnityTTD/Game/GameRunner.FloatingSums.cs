@@ -17,6 +17,8 @@ namespace UnityTTD.Game
             public TileCoord Tile;
             public double Sum;
             public float Born;
+            /// <summary>Credit for handing cargo on, which nobody has paid yet.</summary>
+            public bool Transfer;
         }
 
         private readonly List<FloatingSum> sums = new List<FloatingSum>();
@@ -26,10 +28,34 @@ namespace UnityTTD.Game
         {
             if (payment.Company != localCompany || !playerOptions.floatingSums || !inGame) return;
             float now = Time.unscaledTime;
-            var near = sums.Find(s => s.Tile.Equals(payment.Tile) && now - s.Born < SumTogether && s.Sum > 0 == payment.Sum > 0);
+            var near = sums.Find(s => !s.Transfer && s.Tile.Equals(payment.Tile) && now - s.Born < SumTogether && s.Sum > 0 == payment.Sum > 0);
             if (near != null) near.Sum += payment.Sum;
             else sums.Add(new FloatingSum { Tile = payment.Tile, Sum = payment.Sum, Born = now });
             if (sums.Count > MostSums) sums.RemoveAt(0);
+        }
+
+        private readonly List<VehicleShown> shownVehicles = new List<VehicleShown>();
+        private readonly Dictionary<IVehicle, double> handedOn = new Dictionary<IVehicle, double>();
+
+        /// <summary>
+        /// How full each loading vehicle of this company is, and a sum where one has handed cargo on.
+        /// </summary>
+        private void DrawLoading()
+        {
+            if (Event.current.type != EventType.Repaint || Camera.main == null) return;
+            simulation.VehiclesShown(shownVehicles);
+            foreach (var one in shownVehicles)
+            {
+                if (one.Vehicle.Owner != localCompany) continue;
+                var tile = new TileCoord((int)one.X, (int)one.Y);
+                if (handedOn.TryGetValue(one.Vehicle, out var before) && one.HandedOn - before >= 1.0 && playerOptions.floatingSums)
+                    sums.Add(new FloatingSum { Tile = tile, Sum = one.HandedOn - before, Born = Time.unscaledTime, Transfer = true });
+                handedOn[one.Vehicle] = one.HandedOn;
+                if (one.Loading < 0 || !playerOptions.loadingPercent || !world.IsDrawn(tile)) continue;
+                var place = new Vector3(one.X, 0f, one.Y);
+                Label(place + Vector3.up * (world.GroundHeight(place) + 0.55f), $"{one.Loading}%", 18f);
+            }
+            if (sums.Count > MostSums) sums.RemoveRange(0, sums.Count - MostSums);
         }
 
         private void DrawSums()
@@ -48,7 +74,7 @@ namespace UnityTTD.Game
                 if (point.z <= 0f) continue;
                 var area = new Rect(point.x / uiScale - 80f, (Screen.height - point.y) / uiScale - 20f - SumRise * age, 160f, 20f);
                 if (OverBars(area)) continue;
-                var text = sum.Sum > 0 ? $"{T("Income")}: {Money(sum.Sum)}" : $"{T("Cost")}: {Money(-sum.Sum)}";
+                var text = sum.Transfer ? $"{T("Transfer")}: {Money(sum.Sum)}" : sum.Sum > 0 ? $"{T("Income")}: {Money(sum.Sum)}" : $"{T("Cost")}: {Money(-sum.Sum)}";
                 float solid = Mathf.Clamp01((1f - age) * 3f) * (see[SeeKind.Sums] == SeeMode.Solid ? 1f : 0.45f);
                 // A dark edge keeps it readable over any ground.
                 GUI.color = new Color(0f, 0f, 0f, solid);

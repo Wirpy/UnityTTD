@@ -90,6 +90,7 @@ namespace UnityTTD.Game
                 bool stop = simulation.StopAt(tile) != null || simulation.TruckStopAt(tile) != null;
                 bool crossing = simulation.Map.TrackAt(tile) != TrackPieces.None;
                 if (town && !stop && !crossing && (tile.X + tile.Y) % 2 == 0) Put(StreetLamp, at, along);
+                else if (town && !stop && !crossing && Mix(tile.X, tile.Y, 70) % 3 == 0) DrawStreetTrees(tile, at, along);
                 return true;
             }
 
@@ -115,6 +116,15 @@ namespace UnityTTD.Game
                 else Put(RoadArm, at, ways[i]);
             }
             return true;
+        }
+
+        /// <summary>A young tree on each pavement.</summary>
+        private void DrawStreetTrees(TileCoord tile, Vector3 at, Vector3 along)
+        {
+            int number = TreeKinds[Mix(tile.X, tile.Y, 71) % TreeKinds.Length];
+            if (!models.Has(number)) return;
+            var across = Vector3.Cross(Vector3.up, along.normalized);
+            foreach (float side in new[] { -0.4f, 0.4f }) models.Add(number, parent, at + across * side).localScale = Vector3.one * 0.45f;
         }
 
         /// <summary>Whether the road runs straight across a tile from side to side, and which way.</summary>
@@ -153,7 +163,8 @@ namespace UnityTTD.Game
         private bool DrawDepotModel(TileCoord tile, Vector3 at, Side door)
         {
             if (!HasModel(RailDepot)) return false;
-            Put(RailDepot, at, Edge(door));
+            int own = RailKind(simulation.Map.RailTypeAt(tile)) + RailDepot;
+            Put(HasModel(own) ? own : RailDepot, at, Edge(door));
             if (simulation.Map.TrackAt(tile) == TrackPieces.None && models.Has(StraightTrack)) Put(StraightTrack, at + Vector3.up * OnDeck, Edge(door));
             return true;
         }
@@ -218,7 +229,13 @@ namespace UnityTTD.Game
                 break;
             }
             if (!DrawSignalHeads(signal, at, facing, ends.a, ends.b, out var shown)) return false;
-            lamps[tile] = shown;
+            // Where a tile has two tracks, the second signal's lamps go in the list beside.
+            if (!lamps.ContainsKey(tile)) lamps[tile] = shown;
+            else
+            {
+                if (!freeLamps.TryGetValue(tile, out var list)) freeLamps.Add(tile, list = new List<SignalLamps>());
+                list.Add(shown);
+            }
             return true;
         }
 

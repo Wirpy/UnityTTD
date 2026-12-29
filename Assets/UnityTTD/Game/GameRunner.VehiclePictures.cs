@@ -139,6 +139,12 @@ namespace UnityTTD.Game
 
         private void SendHome(IVehicle vehicle)
         {
+            // As in OpenTTD, with Ctrl it is only serviced and then carries on.
+            if (CtrlHeld)
+            {
+                Do(new SendToServiceCommand(Simulation.VehicleId(vehicle)), r => Report(r, "On its way."));
+                return;
+            }
             if (vehicle is Train train) Do(new SendToDepotCommand(train.Id), r => Report(r, "On its way."));
             else if (vehicle is Craft craft) Do(new SendCraftToDepotCommand(craft.Id), r => Report(r, "On its way."));
             else Do(new SendRoadVehicleToDepotCommand((RoadVehicle)vehicle), r => Report(r, ""));

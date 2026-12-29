@@ -51,6 +51,8 @@ namespace UnityTTD.Core
         /// <summary>"" for open country, "town" among the houses, "edge" near the map edge, "sea" on water near the edge.</summary>
         public string place = "";
         public int count = 1;
+        /// <summary>One in a town needs this many people in it, as OpenTTD's banks do.</summary>
+        public int minTownPopulation;
         /// <summary>Possible ground plans; see IndustryShape. One is picked for each industry built.</summary>
         public string[] shapes = { "X" };
         public string colour = "#888888";

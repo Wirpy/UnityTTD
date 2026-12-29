@@ -71,6 +71,7 @@ namespace UnityTTD.Core
             {
                 StartScript(started);
                 trading++;
+                Cargo.Announce($"A new company has started: {started.Name}.", NewsKind.Company);
                 if (Settings.rivalStartInterval > 0) break;
             }
             ScheduleRival();

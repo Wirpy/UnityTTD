@@ -1,3 +1,4 @@
+using System.Linq;
 using System;
 
 namespace UnityTTD.Core
@@ -125,7 +126,7 @@ namespace UnityTTD.Core
             foreach (var tile in shipDepots) water += Map.OwnerAt(tile) == id ? 2 : 0;
 
             // A two-way signal counts as two.
-            foreach (var pair in signals) signalCount += Map.OwnerAt(pair.Key) != id ? 0 : pair.Value.OneWay ? 1 : 2;
+            foreach (var pair in Signals.Concat(SecondSignals)) signalCount += Map.OwnerAt(pair.Key) != id ? 0 : pair.Value.OneWay ? 1 : 2;
             foreach (var free in Map.FreeTracks)
             {
                 if (free.Owner == id && free.Signal is Signal there) signalCount += there.OneWay ? 1 : 2;

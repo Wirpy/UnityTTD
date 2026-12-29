@@ -21,6 +21,11 @@ namespace UnityTTD.Core
         /// <summary>Calls with no destinations to think about.</summary>
         public static readonly CallPlan Plain = new CallPlan();
 
+        /// <summary>People at a station with nobody living near cannot be let off for pay.</summary>
+        public static readonly CallPlan NobodyNear = new CallPlan { Accepted = false };
+        /// <summary>Whether the station can take the people.</summary>
+        public bool Accepted = true;
+
         /// <summary>Whether cargo here chooses destinations.</summary>
         public bool Routed;
         /// <summary>The station being called at, as the route map knows it.</summary>

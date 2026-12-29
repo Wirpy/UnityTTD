@@ -74,6 +74,7 @@ namespace UnityTTD.Core
     {
         public TileCoord From;
         public TileCoord To;
+        public bool Diagonal;
 
         public DemolishAreaCommand()
         {
@@ -86,7 +87,7 @@ namespace UnityTTD.Core
         }
 
         protected internal override bool AllowedInEditor => true;
-        protected internal override CommandResult Run(Simulation game) => game.DemolishArea(From, To);
+        protected internal override CommandResult Run(Simulation game) => game.DemolishArea(From, To, Diagonal);
     }
 
     public sealed class BuildRailWaypointLineCommand : Command

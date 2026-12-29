@@ -35,7 +35,7 @@ namespace UnityTTD.Game
             else return;
 
             var map = simulation.Map;
-            var text = Measure.Text(from, to, area, map.TileHeight(to) - map.TileHeight(from), T);
+            var text = Measure.Text(from, to, area, map.TileHeight(to) - map.TileHeight(from), T, playerOptions.heightInFeet);
             if (text == null) return;
             var content = new GUIContent(text);
             var style = GUI.skin.box;

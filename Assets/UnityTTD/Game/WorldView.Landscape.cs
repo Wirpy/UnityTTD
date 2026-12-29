@@ -58,6 +58,29 @@ namespace UnityTTD.Game
                     Shape(PrimitiveType.Cube, at + (alongX ? new Vector3(0f, 0.008f, off) : new Vector3(off, 0.008f, 0f)),
                         alongX ? new Vector3(1f, 0.016f, 0.08f) : new Vector3(0.08f, 0.016f, 1f), row);
                 }
+                DrawFences(tile, at);
+            }
+        }
+
+        /// <summary>
+        /// A fence where a field meets something else. Between two fields only one of them puts it up.
+        /// </summary>
+        private void DrawFences(TileCoord tile, Vector3 at)
+        {
+            var map = simulation.Map;
+            var wood = new Color(0.42f, 0.3f, 0.18f);
+            var cover = map.CoverAt(tile);
+            foreach (var (dx, dy) in new[] { (-1, 0), (1, 0), (0, -1), (0, 1) })
+            {
+                var next = tile.Offset(dx, dy);
+                if (map.Contains(next) && map[next] == TileType.Grass && map.IsField(next)
+                    && (map.CoverAt(next) == cover || dx > 0 || dy > 0)) continue;
+                var out_ = new Vector3(dx, 0f, dy);
+                var along = new Vector3(dy, 0f, dx);
+                var middle = at + out_ * 0.47f;
+                Bar(middle + Vector3.up * 0.06f, along, new Vector3(0.012f, 0.012f, 0.96f), wood);
+                for (int i = -1; i <= 1; i++)
+                    Shape(PrimitiveType.Cube, middle + along * (i * 0.33f) + Vector3.up * 0.04f, new Vector3(0.025f, 0.08f, 0.025f), wood);
             }
         }
 

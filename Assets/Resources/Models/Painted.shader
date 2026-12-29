@@ -38,6 +38,7 @@ Shader "UnityTTD/Painted"
             float2 cell;
             float4 screenPos;
             float3 worldNormal;
+            float3 worldPos;
         };
 
         void vert(inout appdata_full v, out Input o)
@@ -77,6 +78,15 @@ Shader "UnityTTD/Painted"
             clip(colour.a - 0.5);
             o.Albedo = colour.rgb;
             o.Emission = o.Albedo * _Fill;
+
+            // Texture pixels with an alpha of about 0.94 are flames and lamps: they flicker, each
+            // place in its own time.
+            if (colour.a > 0.92 && colour.a < 0.97)
+            {
+                float spot = floor(i.worldPos.x * 3) * 1.7 + floor(i.worldPos.z * 3) * 2.3;
+                float flicker = sin(_Time.y * 9 + spot) * sin(_Time.y * 5.3 + spot * 1.9);
+                o.Emission = o.Albedo * (0.55 + 0.45 * flicker);
+            }
         }
         ENDCG
     }

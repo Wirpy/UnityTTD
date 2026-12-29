@@ -24,7 +24,12 @@ namespace UnityTTD.Core
             var moved = PlanHeightChange(x, y, target);
             if (moved == null) return CommandResult.Fail("Something is in the way.");
 
-            var result = Pay(Settings.terraformCost * moved.Count);
+            int drained = 0;
+            foreach (var tile in Touched(moved))
+            {
+                if (Map[tile] == TileType.Water) drained++;
+            }
+            var result = Pay(Settings.terraformCost * moved.Count + Settings.clearWaterCost * drained);
             if (!result.Ok) return result;
             MoveCorners(moved);
             return result;
@@ -39,6 +44,12 @@ namespace UnityTTD.Core
             var built = new List<TileCoord>();
             foreach (var tile in Touched(moved))
             {
+                // Water that the ground comes up under is land from now on.
+                if (Map[tile] == TileType.Water)
+                {
+                    Map.SetOwner(tile, Nobody);
+                    Map[tile] = TileType.Grass;
+                }
                 if (!GameMap.IsBare(Map[tile])) built.Add(tile);
             }
             var down = new List<(int, int)>();
@@ -159,10 +170,16 @@ namespace UnityTTD.Core
                 if (Map.LayersAt(tile).Count > 0) return null;
                 // A town cannot move land a company has bought, nor what is built.
                 if (OpenForCompany(tile)) { if (forTown && Map[tile] == TileType.OwnedLand) return null; }
-                else if (forTown || !CanMoveUnder(tile, moved)) return null;
+                else if (forTown || !Reclaimable(tile) && !CanMoveUnder(tile, moved)) return null;
             }
             return moved;
         }
+
+        /// <summary>Open sea or coast at sea level, which raising the ground turns into land. Not canals.</summary>
+        private bool Reclaimable(TileCoord tile) =>
+            Map[tile] == TileType.Water && !Map.IsCanal(tile) && Map.IsFlat(tile) && Map.TileHeight(tile) == 0
+            && !Map.UnderBridge(tile) && Map.LayersAt(tile).Count == 0 && DockAt(tile) == null && !buoys.Contains(tile)
+            && !ships.Exists(s => s.Uses(tile));
 
         /// <summary>Whether straight road or track running the given way fits the ground.</summary>
         private bool SlopeTakes(TileCoord tile, bool alongX, bool alongY)

@@ -105,8 +105,8 @@ namespace UnityTTD.Core
             {
                 if (plan.Unloading(packet, station.Place, order.Unload, accepted) == PacketMove.Transfer)
                 {
-                    FeederCredit += packet.Transfer(CargoPayment.Income(type.basePayment, packet.Origin.ManhattanDistance(station.Tile),
-                        (int)packet.Units, (int)(packet.Seconds / settings.daySeconds), type.fastPeriods, type.slowPeriods, settings.cargoAgeing), settings);
+                    FeederCredit += HandedOn(packet.Transfer(CargoPayment.Income(type.basePayment, packet.Origin.ManhattanDistance(station.Tile),
+                        (int)packet.Units, (int)(packet.Seconds / settings.daySeconds), type.fastPeriods, type.slowPeriods, settings.cargoAgeing), settings));
                     station.Receive(CargoId, packet);
                     transferred = true;
                     continue;

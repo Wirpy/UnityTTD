@@ -19,7 +19,15 @@ namespace UnityTTD.Game
         private bool UsesRailType => tool == Tool.Rail || tool == Tool.Station || tool == Tool.Curve || tool == Tool.Depot
             || tool == Tool.RailBridge || tool == Tool.RailTunnel || tool == Tool.Convert;
 
-        private bool HasBuildOptions => UsesRailType || tool == Tool.Signal;
+        private bool HasBuildOptions => UsesRailType || tool == Tool.Signal || tool == Tool.Trees;
+
+        private SignalLook signalLook;
+        /// <summary>Tiles between dragged signals, or 0 for the setting.</summary>
+        private int signalSpacing;
+        private static readonly string[] SignalLookNames = { "By the year", "Lights", "Semaphores" };
+        /// <summary>The kind of tree to plant, or -1 for a mixed wood.</summary>
+        private int treeSpecies = -1;
+        private bool scatterForest;
 
         private void ResetOrdersPanel()
         {
@@ -40,6 +48,22 @@ namespace UnityTTD.Game
                     var button = new Rect(row.x + i * width, row.y, width, row.height);
                     if (IconButtonAt(button, "signal:" + i, T(SignalNames[i]), (int)signalType == i, barButtons[(int)Tint.Green])) signalType = (SignalType)i;
                 }
+                signalLook = (SignalLook)GUILayout.SelectionGrid((int)signalLook, Translated(SignalLookNames), 3);
+                int spacing = signalSpacing > 0 ? signalSpacing : simulation.Settings.dragSignalSpacing;
+                GUILayout.BeginHorizontal();
+                GUILayout.Label($"{T("Tiles between dragged signals")}: {spacing}");
+                if (GUILayout.Button("-", GUILayout.Width(30f))) signalSpacing = Mathf.Max(1, spacing - 1);
+                if (GUILayout.Button("+", GUILayout.Width(30f))) signalSpacing = Mathf.Min(20, spacing + 1);
+                GUILayout.EndHorizontal();
+            }
+            else if (tool == Tool.Trees)
+            {
+                GUILayout.BeginHorizontal();
+                GUILayout.Label(treeSpecies < 0 ? T("Mixed trees") : $"{T("Tree kind")} {treeSpecies + 1}");
+                if (GUILayout.Button("<", GUILayout.Width(30f))) treeSpecies = treeSpecies < 0 ? GameMap.TreeSpecies - 1 : treeSpecies - 1;
+                if (GUILayout.Button(">", GUILayout.Width(30f))) treeSpecies = treeSpecies == GameMap.TreeSpecies - 1 ? -1 : treeSpecies + 1;
+                GUILayout.EndHorizontal();
+                scatterForest = GUILayout.Toggle(scatterForest, T("Scatter a forest around a click"));
             }
             else
             {

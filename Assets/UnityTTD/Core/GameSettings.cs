@@ -149,7 +149,7 @@ namespace UnityTTD.Core
         /// <summary>How many times a town's houses a city starts with.</summary>
         public int initialCitySize = 2;
         /// <summary>Town streets: 0 original, 1 better roads, 2 2x2 grid, 3 3x3 grid, 4 one of these at random.</summary>
-        public int townRoadLayout = 1;
+        public int townRoadLayout = 0;
         /// <summary>0 towns never grow, 1 slow, 2 normal, 3 fast, 4 very fast.</summary>
         public int townGrowthRate = 2;
         /// <summary>How strict councils are: 0 lenient, 1 neutral, 2 hostile, 3 they allow everything.</summary>
@@ -170,7 +170,9 @@ namespace UnityTTD.Core
         public int subsidyMultiplier = 2;
         /// <summary>How long a won subsidy lasts. 0 turns subsidies off.</summary>
         public int subsidyYears = 1;
-        public bool foundingTowns = true;
+        public bool foundingTowns = false;
+        /// <summary>Whether a company can pay to prospect for mines, farms and wells. Off, as in OpenTTD.</summary>
+        public bool prospecting;
         /// <summary>Whether a company can buy a town's exclusive transport rights.</summary>
         public bool exclusiveRights = true;
         /// <summary>Whether a company can pay for road works in a town.</summary>
@@ -178,7 +180,7 @@ namespace UnityTTD.Core
         /// <summary>A small town; a large one costs two thirds more. OpenTTD's price.</summary>
         public int foundTownCost = 11250000;
         /// <summary>Replace vehicles that are getting old when they visit a depot.</summary>
-        public bool autorenew = false;
+        public bool autorenew = true;
         public int autorenewMonthsBefore = 6;
         /// <summary>Money that replacing a vehicle must leave in the bank.</summary>
         public int autorenewMoney = 10000;
@@ -206,7 +208,7 @@ namespace UnityTTD.Core
         public int foundationCost = 187;
         public int removeRoadCost = 60;
         public int stopCost = 150;
-        public int removeStopCost = 100;
+        public int removeStopCost = 37;
         /// <summary>Tiles from one signal to the next when a line of them is dragged.</summary>
         public int dragSignalSpacing = 4;
         public int aqueductTileCost = 7500;
@@ -224,12 +226,19 @@ namespace UnityTTD.Core
         public bool airportNoise;
         /// <summary>How often aircraft crash landing: 0 never, 1 reduced, 2 normal. Jets on short runways always risk it.</summary>
         public int planeCrashes = 1;
+        /// <summary>Planes fly at their speed divided by this, 1 to 4.</summary>
+        public int planeSpeedDivisor = 1;
+        /// <summary>No wires: electric engines run on plain rail, and electric rail cannot be built.</summary>
+        public bool noElectricRail;
         /// <summary>Whether each game shifts the dates of new models, draws how reliable they are and offers them to one company first.</summary>
         public bool modelVariation = true;
         /// <summary>Old models stay on sale for ever.</summary>
         public bool neverExpireVehicles;
         /// <summary>Days between visits to a depot for servicing. 0 turns servicing off.</summary>
-        public int serviceIntervalDays = 90;
+        /// <summary>Days between services of trains and road vehicles; 0 turns servicing off for all.</summary>
+        public int serviceIntervalDays = 150;
+        public int shipServiceDays = 360;
+        public int aircraftServiceDays = 100;
         public float newIndustriesPerDecade = 3.5f;
         /// <summary>What it costs to change the cargo a truck carries.</summary>
         public int truckRefitCost = 82;
@@ -243,7 +252,7 @@ namespace UnityTTD.Core
         public int stationSpread = 12;
         public int depotCost = 450;
         public int removeDepotCost = 60;
-        public int waypointCost = 150;
+        public int waypointCost = 450;
         /// <summary>Signals put up before this year are semaphores, as in OpenTTD.</summary>
         public int semaphoreBuildBefore = 1950;
         /// <summary>Road vehicles keep to the left, and signals stand on that side of the track.</summary>
@@ -289,6 +298,8 @@ namespace UnityTTD.Core
         public float tramTilesPerSecond = 1.2f;
         public int canalCost = 3750;
         public int removeCanalCost = 3750;
+        /// <summary>What filling in a tile of sea costs, besides moving its corners.</summary>
+        public int clearWaterCost = 7500;
         public int lockCost = 5625;
         public int removeLockCost = 1500;
         public int dockCost = 262;
@@ -299,8 +310,8 @@ namespace UnityTTD.Core
         public int removeBuoyCost = 37;
         public int dockCatchmentTiles = 5;
         /// <summary>For each tile an airport covers.</summary>
-        public int airportTileCost = 420;
-        public int removeAirportTileCost = 120;
+        public int airportTileCost = 450;
+        public int removeAirportTileCost = 22;
         /// <summary>As in OpenTTD with noise control off, a town takes no more than this many airports.</summary>
         public int airportsPerTown = 2;
         public CraftType[] ships = CraftType.Ships();

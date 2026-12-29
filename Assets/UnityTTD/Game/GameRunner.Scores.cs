@@ -62,7 +62,7 @@ namespace UnityTTD.Game
             int place = 1;
             foreach (var entry in scores.Entries)
             {
-                GUILayout.Label($"{place++}. {entry.Company}: {Money(entry.Value)} ({entry.StartYear}–{entry.Year})");
+                GUILayout.Label($"{place++}. {entry.Company}, {T(HighScore.TitleOf(entry.Value))}: {entry.Value:0} of 1000 ({entry.StartYear}–{entry.Year})");
             }
             GUILayout.Space(12f);
             if (MenuButton("Back")) Back();

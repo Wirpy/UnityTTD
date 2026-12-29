@@ -155,6 +155,11 @@ namespace UnityTTD.Game
         {
             if (previewReach != null) world.ShowReach(previewReach.Low, previewReach.High);
             else if (shownReach.HasValue && AskedAbout(shownReach.Value) && ReachOfStation(shownReach.Value, out var low, out var high)) world.ShowReach(low, high);
+            else if (shownZone >= 0 && shownZone < simulation.Towns.Count && windows.Exists(w => !w.Closed && (w.Kind == Window.Towns || w.Subject == Subject.Town)))
+            {
+                ZoneOf(simulation.Towns[shownZone], out var from, out var to);
+                world.ShowReach(from, to);
+            }
             else world.HideReach();
         }
 

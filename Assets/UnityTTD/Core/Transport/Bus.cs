@@ -74,13 +74,13 @@ namespace UnityTTD.Core
             for (int i = 0; i < aboard.Count; i++)
             {
                 var packet = aboard[i];
-                var move = plan.Unloading(packet, stop.Tile, order.Unload, true);
+                var move = plan.Unloading(packet, stop.Tile, order.Unload, plan.Accepted);
                 if (move == PacketMove.Keep) continue;
                 stop.Visit(Years(settings), Speed(settings));
                 if (move == PacketMove.Transfer)
                 {
-                    FeederCredit += packet.Transfer(Fares.ForPassengers((int)packet.Units,
-                        packet.Origin.ManhattanDistance(stop.Tile), packet.Seconds, settings), settings);
+                    FeederCredit += HandedOn(packet.Transfer(Fares.ForPassengers((int)packet.Units,
+                        packet.Origin.ManhattanDistance(stop.Tile), packet.Seconds, settings), settings));
                     stop.Receive(packet);
                     transferred = true;
                 }

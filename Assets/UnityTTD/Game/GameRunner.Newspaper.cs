@@ -32,7 +32,7 @@ namespace UnityTTD.Game
 
         private bool OverPaper(Vector2 point) => papers.Count > 0 && paperArea.Contains(point);
 
-        private static bool MakesThePaper(NewsItem item) => item.Kind != NewsKind.Advice;
+        private bool MakesThePaper(NewsItem item) => !playerOptions.TickerOnly(item.Kind);
 
         /// <summary>Takes in what is new and puts away what has been up long enough.</summary>
         private void CollectPapers()

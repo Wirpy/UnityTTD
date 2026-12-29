@@ -8,7 +8,7 @@ namespace UnityTTD.Core
     {
         private bool CanTakeSignal(TileCoord tile) =>
             Map[tile] == TileType.Rail && !Map.HasTram(tile) && GroundStationAt(tile) == null && !IsRailWaypoint(tile)
-            && Map.SpanAt(tile) == null && Track.Count(Map.TrackAt(tile)) == 1 && !OnCurve(tile);
+            && Map.SpanAt(tile) == null && (Track.Count(Map.TrackAt(tile)) == 1 || Parallel(Map.TrackAt(tile))) && !OnCurve(tile);
 
         /// <summary>
         /// The raised or sunken piece a drag runs on over a tile, coming in by a side at twice this
@@ -37,15 +37,17 @@ namespace UnityTTD.Core
         /// others work both ways. Where one is due on a tile that cannot have it, it goes on the
         /// next that can. It succeeds if any signal went up or was changed.
         /// </summary>
-        public CommandResult BuildSignalLine(IReadOnlyList<TileCoord> tiles, SignalType type = SignalType.Path)
+        public CommandResult BuildSignalLine(IReadOnlyList<TileCoord> tiles, SignalType type = SignalType.Path,
+            SignalLook look = SignalLook.ByYear, int spacing = 0)
         {
             if (!Enum.IsDefined(typeof(SignalType), type)) return CommandResult.Fail("There is no such signal.");
             if (tiles.Count < 2) return CommandResult.Fail("Drag along the track.");
-            bool oneWay = type == SignalType.Path, forward = true, semaphore = BuildsSemaphores;
+            bool oneWay = type == SignalType.Path, forward = true, semaphore = IsSemaphore(look);
+            int every = spacing > 0 ? Math.Min(spacing, 20) : Settings.dragSignalSpacing;
             var opening = Map.Contains(tiles[0]) && Map.Contains(tiles[1]) && tiles[0].ManhattanDistance(tiles[1]) == 1
                 ? DragPiece(tiles[0], null, Track.Toward(tiles[0], tiles[1]), 0) : null;
             Signal first = default;
-            if (opening != null ? opening.Signal.HasValue : signals.TryGetValue(tiles[0], out first))
+            if (opening != null ? opening.Signal.HasValue : SignalFor(tiles[0], Track.Toward(tiles[0], tiles[1]), out first))
             {
                 if (opening != null) first = opening.Signal.Value;
                 // As in OpenTTD, an entry or exit signal is carried on as a plain block signal.
@@ -57,7 +59,7 @@ namespace UnityTTD.Core
 
             var problem = CommandResult.Fail("There is no place for a signal along there.");
             bool done = false;
-            int since = Math.Max(1, Settings.dragSignalSpacing);
+            int since = Math.Max(1, every);
             Span over = null;
             // Twice the height at which the drag left the tile before.
             int twice = 0;
@@ -80,7 +82,7 @@ namespace UnityTTD.Core
                     problem = CommandResult.Fail("The track does not run that way.");
                     break;
                 }
-                if (since < Settings.dragSignalSpacing || !(free != null ? CanTakeSignal(free) : CanTakeSignal(tile))) continue;
+                if (since < every || !(free != null ? CanTakeSignal(free) : CanTakeSignal(tile))) continue;
                 var allowed = MayChange(free?.Owner ?? Map.OwnerAt(tile));
                 if (!allowed.Ok)
                 {
@@ -96,7 +98,7 @@ namespace UnityTTD.Core
                     a = free.A;
                     b = free.B;
                 }
-                else Track.Ends(Map.TrackAt(tile), out a, out b);
+                else Track.Ends(SignalPiece(tile, ahead), out a, out b);
                 Side way;
                 if (ahead == a || ahead == b) way = ahead;
                 else
@@ -108,7 +110,7 @@ namespace UnityTTD.Core
                     way = back == a ? b : a;
                 }
                 var facing = forward ? way : way == a ? b : a;
-                if (free != null ? !free.Signal.HasValue : !signals.ContainsKey(tile))
+                if (free != null ? !free.Signal.HasValue : !SignalFor(tile, a, out _))
                 {
                     var result = Pay(Settings.signalCost);
                     if (!result.Ok)
@@ -122,7 +124,7 @@ namespace UnityTTD.Core
                     free.Signal = new Signal(facing, oneWay, type, semaphore);
                     Map.Redraw(tile);
                 }
-                else signals[tile] = new Signal(facing, oneWay, type, semaphore);
+                else PutSignal(tile, new Signal(facing, oneWay, type, semaphore));
                 done = true;
                 since = 0;
             }

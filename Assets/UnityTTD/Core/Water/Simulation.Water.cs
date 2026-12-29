@@ -373,7 +373,7 @@ namespace UnityTTD.Core
                 target = order.Tile;
                 if (order.Kind == OrderKind.Conditional) break;
                 // A depot only wanted for a service that is not due is passed by.
-                if (order.IsDepot && order.Depot == DepotChoice.ServiceIfNeeded && !ship.Upkeep.Due(Settings))
+                if (order.IsDepot && order.Depot == DepotChoice.ServiceIfNeeded && !ship.Upkeep.Due(Settings, Settings.shipServiceDays))
                 {
                     ship.Orders.Advance();
                     continue;
@@ -406,7 +406,8 @@ namespace UnityTTD.Core
                 if (ship.State != CraftState.InDepot)
                 {
                     bool moving = ship.Started && ship.State == CraftState.Moving;
-                    ship.Upkeep.Wear(StepSeconds, Settings, breakdownRandom, ship.State == CraftState.AtStation, !moving);
+                    ship.Upkeep.Wear(StepSeconds, Settings, breakdownRandom, ship.State == CraftState.AtStation, !moving,
+                        Upkeep.DeclineAt(ship.AgeDays, Settings.shipLifeYears), sturdy: true);
                 }
                 if (ship.BrokenDown) ship.Upkeep.Mend(StepSeconds);
                 else StepShip(ship);
@@ -434,7 +435,7 @@ namespace UnityTTD.Core
                     ship.Orders.Advance();
                     ship.State = CraftState.Moving;
                     // Off to be serviced between calls, if there is a depot it can get to.
-                    if (!ship.HeadingToDepot.HasValue && ship.Upkeep.Due(Settings) && SendShipToDepot(ship).Ok) ship.Servicing = true;
+                    if (!ship.HeadingToDepot.HasValue && ship.Upkeep.Due(Settings, Settings.shipServiceDays) && SendShipToDepot(ship).Ok) ship.Servicing = true;
                 }
             }
             if (!ship.Started) return;
@@ -524,6 +525,12 @@ namespace UnityTTD.Core
                 ship.Started = false;
                 ship.State = CraftState.InDepot;
                 ship.Upkeep.NewlyParked = true;
+            }
+            else if (order.Depot == DepotChoice.Unbunch)
+            {
+                ship.Started = false;
+                ship.State = CraftState.InDepot;
+                ship.Orders.StartUnbunching();
             }
             CraftInDepot(ship);
         }

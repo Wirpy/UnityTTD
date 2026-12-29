@@ -162,6 +162,7 @@ namespace UnityTTD.Game
             }
             world.ShowCompanyColour(MyCompany.Colour, MyCompany.SecondColour);
             world.ShowEffects = playerOptions.effects;
+            world.Still = speed <= 0f || Hosting != null && Hosting.Paused;
             var orbit = Camera.main != null ? Camera.main.GetComponent<OrbitCamera>() : null;
             // While a picture of the whole map is being taken, it has the say in what is drawn.
             if (orbit != null && !TakingMapShot) world.Stream(orbit.Target, orbit.Distance, false, ExtraLooks());
@@ -204,11 +205,12 @@ namespace UnityTTD.Game
             // What lies on the map goes under the bars and windows.
             if (!simulation.Editing)
             {
-                DrawTransportLabels();
+                if (playerOptions.cargoLabels) DrawTransportLabels();
                 DrawCargoLabels();
                 DrawMainFlows();
                 DrawMapSigns();
                 DrawSums();
+                DrawLoading();
             }
             DrawToolbar();
             DrawStatusBar();
@@ -363,15 +365,17 @@ namespace UnityTTD.Game
 
             Command command;
             var changed = new List<TileCoord> { tile };
-            if (tool == Tool.Road) command = new BuildRoadCommand(tile);
-            else if (tool == Tool.Water) command = new EditWaterCommand(tile, true);
-            else if (tool == Tool.House) command = new EditHouseCommand(tile);
-            else if (tool == Tool.Industry) command = new EditIndustryCommand(editorIndustry, tile);
-            else if (tool == Tool.Remove)
+            // As in OpenTTD, Ctrl turns the road tool into its remove tool.
+            bool removing = tool == Tool.Remove || tool == Tool.Road && CtrlHeld;
+            if (removing)
             {
                 changed.AddRange(TilesRemovedWith(tile));
                 command = RemovalAt(tile);
             }
+            else if (tool == Tool.Road) command = new BuildRoadCommand(tile);
+            else if (tool == Tool.Water) command = new EditWaterCommand(tile, true);
+            else if (tool == Tool.House) command = new EditHouseCommand(tile);
+            else if (tool == Tool.Industry) command = new EditIndustryCommand(editorIndustry, tile);
             else if (tool == Tool.Stop) command = new BuildStopCommand(tile, SideClicked(tile));
             else if (tool == Tool.TruckStop) command = new BuildTruckStopCommand(tile, SideClicked(tile));
             else if (tool == Tool.JoinStations)
@@ -416,7 +420,9 @@ namespace UnityTTD.Game
             // Dragging over what is already built is not worth a complaint.
             bool clicked = Event.current.type == EventType.MouseDown;
             var done = BuildSound();
-            bool clearing = tool == Tool.Remove;
+            bool clearing = removing;
+            // With Ctrl, a new stop is then joined to a station that need not touch it.
+            bool joinLater = CtrlHeld && (tool == Tool.Stop || tool == Tool.TruckStop);
             Do(command, result =>
             {
                 if (result.Ok && clearing) world.ClearedAway(tile);
@@ -424,6 +430,7 @@ namespace UnityTTD.Game
                 if (result.Ok || clicked) PlayResult(result, done);
                 if (result.Ok) world.Refresh();
                 foreach (var t in changed) world.DrawAround(t);
+                if (result.Ok && joinLater) JoinDistant(tile);
             });
         }
 
@@ -485,12 +492,23 @@ namespace UnityTTD.Game
                 var tiles = new List<TileCoord>(drag);
                 var used = tool;
                 TileCoord first = tiles[0], last = tiles[tiles.Count - 1];
+                if (e.control || e.command)
+                {
+                    if (used == Tool.Rail || used == Tool.Signal)
+                    {
+                        RemoveAlong(tiles, used == Tool.Signal);
+                        drag.Clear();
+                        return;
+                    }
+                }
+                bool joinLater = used == Tool.Station && (e.control || e.command);
                 Command command;
                 if (used == Tool.Rail) command = new BuildRailLineCommand(tiles, railType);
                 else if (used == Tool.Curve) command = new BuildCurveByDragCommand(tiles, railType);
                 else if (used == Tool.Station) command = new BuildRailStationCommand(first, last, railType, underground);
                 else if (used == Tool.Convert) command = new ConvertRailCommand(first, last, railType);
-                else if (used == Tool.Signal) command = tiles.Count > 1 ? (Command)new BuildSignalLineCommand(tiles, signalType) : new BuildSignalCommand(first, signalType);
+                else if (used == Tool.Signal) command = tiles.Count > 1 ? (Command)new BuildSignalLineCommand(tiles, signalType, signalLook, signalSpacing)
+                    : new BuildSignalCommand(first, signalType, SideClicked(first), signalLook);
                 else if (used == Tool.Aqueduct) command = new BuildAqueductCommand(first, last);
                 else if (used == Tool.Waypoint) command = WaypointCommand(first, last);
                 else if (shaped && IsRoadSpanTool(used))
@@ -527,9 +545,37 @@ namespace UnityTTD.Game
                             foreach (var t in station.Tiles) world.DrawTile(t);
                         }
                     }
+                    if (result.Ok && joinLater) JoinDistant(first);
                 });
                 drag.Clear();
             }
+        }
+
+        private static bool CtrlHeld => Event.current != null && (Event.current.control || Event.current.command);
+
+        /// <summary>Takes up the track, or only the signals, along a stretch dragged with Ctrl.</summary>
+        private void RemoveAlong(List<TileCoord> tiles, bool signalsOnly)
+        {
+            for (int i = 0; i < tiles.Count; i++)
+            {
+                var tile = tiles[i];
+                if (signalsOnly && !simulation.Signals.ContainsKey(tile)) continue;
+                if (simulation.Map.TrackAt(tile) == TrackPieces.None) continue;
+                if (tiles.Count > 1)
+                {
+                    var next = tiles[i + 1 < tiles.Count ? i + 1 : i - 1];
+                    dragAlong = next.Y == tile.Y ? TrackPieces.WestEast : TrackPieces.SouthNorth;
+                }
+                var changed = new List<TileCoord>(TilesRemovedWith(tile)) { tile };
+                Do(RemovalAt(tile), result =>
+                {
+                    message = result.Error ?? "";
+                    PlayResult(result, SoundId.Demolish);
+                    if (result.Ok) world.Refresh();
+                    foreach (var t in changed) world.DrawAround(t);
+                });
+            }
+            dragAlong = TrackPieces.None;
         }
 
         /// <summary>Fills in any tiles the mouse skipped, so that each is next to the one before.</summary>
