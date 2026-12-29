@@ -430,3 +430,4 @@ Climbs=Stiger
 Goes down=Går nedåt
 Stays level=Håller höjden
 Drag from where the track starts. Ctrl+click lifts a piece.=Dra från där spåret börjar. Ctrl+klick tar bort en del.
+Drag from where the road starts. Ctrl+click lifts a piece.=Dra från där vägen börjar. Ctrl+klick tar bort en del.

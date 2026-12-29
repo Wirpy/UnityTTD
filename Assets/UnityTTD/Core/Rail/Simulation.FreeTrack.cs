@@ -143,18 +143,7 @@ namespace UnityTTD.Core
         }
 
         /// <summary>Twice the height of the ground where a side of a tile is crossed, so that it is whole.</summary>
-        private int EdgeHeight2(TileCoord tile, Side side)
-        {
-            if (Map.HasFoundation(tile)) return 2 * Map.HighestCorner(tile);
-            int x = tile.X, y = tile.Y;
-            switch (side)
-            {
-                case Side.East: return Map.CornerHeight(x + 1, y) + Map.CornerHeight(x + 1, y + 1);
-                case Side.North: return Map.CornerHeight(x, y + 1) + Map.CornerHeight(x + 1, y + 1);
-                case Side.West: return Map.CornerHeight(x, y) + Map.CornerHeight(x, y + 1);
-                default: return Map.CornerHeight(x, y) + Map.CornerHeight(x + 1, y);
-            }
-        }
+        private int EdgeHeight2(TileCoord tile, Side side) => Map.EdgeHeight2(tile, side);
 
         private int EdgeHeight(TileCoord tile, Side side) => EdgeHeight2(tile, side) / 2;
 

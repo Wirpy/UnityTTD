@@ -265,7 +265,7 @@ namespace UnityTTD.Game
                     : tool == Tool.OneWay ? "Click straight road. Click again to turn it, then to make it two-way."
                     : tool == Tool.Convert ? "Drag over the rail to convert."
                     : tool == Tool.Orders ? "Click a bus or truck, or pick one from the list."
-                    : tool == Tool.RoadBridge || tool == Tool.RailBridge ? "Drag from one end to the other."
+                    : tool == Tool.RoadBridge || tool == Tool.RailBridge || IsTunnelTool(tool) && shaped ? "Drag from one end to the other."
                     : tool == Tool.RoadTunnel || tool == Tool.RailTunnel ? "Click a slope going into a hill."
                     : tool == Tool.Query ? "Click a tile to see what it is."
                     : tool == Tool.Truck ? "Click the truck stop to load at." : LandHint));
@@ -292,7 +292,7 @@ namespace UnityTTD.Game
                 return;
             }
             if (placing == null && (tool == Tool.Rail || tool == Tool.Station || tool == Tool.Curve || tool == Tool.RoadBridge || tool == Tool.RailBridge || tool == Tool.Convert
-                || tool == Tool.Signal || tool == Tool.Aqueduct || tool == Tool.Waypoint || tool == Tool.RailTunnel && shaped))
+                || tool == Tool.Signal || tool == Tool.Aqueduct || tool == Tool.Waypoint || IsTunnelTool(tool) && shaped))
             {
                 HandleDrag(e);
                 return;
@@ -347,7 +347,7 @@ namespace UnityTTD.Game
                 return;
             }
 
-            if (tool == Tool.RoadTunnel || tool == Tool.RailTunnel && !shaped)
+            if (IsTunnelTool(tool) && !shaped)
             {
                 var sound = tool == Tool.RailTunnel ? SoundId.BuildRail : SoundId.Build;
                 Do(new BuildTunnelCommand(tile, tool == Tool.RoadTunnel, railType), bored =>
@@ -493,6 +493,12 @@ namespace UnityTTD.Game
                 else if (used == Tool.Signal) command = tiles.Count > 1 ? (Command)new BuildSignalLineCommand(tiles, signalType) : new BuildSignalCommand(first, signalType);
                 else if (used == Tool.Aqueduct) command = new BuildAqueductCommand(first, last);
                 else if (used == Tool.Waypoint) command = WaypointCommand(first, last);
+                else if (shaped && IsRoadSpanTool(used))
+                {
+                    var top = simulation.TopFreeRoad(first);
+                    if (tiles.Count == 1 && e.control && top != null) command = new RemoveFreeRoadCommand(first, top.Piece, top.HeightA, top.HeightB);
+                    else command = new BuildFreeRoadCommand(tiles, Climb);
+                }
                 else if (shaped && (used == Tool.RailBridge || used == Tool.RailTunnel))
                 {
                     // With Ctrl, a click lifts the highest such piece on a tile.
@@ -506,7 +512,7 @@ namespace UnityTTD.Game
                 {
                     message = result.Error ?? "";
                     PlayResult(result, sound);
-                    bool straight = !(shaped && (used == Tool.RailBridge || used == Tool.RailTunnel));
+                    bool straight = !(shaped && IsSpanTool(used));
                     if (result.Ok && straight && (used == Tool.RoadBridge || used == Tool.RailBridge || used == Tool.Aqueduct)) DrawSpan(first);
                     foreach (var t in tiles) world.DrawAround(t);
                     // A curve covers tiles the mouse never crossed.

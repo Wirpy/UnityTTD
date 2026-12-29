@@ -76,6 +76,11 @@ namespace UnityTTD.Core
         /// <summary>Finds the way by road from one tile to another, either of which may be a depot.</summary>
         internal Func<TileCoord, TileCoord, List<TileCoord>> Route { get; set; }
 
+        /// <summary>The way over raised or sunken road between two tiles of its path, or null. Set by the game.</summary>
+        internal Func<TileCoord, TileCoord, FreeRoadRoute> Over { get; set; }
+        /// <summary>The map, to place it on such a way. Set by the game.</summary>
+        internal GameMap Ground { get; set; }
+
         /// <summary>The fastest it may go from one tile of its path to the next, such as over a bridge.</summary>
         public Func<TileCoord, TileCoord, float> SpeedLimit { get; set; }
 
@@ -101,11 +106,20 @@ namespace UnityTTD.Core
         /// </summary>
         private float Climb(TileCoord from, TileCoord to, float seconds, GameSettings settings)
         {
-            float wanted = Uphill != null && Uphill(from, to) ? 1f - ClimbLoss - LoadedClimbLoss * LoadShare(settings) : 1f;
+            var over = Over?.Invoke(from, to);
+            bool climbing = over != null ? Climbing(over) : Uphill != null && Uphill(from, to);
+            float wanted = climbing ? 1f - ClimbLoss - LoadedClimbLoss * LoadShare(settings) : 1f;
             float gain = Gaining * (1f - LoadedDrag * LoadShare(settings));
             pace = pace > wanted ? Math.Max(wanted, pace - Losing * seconds) : Math.Min(wanted, pace + gain * seconds);
             if (pace >= wanted) pullingAway = false;
             return pace;
+        }
+
+        private bool Climbing(FreeRoadRoute over)
+        {
+            PathSegment(out _, out _, out var fraction);
+            int leg = over.LegAt(fraction * over.Length);
+            return leg >= 0 && over.Legs[leg].HeightOut > over.Legs[leg].HeightIn;
         }
 
         private void Halt()
@@ -193,7 +207,7 @@ namespace UnityTTD.Core
         internal bool TurnRound()
         {
             if (phase != Phase.Driving || leaving || servicing || BrokenDown) return false;
-            GetSegment(out var from, out var to, out var fraction);
+            PathSegment(out var from, out var to, out var fraction);
             path = new List<TileCoord> { to, from };
             passingLeft = 0f;
             Position = 1f - fraction;
@@ -271,6 +285,22 @@ namespace UnityTTD.Core
             Position = fraction;
         }
 
+        /// <summary>Whether the way it is driving, or has just driven, goes over this piece of road.</summary>
+        internal bool Crosses(FreeRoad free)
+        {
+            for (int i = 1; i < path.Count; i++)
+            {
+                var over = Over?.Invoke(path[i - 1], path[i]);
+                if (over == null) continue;
+                foreach (var leg in over.Legs)
+                {
+                    if (!leg.Tile.Equals(free.Tile)) continue;
+                    if (free.Has(leg.In) && free.HeightAt(leg.In) == leg.HeightIn || free.Has(leg.Out) && free.HeightAt(leg.Out) == leg.HeightOut) return true;
+                }
+            }
+            return false;
+        }
+
         public bool Uses(TileCoord tile)
         {
             if (path.Contains(tile)) return true;
@@ -282,8 +312,27 @@ namespace UnityTTD.Core
             return false;
         }
 
-        /// <summary>Where the vehicle is now: between the two tiles, this far (0 to 1) from the first of them.</summary>
+        /// <summary>
+        /// Where the vehicle is now: between two neighbouring tiles (or the ends of a bridge or
+        /// tunnel), this far (0 to 1) from the first of them.
+        /// </summary>
         public void GetSegment(out TileCoord from, out TileCoord to, out float fraction)
+        {
+            PathSegment(out from, out to, out fraction);
+            var over = Over?.Invoke(from, to);
+            if (over == null) return;
+            float along = fraction * over.Length;
+            int index = Math.Min((int)along, over.Legs.Count);
+            from = over.Node(index);
+            to = over.Node(index + 1);
+            fraction = along - index;
+        }
+
+        /// <summary>
+        /// The two tiles of its path that it is between. Over raised or sunken road they can be far
+        /// apart; finding a way again goes by these.
+        /// </summary>
+        public void PathSegment(out TileCoord from, out TileCoord to, out float fraction)
         {
             int index = Math.Min((int)Position, path.Count - 2);
             fraction = Position - index;
@@ -374,7 +423,7 @@ namespace UnityTTD.Core
             }
             if (replan && phase == Phase.Driving && !servicing && !leaving) Replan();
 
-            GetSegment(out var here, out var next, out var fraction);
+            PathSegment(out var here, out var next, out var fraction);
             float speed = TilesPerSecond(settings);
             if (SpeedLimit != null) speed = Math.Min(speed, SpeedLimit(here, next));
             var order = Orders.Current;
@@ -388,8 +437,12 @@ namespace UnityTTD.Core
                 room = RoomAhead(others);
             }
             // Never give up on a closed tile: wait at its edge. A vehicle already on it drives off.
-            if (TileClosed != null && fraction <= 0.5f && TileClosed(next))
-                room = Math.Min(room, (0.49f - fraction) * PathFinder.StepLength(here, next));
+            float stretch = Length(here, next);
+            // Over raised or sunken road, the edge is at the far end.
+            float edge = Over?.Invoke(here, next) != null ? stretch - 0.5f : stretch / 2f;
+            float gone = fraction * stretch;
+            if (TileClosed != null && gone <= edge && TileClosed(next))
+                room = Math.Min(room, edge - 0.01f * stretch - gone);
             Stopped = room < step;
             if (Stopped)
             {
@@ -562,7 +615,7 @@ namespace UnityTTD.Core
             SettleNearest();
             var order = Orders.Current;
             if (order == null || order.Kind == OrderKind.Conditional || order.Nearest && !IsRoadDepot(order.Tile)) return;
-            GetSegment(out var from, out var to, out var fraction);
+            PathSegment(out var from, out var to, out var fraction);
             List<TileCoord> way;
             if (to.Equals(order.Tile)) way = new List<TileCoord> { to };
             else way = Route?.Invoke(to, order.Tile);
@@ -593,7 +646,7 @@ namespace UnityTTD.Core
             while (distance > 0f && Position < end)
             {
                 int index = (int)Position;
-                float length = PathFinder.StepLength(path[index], path[index + 1]);
+                float length = Length(path[index], path[index + 1]);
                 float boundary = index + 1;
                 float left = (boundary - Position) * length;
                 if (distance >= left)
@@ -609,12 +662,71 @@ namespace UnityTTD.Core
             }
         }
 
+        /// <summary>How far it is from one tile of its path to the next.</summary>
+        private float Length(TileCoord a, TileCoord b) => Over?.Invoke(a, b)?.Length ?? PathFinder.StepLength(a, b);
+
+        /// <summary>
+        /// Where it is while on its way over or under, in tiles and levels, and which way it heads
+        /// and climbs. False on ordinary road, where <see cref="GetSegment"/> says enough.
+        /// </summary>
+        public bool PointOver(out float x, out float y, out float level, out float dx, out float dy, out float climb)
+        {
+            x = y = level = dx = dy = climb = 0f;
+            PathSegment(out var from, out var to, out var fraction);
+            var over = Over?.Invoke(from, to);
+            if (over == null) return false;
+            float along = fraction * over.Length;
+            over.Point(Ground, along, out x, out y, out level, out dx, out dy);
+            int leg = over.LegAt(along);
+            if (leg >= 0) climb = over.Legs[leg].HeightOut - over.Legs[leg].HeightIn;
+            return true;
+        }
+
+        /// <summary>Whether it is up on a bridge or down in a tunnel built piece by piece, clear of the ground.</summary>
+        public bool OffTheGround => Deck(out _);
+
+        private bool Deck(out float level)
+        {
+            level = 0f;
+            PathSegment(out var from, out var to, out var fraction);
+            var over = Over?.Invoke(from, to);
+            if (over == null) return false;
+            float along = fraction * over.Length;
+            int leg = over.LegAt(along);
+            if (leg < 0 || Ground[over.Legs[leg].Tile] == TileType.RoadRamp) return false;
+            over.Point(Ground, along, out _, out _, out level, out _, out _);
+            return true;
+        }
+
+        /// <summary>Whether another vehicle is high enough above or below to pass clear.</summary>
+        private bool Clear(RoadVehicle other)
+        {
+            bool mine = Deck(out float level), theirs = other.Deck(out float otherLevel);
+            return mine != theirs || mine && Math.Abs(level - otherLevel) > 0.6f;
+        }
+
+        /// <summary>
+        /// How far ahead another is on the same way over or under, which may bend. False if the two
+        /// are not on the same stretch of one.
+        /// </summary>
+        private bool AheadOver(RoadVehicle other, out float ahead)
+        {
+            ahead = 0f;
+            PathSegment(out var from, out var to, out var fraction);
+            var over = Over?.Invoke(from, to);
+            if (over == null) return false;
+            other.PathSegment(out var otherFrom, out var otherTo, out var otherFraction);
+            if (!from.Equals(otherFrom) || !to.Equals(otherTo)) return false;
+            ahead = (otherFraction - fraction) * over.Length;
+            return true;
+        }
+
         private bool DoorBlocked(IEnumerable<RoadVehicle> others)
         {
             Locate(out float x, out float y, out _, out _);
             foreach (var other in others)
             {
-                if (other == this || other.Indoors) continue;
+                if (other == this || other.Indoors || Clear(other)) continue;
                 other.Locate(out float otherX, out float otherY, out _, out _);
                 if (Math.Abs(otherX - x) + Math.Abs(otherY - y) < QueueGap) return true;
             }
@@ -631,6 +743,12 @@ namespace UnityTTD.Core
             {
                 if (other == this || !(other.Stopped || other.pullingAway) || other.Indoors || other.Overtaking) continue;
                 if (Overtaking && other.Id == passingId) continue;
+                if (AheadOver(other, out float along))
+                {
+                    if (along > 0.01f) room = Math.Min(room, along - QueueGap);
+                    continue;
+                }
+                if (Clear(other)) continue;
                 other.Locate(out float otherX, out float otherY, out int otherDx, out int otherDy);
                 if (dx != otherDx || dy != otherDy) continue;
 
@@ -644,7 +762,15 @@ namespace UnityTTD.Core
         /// <summary>Position and heading. A vehicle held at a stop still faces the way it arrived.</summary>
         private void Locate(out float x, out float y, out int dx, out int dy)
         {
-            GetSegment(out var from, out var to, out var fraction);
+            PathSegment(out var from, out var to, out var fraction);
+            var over = Over?.Invoke(from, to);
+            if (over != null)
+            {
+                over.Point(Ground, fraction * over.Length, out x, out y, out _, out float headingX, out float headingY);
+                dx = Math.Abs(headingX) < 0.25f ? 0 : Math.Sign(headingX);
+                dy = Math.Abs(headingY) < 0.25f ? 0 : Math.Sign(headingY);
+                return;
+            }
             x = from.X + (to.X - from.X) * fraction;
             y = from.Y + (to.Y - from.Y) * fraction;
             dx = Math.Sign(to.X - from.X);

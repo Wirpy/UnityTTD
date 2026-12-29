@@ -337,6 +337,8 @@ namespace UnityTTD.Core
         private void Watch(RoadVehicle vehicle)
         {
             vehicle.OpenToPass = OpenToPass;
+            vehicle.Ground = Map;
+            vehicle.Over = (from, to) => Map.FreeRoadBetween(from, to, vehicle is Tram);
             vehicle.TileClosed = tile => CrossingClosed(tile) || Map.HasRoadWorks(tile);
             vehicle.Uphill = (from, to) => Map.SpanAt(from) == null && Map.SpanAt(to) == null
                 && Map.SurfaceHeight(to.X + 0.5f, to.Y + 0.5f) - Map.SurfaceHeight(from.X + 0.5f, from.Y + 0.5f) > 0.25f;

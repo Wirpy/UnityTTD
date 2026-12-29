@@ -57,6 +57,7 @@ namespace UnityTTD.Core
 
         internal void SetCornerHeight(int x, int y, int height)
         {
+            roadRoutes.Clear();
             heights[y * (Width + 1) + x] = (byte)height;
             for (int ty = y - 1; ty <= y; ty++)
             {
@@ -102,9 +103,11 @@ namespace UnityTTD.Core
         {
             var list = layers.TryGetValue(c, out var spanLayers) ? spanLayers : NoLayers;
             var free = FreeTrackAt(c);
-            if (free.Count == 0) return list;
+            var road = FreeRoadAt(c);
+            if (free.Count == 0 && road.Count == 0) return list;
             var all = new List<TileLayer>(list);
             foreach (var piece in free) all.Add(piece.Layer);
+            foreach (var piece in road) all.Add(piece.Layer);
             return all;
         }
 

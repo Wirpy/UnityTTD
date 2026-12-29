@@ -16,6 +16,7 @@ namespace UnityTTD.Core
         {
             if (door.HasValue) bays[c] = door.Value;
             else bays.Remove(c);
+            roadRoutes.Clear();
             changedTiles.Add(c);
         }
     }

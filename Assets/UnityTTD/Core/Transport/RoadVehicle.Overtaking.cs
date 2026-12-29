@@ -34,6 +34,8 @@ namespace UnityTTD.Core
         {
             ahead = 0f;
             if (other == this || other.Indoors) return false;
+            if (AheadOver(other, out ahead)) return true;
+            if (Clear(other)) return false;
             Locate(out float x, out float y, out int dx, out int dy);
             other.Locate(out float otherX, out float otherY, out int otherDx, out int otherDy);
             if (dx != otherDx || dy != otherDy) return false;
@@ -68,7 +70,8 @@ namespace UnityTTD.Core
         private bool RoomToPass(RoadVehicle slow, IEnumerable<RoadVehicle> others)
         {
             if (OpenToPass == null) return false;
-            GetSegment(out var from, out var to, out var fraction);
+            PathSegment(out var from, out var to, out var fraction);
+            if (Over?.Invoke(from, to) != null) return false;
             int dx = to.X - from.X, dy = to.Y - from.Y;
             if (Math.Abs(dx) + Math.Abs(dy) != 1) return false;
             var here = fraction < 0.5f ? from : to;
@@ -80,7 +83,7 @@ namespace UnityTTD.Core
             if (TileClosed != null && (TileClosed(here) || TileClosed(next))) return false;
             foreach (var other in others)
             {
-                if (other == this || other == slow || other.Indoors) continue;
+                if (other == this || other == slow || other.Indoors || other.OffTheGround) continue;
                 var tile = other.Tile;
                 if (tile.Equals(here) || tile.Equals(next)) return false;
             }

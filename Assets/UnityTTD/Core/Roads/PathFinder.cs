@@ -45,9 +45,17 @@ namespace UnityTTD.Core
         /// </summary>
         public static float StepLength(TileCoord a, TileCoord b) => a.X != b.X && a.Y != b.Y ? 1.41421356f : a.ManhattanDistance(b);
 
+        /// <summary>The same, where the two may be joined over or under by raised or sunken road.</summary>
+        public static float StepLength(GameMap map, TileCoord a, TileCoord b, bool tram) =>
+            map.FreeRoadBetween(a, b, tram)?.Length ?? StepLength(a, b);
+
         /// <summary>Shortest way by tramway, or null if there is none.</summary>
         public static List<TileCoord> FindTram(GameMap map, TileCoord from, TileCoord to) =>
-            map.HasTram(from) && map.HasTram(to) ? Shortest(from, to, tile => map.TramLinks(tile)) : null;
+            map.HasTram(from) && map.HasTram(to)
+                ? Shortest(map, true, from, to, tile => map.HasFreeRoads
+                    ? map.TramLinks(tile).Union(map.FreeRoadRoutes(tile, true).Select(route => route.To))
+                    : map.TramLinks(tile))
+                : null;
 
         /// <summary>
         /// Shortest way by road, including diagonal stretches, or null if there is none. It goes
@@ -58,10 +66,27 @@ namespace UnityTTD.Core
             : Road(map, from, to, true) ?? Road(map, from, to, false);
 
         private static List<TileCoord> Road(GameMap map, TileCoord from, TileCoord to, bool avoidWorks) =>
-            Shortest(from, to, tile => map.RoadLinks(tile).Where(next =>
-                map.MayDrive(tile, next) && (!avoidWorks || next.Equals(to) || !map.HasRoadWorks(next))));
+            Shortest(map, false, from, to, tile => Ways(map, tile).Where(next =>
+                !avoidWorks || next.Equals(to) || !map.HasRoadWorks(next)));
 
-        private static List<TileCoord> Shortest(TileCoord from, TileCoord to, Func<TileCoord, IEnumerable<TileCoord>> links)
+        /// <summary>The tiles a road vehicle may go on to from one, by ordinary road or over and under.</summary>
+        private static IEnumerable<TileCoord> Ways(GameMap map, TileCoord tile)
+        {
+            foreach (var next in map.RoadLinks(tile))
+            {
+                if (map.MayDrive(tile, next)) yield return next;
+            }
+            if (!map.HasFreeRoads) yield break;
+            // One-way signs at either end go by the direction the road there is taken.
+            foreach (var route in map.FreeRoadRoutes(tile, false))
+            {
+                Track.Offset(Track.Opposite(route.Legs[0].In), out int x, out int y);
+                Track.Offset(route.Legs[route.Legs.Count - 1].Out, out int endX, out int endY);
+                if (map.MayDrive(tile, tile.Offset(x, y)) && map.MayDrive(route.To.Offset(-endX, -endY), route.To)) yield return route.To;
+            }
+        }
+
+        private static List<TileCoord> Shortest(GameMap map, bool tram, TileCoord from, TileCoord to, Func<TileCoord, IEnumerable<TileCoord>> links)
         {
             var distance = new Dictionary<TileCoord, float> { { from, 0f } };
             var cameFrom = new Dictionary<TileCoord, TileCoord>();
@@ -91,7 +116,7 @@ namespace UnityTTD.Core
 
                 foreach (var next in links(current))
                 {
-                    float total = distance[current] + StepLength(current, next);
+                    float total = distance[current] + StepLength(map, current, next, tram);
                     if (distance.TryGetValue(next, out var known) && known <= total) continue;
                     distance[next] = total;
                     cameFrom[next] = current;

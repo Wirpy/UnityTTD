@@ -93,6 +93,13 @@ namespace UnityTTD.Core
             {
                 return RemoveFreeTrack(tile, overhead.Piece, overhead.HeightA, overhead.HeightB);
             }
+            var road = TopFreeRoad(tile);
+            if (road != null && (type == TileType.Grass || type == TileType.OwnedLand) && Map.IsRaised(road))
+            {
+                return RemoveFreeRoad(tile, road.Piece, road.HeightA, road.HeightB);
+            }
+            if (type == TileType.RoadRamp && Structure(tile).Exists(free => free.Tram)) return RemoveTram(tile);
+            if (type == TileType.RoadRamp && road != null) return RemoveFreeRoad(tile, road.Piece, road.HeightA, road.HeightB);
             switch (type)
             {
                 case TileType.Airport: return RemoveAirport(tile);

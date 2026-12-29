@@ -71,6 +71,10 @@ namespace UnityTTD.Core
         /// <summary>Whether a bridge passes over this tile.</summary>
         public bool UnderBridge(TileCoord c)
         {
+            foreach (var free in FreeRoadAt(c))
+            {
+                if (IsRaised(free)) return true;
+            }
             foreach (var free in FreeTrackAt(c))
             {
                 if (IsRaised(free)) return true;
@@ -88,6 +92,7 @@ namespace UnityTTD.Core
 
         internal void AddSpan(Span span)
         {
+            roadRoutes.Clear();
             spans.Add(span);
             ends.Add(span.A, span);
             ends.Add(span.B, span);
@@ -100,6 +105,7 @@ namespace UnityTTD.Core
 
         internal void RemoveSpan(Span span)
         {
+            roadRoutes.Clear();
             spans.Remove(span);
             ends.Remove(span.A);
             ends.Remove(span.B);

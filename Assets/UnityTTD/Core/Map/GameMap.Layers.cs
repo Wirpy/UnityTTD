@@ -21,6 +21,7 @@ namespace UnityTTD.Core
         internal void SetTram(TileCoord c, bool there)
         {
             tram[c.Y * Width + c.X] = there;
+            roadRoutes.Clear();
             changedTiles.Add(c);
         }
 

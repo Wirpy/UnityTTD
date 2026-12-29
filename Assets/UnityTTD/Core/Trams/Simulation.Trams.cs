@@ -17,6 +17,7 @@ namespace UnityTTD.Core
             if (Map.Contains(tile) && Map.IsBay(tile)) return CommandResult.Fail("Trams cannot use a bay stop.");
             if (!Map.Contains(tile)) return CommandResult.Fail("That is outside the map.");
             var type = Map[tile];
+            if (type == TileType.RoadRamp) return BuildTramOnFreeRoad(tile);
             if (Map.HasTram(tile)) return CommandResult.Fail("There is already tramway there.");
             if (type != TileType.Road && type != TileType.Grass && type != TileType.Trees && type != TileType.Rail && !OpenForCompany(tile))
             {
@@ -118,6 +119,7 @@ namespace UnityTTD.Core
         public CommandResult RemoveTram(TileCoord tile)
         {
             if (Map.Contains(tile) && Map[tile] == TileType.TramDepot) return RemoveTramDepot(tile);
+            if (Map.Contains(tile) && Map[tile] == TileType.RoadRamp) return RemoveTramFromFreeRoad(tile);
             if (!Map.HasTram(tile)) return CommandResult.Fail("There is no tramway there.");
             if (Map.SpanAt(tile) != null) return RemoveTramFromSpan(Map.SpanAt(tile));
             var allowed = MayChange(Map.TramOwnerAt(tile));

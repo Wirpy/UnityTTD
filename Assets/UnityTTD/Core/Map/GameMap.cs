@@ -33,6 +33,8 @@ namespace UnityTTD.Core
         Transmitter,
         /// <summary>A ramp, cutting or tunnel mouth of raised or sunken track, which takes the ground.</summary>
         TrackRamp,
+        /// <summary>The same for raised or sunken road.</summary>
+        RoadRamp,
     }
 
     /// <summary>Owns what is on every tile.</summary>
@@ -131,6 +133,8 @@ namespace UnityTTD.Core
                 if (value != TileType.House) houseYears.Remove(index);
                 else if (tiles[index] != TileType.House && BuildYear > 0) houseYears[index] = BuildYear;
                 if (value == TileType.House || tiles[index] == TileType.House) changedHouses.Add(index);
+                // Only ordinary road can be the foot of raised road.
+                if (freeRoad.Count > 0 && (value == TileType.Road || tiles[index] == TileType.Road)) roadRoutes.Clear();
                 tiles[index] = value;
                 if (value == TileType.House) houseTiles.Add(index);
                 else houseTiles.Remove(index);

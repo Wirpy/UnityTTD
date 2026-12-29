@@ -500,6 +500,21 @@ namespace UnityTTD.Core
                     return saved;
                 });
             }
+            if (HasFreeRoads)
+            {
+                node.SetNodes("freeRoad", FreeRoads, free =>
+                {
+                    var saved = new SaveNode();
+                    saved.Set("tile", free.Tile);
+                    saved.Set("piece", (int)free.Piece);
+                    saved.Set("heightA", free.HeightA);
+                    saved.Set("heightB", free.HeightB);
+                    saved.Set("owner", free.Owner);
+                    saved.Set("tram", free.Tram);
+                    saved.Set("tramOwner", free.TramOwner);
+                    return saved;
+                });
+            }
             var years = new SortedDictionary<int, List<TileCoord>>();
             foreach (var pair in houseYears)
             {
@@ -595,6 +610,14 @@ namespace UnityTTD.Core
             {
                 map.AddFreeTrack(new FreeTrack(saved.GetTile("tile"), (TrackPieces)saved.GetInt("piece"), saved.GetInt("heightA"), saved.GetInt("heightB"),
                     saved.GetEnum("rail", RailType.Rail), saved.GetInt("owner")));
+            }
+            foreach (var saved in node.GetNodes("freeRoad"))
+            {
+                map.AddFreeRoad(new FreeRoad(saved.GetTile("tile"), (TrackPieces)saved.GetInt("piece"), saved.GetInt("heightA"), saved.GetInt("heightB"), saved.GetInt("owner"))
+                {
+                    Tram = saved.GetBool("tram"),
+                    TramOwner = saved.GetInt("tramOwner"),
+                });
             }
             foreach (var saved in node.GetNodes("houseYears"))
             {

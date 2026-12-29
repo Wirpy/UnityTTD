@@ -88,7 +88,7 @@ namespace UnityTTD.Game
 
         private bool HasToolOptions => signTile.HasValue || HasBuildOptions || ShowsTransportPanel || tool == Tool.RoadBridge
             || tool == Tool.Headquarters || tool == Tool.Orders || tool == Tool.Bus || tool == Tool.Truck
-            || tool == Tool.Tram || tool == Tool.Industry;
+            || tool == Tool.Tram || tool == Tool.Industry || tool == Tool.RoadTunnel;
 
         private Vector2 OptionsSize()
         {
@@ -98,8 +98,9 @@ namespace UnityTTD.Game
                 case Tool.Orders: return new Vector2(360f, 540f);
                 case Tool.Airport:
                 case Tool.Headquarters: return new Vector2(340f, 320f);
-                case Tool.RoadBridge: return new Vector2(380f, 430f);
+                case Tool.RoadBridge: return new Vector2(380f, shaped ? 190f : 460f);
                 case Tool.RailBridge: return new Vector2(380f, shaped ? 190f : 510f);
+                case Tool.RoadTunnel:
                 case Tool.RailTunnel: return new Vector2(380f, shaped ? 190f : 130f);
                 case Tool.Bus:
                 case Tool.Truck: return new Vector2(360f, 240f);
@@ -115,7 +116,11 @@ namespace UnityTTD.Game
         private int bridgeClimb = 1, tunnelClimb;
 
         /// <summary>How many levels a shaped drag climbs, or falls if below zero.</summary>
-        private int Climb => tool == Tool.RailTunnel ? tunnelClimb : bridgeClimb;
+        private int Climb => IsTunnelTool(tool) ? tunnelClimb : bridgeClimb;
+
+        private static bool IsTunnelTool(Tool used) => used == Tool.RailTunnel || used == Tool.RoadTunnel;
+        private static bool IsRoadSpanTool(Tool used) => used == Tool.RoadBridge || used == Tool.RoadTunnel;
+        private static bool IsSpanTool(Tool used) => used == Tool.RoadBridge || used == Tool.RailBridge || IsTunnelTool(used);
 
         private void DrawShapedChoice()
         {
@@ -127,9 +132,9 @@ namespace UnityTTD.Game
             if (GUILayout.Button("-", GUILayout.Width(40f))) change = -1;
             if (GUILayout.Button("+", GUILayout.Width(40f))) change = 1;
             GUILayout.EndHorizontal();
-            if (tool == Tool.RailTunnel) tunnelClimb = Mathf.Clamp(tunnelClimb + change, -MostClimb, MostClimb);
+            if (IsTunnelTool(tool)) tunnelClimb = Mathf.Clamp(tunnelClimb + change, -MostClimb, MostClimb);
             else bridgeClimb = Mathf.Clamp(bridgeClimb + change, -MostClimb, MostClimb);
-            GUILayout.Label(T("Drag from where the track starts. Ctrl+click lifts a piece."));
+            GUILayout.Label(T(IsRoadSpanTool(tool) ? "Drag from where the road starts. Ctrl+click lifts a piece." : "Drag from where the track starts. Ctrl+click lifts a piece."));
         }
 
         private const int MostClimb = 4;
@@ -214,6 +219,7 @@ namespace UnityTTD.Game
                     DrawShapedChoice();
                     if (!shaped) DrawBridgeKinds();
                     break;
+                case Tool.RoadTunnel:
                 case Tool.RailTunnel: DrawShapedChoice(); break;
                 case Tool.Headquarters: DrawCompany(); break;
                 case Tool.Orders: DrawOrdersPanel(); break;
