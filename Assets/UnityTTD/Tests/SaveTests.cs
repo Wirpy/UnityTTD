@@ -301,6 +301,7 @@ namespace UnityTTD.Tests
             { "Building", "Tile Kind Width Depth Rebuilt Age" },
             { "Submarine", "From To Progress HeadingX HeadingY DaysLeft Big" },
             { "Span", "A B Tunnel Road Water Level Bridge" },
+            { "RivalAttempt", "Company Kind First Second Left Tried" },
             { "FreeTrack", "Tile Piece A B HeightA HeightB RailType Owner" },
             { "TrackCurve", "Legs Size Heading Left Added SBend" },
             { "Calendar", "stepsPerDay stepsToday Date EconomyDate carry" },
