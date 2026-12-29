@@ -80,6 +80,7 @@ namespace UnityTTD.Core
         public bool Inflation;
         public bool Recessions;
         public bool Disasters;
+        public bool LeftHandTraffic;
 
         /// <summary>The choices closest to what the settings file says.</summary>
         public static NewGameChoices From(GameSettings settings) => new NewGameChoices
@@ -115,6 +116,7 @@ namespace UnityTTD.Core
             Inflation = settings.inflation,
             Recessions = settings.recessions,
             Disasters = settings.disasters,
+            LeftHandTraffic = settings.leftHandTraffic,
         };
 
         /// <summary>Puts the choices into the settings and content of the game about to start.</summary>
@@ -144,6 +146,7 @@ namespace UnityTTD.Core
             settings.inflation = Inflation;
             settings.recessions = Recessions;
             settings.disasters = Disasters;
+            settings.leftHandTraffic = LeftHandTraffic;
 
             float amount = IndustryAmounts[Industries];
             // A bigger map gets more industries, and more open later to keep it that way.

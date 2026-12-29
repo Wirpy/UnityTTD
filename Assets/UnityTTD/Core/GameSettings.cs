@@ -189,6 +189,14 @@ namespace UnityTTD.Core
         public int depotCost = 450;
         public int removeDepotCost = 60;
         public int waypointCost = 150;
+        /// <summary>Signals put up before this year are semaphores, as in OpenTTD.</summary>
+        public int semaphoreBuildBefore = 1950;
+        /// <summary>Road vehicles keep to the left, and signals stand on that side of the track.</summary>
+        public bool leftHandTraffic = false;
+        /// <summary>Whether drive-through stops may go on another company's road.</summary>
+        public bool roadStopOnCompetitorRoad = true;
+        /// <summary>Whether road and track of different companies may cross.</summary>
+        public bool crossingWithCompetitor = true;
         public int oneWayCost = 150;
         public int signalCost = 49;
         public int removeSignalCost = 7;

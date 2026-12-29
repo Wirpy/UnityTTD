@@ -166,7 +166,7 @@ namespace UnityTTD.Game
                         && (carried.What.Index == spot.Index || (carried.Chain && spot.Index > carried.What.Index));
                     var was = GUI.color;
                     if (lifted) GUI.color = new Color(1f, 1f, 1f, 0.35f);
-                    DrawVehiclePicture(spot.Area.x, spot.Area.yMax, spot.Picture, LiveryOf(localCompany, spot.Kind));
+                    DrawVehiclePicture(spot.Area.x, spot.Area.yMax, spot.Picture, LiveryOf(localCompany, spot.Kind), Turned(VehicleOf(spot.Vehicle), spot.Index));
                     GUI.color = was;
                 }
             }
@@ -270,7 +270,7 @@ namespace UnityTTD.Game
                 var done = carried;
                 carried = null;
                 GUIUtility.hotControl = 0;
-                if (!done.Moved) PressSpot(done.What);
+                if (!done.Moved) PressSpot(done.What, done.Chain);
                 else if (bin.Contains(e.mousePosition)) SellSpot(tile, done);
                 else if (kind == DepotKind.Rail && over) DropTrainPart(tile, done, at);
                 GUI.changed = true;
@@ -278,11 +278,16 @@ namespace UnityTTD.Game
             }
         }
 
-        private void PressSpot(Spot spot)
+        private void PressSpot(Spot spot, bool control)
         {
             var vehicle = spot.Vehicle == 0 ? null : VehicleOf(spot.Vehicle);
             if (vehicle == null) return;
             if (spot.Index == FlagSpot) StartOrStop(vehicle);
+            // As in OpenTTD, Ctrl+click turns one vehicle of a train to face the other way.
+            else if (control && !cloning.HasValue && vehicle is Train && spot.Index >= 0)
+            {
+                Do(new FlipVehicleCommand(spot.Vehicle, spot.Index), r => Report(r, "Turned."));
+            }
             else ClickVehicle(vehicle);
         }
 

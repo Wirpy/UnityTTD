@@ -109,6 +109,7 @@ namespace UnityTTD.Game
 
             if (vehicle is Train train)
             {
+                if (!inside && pressed("turn", "Turn round")) Do(new TurnTrainCommand(id), r => Report(r, ""));
                 if (pressed("ignore_signal", "Pass the signal it waits at", false, train.State == TrainState.Waiting))
                 {
                     Do(new IgnoreSignalCommand(id), r => Report(r, "Going on regardless."));

@@ -13,6 +13,7 @@ from transport import (ASPHALT, CONCRETE, GRASS, HALF, LINE, LINE_TOP, OWN, RAIL
                        LEVEL, BLUE, DEEP, DARK, STEEL, flat, strip)
 
 BLOCK_SIGNAL, SIGNAL_BOARD = OWN + 100, OWN + 120
+SEMAPHORE = OWN + 190
 RAIL_WAYPOINT, ROAD_WAYPOINT, ONE_WAY = OWN + 130, OWN + 131, OWN + 132
 ROCKS, MORE_ROCKS, ROUGH, MORE_ROUGH = 4023, OWN + 140, 4000, OWN + 141
 MAST = OWN + 150
@@ -53,6 +54,30 @@ def signal_board():
     m, y, z = Model(), -10, up(10)
     m.box(.5, .8, y - 1.9, y + 1.9, z - 4.6, z - .8, '#c02818', base='#801808')
     m.end(1, .86, y - 1.4, y + 1.4, z - 3.1, z - 2.3, LINE)
+    return m
+
+
+def semaphore(kind, green):
+    """An old arm signal: the arm stands out level at red and drops at green. A lamp faces -x.
+    Kinds after the first, the path signal, have a band on the post as the block signals do."""
+    m, y, z = Model(), -10, up(10)
+    m.tube('z', (0, y), 0, z + 6.6, .45, '#d8d8d8', 8)
+    m.tube('z', (0, y), z + 6.6, z + 7.4, .65, '#282828', 8)
+    if kind:
+        m.tube('z', (0, y), z * .45, z * .45 + 2.6, .8, BANDS[kind], 8)
+    m.box(-1.4, 1.4, y - 1.4, y + 1.4, 0, 1, '#747474')
+    # The arm, pivoted on the post and reaching away from the track.
+    pivot, a = z + 4.8, math.radians(-50 if green else 0)
+    def at(x, along, above):
+        return x, y - along * math.cos(a) + above * math.sin(a), pivot + along * math.sin(a) + above * math.cos(a)
+    for start, end, colour in ((0, 3.6, '#d02010'), (3.6, 4.6, '#f0f0f0'), (4.6, 6, '#d02010')):
+        for x, out in ((-.9, -1), (-.5, 1)):
+            m.face([at(x, start, -.9), at(x, end, -.9), at(x, end, .9), at(x, start, .9)], colour, (out, 0, 0))
+        for above in (-.9, .9):
+            m.face([at(-.9, start, above), at(-.9, end, above), at(-.5, end, above), at(-.5, start, above)], colour,
+                   (0, above * math.sin(a), above * math.cos(a)))
+    m.end(-1, -1, y - .8, y + .8, z + 1.2, z + 2.8, '#40f020' if green else '#ff2010')
+    m.box(-.9, -.2, y - 1.1, y + 1.1, z + .9, z + 3.1, '#181818')
     return m
 
 
@@ -328,3 +353,6 @@ MODELS = {SIGNAL_BOARD: signal_board, RAIL_WAYPOINT: rail_waypoint, ROAD_WAYPOIN
 for _kind in BANDS:                      # SignalType Block, Entry, Exit and Combo, red then green
     for _green in (0, 1):
         MODELS[BLOCK_SIGNAL + 2 * (_kind - 1) + _green] = lambda k=_kind, g=_green: block_signal(k, bool(g))
+for _kind in (0, *BANDS):                # SignalType again, with Path first
+    for _green in (0, 1):
+        MODELS[SEMAPHORE + 2 * _kind + _green] = lambda k=_kind, g=_green: semaphore(k, bool(g))

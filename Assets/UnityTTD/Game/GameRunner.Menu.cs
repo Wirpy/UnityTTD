@@ -185,6 +185,7 @@ namespace UnityTTD.Game
             choices.TownRoads = Choice("Town roads", choices.TownRoads, NewGameChoices.TownRoadNames);
             choices.Rivals = Choice("Computer rivals", choices.Rivals, NewGameChoices.RivalNames);
             choices.Breakdowns = Choice("Vehicle breakdowns", choices.Breakdowns, NewGameChoices.BreakdownNames);
+            choices.LeftHandTraffic = Choice("Traffic drives on", choices.LeftHandTraffic ? 0 : 1, new[] { "Left", "Right" }) == 0;
 
             GUILayout.BeginHorizontal();
             choices.Inflation = GUILayout.Toggle(choices.Inflation, T("Inflation"));

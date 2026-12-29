@@ -155,6 +155,23 @@ namespace UnityTTD.Core
         }
 
         /// <summary>Sends orders for a tile elsewhere, or takes them out if there is nowhere.</summary>
+        /// <summary>Points orders of one kind from a tile to another.</summary>
+        private void MoveOrders(OrderKind kind, TileCoord from, TileCoord to)
+        {
+            var followers = new List<IHasOrders>();
+            followers.AddRange(RoadVehicles);
+            followers.AddRange(trains);
+            foreach (var vehicle in followers)
+            {
+                foreach (var order in vehicle.Orders.All)
+                {
+                    if (order.Kind != kind || !order.Tile.Equals(from)) continue;
+                    order.Tile = to;
+                    Changed(vehicle);
+                }
+            }
+        }
+
         private void DropOrdersTo(TileCoord tile, TileCoord? instead)
         {
             var followers = new List<IHasOrders>();

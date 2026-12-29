@@ -46,13 +46,13 @@ namespace UnityTTD.Game
         }
 
         /// <summary>Draws one vehicle with its left end here, standing on the bottom line. Only while repainting.</summary>
-        private void DrawVehiclePicture(float left, float bottom, int number, Color livery)
+        private void DrawVehiclePicture(float left, float bottom, int number, Color livery, bool turned = false)
         {
             var size = PictureSize(number);
-            DrawVehicleEnlarged(new Rect(Mathf.Round(left), Mathf.Round(bottom - size.y), size.x, size.y), number, livery);
+            DrawVehicleEnlarged(new Rect(Mathf.Round(left), Mathf.Round(bottom - size.y), size.x, size.y), number, livery, turned);
         }
 
-        private void DrawVehicleEnlarged(Rect area, int number, Color livery)
+        private void DrawVehicleEnlarged(Rect area, int number, Color livery, bool turned = false)
         {
             if (number == TramPicture && HasIcons)
             {
@@ -64,11 +64,11 @@ namespace UnityTTD.Game
                 GUI.Box(area, GUIContent.none);
                 return;
             }
-            GUI.DrawTextureWithTexCoords(area, vehicleSheet, PartOf(vehicleSheet, sprite));
+            GUI.DrawTextureWithTexCoords(area, vehicleSheet, Mirrored(PartOf(vehicleSheet, sprite), turned));
             if (!vehiclePictures.TryGetValue(number + ":livery", out var painted)) return;
             var was = GUI.color;
             GUI.color = new Color(livery.r * 1.25f, livery.g * 1.25f, livery.b * 1.25f, was.a);
-            GUI.DrawTextureWithTexCoords(area, vehicleSheet, PartOf(vehicleSheet, painted));
+            GUI.DrawTextureWithTexCoords(area, vehicleSheet, Mirrored(PartOf(vehicleSheet, painted), turned));
             GUI.color = was;
         }
 
@@ -92,6 +92,12 @@ namespace UnityTTD.Game
             return pictures;
         }
 
+        private static Rect Mirrored(Rect part, bool turned) => turned ? new Rect(part.xMax, part.y, -part.width, part.height) : part;
+
+        /// <summary>Whether a vehicle of a train has been turned to face the other way.</summary>
+        private static bool Turned(IVehicle vehicle, int index) =>
+            vehicle is Train train && index >= 0 && index < train.Cars && (index == 0 ? train.LeadFlipped : train.Wagons[index - 1].Flipped);
+
         private static int PictureOf(Wagon wagon) =>
             wagon.IsEngine ? WorldView.EngineModel(wagon.Engine.name) : WorldView.WagonNumber(wagon.CargoId);
 
@@ -102,10 +108,11 @@ namespace UnityTTD.Game
             var livery = LiveryOf(vehicle.Owner, vehicle.Kind);
             GUI.BeginGroup(area);
             float x = 0f;
+            int index = 0;
             foreach (int picture in PicturesOf(vehicle))
             {
                 if (x > area.width) break;
-                DrawVehiclePicture(x, area.height, picture, livery);
+                DrawVehiclePicture(x, area.height, picture, livery, Turned(vehicle, index++));
                 x += PictureSize(picture).x + 1f;
             }
             GUI.EndGroup();

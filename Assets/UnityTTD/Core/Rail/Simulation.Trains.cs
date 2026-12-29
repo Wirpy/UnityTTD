@@ -344,7 +344,13 @@ namespace UnityTTD.Core
         private Func<RailLeg, bool> Arrival(TileCoord destination)
         {
             var station = RailStationAt(destination);
-            if (station == null) return leg => leg.Span == null && leg.Tile.Equals(destination);
+            if (station == null)
+            {
+                // A waypoint over several tracks is passed on any of them.
+                var tiles = RailWaypointTiles(destination);
+                if (tiles.Count == 0) tiles.Add(destination);
+                return leg => leg.Span == null && tiles.Contains(leg.Tile);
+            }
             return leg => leg.Span == null && station.Covers(leg.Tile) && !station.Covers(Track.Next(leg.Tile, leg.Out));
         }
 

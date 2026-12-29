@@ -55,7 +55,7 @@ namespace UnityTTD.Game
                 case Bar.Air:
                     return new[] { Tool.Airport, Tool.Remove, gap, Tool.JoinStations };
                 case Bar.Land:
-                    return new[] { Tool.Lower, Tool.Raise, Tool.Level, Tool.Remove, Tool.BuyLand, Tool.Trees, Tool.Sign, Tool.Headquarters };
+                    return new[] { Tool.Lower, Tool.Raise, Tool.Level, Tool.Demolish, Tool.BuyLand, Tool.Trees, Tool.Sign, Tool.Headquarters };
                 case Bar.Editor:
                     return new[] { Tool.Lower, Tool.Raise, Tool.Water, Tool.Trees, Tool.Road, Tool.RoadBridge, Tool.RoadTunnel,
                         Tool.House, Tool.Industry, Tool.Remove };

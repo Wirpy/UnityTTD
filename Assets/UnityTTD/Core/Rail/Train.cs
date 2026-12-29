@@ -40,6 +40,8 @@ namespace UnityTTD.Core
         internal bool Transferred;
 
         public bool IsEngine => Engine != null;
+        /// <summary>Set while it has been turned to face the other way in a depot.</summary>
+        public bool Flipped { get; internal set; }
         public bool IsCarriage => Engine == null && CargoId.Length == 0;
 
         internal Wagon(string cargoId, int price = 0) : this(null, cargoId, price)
@@ -96,6 +98,8 @@ namespace UnityTTD.Core
         public EngineType Engine { get; internal set; }
         /// <summary>What the leading engine cost when new.</summary>
         internal int LeadPrice;
+        /// <summary>Whether the leading engine faces backwards.</summary>
+        public bool LeadFlipped { get; internal set; }
         /// <summary>Everything behind the leading engine, from the front backwards.</summary>
         public IReadOnlyList<Wagon> Wagons => wagons;
         private readonly List<Wagon> wagons;
@@ -250,7 +254,7 @@ namespace UnityTTD.Core
         /// <summary>All its vehicles from the front, the leading engine as one of them.</summary>
         internal List<Wagon> Vehicles()
         {
-            var vehicles = new List<Wagon> { new Wagon(Engine, "", LeadPrice) { Age = Age } };
+            var vehicles = new List<Wagon> { new Wagon(Engine, "", LeadPrice) { Age = Age, Flipped = LeadFlipped } };
             vehicles.AddRange(wagons);
             return vehicles;
         }
@@ -261,6 +265,7 @@ namespace UnityTTD.Core
             Engine = vehicles[0].Engine;
             LeadPrice = vehicles[0].Price;
             Age = vehicles[0].Age;
+            LeadFlipped = vehicles[0].Flipped;
             wagons.Clear();
             wagons.AddRange(vehicles.GetRange(1, vehicles.Count - 1));
         }

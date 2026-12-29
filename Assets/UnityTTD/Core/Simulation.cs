@@ -196,7 +196,7 @@ namespace UnityTTD.Core
             bool crossing = type == TileType.Rail;
             if (crossing)
             {
-                var owns = MayChange(Map.OwnerAt(tile));
+                var owns = MayCross(Map.OwnerAt(tile));
                 if (!owns.Ok) return owns;
                 if (RailStationAt(tile) != null || !CanCross(tile, Map.TrackAt(tile)))
                 {
@@ -290,7 +290,7 @@ namespace UnityTTD.Core
             if ((Map[tile] == TileType.Road && !Map.IsStraightRoad(tile)) || (Map.HasTram(tile) && !Map.IsStraightTram(tile))) return CommandResult.Fail("A stop cannot go on a corner or junction.");
             if (!Map.IsFlat(tile)) return CommandResult.Fail(NeedsFlat);
             if (Map.SpanAt(tile) != null || Map.UnderBridge(tile)) return CommandResult.Fail("A bridge or tunnel is in the way.");
-            var allowed = MayChange(Map.RoadOwnerAt(tile));
+            var allowed = MayStopOn(tile);
             if (!allowed.Ok) return allowed;
             allowed = AllowsNewStation(tile);
             if (!allowed.Ok) return allowed;
