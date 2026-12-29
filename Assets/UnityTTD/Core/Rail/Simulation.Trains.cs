@@ -247,9 +247,7 @@ namespace UnityTTD.Core
             var route = RailPathFinder.Find(from, following, depot);
             if (route != null) return route;
             // Perhaps there is one behind.
-            var rear = train.Path[0];
-            var back = rear.Free != null ? new RailLeg(rear.Tile, rear.Out, rear.In, rear.Free) : new RailLeg(rear.Tile, rear.Out, rear.In);
-            return RailPathFinder.Find(back, following, depot);
+            return RailPathFinder.Find(train.Path[0].Backwards(), following, depot);
         }
 
         private Func<RailLeg, IEnumerable<RailLeg>> FollowingFor(Train train) => leg => Following(leg, train.RailType);
@@ -292,6 +290,7 @@ namespace UnityTTD.Core
                 {
                     if (!free.Has(entry) || 2 * free.HeightAt(entry) != twice || free.Owner != owner || !RailTypes.Runs(engine, free.RailType)) continue;
                     var next = new RailLeg(tile, entry, free.Other(entry), free);
+                    if (free.Signal is Signal guard && guard.OneWay && guard.Facing != next.Out) continue;
                     if (!Track.IsRightAngle(leg, next)) yield return next;
                 }
             }
@@ -369,7 +368,7 @@ namespace UnityTTD.Core
                 if (tiles.Count == 0) tiles.Add(destination);
                 return leg => leg.OnGround && tiles.Contains(leg.Tile);
             }
-            return leg => leg.OnGround && station.Covers(leg.Tile) && !station.Covers(Track.Next(leg.Tile, leg.Out));
+            return leg => station.Holds(leg) && !station.GoesOn(leg);
         }
 
         /// <summary>
@@ -393,7 +392,7 @@ namespace UnityTTD.Core
                 if (!train.Forced)
                 {
                     if (!IsFree(leg, train)) return false;
-                    if (leg.OnGround && signals.TryGetValue(leg.Tile, out var here) && here.IsBlock && here.Applies(leg.Out)
+                    if (SignalOn(leg, out var here) && here.IsBlock && here.Applies(leg.Out)
                         && !IsGreen(leg, here, train)) return false;
                 }
                 count++;
@@ -412,8 +411,7 @@ namespace UnityTTD.Core
         private bool HasSignalBefore(RailLeg leg)
         {
             if (leg.Span != null) return SpanSignalBefore(leg);
-            if (leg.Free != null) return false;
-            return signals.TryGetValue(leg.Tile, out var signal) && signal.Applies(leg.Out);
+            return SignalOn(leg, out var signal) && signal.Applies(leg.Out);
         }
 
         private IEnumerable<RailLeg> Free(IEnumerable<RailLeg> legs, Train train)
@@ -593,13 +591,12 @@ namespace UnityTTD.Core
         private bool CanTurn(Train train)
         {
             var last = train.Path[train.Path.Count - 1];
-            using (var next = Following(last, train.RailType).GetEnumerator()) return !next.MoveNext() || (last.OnGround && RailStationAt(last.Tile) != null);
+            using (var next = Following(last, train.RailType).GetEnumerator()) return !next.MoveNext() || StationOn(last) != null;
         }
 
         private bool TurnIfThatHelps(Train train, Func<RailLeg, bool> arrived)
         {
-            var rear = train.Path[0];
-            if (RailPathFinder.Find(new RailLeg(rear.Tile, rear.Out, rear.In), FollowingFor(train), arrived) == null) return false;
+            if (RailPathFinder.Find(train.Path[0].Backwards(), FollowingFor(train), arrived) == null) return false;
             train.Reverse();
             return true;
         }
@@ -684,11 +681,10 @@ namespace UnityTTD.Core
             for (int i = Math.Max(0, (int)train.Head - 1); i < train.Path.Count && i <= train.Head + step + Settings.maxCarriages; i++)
             {
                 var leg = train.Path[i];
-                if (!leg.OnGround) continue;
-                var station = RailStationAt(leg.Tile);
+                var station = StationOn(leg);
                 if (station == null || station == goal || station == last || station.Owner != train.Owner) continue;
                 // Only at the far end of a platform, in the direction of travel.
-                if (station.Covers(Track.Next(leg.Tile, leg.Out))) continue;
+                if (station.GoesOn(leg)) continue;
                 float at = i + 1 - ShortBy(train, station, leg.Tile, PlatformStop.Middle);
                 if (at < train.Head || train.Head + step < at) continue;
                 stopAt = at;
@@ -922,10 +918,9 @@ namespace UnityTTD.Core
             }
 
             var arrived = Arrival(destination.Value);
-            var rear = train.Path[0];
             var following = FollowingFor(train);
             var ahead = RailPathFinder.Find(train.Path[train.Path.Count - 1], following, arrived);
-            var behind = RailPathFinder.Find(new RailLeg(rear.Tile, rear.Out, rear.In), following, arrived);
+            var behind = RailPathFinder.Find(train.Path[0].Backwards(), following, arrived);
             if (behind != null && (ahead == null || behind.Count < ahead.Count)) train.Reverse();
         }
     }

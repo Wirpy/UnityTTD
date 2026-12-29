@@ -45,7 +45,7 @@ namespace UnityTTD.Core
         private CommandResult MayBuildRailWaypoint(TileCoord tile)
         {
             var pieces = Map.TrackAt(tile);
-            if (Map[tile] != TileType.Rail || Map.HasTram(tile) || RailStationAt(tile) != null || Map.SpanAt(tile) != null
+            if (Map[tile] != TileType.Rail || Map.HasTram(tile) || GroundStationAt(tile) != null || Map.SpanAt(tile) != null
                 || (pieces != TrackPieces.WestEast && pieces != TrackPieces.SouthNorth) || OnCurve(tile))
             {
                 return CommandResult.Fail("A rail waypoint goes on plain straight track.");

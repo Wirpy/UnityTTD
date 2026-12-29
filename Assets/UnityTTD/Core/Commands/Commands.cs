@@ -260,19 +260,22 @@ namespace UnityTTD.Core
         public TileCoord From;
         public TileCoord To;
         public RailType Rail;
+        /// <summary>Put the platforms on track in a tunnel, rather than on the ground above it.</summary>
+        public bool Tunnel;
 
         public BuildRailStationCommand()
         {
         }
 
-        public BuildRailStationCommand(TileCoord from, TileCoord to, RailType rail = RailType.Rail)
+        public BuildRailStationCommand(TileCoord from, TileCoord to, RailType rail = RailType.Rail, bool tunnel = false)
         {
             From = from;
             To = to;
             Rail = rail;
+            Tunnel = tunnel;
         }
 
-        protected internal override CommandResult Run(Simulation game) => game.BuildRailStation(From, To, Rail);
+        protected internal override CommandResult Run(Simulation game) => game.BuildRailStation(From, To, Rail, Tunnel);
     }
 
     public sealed class BuildRailDepotCommand : Command

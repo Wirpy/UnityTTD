@@ -49,6 +49,7 @@ namespace UnityTTD.Game
             tiles[index] = holder;
             parent = holder;
             lamps.Remove(tile);
+            freeLamps.Remove(tile);
             spanLamps.Remove(tile);
 
             var at = Centre(tile);
@@ -97,11 +98,7 @@ namespace UnityTTD.Game
             if (map.OneWayRoads.TryGetValue(tile, out var way)) DrawOneWay(at, way);
 
             before = holder.childCount;
-            if (simulation.RailStationAt(tile) != null && !DrawStationModel(tile, at))
-            {
-                Shape(PrimitiveType.Cube, at + new Vector3(0.38f, 0.06f, 0.38f), new Vector3(0.24f, 0.12f, 0.24f), Color.gray);
-                Shape(PrimitiveType.Cube, at + new Vector3(0.38f, 0.3f, 0.38f), new Vector3(0.22f, 0.36f, 0.22f), new Color(0.2f, 0.35f, 0.7f));
-            }
+            if (simulation.GroundStationAt(tile) != null) DrawStation(tile, at);
 
             if (simulation.TruckStopAt(tile) != null) DrawTruckStopModel(tile, at);
             if (simulation.StopAt(tile) != null && !DrawBusStopModel(tile, at))
@@ -126,6 +123,7 @@ namespace UnityTTD.Game
             DrawSpansOver(tile);
             DrawFreeTrack(tile);
             Mark(holder, before, SeeKind.Bridges);
+            DrawOnFreeTrack(tile, holder, buried: false);
             if (span != null && span.Tunnel) DrawSpanEnd(tile, span);
             DrawSpanSignal(tile);
             DrawLand(tile);
@@ -133,6 +131,7 @@ namespace UnityTTD.Game
             {
                 Ghost(holder);
                 DrawTunnels(tile, holder);
+                DrawOnFreeTrack(tile, holder, buried: true);
             }
         }
 

@@ -40,8 +40,13 @@ namespace UnityTTD.Game
 
         private readonly Dictionary<TileCoord, SignalLamps> lamps = new Dictionary<TileCoord, SignalLamps>();
 
+        /// <summary>The lamps of signals on raised and sunken track, by the tile they are on.</summary>
+        private readonly Dictionary<TileCoord, List<SignalLamps>> freeLamps = new Dictionary<TileCoord, List<SignalLamps>>();
+
         private struct SignalLamps
         {
+            /// <summary>The raised or sunken piece the signal is on, or null for one on the ground.</summary>
+            public FreeTrack Free;
             public GameObject Red, Green;
             public Side Facing;
             public bool Block;
@@ -167,10 +172,12 @@ namespace UnityTTD.Game
         {
             if (!HasModel(StationHouse)) return false;
             var station = simulation.RailStationAt(tile);
-            bool east = (simulation.Map.TrackAt(tile) & TrackPieces.WestEast) != 0;
+            bool east = (station.AxisAt(tile, simulation.Map) & TrackPieces.WestEast) != 0;
             var back = east ? Side.West : Side.South;
             int place = 0, length = station.PlatformLength(tile);
-            for (var next = Track.Next(tile, back); place < length - 1 && station.Covers(next); next = Track.Next(next, back)) place++;
+            var level = station.LevelAt(tile);
+            for (var next = Track.Next(tile, back); place < length - 1 && station.Covers(next) && station.LevelAt(next) == level;
+                next = Track.Next(next, back)) place++;
 
             int middle = length / 2;
             int number = place == middle ? StationHouse : place > 0 && place < length - 1 && (place - middle) % 2 != 0 ? PlatformArches : OpenPlatforms;
@@ -210,7 +217,31 @@ namespace UnityTTD.Game
                 facing = new Vector3(alongX, 0f, alongY);
                 break;
             }
-            var shown = new SignalLamps { Facing = signal.Facing, Block = signal.IsBlock };
+            if (!DrawSignalHeads(signal, at, facing, ends.a, ends.b, out var shown)) return false;
+            lamps[tile] = shown;
+            return true;
+        }
+
+        /// <summary>A signal on raised or sunken track, half way along its piece.</summary>
+        private void DrawFreeSignal(FreeTrack free, Signal signal)
+        {
+            var leg = new RailLeg(free.Tile, free.Other(signal.Facing), signal.Facing, free);
+            simulation.TrackPoint(leg, 0.5f, out float x, out float y, out float alongX, out float alongY);
+            var at = new Vector3(x + 0.5f, simulation.LegHeight(leg, 0.5f) * LevelHeight, y + 0.5f);
+            if (!HasModel(RedSignal) || !DrawSignalHeads(signal, at, new Vector3(alongX, 0f, alongY), free.A, free.B, out var shown))
+            {
+                DrawSignal(at, signal);
+                return;
+            }
+            shown.Free = free;
+            if (!freeLamps.TryGetValue(free.Tile, out var list)) freeLamps.Add(free.Tile, list = new List<SignalLamps>());
+            list.Add(shown);
+        }
+
+        private bool DrawSignalHeads(Signal signal, Vector3 at, Vector3 facing, Side a, Side b, out SignalLamps shown)
+        {
+            shown = new SignalLamps { Facing = signal.Facing, Block = signal.IsBlock };
+            var other = signal.Facing == a ? b : a;
             bool arms = signal.Semaphore && HasModel(Semaphore);
             if (arms)
             {
@@ -224,7 +255,7 @@ namespace UnityTTD.Game
                     shown.BackRed = PutSignal(kind, at, -facing).gameObject;
                     shown.BackGreen = PutSignal(kind + 1, at, -facing).gameObject;
                     shown.BackGreen.SetActive(false);
-                    shown.Back = signal.Facing == ends.a ? ends.b : ends.a;
+                    shown.Back = other;
                 }
             }
             else if (signal.IsBlock && HasModel(BlockSignal))
@@ -235,7 +266,7 @@ namespace UnityTTD.Game
                 {
                     // Turned round, it stands on the other side of the track, for trains going back.
                     PutBlockHead(signal.Type, at, -facing, out shown.BackRed, out shown.BackGreen);
-                    shown.Back = signal.Facing == ends.a ? ends.b : ends.a;
+                    shown.Back = other;
                 }
             }
             else if (signal.IsBlock) return false;
@@ -246,7 +277,6 @@ namespace UnityTTD.Game
                 shown.Green = PutSignal(kind + GreenSignal, at, facing).gameObject;
                 shown.Green.SetActive(false);
             }
-            lamps[tile] = shown;
             return true;
         }
 
@@ -262,18 +292,29 @@ namespace UnityTTD.Game
             foreach (var pair in lamps)
             {
                 var shown = pair.Value;
-                if (shown.Block)
-                {
-                    if (place++ % stride != signalTurn) continue;
-                    Show(shown.Red, shown.Green, simulation.BlockSignalGreen(pair.Key, shown.Facing));
-                    if (shown.BackRed != null) Show(shown.BackRed, shown.BackGreen, simulation.BlockSignalGreen(pair.Key, shown.Back));
-                    continue;
-                }
-                bool green = false;
-                foreach (var train in simulation.Trains) green |= train.WillPass(pair.Key, shown.Facing);
-                Show(shown.Red, shown.Green, green);
+                if (shown.Block && place++ % stride != signalTurn) continue;
+                Light(pair.Key, shown);
+            }
+            foreach (var pair in freeLamps)
+            {
+                foreach (var shown in pair.Value) Light(pair.Key, shown);
             }
             RefreshSpanSignals();
+        }
+
+        private void Light(TileCoord tile, SignalLamps shown)
+        {
+            if (shown.Block)
+            {
+                Show(shown.Red, shown.Green, Green(shown.Facing));
+                if (shown.BackRed != null) Show(shown.BackRed, shown.BackGreen, Green(shown.Back));
+                return;
+            }
+            bool green = false;
+            foreach (var train in simulation.Trains) green |= train.WillPass(tile, shown.Facing, shown.Free);
+            Show(shown.Red, shown.Green, green);
+
+            bool Green(Side way) => shown.Free != null ? simulation.BlockSignalGreen(shown.Free, way) : simulation.BlockSignalGreen(tile, way);
         }
 
         /// <summary>The stretch of a bridge over one tile, on pillars that leave the middle below free.</summary>

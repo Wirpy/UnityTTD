@@ -61,6 +61,9 @@ namespace UnityTTD.Core
         }
 
         public TrackPieces Piece => Track.Joining(In, Out);
+
+        /// <summary>The same stretch run the other way.</summary>
+        internal RailLeg Backwards() => Free != null ? new RailLeg(Tile, Out, In, Free) : new RailLeg(Tile, Out, In, Span);
     }
 
     public static class Track

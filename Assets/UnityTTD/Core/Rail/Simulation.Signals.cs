@@ -49,6 +49,9 @@ namespace UnityTTD.Core
             if (!Enum.IsDefined(typeof(SignalType), type)) return CommandResult.Fail("There is no such signal.");
             var span = Map.Contains(tile) ? Map.SpanAt(tile) : null;
             if (span != null && !span.Road && !span.Water) return SignalSpan(span, tile);
+            // Raised track is what shows from above, so a signal goes on it before the ground.
+            var top = Map.Contains(tile) ? TopFreeTrack(tile) : null;
+            if (top != null && (Map.IsRaised(top) || !CanTakeSignal(tile))) return SignalFree(top, type);
             if (!Map.Contains(tile) || !CanTakeSignal(tile))
             {
                 return CommandResult.Fail("A signal goes on a plain piece of track.");
@@ -64,9 +67,54 @@ namespace UnityTTD.Core
                 if (result.Ok) signals[tile] = new Signal(a, true, type, BuildsSemaphores);
                 return result;
             }
-            if (old.Type != type) signals[tile] = new Signal(old.Facing, old.OneWay, type, old.Semaphore);
-            else signals[tile] = old.Facing == a ? new Signal(b, old.OneWay, type, old.Semaphore) : new Signal(a, !old.OneWay, type, old.Semaphore);
+            signals[tile] = Turned(old, type, a, b);
             return CommandResult.Success;
+        }
+
+        /// <summary>The next of a signal's settings, on a piece between these two sides.</summary>
+        private static Signal Turned(Signal old, SignalType type, Side a, Side b)
+        {
+            if (old.Type != type) return new Signal(old.Facing, old.OneWay, type, old.Semaphore);
+            return old.Facing == a ? new Signal(b, old.OneWay, type, old.Semaphore) : new Signal(a, !old.OneWay, type, old.Semaphore);
+        }
+
+        /// <summary>Whether a raised or sunken piece is plain track: no junction, crossing or platform.</summary>
+        private bool CanTakeSignal(FreeTrack free)
+        {
+            if (StationOn(free) != null) return false;
+            foreach (var other in Map.FreeTrackAt(free.Tile))
+            {
+                if (other != free && other.Layer.Overlaps(free.Layer)) return false;
+            }
+            return true;
+        }
+
+        private CommandResult SignalFree(FreeTrack free, SignalType type)
+        {
+            if (!CanTakeSignal(free)) return CommandResult.Fail("A signal goes on a plain piece of track.");
+            var allowed = MayChange(free.Owner);
+            if (!allowed.Ok) return allowed;
+            if (trains.Exists(t => t.Path.Exists(leg => leg.Free == free))) return CommandResult.Fail("A train uses that track.");
+            if (free.Signal is Signal old) free.Signal = Turned(old, type, free.A, free.B);
+            else
+            {
+                var result = Pay(Settings.signalCost);
+                if (!result.Ok) return result;
+                free.Signal = new Signal(free.A, true, type, BuildsSemaphores);
+            }
+            Map.Redraw(free.Tile);
+            return CommandResult.Success;
+        }
+
+        /// <summary>The signal on the track a leg runs on. Those along bridges and tunnels are apart.</summary>
+        private bool SignalOn(RailLeg leg, out Signal signal)
+        {
+            signal = default;
+            if (leg.Span != null) return false;
+            if (leg.Free == null) return signals.TryGetValue(leg.Tile, out signal);
+            if (!(leg.Free.Signal is Signal there)) return false;
+            signal = there;
+            return true;
         }
 
         private CommandResult SignalSpan(Span span, TileCoord entrance)
@@ -115,21 +163,26 @@ namespace UnityTTD.Core
         /// </summary>
         public bool BlockSignalGreen(TileCoord tile, Side leaving) =>
             signals.TryGetValue(tile, out var signal) && signal.IsBlock
-            && IsGreen(tile, leaving, signal.Type, null, new HashSet<(TileCoord, Side)>());
+            && IsGreen(tile, leaving, null, signal.Type, null, new HashSet<(TileCoord, Side, FreeTrack)>());
+
+        /// <summary>The same for a signal on raised or sunken track.</summary>
+        public bool BlockSignalGreen(FreeTrack free, Side leaving) =>
+            free.Signal is Signal signal && signal.IsBlock
+            && IsGreen(free.Tile, leaving, free, signal.Type, null, new HashSet<(TileCoord, Side, FreeTrack)>());
 
         /// <summary>Whether a train is on its way over or through a bridge or tunnel.</summary>
         public bool SpanTaken(Span span) => trains.Exists(t => t.Path.Exists(leg => leg.Span == span));
 
         /// <summary>Whether a block signal lets this train past.</summary>
         private bool IsGreen(RailLeg leg, Signal signal, Train train) =>
-            IsGreen(leg.Tile, leg.Out, signal.Type, train, new HashSet<(TileCoord, Side)>());
+            IsGreen(leg.Tile, leg.Out, leg.Free, signal.Type, train, new HashSet<(TileCoord, Side, FreeTrack)>());
 
-        private bool IsGreen(TileCoord tile, Side leaving, SignalType type, Train train, HashSet<(TileCoord, Side)> seen)
+        private bool IsGreen(TileCoord tile, Side leaving, FreeTrack on, SignalType type, Train train, HashSet<(TileCoord, Side, FreeTrack)> seen)
         {
             // A ring of combo signals with no way out counts as red.
-            if (!seen.Add((tile, leaving))) return false;
-            var exits = new List<(TileCoord tile, Side leaving, SignalType type)>();
-            var block = Block(tile, leaving, exits);
+            if (!seen.Add((tile, leaving, on))) return false;
+            var exits = new List<(TileCoord tile, Side leaving, FreeTrack free, SignalType type)>();
+            var block = Block(tile, leaving, on, exits);
             foreach (var other in trains)
             {
                 if (other == train || other.State == TrainState.InDepot) continue;
@@ -142,7 +195,7 @@ namespace UnityTTD.Core
             if (exits.Count == 0) return true;
             foreach (var exit in exits)
             {
-                if (IsGreen(exit.tile, exit.leaving, exit.type, train, seen)) return true;
+                if (IsGreen(exit.tile, exit.leaving, exit.free, exit.type, train, seen)) return true;
             }
             return false;
         }
@@ -151,11 +204,12 @@ namespace UnityTTD.Core
         /// The tiles of the block that a signal guards, and the exit and combo signals that lead
         /// out of it. Signals are where blocks meet.
         /// </summary>
-        private HashSet<(TileCoord, Span, FreeTrack)> Block(TileCoord start, Side leaving, List<(TileCoord, Side, SignalType)> exits)
+        private HashSet<(TileCoord, Span, FreeTrack)> Block(TileCoord start, Side leaving, FreeTrack on,
+            List<(TileCoord, Side, FreeTrack, SignalType)> exits)
         {
-            var block = new HashSet<(TileCoord, Span, FreeTrack)> { (start, null, null) };
+            var block = new HashSet<(TileCoord, Span, FreeTrack)> { (start, null, on) };
             var open = new Stack<(TileCoord tile, Side side, FreeTrack free)>();
-            open.Push((start, leaving, null));
+            open.Push((start, leaving, on));
             var crossed = new HashSet<(TileCoord, Side, FreeTrack)>();
 
             while (open.Count > 0)
@@ -172,6 +226,14 @@ namespace UnityTTD.Core
                     foreach (var reached in Map.FreeTrackAt(ahead))
                     {
                         if (!reached.Has(into) || 2 * reached.HeightAt(into) != twice || reached.Owner != (free?.Owner ?? Map.OwnerAt(tile))) continue;
+                        if (reached.Signal is Signal there && reached != on)
+                        {
+                            var beyond = reached.Other(into);
+                            bool exit = there.Type == SignalType.Exit || there.Type == SignalType.Combo;
+                            if (exit && there.Applies(beyond)) exits.Add((ahead, beyond, reached, there.Type));
+                            if (there.Facing != beyond) block.Add((ahead, null, reached));
+                            continue;
+                        }
                         // With it go the pieces that cross or join it at that level.
                         foreach (var piece in Map.FreeTrackAt(ahead))
                         {
@@ -211,12 +273,12 @@ namespace UnityTTD.Core
                 if (!Track.Touches(pieces, entry)) continue;
                 if (Map.SpanAt(next)?.Inward(next) == entry) continue;
 
-                if (signals.TryGetValue(next, out var signal) && !next.Equals(start))
+                if (signals.TryGetValue(next, out var signal) && !(on == null && next.Equals(start)))
                 {
                     Track.Ends(pieces, out var a, out var b);
                     var other = a == entry ? b : a;
                     bool isExit = signal.Type == SignalType.Exit || signal.Type == SignalType.Combo;
-                    if (isExit && signal.Applies(other)) exits.Add((next, other, signal.Type));
+                    if (isExit && signal.Applies(other)) exits.Add((next, other, null, signal.Type));
                     // Facing on the way we are going, the tile belongs to the next block.
                     if (signal.Facing != other) block.Add((next, null, null));
                     continue;

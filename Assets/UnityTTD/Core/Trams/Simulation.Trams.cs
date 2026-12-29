@@ -32,7 +32,7 @@ namespace UnityTTD.Core
                 var owns = MayCross(Map.OwnerAt(tile));
                 if (!owns.Ok) return owns;
                 if (!Map.IsFlat(tile)) return CommandResult.Fail(NeedsFlat);
-                if (RailStationAt(tile) != null || IsRailWaypoint(tile) || signals.ContainsKey(tile) || OnCurve(tile)
+                if (GroundStationAt(tile) != null || IsRailWaypoint(tile) || signals.ContainsKey(tile) || OnCurve(tile)
                     || !TramCanCross(tile, Map.TrackAt(tile), added: tile))
                 {
                     return CommandResult.Fail("Tramway can only cross straight track at a right angle.");
