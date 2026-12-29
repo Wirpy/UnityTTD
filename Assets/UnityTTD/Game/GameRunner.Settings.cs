@@ -238,6 +238,8 @@ namespace UnityTTD.Game
                 return;
             }
             localCompany = open[picked].Id;
+            // So that the sounds of money and news are the new company's.
+            watcher = new SoundWatcher(simulation, localCompany) { InView = InEarshot };
             message = $"You now run {open[picked].Name}.";
         }
     }

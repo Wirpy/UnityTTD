@@ -15,6 +15,9 @@ namespace UnityTTD.Core
             return seconds % 60 == 0 ? $"{seconds / 60} min" : $"{seconds / 60} min {seconds % 60} s";
         }
 
+        /// <summary>A moment given in days of the economy from now.</summary>
+        public string FromNow(double days) => days < 0 ? $"{Duration(days)} ago" : $"in {Duration(days)}";
+
         /// <summary>
         /// What a year of a company's books is called. Where time is told in minutes, the years of
         /// the economy are not the calendar's, so they are numbered periods.

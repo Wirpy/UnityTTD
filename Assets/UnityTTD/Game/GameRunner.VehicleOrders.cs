@@ -323,8 +323,10 @@ namespace UnityTTD.Game
         private void DrawDates(ExpectedCall call)
         {
             if (!call.Arrives.HasValue && !call.Leaves.HasValue) return;
-            var text = call.Arrives.HasValue ? $"{T("Arrives")} {call.Arrives.Value:d MMM yyyy}" : "";
-            if (call.Leaves.HasValue) text += $"{(text == "" ? "" : ", ")}{T("leaves")} {call.Leaves.Value:d MMM yyyy}";
+            string When(DateTime date, double days) =>
+                simulation.Settings.timeInMinutes ? simulation.FromNow(days) : date.ToString("d MMM yyyy");
+            var text = call.Arrives.HasValue ? $"{T("Arrives")} {When(call.Arrives.Value, call.ArrivesIn.Value)}" : "";
+            if (call.Leaves.HasValue) text += $"{(text == "" ? "" : ", ")}{T("leaves")} {When(call.Leaves.Value, call.LeavesIn.Value)}";
             GUILayout.Label(text);
         }
 

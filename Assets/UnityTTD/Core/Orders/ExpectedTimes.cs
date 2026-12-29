@@ -8,6 +8,9 @@ namespace UnityTTD.Core
     {
         public DateTime? Arrives;
         public DateTime? Leaves;
+        /// <summary>The same times in days of the economy from now, below 0 when gone by.</summary>
+        public double? ArrivesIn;
+        public double? LeavesIn;
     }
 
     public partial class OrderList
@@ -72,13 +75,24 @@ namespace UnityTTD.Core
             float offset = expected && late > 0f ? 0f : -late;
             float today = Calendar.StepsToday * StepSeconds;
             DateTime Day(float seconds) => Calendar.Date.AddDays(Math.Floor((today + seconds) / daySeconds));
+            // Where time is told in minutes the calendar runs at its own speed, so these are shown instead.
 
             for (int i = 0; i < times.Length; i++)
             {
                 // An early vehicle does get to its next place early, whatever the plan says.
                 bool early = expected && i == orders.Index && late < 0f;
-                if (times[i].Arrive.HasValue) dates[i].Arrives = Day(times[i].Arrive.Value + (early ? 0f : offset));
-                if (times[i].Leave.HasValue) dates[i].Leaves = Day(times[i].Leave.Value + offset);
+                if (times[i].Arrive.HasValue)
+                {
+                    float arrive = times[i].Arrive.Value + (early ? 0f : offset);
+                    dates[i].Arrives = Day(arrive);
+                    dates[i].ArrivesIn = arrive / daySeconds;
+                }
+                if (times[i].Leave.HasValue)
+                {
+                    float leave = times[i].Leave.Value + offset;
+                    dates[i].Leaves = Day(leave);
+                    dates[i].LeavesIn = leave / daySeconds;
+                }
             }
             return dates;
         }
