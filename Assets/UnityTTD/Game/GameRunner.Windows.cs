@@ -193,7 +193,7 @@ namespace UnityTTD.Game
             placing = null;
             // These hold ids and tiles, which mean something else in another game.
             CloseWindows(w => w.Kind == Window.Info || w.Kind == Window.Orders || w.Kind == Window.Vehicle || w.Kind == Window.Details
-                || w.Kind == Window.Refit || w.Kind == Window.Depot || w.Kind == Window.Buy);
+                || w.Kind == Window.Refit || w.Kind == Window.Depot || w.Kind == Window.Buy || w.Kind == Window.CargoHistory);
             carried = null;
             cloning = null;
             ResetPapers();
@@ -324,6 +324,7 @@ namespace UnityTTD.Game
 
         private string TitleOf(GameWindow open)
         {
+            if (open.Kind == Window.CargoHistory) return $"{T(HistoryTitle())}: {T("Cargo history")}";
             if (open.Kind == Window.Info || open.Kind == Window.Depot) return T(InfoTitle());
             if (open.Kind == Window.Vehicle || open.Kind == Window.Details || open.Kind == Window.Refit)
             {
@@ -378,6 +379,7 @@ namespace UnityTTD.Game
                     case Window.News: DrawNews(); break;
                     case Window.Orders: DrawOrdersWindow(); break;
                     case Window.Info: DrawInfo(); break;
+                    case Window.CargoHistory: DrawCargoHistory(); break;
                     case Window.Chain: DrawChain(); break;
                     case Window.Keys: DrawKeys(); break;
                     case Window.Finances:

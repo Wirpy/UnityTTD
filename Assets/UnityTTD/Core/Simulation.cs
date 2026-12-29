@@ -19,6 +19,7 @@ namespace UnityTTD.Core
         private readonly List<Bus> buses = new List<Bus>();
         /// <summary>For each house, the stops and stations within reach of it.</summary>
         private readonly List<List<Station>> houseStops = new List<List<Station>>();
+        private readonly List<Town> houseTowns = new List<Town>();
         /// <summary>For each of those houses, how many travel against an ordinary house.</summary>
         private readonly List<float> houseWeights = new List<float>();
 
@@ -33,6 +34,7 @@ namespace UnityTTD.Core
             var random = new Random(settings.seed);
             int Side(int wanted) => Math.Max(32, Math.Min(GameMap.MaxSide, wanted));
             Map = new GameMap(Side(settings.mapSize), Side(settings.mapHeight > 0 ? settings.mapHeight : settings.mapSize));
+            Map.BuildYear = settings.startYear;
             Calendar = new Calendar(settings.startYear, settings.daySeconds);
             acting = AddCompany("Company 1");
 
@@ -61,6 +63,13 @@ namespace UnityTTD.Core
             var towns = new List<Town> { west, east };
             Towns = towns;
             management = ManagementRandom(settings.seed);
+            if (settings.townNames != "english")
+            {
+                // Dice of their own, so that the choice of language leaves the map as it was.
+                var naming = new Random(unchecked(settings.seed * 61 + 7));
+                west.Name = TownNames.Pick(towns, naming.Next, settings.townNames);
+                east.Name = TownNames.Pick(towns, naming.Next, settings.townNames);
+            }
 
             if (heightmap != null)
             {
@@ -123,6 +132,7 @@ namespace UnityTTD.Core
                 foreach (var vehicle in Vehicles) ((IHasOrders)vehicle).Orders.DayPassed();
                 if (Calendar.Date.Day == 1)
                 {
+                    Map.BuildYear = Calendar.Date.Year;
                     StartMonth();
                     MonthlyManagement();
                 }
@@ -133,6 +143,7 @@ namespace UnityTTD.Core
                 StepDestinationDay();
                 DailyModels();
                 DailyWarnings();
+                ForgetPlaceNames();
             }
 
             StepRivalPlans();
@@ -498,7 +509,12 @@ namespace UnityTTD.Core
         {
             houseStops.Clear();
             houseWeights.Clear();
-            foreach (var town in Towns) town.Population = 0;
+            houseTowns.Clear();
+            foreach (var town in Towns)
+            {
+                town.Population = 0;
+                town.TravelWeight = town.MailWeight = 0f;
+            }
             // Which stations could reach each square of the map, so that a house need not be checked
             // against every station there is. Each list keeps the stations' order.
             var nearby = new Dictionary<int, List<Station>>();
@@ -518,7 +534,10 @@ namespace UnityTTD.Core
             {
                 if (!Map.IsFinishedHouse(house)) continue;
                 var type = HouseOn(house);
-                NearestTown(house).Population += type.Population;
+                var town = NearestTown(house);
+                town.Population += type.Population;
+                town.TravelWeight += type.Population / (float)HouseType.UsualPopulation;
+                town.MailWeight += type.Mail;
                 if (!nearby.TryGetValue(house.Y / HouseSquare * Map.Width + house.X / HouseSquare, out var parts)) continue;
                 var inReach = new List<Station>();
                 foreach (var part in parts)
@@ -528,6 +547,7 @@ namespace UnityTTD.Core
                 if (inReach.Count == 0) continue;
                 houseStops.Add(inReach);
                 houseWeights.Add(type.Population / (float)HouseType.UsualPopulation);
+                houseTowns.Add(town);
             }
         }
 
@@ -537,6 +557,10 @@ namespace UnityTTD.Core
         /// </summary>
         private void GeneratePassengers(float seconds)
         {
+            foreach (var town in Towns)
+            {
+                town.Figures.Add(Town.PassengersMade, Settings.passengersPerHousePerSecond * town.TravelWeight * seconds);
+            }
             for (int house = 0; house < houseStops.Count; house++)
             {
                 var inReach = houseStops[house];
@@ -552,7 +576,8 @@ namespace UnityTTD.Core
                 float travelling = Settings.passengersPerHousePerSecond * houseWeights[house] * seconds * best / StationRating.Maximum;
                 foreach (var stop in inReach)
                 {
-                    if (stop.Served && stop.Town.MaySendTo(stop.Owner)) stop.Generate(travelling * stop.Rating / total, Settings.maxWaitingPassengers);
+                    if (!stop.Served || !stop.Town.MaySendTo(stop.Owner)) continue;
+                    houseTowns[house].Figures.Add(Town.PassengersCarried, stop.Generate(travelling * stop.Rating / total, Settings.maxWaitingPassengers));
                 }
             }
         }

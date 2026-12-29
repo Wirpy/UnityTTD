@@ -96,7 +96,7 @@ The toolbar opens the **Vehicles**, **Stations**, **Towns**, **Industries**, **S
 - **Industries**: pay for a new one. One that only produces is prospected for and turns up somewhere.
 - **Subsidies**: the first to carry what is offered is paid extra for a while.
 - **Graphs**: income, profit, deliveries, company value and what each cargo pays.
-- **Map**: a small map; click it to move there. Its views are terrain, vehicles, industries, routes, owners, vegetation and cargo flow. Cargo flow shows the capacity of the vehicles ordered between each pair of stations, not what has been carried.
+- **Map**: a small map; click it to move there. Its views are terrain, vehicles, industries, routes, owners, vegetation and cargo flow. Cargo flow draws a line between stations your vehicles run between: thicker the more was carried last month and this one, green with room to spare, red when full, grey before anything has run. **Show on the main map** draws it over the game too.
 - **Chain**: which industry makes what and who takes it.
 - **Shortcut keys** (in the **Help** menu): what every key does.
 
@@ -105,6 +105,16 @@ A **depot's window** shows what stands in it as pictures. Click a vehicle to ope
 The list of **New vehicles** can be sorted, filtered by cargo and searched. Models can be hidden from it or given names of your own, on this computer only.
 
 A **vehicle's window** has a view that stays on it, buttons down the side to find it (with Ctrl, to follow it), send it to a depot, refit it and give it orders, and a bar at the bottom that says what it is doing and starts or stops it.
+
+## Town, station and industry figures
+
+- A **station** or **truck stop** window says what it accepts.
+- A **town** window shows last month's passengers and mail (how many were made and how many your stations got), how often the town grows and how many stations are in use there.
+- An **industry** window shows what it made last month, how much of it was carried away and what was delivered to it.
+- **Cargo graph** in any of these windows shows the figures month by month for up to two years. They start from zero in an older save.
+- Towns, depots, waypoints and buoys can be **renamed**. A waypoint or buoy opens when clicked.
+- The new game screen offers town names in the manner of ten languages, all made up by us.
+- Houses are of their time, as in OpenTTD: each is built in a style of that year and keeps it until the town replaces it, so there are no tall buildings before 1963. Houses in an older save keep their looks.
 
 ## While building
 
@@ -183,6 +193,8 @@ Upkeep of track, road, signals, stations, canals and airports is off, as in Open
 The new game screen has three **Destinations** switches, all off by default: passengers, mail, and other cargo. OpenTTD calls this cargo distribution.
 
 With one on, whatever waits at a station picks somewhere to go among the places your vehicles' orders lead to. Passengers favour bigger and nearer places; cargo goes where it is accepted. A way that your vehicles can move more along draws more. They board only vehicles that bring them closer, change vehicles where no one goes the whole way, and pay for the whole trip when they arrive. You need no transfer orders for this, but an explicit transfer order still works.
+
+**Game settings** in the Esc menu can change a running game. Passengers, mail, valuables and other cargo each have a mode, as in OpenTTD: **Manual** (follows orders), **Asymmetric** (picks among the places that take it) or **Symmetric** (about as much goes each way, so places that send more draw more). Three more settings say how much distance counts against a place, how much returning cargo counts in symmetric mode, and how finely cargo is shared out.
 
 The **Stations** list shows where those waiting are going.
 

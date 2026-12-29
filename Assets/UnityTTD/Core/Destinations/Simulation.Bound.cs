@@ -20,7 +20,8 @@ namespace UnityTTD.Core
         /// <summary>Everything that waits at a station in use picks where to go.</summary>
         private void StepDestinationDay()
         {
-            if (!Settings.passengerDestinations && !Settings.mailDestinations && !Settings.cargoDestinations) return;
+            if (!Settings.passengerDestinations && !Settings.mailDestinations && !Settings.cargoDestinations
+                && Settings.valuablesSharing < 2) return;
             // Rivals may have changed orders since this step began.
             routes.Clear();
             if (HasDestinations(Delivery.Passengers))

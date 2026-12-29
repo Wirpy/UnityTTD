@@ -118,6 +118,7 @@ namespace UnityTTD.Core
             if (year < FirstStartYear || year > LastStartYear) return CommandResult.Fail($"A game can start from {FirstStartYear} to {LastStartYear}.");
             Settings.startYear = year;
             Calendar = new Calendar(year, Settings.daySeconds);
+            Map.BuildYear = year;
             return CommandResult.Success;
         }
 

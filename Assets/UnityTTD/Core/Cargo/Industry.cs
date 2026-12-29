@@ -29,6 +29,10 @@ namespace UnityTTD.Core
         /// <summary>The share of last month's output that was carried away, from 0 to 1.</summary>
         public float Transported { get; private set; }
 
+        /// <summary>By month: what it made and what was carried off, for each of its two cargoes, then what was delivered to it.</summary>
+        public MonthLog Figures { get; } = new MonthLog(5);
+        public const int Made = 0, Carried = 1, MadeAlso = 2, CarriedAlso = 3, Delivered = 4;
+
         public Industry(IndustryType type, TileCoord tile, IReadOnlyList<TileCoord> shape)
         {
             Type = type;
@@ -81,6 +85,7 @@ namespace UnityTTD.Core
             int batch = Rate + delivered;
             delivered = 0;
             madeThisMonth += batch;
+            Figures.Add(Made, batch);
             return batch;
         }
 
@@ -90,10 +95,15 @@ namespace UnityTTD.Core
             if (string.IsNullOrEmpty(Type.producesAlso) || Type.unitsPerBatch <= 0) return 0;
             int batch = Math.Max(1, Type.unitsPerBatchAlso * Rate / Type.unitsPerBatch);
             madeThisMonth += batch;
+            Figures.Add(MadeAlso, batch);
             return batch;
         }
 
-        internal void Sent(int units) => sentThisMonth += units;
+        internal void Sent(string cargoId, int units)
+        {
+            sentThisMonth += units;
+            Figures.Add(cargoId == Type.produces ? Carried : CarriedAlso, units);
+        }
 
         /// <summary>
         /// How much of what it recently made of a cargo was not taken away, from 0 to 1. It only
@@ -112,6 +122,7 @@ namespace UnityTTD.Core
         internal void Receive(int amount)
         {
             Received += amount;
+            Figures.Add(Delivered, amount);
             if (Processes) delivered += amount;
             monthsIdle = 0;
         }

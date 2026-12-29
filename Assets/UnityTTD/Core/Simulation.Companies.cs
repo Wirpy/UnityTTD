@@ -49,6 +49,7 @@ namespace UnityTTD.Core
                 }
                 double had = acting.Money;
                 var result = command.Run(this);
+                ForgetPlaceNames();
                 if (result.Ok && place.HasValue && acting.Money < had) Paid?.Invoke(new Payment(acting.Id, place.Value, acting.Money - had));
                 TopUpSandbox();
                 return result;

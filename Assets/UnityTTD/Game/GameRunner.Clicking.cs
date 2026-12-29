@@ -12,7 +12,7 @@ namespace UnityTTD.Game
     /// </summary>
     public partial class GameRunner
     {
-        private enum Subject { Vehicle, Town, Station, TruckStop, Depot, Industry, Headquarters, Tile }
+        private enum Subject { Vehicle, Town, Station, TruckStop, Depot, Industry, Headquarters, Tile, Place }
 
         // What the information window being drawn is about.
         private Subject subject => current.Subject;
@@ -67,6 +67,12 @@ namespace UnityTTD.Game
             }
 
             if (!playerOptions.stationNames) yield break;
+            foreach (var tile in WaypointsAndBuoys())
+            {
+                var at = tile;
+                var shown = At(tile, 0f, true, simulation.PlaceNameAt(tile), () => OpenInfo(Subject.Place, at));
+                if (shown.HasValue) yield return shown.Value;
+            }
             var stations = new List<Station>(simulation.Stations);
             foreach (var station in stations)
             {
@@ -113,6 +119,12 @@ namespace UnityTTD.Game
             else
             {
                 if (!TileUnder(point, out var tile)) return;
+                if (IsWaypointOrBuoy(tile))
+                {
+                    OpenInfo(Subject.Place, tile);
+                    sounds.Play(SoundId.Click);
+                    return;
+                }
                 switch (simulation.ClickKindAt(tile))
                 {
                     case ClickKind.Station: OpenInfo(Subject.Station, tile); break;
@@ -158,9 +170,12 @@ namespace UnityTTD.Game
                     return stop == null ? "Truck stop" : simulation.TruckStopName(stop);
                 case Subject.Depot:
                     var kind = simulation.DepotKindAt(subjectTile);
-                    return !kind.HasValue ? "Depot" : kind == DepotKind.Hangar ? "Hangar" : $"{kind} depot";
+                    return !kind.HasValue ? "Depot" : kind == DepotKind.Hangar ? "Hangar" : simulation.PlaceNameAt(subjectTile);
                 case Subject.Industry: return SubjectIndustry()?.Type.name ?? "Industry";
                 case Subject.Tile: return "Land information";
+                case Subject.Place:
+                    var place = simulation.PlaceKindAt(subjectTile);
+                    return place == NamedPlace.Buoy ? "Buoy" : "Waypoint";
                 default: return "Headquarters";
             }
         }
@@ -194,6 +209,7 @@ namespace UnityTTD.Game
                 case Subject.Industry: DrawIndustryInfo(); break;
                 case Subject.Headquarters: DrawHeadquartersInfo(); break;
                 case Subject.Tile: DrawTileInfo(); break;
+                case Subject.Place: DrawPlaceInfo(); break;
             }
         }
 
@@ -227,12 +243,13 @@ namespace UnityTTD.Game
             {
                 GUILayout.Label($"Makes: {makes}");
                 if (industry.Rate > 0) GUILayout.Label($"{industry.Rate} in each batch");
-                GUILayout.Label($"{industry.Transported:P0} carried away last month");
             }
+            DrawProduction(industry);
             GUILayout.Label($"{industry.Received} delivered here so far");
             if (industry.Wrecked) GUILayout.Label("Wrecked: it produces nothing for now.");
             GUILayout.BeginHorizontal();
             if (Small("Show")) Look(industry.Tile);
+            DrawHistoryButton(Subject.Industry, industry.Tile);
             if (Small("Industry chain"))
             {
                 chainPick = industry.Type.id;

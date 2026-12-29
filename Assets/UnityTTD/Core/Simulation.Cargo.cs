@@ -205,6 +205,7 @@ namespace UnityTTD.Core
             // No new industries open during a recession.
             for (int month = Cargo.TakeMonths(); month > 0; month--)
             {
+                CloseFigures();
                 if (!Economy.InRecession) ConsiderNewIndustry();
             }
 

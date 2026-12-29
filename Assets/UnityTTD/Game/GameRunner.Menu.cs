@@ -166,6 +166,8 @@ namespace UnityTTD.Game
             {
                 choices.TownCount = NumberField("Number of towns", choices.TownCount, 2, NewGameChoices.MostTowns);
             }
+            GUILayout.Label(T("Town names"));
+            choices.TownNameLanguage = GUILayout.SelectionGrid(choices.TownNameLanguage, Translated(TownNames.LanguageNames), 5);
             choices.Terrain = Choice("Terrain", choices.Terrain, NewGameChoices.TerrainNames);
             if (choices.Terrain == NewGameChoices.CustomTerrain)
             {

@@ -198,6 +198,7 @@ namespace UnityTTD.Game
             {
                 DrawTransportLabels();
                 DrawCargoLabels();
+                DrawMainFlows();
                 DrawMapSigns();
                 DrawSums();
             }

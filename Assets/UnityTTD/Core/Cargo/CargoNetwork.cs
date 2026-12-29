@@ -58,6 +58,10 @@ namespace UnityTTD.Core
         internal Func<TileCoord, string, int> HouseAccepts = (tile, cargo) => -1;
         /// <summary>Set by the game: how much a house sends, against an ordinary one.</summary>
         internal Func<TileCoord, float> HouseSends = tile => 1f;
+        /// <summary>Set by the game, to count what all houses make each time they send.</summary>
+        internal Action<CargoType> HousesSent = type => { };
+        /// <summary>Set by the game, to count what a house handed to stations, in 256ths of a unit.</summary>
+        internal Action<TileCoord, CargoType, int> HouseCarried = (house, type, amount) => { };
         /// <summary>Whether the people of a house tile have moved in, and so send cargo.</summary>
         internal Func<TileCoord, bool> MovedIn = tile => true;
         public IReadOnlyList<Industry> Industries => industries;
@@ -302,7 +306,7 @@ namespace UnityTTD.Core
                 if (!Takes(station, industry, cargoId)) continue;
                 int share = total * station.Rating(cargoId) / sum;
                 station.Supply(cargoId, share);
-                industry.Sent(share / 256);
+                industry.Sent(cargoId, share / 256);
                 sent += share;
             }
             industry.NoteLeft(cargoId, Math.Max(0f, 1f - sent / (256f * amount)));
@@ -317,6 +321,7 @@ namespace UnityTTD.Core
             foreach (var type in Content.cargo)
             {
                 if (type.perHouse <= 0) continue;
+                HousesSent(type);
                 var serving = stations.FindAll(s => s.IsFirst && s.Serves(type.id) && s.Rating(type.id) > 0 && MayReceive(s));
                 if (serving.Count == 0) continue;
 
@@ -352,6 +357,7 @@ namespace UnityTTD.Core
                         shares.TryGetValue(station, out int share);
                         shares[station] = share + total * station.Rating(type.id) / sum;
                     }
+                    HouseCarried(house, type, total);
                 }
                 foreach (var station in serving)
                 {
@@ -375,6 +381,7 @@ namespace UnityTTD.Core
             months++;
             foreach (var industry in industries.ToArray())
             {
+                industry.Figures.Close();
                 int before = industry.Rate;
                 if (industry.Closing)
                 {
