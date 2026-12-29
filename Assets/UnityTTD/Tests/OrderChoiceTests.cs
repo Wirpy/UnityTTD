@@ -176,6 +176,21 @@ namespace UnityTTD.Tests
         }
 
         [Test]
+        public void ALoadedGameKeepsTheDepotPickedUnderSharedOrders()
+        {
+            var simulation = Rich();
+            var bus = simulation.Buses[0];
+            Assert.IsTrue(simulation.Execute(new AddNearestDepotOrderCommand(bus.Id)).Ok);
+            Assert.IsTrue(simulation.Execute(new CloneVehicleCommand(bus, share: true)).Ok);
+            var second = simulation.Buses[1];
+            simulation.SkipToOrder(second, 2);
+            // The depot is picked as it sets out.
+            Assert.IsTrue(Until(simulation, 10f, () => !second.Orders.Current.Tile.Equals(second.Orders.All[2].Tile)));
+            var loaded = SaveGame.Read(SaveGame.Write(simulation));
+            SaveTests.AssertSame(simulation, loaded);
+        }
+
+        [Test]
         public void ABusAndATrainGoToTheNearestDepot()
         {
             var simulation = Rich();

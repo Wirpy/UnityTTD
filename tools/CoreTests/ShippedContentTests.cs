@@ -28,6 +28,21 @@ namespace UnityTTD.Tests
             }
         }
 
+        /// <summary>
+        /// A new game takes its engines from settings.json, so one left out there cannot be had
+        /// until the game has been saved and loaded.
+        /// </summary>
+        [Test]
+        public void SettingsFileListsEveryEngineAsTheCodeHasIt()
+        {
+            var path = Path.Combine(TestContext.CurrentContext.TestDirectory, "settings.json");
+            var settings = JsonSerializer.Deserialize<GameSettings>(File.ReadAllText(path), new JsonSerializerOptions { IncludeFields = true });
+            var options = new JsonSerializerOptions { IncludeFields = true };
+            var expected = EngineType.Defaults().Select(e => JsonSerializer.Serialize(e, options)).OrderBy(e => e).ToArray();
+            var shipped = settings.engines.Select(e => JsonSerializer.Serialize(e, options)).OrderBy(e => e).ToArray();
+            CollectionAssert.AreEqual(expected, shipped);
+        }
+
         [TestCase("arctic")]
         [TestCase("tropic")]
         [TestCase("toyland")]

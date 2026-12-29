@@ -25,7 +25,7 @@ namespace UnityTTD.Core
             public bool Failed;
             public Simulation Game;
             private int news;
-            private string lastError = "";
+            public string LastError = "";
 
             public void Handle(params string[] events)
             {
@@ -179,7 +179,7 @@ namespace UnityTTD.Core
                         Player();
                         run.Spend(2000, line);
                         return Do(a, line);
-                    case "error": return lastError;
+                    case "error": return LastError;
                     default: throw new ScriptException(line, $"There is no function \"{name}\".");
                 }
             }
@@ -226,7 +226,7 @@ namespace UnityTTD.Core
                 command.Company = Company;
                 var result = Game.Execute(command);
                 Game.acting = Game.companies[Company];
-                lastError = result.Error ?? "";
+                LastError = result.Error ?? "";
                 return result.Ok;
             }
         }
@@ -247,41 +247,58 @@ namespace UnityTTD.Core
         /// <summary>Whether a computer company is played by a script instead of the game.</summary>
         private bool Scripted(int company) => scripts.Exists(s => s.Company == company);
 
+        /// <summary>A script ready to run for a company, or Nobody. Null if it cannot be read.</summary>
+        private ScriptInstance NewScript(string source, int company)
+        {
+            try
+            {
+                return new ScriptInstance
+                {
+                    Company = company,
+                    Script = Script.Parse(source),
+                    Random = new GameRandom(unchecked(Settings.seed * 157 + 41 + company)),
+                    Game = this,
+                };
+            }
+            catch (ScriptException)
+            {
+                return null;
+            }
+        }
+
+        /// <summary>The script that plays this computer company, as they take turns. Null if none does.</summary>
+        private ScriptInstance NewPlayerScript(Company company)
+        {
+            var players = Settings.aiScripts ?? new string[0];
+            if (players.Length == 0 || !company.Computer) return null;
+            int turn = companies.Count(c => c.Computer && c.Id < company.Id);
+            return NewScript(players[turn % players.Length], company.Id);
+        }
+
         /// <summary>The script for each part of the game that has one. A broken one is left out.</summary>
         private IEnumerable<ScriptInstance> NewScripts()
         {
-            ScriptInstance Make(string source, int company)
-            {
-                try
-                {
-                    return new ScriptInstance
-                    {
-                        Company = company,
-                        Script = Script.Parse(source),
-                        Random = new GameRandom(unchecked(Settings.seed * 157 + 41 + company)),
-                        Game = this,
-                    };
-                }
-                catch (ScriptException)
-                {
-                    return null;
-                }
-            }
-
             foreach (var source in Settings.gameScripts ?? new string[0])
             {
-                var instance = Make(source, Nobody);
+                var instance = NewScript(source, Nobody);
                 if (instance != null) yield return instance;
             }
-            var players = Settings.aiScripts ?? new string[0];
-            if (players.Length == 0) yield break;
-            int next = 0;
             foreach (var company in companies)
             {
-                if (!company.Computer) continue;
-                var instance = Make(players[next++ % players.Length], company.Id);
+                var instance = NewPlayerScript(company);
                 if (instance != null) yield return instance;
             }
+        }
+
+        /// <summary>Gives a computer company that starts during the game its script.</summary>
+        private void StartScript(Company company)
+        {
+            // One that takes a closed company's place starts afresh.
+            scripts.RemoveAll(s => s.Company == company.Id);
+            var script = NewPlayerScript(company);
+            if (script == null) return;
+            scripts.Add(script);
+            script.Handle(null, "start");
         }
 
         private void StartScripts()
@@ -319,6 +336,7 @@ namespace UnityTTD.Core
                 saved.Set("company", script.Company);
                 saved.Set("random", unchecked((long)script.Random.State));
                 saved.Set("failed", script.Failed);
+                saved.Set("lastError", script.LastError);
                 saved.SetList("variables", script.Variables, pair => new List<object>
                 {
                     pair.Key, pair.Value.IsText ? (object)pair.Value.Text : pair.Value.Number,
@@ -340,6 +358,7 @@ namespace UnityTTD.Core
                 made.Remove(script);
                 script.Random.State = unchecked((ulong)saved.GetLong("random"));
                 script.Failed = saved.GetBool("failed");
+                if (saved.Has("lastError")) script.LastError = saved.GetString("lastError");
                 foreach (List<object> pair in saved.GetList("variables"))
                 {
                     script.Variables[(string)pair[0]] = pair[1] is string text ? new ScriptValue(text) : new ScriptValue(Convert.ToDouble(pair[1]));
