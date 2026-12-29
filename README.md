@@ -118,7 +118,7 @@ A **vehicle's window** has a view that stays on it, buttons down the side to fin
 
 ## While building
 
-Holding the mouse still with a building tool shows what it would cost, or why it cannot be done. Station tools also outline their reach and say what would be accepted and supplied; a station's window can show its reach too. **See-through buildings** (or X) thins houses, trees and industries. **Screenshot** in the toolbar's **Help** menu saves a picture without the panels, Ctrl+S one with them, both in the `screenshots` folder of Unity's persistent data path.
+Holding the mouse still with a building tool shows what it would cost, or why it cannot be done. Station tools also outline their reach and say what would be accepted and supplied; a station's window can show its reach too. X makes things see-through, and **See-through options** (Ctrl+X) picks which kinds are solid, thinned or hidden, and which X leaves alone. **Screenshot** in the toolbar's **Help** menu saves a picture without the panels, Ctrl+S one with them, both in the `screenshots` folder of Unity's persistent data path.
 
 **Game settings** in the Esc menu changes the rules of the running game. Its sandbox switches give unlimited money, or every vehicle, bridge and airport whatever the year; a game that has used them keeps no high score. **Options** sets the language, currency, speed units, names on the map, building estimates, the camera, autosave (every 10 minutes unless changed) and which news to show.
 
@@ -127,6 +127,20 @@ German, French and Swedish cover the menus, tools, buttons and window names; lon
 **High scores** lists the best company values from this computer. A game is entered when you leave it, and at the end of 2050.
 
 Prices and effects follow OpenTTD, so funding an industry costs hundreds of thousands and founding a town millions; `foundTownCost` in `settings.json` changes the latter.
+
+## Looking around
+
+- **Sign list** (in the map button's menu) finds signs by name. Signs and station names can be moved: press **Move** and click the new place.
+- **Extra viewport** (the same menu) opens a second view in a window. Drag in it to look around, roll the wheel to zoom, or fix it to where the main view is.
+- **Whole map screenshot** (in the **Help** menu, or Ctrl+G) saves a picture of all of the map. It is drawn a piece at a time, which takes a while on a large map; Escape cancels it.
+- **Shortcut keys** (in the **Help** menu) lists every key. Click one to change it, and reset it or all of them in the same window.
+- While you drag out track, road or an area, a box by the mouse says how long or large it is and how much higher the end is.
+
+## Your company
+
+- The company window has the manager's face, which you can change part by part or by number, a second colour for the roofs of your vehicles, colours for groups of vehicles, and a count of the track, road, water and stations you own with what each costs a month.
+- A timetable in a vehicle's orders window shows the dates it is expected to arrive and leave, or the scheduled ones.
+- The station list can be narrowed to kinds of station and to the cargoes they handle.
 
 ## Cargo and industries
 

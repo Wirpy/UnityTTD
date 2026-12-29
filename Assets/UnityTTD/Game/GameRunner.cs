@@ -102,6 +102,7 @@ namespace UnityTTD.Game
             autosave.Reset();
             ResetTransportPanel();
             drag.Clear();
+            paintFrom = null;
             message = "";
 
             var camera = Camera.main;
@@ -158,7 +159,7 @@ namespace UnityTTD.Game
                 else if (!Joined) simulation.Step();
                 pending -= Simulation.StepSeconds;
             }
-            world.ShowCompanyColour(MyCompany.Colour);
+            world.ShowCompanyColour(MyCompany.Colour, MyCompany.SecondColour);
             world.ShowEffects = playerOptions.effects;
             var orbit = Camera.main != null ? Camera.main.GetComponent<OrbitCamera>() : null;
             // While a picture of the whole map is being taken, it has the say in what is drawn.
@@ -212,6 +213,7 @@ namespace UnityTTD.Game
             if (!simulation.Editing)
             {
                 DrawPreview();
+                DrawMeasure();
                 DrawChat();
             }
             NoteTooltip();
@@ -271,6 +273,7 @@ namespace UnityTTD.Game
         private void HandleMapClick(Event e)
         {
             if (e.button != 0) return;
+            if (e.rawType == EventType.MouseUp) paintFrom = null;
             if (tool == Tool.Query && placing == null)
             {
                 if (e.type == EventType.MouseDown && !OverUi(e.mousePosition) && TileUnder(e.mousePosition, out var asked)) OpenInfo(Subject.Tile, asked);
@@ -309,6 +312,7 @@ namespace UnityTTD.Game
 
             if (dragged)
             {
+                paintTo = tile;
                 // A fast drag skips tiles, so fill in the line from the last one.
                 var step = lastTile;
                 while (!step.Equals(tile))
@@ -323,6 +327,7 @@ namespace UnityTTD.Game
                 return;
             }
             lastTile = tile;
+            if (tool == Tool.Road || tool == Tool.Remove || tool == Tool.Tramway || tool == Tool.Canal) paintFrom = paintTo = tile;
 
             Apply(tile);
         }

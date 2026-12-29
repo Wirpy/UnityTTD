@@ -36,6 +36,7 @@ namespace UnityTTD.Game
             {
                 GUILayout.BeginHorizontal();
                 string you = company.Id == localCompany ? " (you)" : "";
+                GUI.DrawTexture(GUILayoutUtility.GetRect(FaceWidth / 2f, FaceHeight / 2f, GUILayout.ExpandWidth(false)), FacePicture(company.Face));
                 string manager = company.Manager.Length > 0 ? $", run by {company.Manager}" : "";
                 GUILayout.Label($"{place++}. {company.Name}{you}{manager}: {Money(simulation.CompanyValue(company))}, rating {simulation.PerformanceScore(company)}");
                 if (company.Id != localCompany && simulation.IsForSale(company))
@@ -107,6 +108,8 @@ namespace UnityTTD.Game
             if (Small("Rename")) Do(new SetManagerNameCommand(managerName), r => Report(r, "Renamed."));
             GUILayout.EndHorizontal();
 
+            DrawFaceAndTrim(company);
+
             var colours = Enum.GetNames(typeof(CompanyColour));
             GUILayout.Label($"Company colour: {company.Colour}. Change it with the HQ tool.");
             GUILayout.Label("Colours by kind of vehicle:");
@@ -122,6 +125,8 @@ namespace UnityTTD.Game
                 int picked = GUILayout.SelectionGrid(current, colours, 4);
                 if (picked != current) Paint(kind, (CompanyColour)picked);
             }
+            DrawGroupColours();
+            DrawHoldings(company);
         }
 
         private void Paint(VehicleKind kind, CompanyColour? colour)

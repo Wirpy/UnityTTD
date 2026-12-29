@@ -35,6 +35,9 @@ namespace UnityTTD.Game
             public float Distance;
             public Quaternion Angle;
             public bool MatchCase;
+            /// <summary>Which stations the station list shows, and whether its cargoes are spread out.</summary>
+            public StationFilter Stations;
+            public bool Cargoes;
             /// <summary>The camera of a vehicle's window or an extra view.</summary>
             public VehicleView View;
             /// <summary>Rolled up, so that only its title shows.</summary>

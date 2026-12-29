@@ -13,6 +13,8 @@ namespace UnityTTD.Game
         /// <summary>Which other vehicle the share and copy buttons take orders from.</summary>
         private int sourcePick;
         private bool showTimetable;
+        /// <summary>Whether the dates shown are when it will be there, or when it was meant to be.</summary>
+        private bool expectedDates = true;
 
         private static int IdOf(IVehicle vehicle) => vehicle is Train train ? train.Id : vehicle is Craft craft ? craft.Id : ((RoadVehicle)vehicle).Id;
 
@@ -135,6 +137,7 @@ namespace UnityTTD.Game
                 GUILayout.Label($"{Mathf.Abs(days):0} days {(days > 0f ? "late" : "early")}");
             }
 
+            var dates = showTimetable ? simulation.TimetableDates(follower, expectedDates) : null;
             // Sent after the list is drawn, so that it does not change under the loop.
             Command act = null;
             if (orders.All.Count == 0) GUILayout.Label("No orders yet.");
@@ -170,6 +173,7 @@ namespace UnityTTD.Game
                 else if (order.Kind == OrderKind.Conditional) act = DrawCondition(follower, i, order) ?? act;
                 GUILayout.EndHorizontal();
 
+                if (dates != null && i < dates.Length) DrawDates(dates[i]);
                 act = DrawChoices(vehicle, i, order, inWindow) ?? act;
                 if (showTimetable && order.Kind != OrderKind.Conditional) act = DrawTimes(follower, i, order) ?? act;
                 GUILayout.EndVertical();
@@ -198,6 +202,7 @@ namespace UnityTTD.Game
             {
                 if (Small(orders.Autofilling ? "Stop timing" : "Time the next round")) act = new AutofillTimetableCommand(follower, !orders.Autofilling);
                 if (Small("Reset lateness")) act = new ResetLatenessCommand(follower);
+                if (Small(expectedDates ? "Expected" : "Scheduled")) expectedDates = !expectedDates;
             }
             GUILayout.EndHorizontal();
 
@@ -313,6 +318,14 @@ namespace UnityTTD.Game
                 changed = true;
             }
             return changed ? new SetOrderConditionCommand(follower, i, variable, compare, value, jump) : null;
+        }
+
+        private void DrawDates(ExpectedCall call)
+        {
+            if (!call.Arrives.HasValue && !call.Leaves.HasValue) return;
+            var text = call.Arrives.HasValue ? $"{T("Arrives")} {call.Arrives.Value:d MMM yyyy}" : "";
+            if (call.Leaves.HasValue) text += $"{(text == "" ? "" : ", ")}{T("leaves")} {call.Leaves.Value:d MMM yyyy}";
+            GUILayout.Label(text);
         }
 
         private Command DrawTimes(IHasOrders follower, int i, Order order)
