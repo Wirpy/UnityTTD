@@ -188,8 +188,11 @@ namespace UnityTTD.Core
 
         private void SendForService(RoadVehicle vehicle)
         {
+            // Searching the roads is slow, and a vehicle cut off from every depot would do it on each step.
+            if (vehicle.NoDepotDay == Today) return;
             var way = WayToDepot(vehicle, out var fraction);
             if (way != null) vehicle.GoForService(way, fraction);
+            else vehicle.NoDepotDay = Today;
         }
 
         /// <summary>

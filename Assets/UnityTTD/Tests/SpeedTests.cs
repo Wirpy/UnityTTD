@@ -36,6 +36,27 @@ namespace UnityTTD.Tests
         }
 
         [Test]
+        public void ABusCutOffFromItsDepotStillGoesForServiceOnceTheRoadIsBack()
+        {
+            var game = new Simulation(new GameSettings());
+            var depot = game.RoadDepots[0];
+            var bus = game.Buses[0];
+            int owner = game.Map.OwnerAt(depot);
+            game.Map.SetOwner(depot, Simulation.Nobody);
+            // Long enough for a service to fall due with nowhere to go.
+            Play(game, 400);
+            Assert.IsFalse(bus.Uses(depot));
+            game.Map.SetOwner(depot, owner);
+            bool went = false;
+            for (int i = 0; i < 4000 && !went; i++)
+            {
+                game.Step();
+                went = bus.Uses(depot);
+            }
+            Assert.IsTrue(went);
+        }
+
+        [Test]
         public void TheWoodsOfALargeMapGrowAFewRowsADay()
         {
             var game = Game(384, rivals: 0);
