@@ -25,8 +25,8 @@ namespace UnityTTD.Game
         private TileCoord? shownReach;
 
         private bool Builds => !simulation.Editing && placing == null && tool != Tool.Look && tool != Tool.Query
-            && tool != Tool.Orders && tool != Tool.Train && tool != Tool.Bus && tool != Tool.Truck && tool != Tool.Tram
-            && tool != Tool.Ship && tool != Tool.Aircraft && tool != Tool.Sign && tool != Tool.Remove;
+            && tool != Tool.Orders && tool != Tool.Bus && tool != Tool.Truck && tool != Tool.Tram
+            && tool != Tool.Sign && tool != Tool.Remove;
 
         /// <summary>The command this tool would give for a click on a tile, or a drag to it.</summary>
         private Command CommandFor(TileCoord from, TileCoord to, List<TileCoord> tiles)
@@ -132,10 +132,9 @@ namespace UnityTTD.Game
                 if (previewReach.Supplies.Count > 0) text += $"\n{T("Supplies")}: {Names(previewReach.Supplies)}";
             }
             var style = new GUIStyle(GUI.skin.box) { alignment = TextAnchor.UpperLeft, wordWrap = true };
-            style.normal.textColor = Color.white;
             const float width = 260f;
             float height = style.CalcHeight(new GUIContent(text), width);
-            GUI.Box(new Rect(Mathf.Min(mouse.x + 18f, Screen.width - width), Mathf.Min(mouse.y + 18f, Screen.height - height), width, height), text, style);
+            GUI.Box(new Rect(Mathf.Min(mouse.x + 18f, ScreenW - width), Mathf.Min(mouse.y + 18f, ScreenH - height), width, height), text, style);
         }
 
         /// <summary>Outlines what the station being placed would reach, or else the one asked about.</summary>

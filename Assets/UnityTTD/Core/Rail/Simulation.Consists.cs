@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace UnityTTD.Core
@@ -216,6 +217,49 @@ namespace UnityTTD.Core
             if (train.Units + other.Units > MaxVehicles) return TooLong();
             foreach (var vehicle in other.Vehicles()) train.Add(vehicle);
             trains.Remove(other);
+            return CommandResult.Success;
+        }
+
+        /// <summary>
+        /// Moves a vehicle, or with <paramref name="chain"/> it and all behind it, between two
+        /// trains in one depot, or to and from the loose vehicles there (no train). It goes in at
+        /// <paramref name="at"/>, or on the end if that is past it.
+        /// </summary>
+        public CommandResult TransferVehicles(TileCoord depot, Train from, int index, bool chain, Train to, int at)
+        {
+            if (!IsDepot(depot)) return CommandResult.Fail("There is no depot here.");
+            var allowed = MayChange(Map.OwnerAt(depot));
+            if (!allowed.Ok) return allowed;
+            if (from == null && to == null) return CommandResult.Fail("Pick a train to put it on.");
+            if ((from != null && !CanRearrange(from)) || (to != null && !CanRearrange(to))) return Running();
+            if ((from != null && !from.Depot.Equals(depot)) || (to != null && !to.Depot.Equals(depot))) return CommandResult.Fail("Both trains have to be in the same depot.");
+            if (to == null) return DetachVehicles(from, index, chain);
+            if (from == to)
+            {
+                if (at == index) return CommandResult.Success;
+                if (!chain) return MoveVehicle(from, index, Math.Min(at, from.Cars - 1));
+                return CommandResult.Fail("A train cannot be put on itself.");
+            }
+
+            var source = from != null ? from.Vehicles() : new List<Wagon>(LooseWagons(depot));
+            var target = to.Vehicles();
+            var taken = Take(source, index, chain);
+            if (taken == null) return CommandResult.Fail("There is no such vehicle in the depot.");
+            int units = to.Units;
+            foreach (var vehicle in taken) units += Pieces(vehicle);
+            if (units > MaxVehicles) return TooLong();
+            // In front of the leading engine only another engine can go.
+            at = Math.Max(taken[0].IsEngine ? 0 : 1, Math.Min(at, target.Count));
+            target.InsertRange(at, taken);
+
+            if (from == null)
+            {
+                loose[depot].RemoveRange(index, taken.Count);
+                Forget(depot, loose[depot]);
+            }
+            else if (source.Count == 0) trains.Remove(from);
+            else Keep(from, source);
+            to.Arrange(target);
             return CommandResult.Success;
         }
 

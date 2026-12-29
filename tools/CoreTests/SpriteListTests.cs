@@ -26,9 +26,36 @@ namespace UnityTTD.Tests
         public void EveryIconAskedForIsThere()
         {
             var icons = Read("icons");
-            var asked = SpriteList.ToolIcons.Concat(SpriteList.WindowIcons.Where(n => n != null))
-                .Concat(new[] { "finances", "companies", "pause", "play", "fast", "menu" });
+            var asked = SpriteList.ToolIcons.Concat(SpriteList.ToolbarIcons);
             foreach (var name in asked) Assert.IsTrue(icons.ContainsKey(name), name);
+        }
+
+        [Test]
+        public void EveryBridgeAndSignalHasAPicture()
+        {
+            var icons = Read("icons");
+            foreach (var kind in Enum.GetValues(typeof(BridgeKind))) Assert.IsTrue(icons.ContainsKey("bridge:" + (int)kind), kind.ToString());
+            foreach (var kind in Enum.GetValues(typeof(SignalType))) Assert.IsTrue(icons.ContainsKey("signal:" + (int)kind), kind.ToString());
+        }
+
+        [Test]
+        public void EveryButtonOfTheVehicleWindowsHasAnIcon()
+        {
+            var icons = Read("icons");
+            foreach (var end in new[] { "train", "road", "ship", "aircraft" })
+            {
+                foreach (var start in new[] { "clone_", "sell_", "sell_all_", "replace_" }) Assert.IsTrue(icons.ContainsKey(start + end), start + end);
+            }
+            foreach (var name in new[] { "locate", "details", "refit", "turn", "orders", "ignore_signal", "to_rail_depot", "to_road_depot", "to_hangar",
+                "to_ship_depot", "stopped", "running", "resize", "pin_up", "pin_down", "shade", "unshade" }) Assert.IsTrue(icons.ContainsKey(name), name);
+        }
+
+        [Test]
+        public void EveryShipAndAircraftHasASidePicture()
+        {
+            var pictures = Read("vehicles");
+            var settings = new GameSettings();
+            foreach (var type in settings.ships.Concat(settings.planes)) Assert.IsTrue(pictures.ContainsKey(type.model.ToString()), type.name);
         }
     }
 }

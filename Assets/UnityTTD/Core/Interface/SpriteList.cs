@@ -49,8 +49,12 @@ namespace UnityTTD.Core
             "house", "industry",
         };
 
-        /// <summary>The icon of each window button; none for the list of keys, which keeps its word.</summary>
-        public static readonly string[] WindowIcons =
-            { "vehicles", "stations", "towns", "industries", "subsidies", "graphs", "news", "map", "chain", null };
+        /// <summary>The icons of the main toolbar and the title screen.</summary>
+        public static readonly string[] ToolbarIcons =
+        {
+            "pause", "fast", "menu", "save", "map", "towns", "subsidies", "stations", "finances", "companies", "graphs",
+            "industries", "train", "road_vehicles", "ship", "aircraft", "zoom_in", "zoom_out", "build_rail", "build_road",
+            "build_tram", "build_water", "build_air", "landscaping", "music", "news", "query",
+        };
     }
 }

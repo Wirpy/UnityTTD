@@ -26,6 +26,17 @@ namespace UnityTTD.Game
         /// <summary>How fast the keys move the view, where 1 is the usual.</summary>
         public float Speed = 1f;
         public bool InvertZoom;
+        /// <summary>True while W, A, S and D move the view too, and not only the arrows.</summary>
+        public bool Letters;
+        /// <summary>True for a point on the screen where the wheel belongs to the controls, not the map.</summary>
+        public Func<Vector2, bool> OverInterface;
+
+        /// <summary>Moves nearer for a factor below one, and away above it.</summary>
+        public void Zoom(float factor)
+        {
+            distance = Mathf.Clamp(distance * factor, 5f, farthest);
+            Place();
+        }
 
         /// <summary>The point being looked at.</summary>
         public Vector3 Target => target;
@@ -60,7 +71,7 @@ namespace UnityTTD.Game
                 if (!GameRunner.Typing && !e.control && !e.command) held.Add(e.keyCode);
             }
             else if (e.type == EventType.KeyUp) held.Remove(e.keyCode);
-            else if (e.type == EventType.ScrollWheel) distance = Mathf.Clamp(distance * ((e.delta.y > 0) != InvertZoom ? 1.1f : 0.9f), 5f, farthest);
+            else if (e.type == EventType.ScrollWheel && OverInterface?.Invoke(e.mousePosition) != true) distance = Mathf.Clamp(distance * ((e.delta.y > 0) != InvertZoom ? 1.1f : 0.9f), 5f, farthest);
             else if (e.type == EventType.MouseDrag && e.button == 1)
             {
                 yaw += e.delta.x * 0.3f;
@@ -80,10 +91,10 @@ namespace UnityTTD.Game
         {
             var move = Vector3.zero;
             if (Typing) held.Clear();
-            if (held.Contains(KeyCode.W)) move.z += 1f;
-            if (held.Contains(KeyCode.S)) move.z -= 1f;
-            if (held.Contains(KeyCode.D)) move.x += 1f;
-            if (held.Contains(KeyCode.A)) move.x -= 1f;
+            if (held.Contains(KeyCode.UpArrow) || (Letters && held.Contains(KeyCode.W))) move.z += 1f;
+            if (held.Contains(KeyCode.DownArrow) || (Letters && held.Contains(KeyCode.S))) move.z -= 1f;
+            if (held.Contains(KeyCode.RightArrow) || (Letters && held.Contains(KeyCode.D))) move.x += 1f;
+            if (held.Contains(KeyCode.LeftArrow) || (Letters && held.Contains(KeyCode.A))) move.x -= 1f;
             if (move != Vector3.zero) following = null;
             var place = following?.Invoke();
             if (place.HasValue) target = place.Value;

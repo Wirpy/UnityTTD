@@ -6,7 +6,7 @@ namespace UnityTTD.Game
     internal sealed class VehicleView
     {
         private readonly Camera camera;
-        public RenderTexture Picture { get; }
+        public RenderTexture Picture { get; private set; }
 
         public VehicleView(Transform parent)
         {
@@ -20,6 +20,19 @@ namespace UnityTTD.Game
             if (main == null) return;
             camera.clearFlags = main.clearFlags;
             camera.backgroundColor = main.backgroundColor;
+        }
+
+        /// <summary>Makes the picture as large as the room for it.</summary>
+        public void Fit(int width, int height)
+        {
+            width = Mathf.Clamp(width, 16, 2048);
+            height = Mathf.Clamp(height, 16, 2048);
+            if (Picture.width == width && Picture.height == height) return;
+            camera.targetTexture = null;
+            Picture.Release();
+            Object.Destroy(Picture);
+            Picture = new RenderTexture(width, height, 16);
+            camera.targetTexture = Picture;
         }
 
         /// <summary>Looks at the place, or stops drawing while there is nothing to see.</summary>

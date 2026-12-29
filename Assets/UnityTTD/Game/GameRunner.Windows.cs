@@ -32,6 +32,14 @@ namespace UnityTTD.Game
             public bool Closed;
             /// <summary>The camera of a vehicle's window.</summary>
             public VehicleView View;
+            /// <summary>Rolled up, so that only its title shows.</summary>
+            public bool Rolled;
+            /// <summary>Kept open when all windows are shut together.</summary>
+            public bool Pinned;
+            /// <summary>What a list of models to buy shows and has picked.</summary>
+            public ShopState Shop;
+            /// <summary>The rows of a list of vehicles, worked out once for each time it is drawn.</summary>
+            public List<IVehicle> Listed;
         }
 
         private readonly List<GameWindow> windows = new List<GameWindow>();
@@ -43,9 +51,9 @@ namespace UnityTTD.Game
         {
             foreach (var open in windows)
             {
-                if (!open.Closed && open.Area.Contains(point)) return true;
+                if (!open.Closed && Covers(open).Contains(point)) return true;
             }
-            return showMap && MapArea.Contains(point);
+            return false;
         }
 
         private GameWindow Find(Window kind, Subject about = Subject.Vehicle, TileCoord tile = default, int id = 0) =>
@@ -61,16 +69,23 @@ namespace UnityTTD.Game
                 return;
             }
             var size = SizeOf(kind);
+            if (Resizes(kind) && TryWantedSize(kind, out var wanted)) size = wanted;
             // Each new window steps down and left of the ones before, so that none is quite hidden.
             int step = windows.Count % 8;
-            var area = new Rect(Mathf.Max(0f, Screen.width - size.x - 10f - step * 36f), 10f + step * 32f, size.x, Mathf.Min(size.y, Screen.height - 20f));
+            float top = toolbarBottom + 2f;
+            // The tools stand at the right, as in OpenTTD, and the rest cascade from the left.
+            var area = new Rect(10f + step * 36f, top + 8f + step * 28f, size.x, Mathf.Min(size.y, ScreenH - top - StatusHeight));
+            if (kind == Window.Build) area = new Rect(ScreenW - size.x - 2f, top, size.x, size.y);
+            else if (kind == Window.Options) area = new Rect(ScreenW - size.x - 2f, top + CaptionHeight + ToolButton + 9f, size.x, size.y);
+            else if (kind == Window.Editor) area = new Rect(10f, top + 8f, size.x, area.height);
+            else if (kind == Window.Map) area = new Rect(ScreenW - size.x - 2f, Mathf.Max(top, ScreenH - size.y - StatusHeight), size.x, size.y);
             windows.Add(new GameWindow { Serial = windowSerial++, Kind = kind, Subject = about, Tile = tile, Id = id, Area = area });
         }
 
         private void Toggle(Window kind)
         {
             var found = Find(kind);
-            if (found != null) found.Closed = true;
+            if (found != null) Shut(found);
             else Open(kind);
         }
 
@@ -81,7 +96,76 @@ namespace UnityTTD.Game
                 case Window.Chain: return new Vector2(720f, 520f);
                 case Window.Info: return new Vector2(420f, 460f);
                 case Window.Keys: return new Vector2(320f, 520f);
+                case Window.Finances: return new Vector2(380f, 560f);
+                case Window.Goals: return new Vector2(360f, 200f);
+                case Window.Map: return new Vector2(MapPixels + 18f, 440f);
+                case Window.Editor: return new Vector2(320f, 420f);
+                case Window.Build: return new Vector2(360f, CaptionHeight + ToolButton + 7f);
+                case Window.Options: return new Vector2(340f, 100f);
+                case Window.Vehicle: return new Vector2(300f, 214f);
+                case Window.Details: return new Vector2(360f, 420f);
+                case Window.Refit: return new Vector2(340f, 320f);
+                case Window.Replace: return new Vector2(360f, 340f);
+                case Window.Depot: return new Vector2(400f, 230f);
+                case Window.Buy: return new Vector2(340f, 470f);
+                case Window.Vehicles: return new Vector2(400f, 380f);
                 default: return new Vector2(440f, 520f);
+            }
+        }
+
+        /// <summary>The smallest a window can be made and still be used.</summary>
+        private static Vector2 SmallestOf(Window kind)
+        {
+            switch (kind)
+            {
+                case Window.Vehicle: return new Vector2(220f, 196f);
+                case Window.Depot: return new Vector2(330f, 180f);
+                case Window.Buy: return new Vector2(280f, 340f);
+                case Window.Vehicles: return new Vector2(320f, 200f);
+                default: return new Vector2(220f, 120f);
+            }
+        }
+
+        /// <summary>The construction toolbar and the options under it fit what they hold.</summary>
+        private static bool Resizes(Window kind) => kind != Window.Build && kind != Window.Options;
+
+        /// <summary>The size this kind of window was last pulled to, which new ones open at.</summary>
+        private bool TryWantedSize(Window kind, out Vector2 size)
+        {
+            size = default;
+            foreach (var kept in playerOptions.windowSizes ?? new string[0])
+            {
+                var parts = kept.Split(' ');
+                if (parts.Length != 3 || parts[0] != kind.ToString() || !int.TryParse(parts[1], out int width) || !int.TryParse(parts[2], out int height)) continue;
+                var least = SmallestOf(kind);
+                size = new Vector2(Mathf.Clamp(width, least.x, Mathf.Max(least.x, ScreenW)), Mathf.Max(height, least.y));
+                return true;
+            }
+            return false;
+        }
+
+        private void KeepSize(Window kind, Vector2? size)
+        {
+            var kept = new List<string>(playerOptions.windowSizes ?? new string[0]);
+            kept.RemoveAll(k => k.StartsWith(kind + " "));
+            if (size.HasValue) kept.Add($"{kind} {(int)size.Value.x} {(int)size.Value.y}");
+            playerOptions.windowSizes = kept.ToArray();
+            SavePlayerOptions();
+        }
+
+        /// <summary>Shuts a window, putting down whatever tool came with it.</summary>
+        private void Shut(GameWindow open)
+        {
+            open.Closed = true;
+            if (open.Kind == Window.Build)
+            {
+                bar = Bar.None;
+                PickTool(Tool.Look);
+            }
+            else if (open.Kind == Window.Options)
+            {
+                if (signTile.HasValue) CloseSign();
+                else PickTool(Tool.Look);
             }
         }
 
@@ -107,18 +191,22 @@ namespace UnityTTD.Game
         {
             placing = null;
             // These hold ids and tiles, which mean something else in another game.
-            CloseWindows(w => w.Kind == Window.Info || w.Kind == Window.Orders);
+            CloseWindows(w => w.Kind == Window.Info || w.Kind == Window.Orders || w.Kind == Window.Vehicle || w.Kind == Window.Details
+                || w.Kind == Window.Refit || w.Kind == Window.Depot || w.Kind == Window.Buy);
+            carried = null;
+            cloning = null;
+            ResetPapers();
             foreach (var open in windows)
             {
                 open.ListGroup = 0;
                 open.Scroll = Vector2.zero;
+                open.Listed = null;
             }
             DropClosedWindows();
         }
 
         private void DrawWindows()
         {
-            if (showMap) DrawMap();
             // Only between events, so that every control keeps its place.
             if (Event.current.type == EventType.Layout) DropClosedWindows();
             // Adding orders ends when their window is left.
@@ -132,18 +220,121 @@ namespace UnityTTD.Game
                 current = shown;
                 string title = TitleOf(shown);
                 current = null;
-                var moved = GUILayout.Window(shown.Serial, shown.Area, _ => DrawContents(shown), title,
-                    GUILayout.Width(shown.Area.width), GUILayout.Height(shown.Area.height));
-                // The title stays within reach.
-                moved.x = Mathf.Clamp(moved.x, 60f - moved.width, Screen.width - 60f);
-                moved.y = Mathf.Clamp(moved.y, 0f, Screen.height - 30f);
-                shown.Area = moved;
+                var style = windowStyles[(int)PaintOf(shown.Kind)];
+                // Those laid out by hand need no layout, which would only stretch them.
+                var area = shown.Area;
+                if (shown.Rolled) area.height = CaptionHeight + 2f;
+                var moved = shown.Rolled || OwnLayout(shown.Kind)
+                    ? GUI.Window(shown.Serial, area, _ => DrawContents(shown), title, style)
+                    : GUILayout.Window(shown.Serial, shown.Area, _ => DrawContents(shown), title, style,
+                        GUILayout.Width(shown.Area.width), GUILayout.Height(shown.Area.height));
+                // The title stays within reach, and clear of the toolbar.
+                moved.x = Mathf.Clamp(moved.x, 60f - moved.width, ScreenW - 60f);
+                moved.y = Mathf.Clamp(moved.y, toolbarBottom, ScreenH - StatusHeight - CaptionHeight);
+                // The size only changes by its corner, not by what the layout makes of it.
+                shown.Area = new Rect(moved.x, moved.y, shown.Area.width, shown.Area.height);
+            }
+        }
+
+        private static bool OwnLayout(Window kind) => kind == Window.Build || kind == Window.Vehicle || kind == Window.Depot
+            || kind == Window.Buy || kind == Window.Vehicles;
+
+        /// <summary>The part of the screen a window covers.</summary>
+        private static Rect Covers(GameWindow open) =>
+            open.Rolled ? new Rect(open.Area.x, open.Area.y, open.Area.width, CaptionHeight + 2f) : open.Area;
+
+        /// <summary>The window whose corner is being pulled, and how far the mouse was from that corner.</summary>
+        private GameWindow pulled;
+        private Vector2 pulledFrom;
+        private const float GripSize = 14f;
+
+        /// <summary>
+        /// The bottom right corner, which is pulled to change the size; pressed twice it goes back
+        /// to the usual one. It takes the mouse before what is under it does.
+        /// </summary>
+        private void HandleGrip(GameWindow shown)
+        {
+            var e = Event.current;
+            int control = GUIUtility.GetControlID(FocusType.Passive);
+            var size = shown.Area.size;
+            var grip = new Rect(size.x - GripSize, size.y - GripSize, GripSize, GripSize);
+            if (e.type == EventType.MouseDown && e.button == 0 && grip.Contains(e.mousePosition))
+            {
+                if (e.clickCount == 2)
+                {
+                    shown.Area.size = SizeOf(shown.Kind);
+                    KeepSize(shown.Kind, null);
+                }
+                else
+                {
+                    pulled = shown;
+                    pulledFrom = size - e.mousePosition;
+                    GUIUtility.hotControl = control;
+                }
+                e.Use();
+            }
+            if (pulled != shown || GUIUtility.hotControl != control) return;
+            if (e.type == EventType.MouseDrag)
+            {
+                var least = SmallestOf(shown.Kind);
+                var wanted = e.mousePosition + pulledFrom;
+                shown.Area.width = Mathf.Round(Mathf.Clamp(wanted.x, least.x, Mathf.Max(least.x, ScreenW - shown.Area.x)));
+                shown.Area.height = Mathf.Round(Mathf.Clamp(wanted.y, least.y, Mathf.Max(least.y, ScreenH - StatusHeight - shown.Area.y)));
+                e.Use();
+            }
+            else if (e.rawType == EventType.MouseUp)
+            {
+                pulled = null;
+                GUIUtility.hotControl = 0;
+                KeepSize(shown.Kind, shown.Area.size);
+                e.Use();
+            }
+        }
+
+        /// <summary>The boxes in the title: shut at the left, roll up and pin at the right, as in OpenTTD.</summary>
+        private void DrawCaptionBoxes(GameWindow shown)
+        {
+            const float box = CaptionHeight - 4f;
+            if (GUI.Button(new Rect(2f, 2f, box, box), "x", closeBox)) Shut(shown);
+            var pin = new Rect(shown.Area.width - box - 2f, 2f, box, box);
+            if (IconButtonAt(pin, shown.Pinned ? "pin_down" : "pin_up", T("Keep this window when closing all"), shown.Pinned, closeBox)) shown.Pinned = !shown.Pinned;
+            var roll = new Rect(pin.x - box, 2f, box, box);
+            if (!IconButtonAt(roll, shown.Rolled ? "unshade" : "shade", T("Roll the window up or down"), shown.Rolled, closeBox)) return;
+            shown.Rolled = !shown.Rolled;
+        }
+
+        private static Tint PaintOf(Window kind)
+        {
+            switch (kind)
+            {
+                case Window.Build:
+                case Window.Options: return Tint.Green;
+                case Window.Towns:
+                case Window.Industries:
+                case Window.Subsidies:
+                case Window.Chain:
+                case Window.Map: return Tint.Brown;
+                case Window.News: return Tint.White;
+                case Window.Companies:
+                case Window.Goals: return Tint.Cream;
+                default: return Tint.Grey;
             }
         }
 
         private string TitleOf(GameWindow open)
         {
-            if (open.Kind == Window.Info) return T(InfoTitle());
+            if (open.Kind == Window.Info || open.Kind == Window.Depot) return T(InfoTitle());
+            if (open.Kind == Window.Vehicle || open.Kind == Window.Details || open.Kind == Window.Refit)
+            {
+                var about = SubjectVehicle();
+                if (about == null) return T("Vehicle");
+                return open.Kind == Window.Vehicle ? Titled(about) : $"{Titled(about)} ({T(open.Kind.ToString())})";
+            }
+            if (open.Kind == Window.Vehicles) return T(ListName(open.ListKind));
+            if (open.Kind == Window.Replace) return $"{T("Replace")}: {T(ListName(open.ListKind))}";
+            if (open.Kind == Window.Buy) return T(open.Shop != null && open.Shop.Depot.HasValue ? "New vehicles" : "Available vehicles");
+            if (open.Kind == Window.Build) return T(BarName(bar));
+            if (open.Kind == Window.Options) return OptionsTitle();
             if (open.Kind == Window.Orders)
             {
                 var vehicle = OrderVehicle();
@@ -153,34 +344,75 @@ namespace UnityTTD.Game
         }
 
         private static string TitleWords(Window kind) =>
-            kind == Window.Chain ? "Industry chain" : kind == Window.Keys ? "Shortcut keys" : kind.ToString();
+            kind == Window.Chain ? "Industry chain" : kind == Window.Keys ? "Shortcut keys" : kind == Window.Editor ? "Scenario editor" : kind.ToString();
 
         private void DrawContents(GameWindow shown)
         {
             current = shown;
             bool was = GUI.changed;
             GUI.changed = false;
-            if (GUI.Button(new Rect(shown.Area.width - 26f, 2f, 22f, 18f), "x")) shown.Closed = true;
-            shown.Scroll = GUILayout.BeginScrollView(shown.Scroll);
-            switch (shown.Kind)
+            // What it was when this event began, so that rolling it up does not change what is drawn halfway.
+            bool rolled = shown.Rolled;
+            if (!rolled && Resizes(shown.Kind)) HandleGrip(shown);
+            DrawCaptionBoxes(shown);
+            if (rolled) { }
+            else if (shown.Kind == Window.Build) DrawBuildBar();
+            else if (shown.Kind == Window.Vehicle) DrawVehicleView();
+            else if (shown.Kind == Window.Depot) DrawDepotWindow();
+            else if (shown.Kind == Window.Buy) DrawShop();
+            else if (shown.Kind == Window.Vehicles) DrawVehicles();
+            else
             {
-                case Window.Vehicles: DrawVehicles(); break;
-                case Window.Stations: DrawStations(); break;
-                case Window.Towns: DrawTowns(); break;
-                case Window.Industries: DrawIndustries(); break;
-                case Window.Subsidies: DrawSubsidies(); break;
-                case Window.Graphs: DrawGraphs(); break;
-                case Window.News: DrawNews(); break;
-                case Window.Orders: DrawOrdersWindow(); break;
-                case Window.Info: DrawInfo(); break;
-                case Window.Chain: DrawChain(); break;
-                case Window.Keys: DrawKeys(); break;
+                shown.Scroll = GUILayout.BeginScrollView(shown.Scroll);
+                switch (shown.Kind)
+                {
+                    case Window.Details: DrawDetails(); break;
+                    case Window.Refit: DrawRefitWindow(); break;
+                    case Window.Replace: DrawReplacements(); break;
+                    case Window.Stations: DrawStations(); break;
+                    case Window.Towns: DrawTowns(); break;
+                    case Window.Industries: DrawIndustries(); break;
+                    case Window.Subsidies: DrawSubsidies(); break;
+                    case Window.Graphs: DrawGraphs(); break;
+                    case Window.News: DrawNews(); break;
+                    case Window.Orders: DrawOrdersWindow(); break;
+                    case Window.Info: DrawInfo(); break;
+                    case Window.Chain: DrawChain(); break;
+                    case Window.Keys: DrawKeys(); break;
+                    case Window.Finances:
+                        if (simulation.Economy.InRecession) GUILayout.Label(T("Recession: industries send out half as much."));
+                        FinancePanel.Draw(simulation, MyCompany, command => Do(command, r => message = r.Error ?? (command is BorrowCommand ? "Money borrowed." : "Loan repaid.")), Money, T);
+                        break;
+                    case Window.Companies: DrawLeague(); break;
+                    case Window.Goals: DrawGoals(); break;
+                    case Window.Map: DrawMap(); break;
+                    case Window.Editor: DrawEditor(); break;
+                    case Window.Options: DrawToolOptions(); break;
+                }
+                GUILayout.EndScrollView();
             }
-            GUILayout.EndScrollView();
+            if (!rolled && Resizes(shown.Kind) && Event.current.type == EventType.Repaint && HasIcons)
+            {
+                DrawIcon(new Rect(shown.Area.width - GripSize, shown.Area.height - GripSize, GripSize - 2f, GripSize - 2f), "resize");
+            }
             if (GUI.changed) sounds.Play(SoundId.Click);
             GUI.changed = was;
-            GUI.DragWindow(new Rect(0f, 0f, 10000f, 20f));
+            NoteTooltip();
+            GUI.DragWindow(new Rect(0f, 0f, 10000f, CaptionHeight));
             current = null;
+        }
+
+        private void DrawGoals()
+        {
+            var goals = simulation.Settings.goals;
+            if (goals.Length == 0) GUILayout.Label(T("No goals in this game."));
+            for (int i = 0; i < goals.Length; i++)
+            {
+                var goal = goals[i];
+                var state = simulation.GoalStateOf(i);
+                string how = state == GoalState.Open ? goal.kind == Goal.Money ? $"{Money(simulation.GoalProgress(goal))} of {Money(goal.target)}" : $"{simulation.GoalProgress(goal):N0} of {goal.target:N0}" : state.ToString().ToLowerInvariant();
+                GUILayout.Label($"{T("Goal")}: {goal.Describe(sum => Money(sum))} ({how})");
+            }
         }
 
         /// <summary>A filter box and a button for each thing a list can be sorted by.</summary>

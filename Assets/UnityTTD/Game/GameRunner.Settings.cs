@@ -62,6 +62,9 @@ namespace UnityTTD.Game
             GUILayout.EndHorizontal();
         }
 
+        private static readonly float[] InterfaceSizes = { 0f, 1f, 1.5f, 2f, 3f };
+        private static readonly string[] InterfaceSizeNames = { "Automatic", "1x", "1.5x", "2x", "3x" };
+
         private static readonly float[] CameraSpeeds = { 0.5f, 1f, 2f, 4f };
 
         private void DrawDisplayOptions()
@@ -86,6 +89,15 @@ namespace UnityTTD.Game
             options.buildEstimates = GUILayout.Toggle(options.buildEstimates, T("Show price and reach while building"));
             options.effects = GUILayout.Toggle(options.effects, T("Smoke and explosions"));
 
+            options.newspapers = GUILayout.Toggle(options.newspapers, T("Show big events as a newspaper"));
+            options.floatingSums = GUILayout.Toggle(options.floatingSums, T("Show income and costs on the map"));
+            options.pixelFont = GUILayout.Toggle(options.pixelFont, T("OpenTTD's pixel font"));
+            options.openTtdKeys = GUILayout.Toggle(options.openTtdKeys, T("OpenTTD's shortcut keys (the arrows move the view)"));
+
+            GUILayout.Label(T("Interface size"));
+            int sizeAt = Math.Max(0, Array.IndexOf(InterfaceSizes, options.interfaceScale));
+            options.interfaceScale = InterfaceSizes[GUILayout.SelectionGrid(sizeAt, Translated(InterfaceSizeNames), InterfaceSizeNames.Length)];
+
             GUILayout.Label(T("Camera speed"));
             int speedAt = Math.Max(0, Array.IndexOf(CameraSpeeds, options.cameraSpeed));
             options.cameraSpeed = CameraSpeeds[GUILayout.SelectionGrid(speedAt, new[] { "0.5x", "1x", "2x", "4x" }, 4)];
@@ -99,6 +111,7 @@ namespace UnityTTD.Game
         {
             orbit.Speed = playerOptions.cameraSpeed;
             orbit.InvertZoom = playerOptions.invertZoom;
+            orbit.Letters = !playerOptions.openTtdKeys;
         }
 
         private void DrawRules()

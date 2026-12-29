@@ -11,7 +11,6 @@ namespace UnityTTD.Game
         private const float MapHead = 92f;
         private static readonly string[] ViewNames = { "Terrain", "Vehicles", "Industries", "Routes", "Owners", "Vegetation", "Cargo flow" };
 
-        private bool showMap;
         private MapView mapView;
         private Texture2D map;
         private float mapDrawn;
@@ -24,7 +23,7 @@ namespace UnityTTD.Game
         private int TilesPerPoint => (Mathf.Max(simulation.Map.Width, simulation.Map.Height) + MapPoints - 1) / MapPoints;
 
         /// <summary>The size of the picture on screen, in the shape of the map.</summary>
-        private Vector2 PictureSize
+        private Vector2 MapPictureSize
         {
             get
             {
@@ -35,9 +34,6 @@ namespace UnityTTD.Game
         }
 
         /// <summary>The whole map window: the views, the picture and its legend.</summary>
-        private Rect MapArea => new Rect(Screen.width - MapPixels - 20f, Screen.height - PictureSize.y - MapHead - LegendHeight - 16f,
-            MapPixels + 10f, PictureSize.y + MapHead + LegendHeight + 6f);
-
         private float LegendHeight => Mathf.Ceil(Legend().Count / 2f) * 18f;
 
         private void DrawMap()
@@ -57,8 +53,7 @@ namespace UnityTTD.Game
             }
 
             var legend = Legend();
-            var whole = MapArea;
-            GUI.Box(whole, "");
+            var whole = GUILayoutUtility.GetRect(MapPixels + 10f, MapPictureSize.y + MapHead + LegendHeight + 6f, GUILayout.ExpandWidth(false));
             var picked = (MapView)GUI.SelectionGrid(new Rect(whole.x + 5f, whole.y + 4f, MapPixels, MapHead - 8f), (int)mapView, Translated(ViewNames), 2);
             if (picked != mapView)
             {
@@ -66,7 +61,7 @@ namespace UnityTTD.Game
                 mapDrawn = 0f;
             }
 
-            var size = PictureSize;
+            var size = MapPictureSize;
             var area = new Rect(whole.x + 5f + (MapPixels - size.x) / 2f, whole.y + MapHead, size.x, size.y);
             GUI.DrawTexture(area, map);
             if (mapView == MapView.CargoFlow && Event.current.type == EventType.Repaint) DrawFlows(area);
@@ -157,16 +152,15 @@ namespace UnityTTD.Game
             Vector2 Point(TileCoord tile) => new Vector2(area.x + (tile.X + 0.5f) * scale, area.yMax - (tile.Y + 0.5f) * scale);
 
             var was = GUI.color;
-            var matrix = GUI.matrix;
             foreach (var link in flows)
             {
                 float share = (float)link.Capacity / most;
                 Vector2 from = Point(link.From), along = Point(link.To) - from;
                 float width = 2f + share * 4f;
                 GUI.color = Color.Lerp(new Color32(64, 224, 64, 255), new Color32(240, 64, 48, 255), share);
-                GUIUtility.RotateAroundPivot(Mathf.Atan2(along.y, along.x) * Mathf.Rad2Deg, from);
-                GUI.DrawTexture(new Rect(from.x, from.y - width / 2f, along.magnitude, width), Texture2D.whiteTexture);
-                GUI.matrix = matrix;
+                // A row of small squares stays inside the scrolled window, where a turned picture would not.
+                int dots = Mathf.CeilToInt(along.magnitude / (width / 2f));
+                for (int d = 0; d <= dots; d++) Dot(from + along * (d / (float)Mathf.Max(1, dots)), width);
             }
             GUI.color = was;
         }

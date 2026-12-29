@@ -21,12 +21,7 @@ namespace UnityTTD.Game
         private static readonly string[] ToolNames = { "Look", "Road", "Remove", "Bus stop", "Bus", "Rail", "Station", "Signal", "Rail depot", "Train", "Truck stop", "Truck", "Road depot", "Curve", "Raise land", "Lower land", "Road bridge", "Rail bridge", "Road tunnel", "Rail tunnel", "Waypoint", "One-way", "Convert rail", "Orders", "Tramway", "Tram depot", "Tram", "Canal", "Lock", "Dock", "Ship depot", "Buoy", "Ship", "Airport", "Aircraft", "Level land", "Plant trees", "Buy land", "Sign", "HQ, colour", "Query", "Join stations", "Aqueduct", "Water", "House", "Industry" };
         /// <summary>The last tools belong to the scenario editor alone.</summary>
         private const int PlayTools = (int)Tool.Water;
-        /// <summary>As tall as the screen; what does not fit scrolls.</summary>
-        private static Rect Panel => new Rect(10, 10, 300, Mathf.Max(200, Screen.height - 20));
-        private Vector2 panelScroll;
         private Tool tool;
-        private bool showFinances;
-        private bool showLeague;
         private BusStop busFrom;
         private readonly List<TileCoord> drag = new List<TileCoord>();
         private TileCoord lastTile;
@@ -76,6 +71,7 @@ namespace UnityTTD.Game
             if (world != null) Destroy(world.gameObject);
 
             simulation = game;
+            simulation.Paid = NoteSum;
             // Someone only watching sees the first company's numbers.
             localCompany = Math.Max(0, session?.Company ?? 0);
             watcher = new SoundWatcher(simulation, localCompany);
@@ -83,6 +79,14 @@ namespace UnityTTD.Game
             world.transform.SetParent(transform);
             world.Build(simulation);
             world.SeeThrough = seeThrough;
+            menu = null;
+            // A shared game that catches up keeps what the player had open.
+            if (!keepView)
+            {
+                bar = game.Editing ? Bar.Editor : Bar.None;
+                tool = Tool.Look;
+                CloseWindows(w => w.Kind == Window.Editor || w.Kind == Window.Goals);
+            }
             previewSave = null;
             previewKey = "";
             shownReach = null;
@@ -91,7 +95,6 @@ namespace UnityTTD.Game
             pending = 0f;
             busFrom = null;
             truckFrom = null;
-            ResetTrainPanel();
             ResetWindows();
             autosave.Reset();
             ResetTransportPanel();
@@ -106,6 +109,7 @@ namespace UnityTTD.Game
             var orbit = camera.GetComponent<OrbitCamera>();
             if (orbit == null) orbit = camera.gameObject.AddComponent<OrbitCamera>();
             ApplyCameraOptions(orbit);
+            orbit.OverInterface = at => screen == Screens.None && OverUi(at / uiScale);
             if (FindAnyObjectByType<AudioListener>() == null) camera.gameObject.AddComponent<AudioListener>();
             var size = simulation.Map;
             var middle = new Vector3(size.Width / 2f, 0f, size.Height / 2f);
@@ -169,7 +173,9 @@ namespace UnityTTD.Game
             // A picture of the map alone has nothing drawn over it.
             if (hidePanels) return;
             if (server != null) return;
+            UseSkin();
             var shown = screen;
+            if (screen == Screens.None) CloseMenuOnClick(Event.current);
             HandleEscape(Event.current);
             // Drawing another screen's controls in the same event upsets IMGUI's layout.
             if (screen != shown) return;
@@ -179,141 +185,44 @@ namespace UnityTTD.Game
                 return;
             }
 
+            FitInterface();
+            var matrix = GUI.matrix;
+            GUI.matrix = Matrix4x4.Scale(new Vector3(uiScale, uiScale, 1f));
             HandleShortcuts(Event.current);
             GUI.changed = false;
-            if (simulation.Editing)
+            StartTooltips();
+            SyncToolWindows();
+            // What lies on the map goes under the bars and windows.
+            if (!simulation.Editing)
             {
-                DrawEditor();
-                if (GUI.changed) sounds.Play(SoundId.Click);
-                // The query tool opens windows here too.
-                DrawWindows();
-                DrawTooltip();
-                HandleMapClick(Event.current);
-                return;
+                DrawTransportLabels();
+                DrawCargoLabels();
+                DrawMapSigns();
+                DrawSums();
             }
-            BeginPanel();
-            GUILayout.Label($"{simulation.Calendar.Date:d MMM yyyy}");
-            GUILayout.Label($"{T("Money")}: {Money(MyCompany.Money)}");
-            if (MyCompany.Closed)
+            DrawToolbar();
+            DrawStatusBar();
+            if (!simulation.Editing)
             {
-                GUILayout.Label("Your company is gone. You can watch, or start again.");
-                if (GUILayout.Button("Start a new company")) Do(new RestartCompanyCommand(), r => message = r.Error ?? "A fresh start.");
+                DrawPreview();
+                DrawChat();
             }
-            GUILayout.Label($"{T("Buses")}: {simulation.Buses.Count}   {T("Trucks")}: {simulation.Trucks.Count}   {T("Trains")}: {simulation.Trains.Count}");
-            GUILayout.Label($"{T("Trams")}: {simulation.Trams.Count}   {T("Ships")}: {simulation.Ships.Count}   {T("Aircraft")}: {simulation.Aircraft.Count}");
-            if (simulation.Economy.InRecession) GUILayout.Label("Recession: industries send out half as much.");
-            for (int i = 0; i < simulation.Settings.goals.Length; i++)
-            {
-                var goal = simulation.Settings.goals[i];
-                var state = simulation.GoalStateOf(i);
-                string how = state == GoalState.Open ? goal.kind == Goal.Money ? $"{Money(simulation.GoalProgress(goal))} of {Money(goal.target)}" : $"{simulation.GoalProgress(goal):N0} of {goal.target:N0}" : state.ToString().ToLowerInvariant();
-                GUILayout.Label($"{T("Goal")}: {goal.Describe(sum => Money(sum))} ({how})");
-            }
-            // A map can have dozens of towns, so past a few only those you serve are listed here.
-            int listed = 0;
-            foreach (var town in simulation.Towns)
-            {
-                if (simulation.Towns.Count > MostTownsInPanel
-                    && (listed == MostTownsInPanel || !simulation.Stations.Any(s => s.Town == town && s.Owner == localCompany))) continue;
-                listed++;
-                int waiting = 0, rating = 0, count = 0;
-                foreach (var station in simulation.Stations)
-                {
-                    if (station.Town != town) continue;
-                    waiting += station.Waiting;
-                    rating += station.Rating;
-                    count++;
-                }
-                string liked = count > 0 ? $", rating {rating * 100 / (count * StationRating.Maximum)}%" : "";
-                GUILayout.Label($"{town.Name}{(town.City ? " (city)" : "")}: {town.Population:N0} people, {town.Houses} houses{(town.Growing ? ", growing" : "")}, {waiting} waiting{liked}");
-                GUILayout.Label($"   Council: {Town.NameOfRating(town.RatingOf(localCompany))}");
-            }
-
-            if (listed < simulation.Towns.Count) GUILayout.Label($"{simulation.Towns.Count} towns on the map. Press Towns to see them all.");
-
-            PickTool(ToolGrid(PlayToolList, tool, 7));
-
-            DrawCompanies();
-            if (Joined) GUILayout.Label("The host sets the speed.");
-            else
-            {
-                GUILayout.BeginHorizontal();
-                if (IconPressed("pause", T("Pause"), speed == 0f, 60f)) speed = 0f;
-                if (IconPressed("play", "1x", speed == 1f, 60f)) speed = 1f;
-                if (IconPressed("fast", "4x", speed == 4f, 60f)) speed = 4f;
-                GUILayout.EndHorizontal();
-            }
-            fullLoad = GUILayout.Toggle(fullLoad, T("New trucks wait for a full load"));
-            DrawWindowButtons();
-            bool names = playerOptions.townNames || playerOptions.stationNames;
-            if (GUILayout.Toggle(names, T("Town and station names")) != names)
-            {
-                playerOptions.townNames = playerOptions.stationNames = !names;
-                SavePlayerOptions();
-            }
-            if (GUILayout.Toggle(seeThrough, T("See-through buildings")) != seeThrough) SetSeeThrough(!seeThrough);
-            DrawOffer();
-            DrawBusChoice();
-            DrawCargoChoice();
-            if (GUILayout.Button(T("Sell newest tram (via depot)"))) Do(new SellTramCommand(), r => message = r.Error ?? "Tram heading to a depot to be sold.");
-            GUILayout.BeginHorizontal();
-            if (IconPressed("finances", T(showFinances ? "Hide finances" : "Finances"), showFinances)) showFinances = !showFinances;
-            if (IconPressed("companies", T(showLeague ? "Hide companies" : "Companies"), showLeague)) showLeague = !showLeague;
-            if (IconPressed("menu", T("Menu (Esc)"))) Show(Screens.Pause);
-            GUILayout.EndHorizontal();
-            if (GUILayout.Button(T("Screenshot"))) TakeScreenshot(withPanels: false);
-            GUILayout.Label(Units.Sums(message, currency));
-            var latest = LatestNews();
-            if (latest != null) GUILayout.Label($"{T("News")}: {latest}");
-            GUILayout.Label(T("Right-drag: turn. Scroll: zoom. WASD: move."));
-            GUILayout.Label(T("F1: shortcut keys."));
-            GUILayout.Label(T("With Look, click a vehicle, name, station, depot or industry to open it."));
-            EndPanel();
-            DrawTrainPanel();
-            DrawOrdersPanel();
-            DrawBuildOptions();
-            DrawTransportPanel();
-            DrawTransportLabels();
-            if (showLeague) DrawLeague();
-
-            DrawToolPanel();
-            DrawCargoLabels();
-            DrawMapSigns();
-            DrawPreview();
-            if (showFinances) FinancePanel.Draw(simulation, MyCompany, command => Do(command, r => message = r.Error ?? (command is BorrowCommand ? "Money borrowed." : "Loan repaid.")), Money, T);
+            NoteTooltip();
             DrawWindows();
-            DrawChat();
+            DrawPaper();
+            SendWaiting();
+            DrawMenuList();
             DrawTooltip();
             // A button, switch or choice was used.
             if (GUI.changed) sounds.Play(SoundId.Click);
 
             HandleMapClick(Event.current);
-        }
-
-        private const int MostTownsInPanel = 3;
-
-        /// <summary>
-        /// The panel scrolls up and down only. Its contents are held to its width, so that long
-        /// lines wrap and nothing is pushed out to the side.
-        /// </summary>
-        private void BeginPanel()
-        {
-            GUILayout.BeginArea(Panel, GUI.skin.box);
-            panelScroll = GUILayout.BeginScrollView(panelScroll, false, false, GUIStyle.none, GUI.skin.verticalScrollbar);
-            // Room is left for the box's edges and the scrollbar.
-            GUILayout.BeginVertical(GUILayout.Width(Panel.width - 30f));
-        }
-
-        private static void EndPanel()
-        {
-            GUILayout.EndVertical();
-            GUILayout.EndScrollView();
-            GUILayout.EndArea();
+            GUI.matrix = matrix;
         }
 
         private static GUIStyle wrappingButton;
 
-        /// <summary>For a button whose words may not fit on one line of the panel.</summary>
+        /// <summary>For a button whose words may not fit on one line.</summary>
         private static bool LongButton(string words)
         {
             if (wrappingButton == null) wrappingButton = new GUIStyle(GUI.skin.button) { wordWrap = true };
@@ -325,11 +234,11 @@ namespace UnityTTD.Game
             if (picked != tool)
             {
                 tool = picked;
+                OpenBarOf(picked);
                 placing = null;
                 busFrom = null;
                 truckFrom = null;
-                ResetTrainPanel();
-                ResetOrdersPanel();
+                    ResetOrdersPanel();
                 ResetTransportPanel();
                 drag.Clear();
                 ResetLandTools();
@@ -506,11 +415,6 @@ namespace UnityTTD.Game
                 ClickWithOrdersTool(tile);
                 return;
             }
-            else if (tool == Tool.Train)
-            {
-                ClickWithTrainTool(tile);
-                return;
-            }
             else
             {
                 var stop = simulation.StopAt(tile);
@@ -663,7 +567,7 @@ namespace UnityTTD.Game
         private bool TileUnder(Vector2 point, out TileCoord tile, out float fromCentre)
         {
             fromCentre = 0f;
-            var ray = Camera.main.ScreenPointToRay(new Vector3(point.x, Screen.height - point.y, 0f));
+            var ray = Camera.main.ScreenPointToRay(new Vector3(point.x * uiScale, Screen.height - point.y * uiScale, 0f));
             tile = default;
             if (!GroundUnder(ray, out var hit)) return false;
             lastHit = hit;

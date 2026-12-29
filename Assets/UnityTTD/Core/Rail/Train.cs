@@ -89,6 +89,8 @@ namespace UnityTTD.Core
         internal float Wreck;
         /// <summary>Set when the player has sent the train to a depot to stop there.</summary>
         internal TileCoord? HeadingToDepot;
+        /// <summary>On its way to a depot, by order of the player or to be serviced.</summary>
+        public bool OnWayToDepot => HeadingToDepot.HasValue;
 
         /// <summary>The leading engine.</summary>
         public EngineType Engine { get; internal set; }

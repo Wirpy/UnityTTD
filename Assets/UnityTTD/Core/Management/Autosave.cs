@@ -24,6 +24,22 @@ namespace UnityTTD.Core
         /// <summary>How fast the keys move the view, where 1 is the usual.</summary>
         public float cameraSpeed = 1f;
         public bool invertZoom;
+        /// <summary>Screen pixels to one of the interface's; 0 picks by the size of the screen.</summary>
+        public float interfaceScale;
+        /// <summary>Text in OpenTTD's own pixel font.</summary>
+        public bool pixelFont = true;
+        /// <summary>Big events shown as a newspaper.</summary>
+        public bool newspapers = true;
+        /// <summary>What is earned and paid rising from where it happened.</summary>
+        public bool floatingSums = true;
+        /// <summary>OpenTTD's shortcut keys, with the arrows moving the view, rather than the first set.</summary>
+        public bool openTtdKeys = true;
+        /// <summary>Windows that have been given another size, as "kind width height".</summary>
+        public string[] windowSizes = new string[0];
+        /// <summary>Models left out of the lists to buy from.</summary>
+        public string[] hiddenModels = new string[0];
+        /// <summary>Models called something else, as the name, a tab and the player's own name for it.</summary>
+        public string[] modelNames = new string[0];
 
         public bool Shows(NewsKind kind) => news == null || (int)kind >= news.Length || news[(int)kind];
     }

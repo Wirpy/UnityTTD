@@ -102,24 +102,27 @@ namespace UnityTTD.Core
 
         /// <summary>
         /// Buys another vehicle like this one, in the same group, with a copy of its orders or,
-        /// with <paramref name="share"/>, the very same orders.
+        /// with <paramref name="share"/>, the very same orders. It comes out of the depot the other
+        /// uses, or is left stopped in the one named by <paramref name="into"/>.
         /// </summary>
-        public CommandResult CloneVehicle(IVehicle vehicle, bool share = false)
+        public CommandResult CloneVehicle(IVehicle vehicle, bool share = false, TileCoord? into = null)
         {
             if (vehicle.Owner != acting.Id) return NotYours(vehicle.Owner);
+            if (into.HasValue && !TakesKind(into.Value, vehicle.Kind)) return CommandResult.Fail("That kind of vehicle is not kept in this depot.");
             var source = ((IHasOrders)vehicle).Orders;
             IVehicle copy;
             if (vehicle is Craft craft)
             {
-                var result = vehicle is Ship ? BuyShip(craft.Depot, craft.Type, craft.CargoId) : BuyAircraft(craft.Depot, craft.Type, craft.CargoId);
+                var result = vehicle is Ship ? BuyShip(into ?? craft.Depot, craft.Type, craft.CargoId) : BuyAircraft(into ?? craft.Depot, craft.Type, craft.CargoId);
                 if (!result.Ok) return result;
                 copy = vehicle is Ship ? (Craft)ships[ships.Count - 1] : aircraft[aircraft.Count - 1];
                 TakeOrders((IHasOrders)copy, source, share);
             }
             else if (vehicle is Train train)
             {
-                if (!IsDepot(train.Depot)) return CommandResult.Fail("The depot it came from is gone.");
-                var result = BuyConsist(train.Depot, train.Vehicles());
+                var home = into ?? train.Depot;
+                if (!IsDepot(home)) return CommandResult.Fail("The depot it came from is gone.");
+                var result = BuyConsist(home, train.Vehicles());
                 if (!result.Ok) return result;
                 copy = trains[trains.Count - 1];
                 TakeOrders((IHasOrders)copy, source, share);
@@ -133,9 +136,10 @@ namespace UnityTTD.Core
                         && (vehicle is Bus ? StopAt(order.Tile) != null : TruckStopAt(order.Tile) != null);
                     if (stop && first == null) first = order.Tile;
                 }
-                if (first == null) return CommandResult.Fail("It needs a stop in its orders.");
-                var lead = vehicle is Tram ? PathFromTramDepot(first.Value) : PathFromDepot(first.Value);
-                if (lead == null) return CommandResult.Fail("No depot is connected to its first stop.");
+                if (first == null && !into.HasValue) return CommandResult.Fail("It needs a stop in its orders.");
+                var lead = into.HasValue ? WayInto(into.Value, vehicle.Kind)
+                    : vehicle is Tram ? PathFromTramDepot(first.Value) : PathFromDepot(first.Value);
+                if (lead == null) return into.HasValue ? CommandResult.Fail("That depot opens onto no road.") : CommandResult.Fail("No depot is connected to its first stop.");
 
                 // A refitted truck is cloned as it is about to be.
                 var type = vehicle is Truck source1 ? (source1.RefitTo == null ? source1.Type : SameShape(source1.RefitTo, source1.Type.shape))
@@ -153,11 +157,9 @@ namespace UnityTTD.Core
                 bought.Owner = acting.Id;
                 bought.Number = NextNumber(vehicle.Kind);
                 TakeOrders(bought, source, share);
-                bought.StartFrom(lead);
-                Connect(bought);
-                if (bought is Tram tram) trams.Add(tram);
-                else if (bought is Bus bus) buses.Add(bus);
-                else trucks.Add((Truck)bought);
+                if (into.HasValue) bought.StandInDepot(lead);
+                else bought.StartFrom(lead);
+                AddRoadVehicle(bought);
                 copy = bought;
             }
             SetGroupId(copy, vehicle.GroupId);
@@ -197,6 +199,11 @@ namespace UnityTTD.Core
             }
             var road = (RoadVehicle)vehicle;
             if (road.GoingToDepot) return CommandResult.Fail("It is already on its way to be sold.");
+            if (road.Parked)
+            {
+                road.SellParked();
+                return CommandResult.Success;
+            }
             var home = WayToDepot(road, out var fraction);
             if (home == null) return CommandResult.Fail("No road depot is connected to it.");
             road.GoHome(home, fraction);

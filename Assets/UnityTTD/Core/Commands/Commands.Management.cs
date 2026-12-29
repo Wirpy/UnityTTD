@@ -34,13 +34,82 @@ namespace UnityTTD.Core
         }
 
         public bool Share;
+        /// <summary>Whether the copy is to stand in a depot of the player's choosing, and which.</summary>
+        public bool Into;
+        public TileCoord Depot;
 
         public CloneVehicleCommand(IVehicle vehicle, bool share = false) : base((IHasOrders)vehicle)
         {
             Share = share;
         }
 
-        private protected override CommandResult Run(Simulation game, IVehicle vehicle) => game.CloneVehicle(vehicle, Share);
+        public CloneVehicleCommand(IVehicle vehicle, bool share, TileCoord depot) : this(vehicle, share)
+        {
+            Into = true;
+            Depot = depot;
+        }
+
+        private protected override CommandResult Run(Simulation game, IVehicle vehicle) =>
+            game.CloneVehicle(vehicle, Share, Into ? Depot : (TileCoord?)null);
+    }
+
+    /// <summary>Buys a bus, truck or tram that waits in the depot for orders.</summary>
+    public sealed class BuyRoadVehicleCommand : Command
+    {
+        public TileCoord Depot;
+        public VehicleKind Kind;
+        /// <summary>The name of the bus or truck to buy. Left out, the newest on sale.</summary>
+        public string Model;
+        /// <summary>What a truck is to carry.</summary>
+        public string Cargo;
+
+        public BuyRoadVehicleCommand()
+        {
+        }
+
+        public BuyRoadVehicleCommand(TileCoord depot, VehicleKind kind, string model = null, string cargo = null)
+        {
+            Depot = depot;
+            Kind = kind;
+            Model = model;
+            Cargo = cargo;
+        }
+
+        protected internal override CommandResult Run(Simulation game) => game.BuyRoadVehicle(Depot, Kind, Model, Cargo);
+    }
+
+    public sealed class StartStopDepotCommand : Command
+    {
+        public TileCoord Depot;
+        public bool Start;
+
+        public StartStopDepotCommand()
+        {
+        }
+
+        public StartStopDepotCommand(TileCoord depot, bool start)
+        {
+            Depot = depot;
+            Start = start;
+        }
+
+        protected internal override CommandResult Run(Simulation game) => game.StartStopDepot(Depot, Start);
+    }
+
+    public sealed class SellDepotCommand : Command
+    {
+        public TileCoord Depot;
+
+        public SellDepotCommand()
+        {
+        }
+
+        public SellDepotCommand(TileCoord depot)
+        {
+            Depot = depot;
+        }
+
+        protected internal override CommandResult Run(Simulation game) => game.SellDepot(Depot);
     }
 
     public sealed class SellVehicleCommand : FleetCommand

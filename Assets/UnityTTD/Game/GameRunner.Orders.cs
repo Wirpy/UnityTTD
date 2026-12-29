@@ -7,7 +7,9 @@ namespace UnityTTD.Game
     /// <summary>The Orders tool for buses and trucks, and the choices that go with the building tools.</summary>
     public partial class GameRunner
     {
-        private static readonly Rect BuildOptions = new Rect(320, 10, 340, 80);
+        /// <summary>In the order of <see cref="SignalType"/>.</summary>
+        private static readonly string[] SignalNames = { "Path", "Block", "Entry", "Exit", "Combo" };
+
         private RailType railType;
         private SignalType signalType;
         private RoadVehicle vehicle;
@@ -28,12 +30,16 @@ namespace UnityTTD.Game
         /// <summary>Which kind of rail or signal to build.</summary>
         private void DrawBuildOptions()
         {
-            if (!HasBuildOptions || showFinances) return;
-            GUILayout.BeginArea(BuildOptions, GUI.skin.box);
             if (tool == Tool.Signal)
             {
-                GUILayout.Label("Kind of signal");
-                signalType = (SignalType)GUILayout.SelectionGrid((int)signalType, new[] { "Path", "Block", "Entry", "Exit", "Combo" }, 5);
+                GUILayout.Label($"{T("Kind of signal")}: {T(SignalNames[(int)signalType])}");
+                var row = GUILayoutUtility.GetRect(10f, 34f, GUILayout.ExpandWidth(true));
+                float width = Mathf.Floor(row.width / SignalNames.Length);
+                for (int i = 0; i < SignalNames.Length; i++)
+                {
+                    var button = new Rect(row.x + i * width, row.y, width, row.height);
+                    if (IconButtonAt(button, "signal:" + i, T(SignalNames[i]), (int)signalType == i, barButtons[(int)Tint.Green])) signalType = (SignalType)i;
+                }
             }
             else
             {
@@ -48,14 +54,11 @@ namespace UnityTTD.Game
                 var names = kinds.ConvertAll(kind => kind.ToString()).ToArray();
                 railType = kinds[GUILayout.SelectionGrid(kinds.IndexOf(railType), names, 4)];
             }
-            GUILayout.EndArea();
         }
 
         /// <summary>The window for buses and trucks, shown with the Orders tool.</summary>
         private void DrawOrdersPanel()
         {
-            if (tool != Tool.Orders || showFinances) return;
-            GUILayout.BeginArea(TrainPanel, GUI.skin.box);
             ordersScroll = GUILayout.BeginScrollView(ordersScroll);
 
             var mine = new List<RoadVehicle>();
@@ -96,7 +99,6 @@ namespace UnityTTD.Game
             if (vehicle != null) DrawRoadVehicle();
 
             GUILayout.EndScrollView();
-            GUILayout.EndArea();
         }
 
         private void DrawRoadVehicle()

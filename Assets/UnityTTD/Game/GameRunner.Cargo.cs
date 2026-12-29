@@ -125,14 +125,13 @@ namespace UnityTTD.Game
             Label(new Vector3(station.Tile.X + 0.1f, 1.1f, station.Tile.Y + 0.1f), string.Join("\n", lines), 18f * lines.Count);
         }
 
-        private static void Label(Vector3 world, string text, float height = 36f)
+        private void Label(Vector3 world, string text, float height = 36f)
         {
             var point = Camera.main.WorldToScreenPoint(world);
             if (point.z <= 0f) return;
-            var area = new Rect(point.x - 60f, Screen.height - point.y + 2f - height, 120f, height);
-            if (area.Overlaps(Panel)) return;
-            var style = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.LowerCenter };
-            GUI.Label(area, text, style);
+            var area = new Rect(point.x / uiScale - 60f, (Screen.height - point.y) / uiScale + 2f - height, 120f, height);
+            if (OverBars(area)) return;
+            GUI.Label(area, text, mapText);
         }
     }
 }
