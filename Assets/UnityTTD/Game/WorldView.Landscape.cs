@@ -28,8 +28,10 @@ namespace UnityTTD.Game
         private void DrawCountryside(TileCoord tile, Vector3 at)
         {
             var type = simulation.Map[tile];
+            int before = parent.childCount;
             if (type == TileType.Lighthouse) DrawLighthouse(at);
             else if (type == TileType.Transmitter) DrawTransmitter(at);
+            Mark(parent, before, SeeKind.Structures);
             if (type != TileType.Grass || simulation.Map.SpanAt(tile) != null) return;
 
             var cover = simulation.Map.CoverAt(tile);

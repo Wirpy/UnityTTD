@@ -22,11 +22,12 @@ namespace UnityTTD.Game
         {
             foreach (var open in windows)
             {
-                if (open.View == null) continue;
+                if (open.View == null || open.Kind == Window.ExtraView) continue;
                 open.View.Fit((int)(ViewRoom(open).width * uiScale), (int)(ViewRoom(open).height * uiScale));
                 open.View.Watch(open.Closed || open.Rolled ? null : PlaceOf(open.Id));
             }
             UpdatePaperView();
+            UpdateExtraViews();
         }
 
         private static Rect ViewRoom(GameWindow open) =>

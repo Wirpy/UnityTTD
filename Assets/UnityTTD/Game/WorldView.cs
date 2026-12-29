@@ -59,10 +59,9 @@ namespace UnityTTD.Game
                 : ClimateGround(tile);
 
             var span = map.SpanAt(tile);
-            int beforeScenery = -1;
             if (type == TileType.Road && span == null && !DrawRoadModels(tile, at)) DrawRoad(tile, at);
 
-            if (type == TileType.House || type == TileType.Trees) beforeScenery = tiles[index].childCount;
+            int before = holder.childCount;
             if (type == TileType.House && !DrawHouseModel(tile, at))
             {
                 var building = map.BuildingAt(tile);
@@ -76,20 +75,28 @@ namespace UnityTTD.Game
                 Shape(PrimitiveType.Sphere, at + Vector3.up * 0.3f, new Vector3(0.5f, 0.6f, 0.5f), new Color(0.15f, 0.36f, 0.16f));
             }
 
-            if (beforeScenery >= 0) MarkScenery(tiles[index], beforeScenery);
+            if (type == TileType.House || type == TileType.Trees) Mark(holder, before, type == TileType.House ? SeeKind.Houses : SeeKind.Trees);
 
+            before = holder.childCount;
             if (type == TileType.RoadDepot && !DrawRoadDepotModel(tile, at)) DrawRoadDepot(tile, at);
+            Mark(holder, before, SeeKind.Buildings);
+            before = holder.childCount;
             if (type == TileType.Statue) DrawStatue(at);
+            Mark(holder, before, SeeKind.Structures);
             DrawCountryside(tile, at);
             if (map.HasRoadWorks(tile)) DrawRoadWorks(tile, at);
             DrawTransport(tile, at);
             if (span == null) DrawTrack(tile, at);
 
+            before = holder.childCount;
             if (simulation.Depots.TryGetValue(tile, out var door) && !DrawDepotModel(tile, at, door)) DrawDepot(at, door);
+            // The track that runs into a depot stays.
+            Mark(holder, before, SeeKind.Buildings);
             if (simulation.Signals.TryGetValue(tile, out var signal) && !DrawSignalModel(tile, signal)) DrawSignal(at, signal);
             if ((simulation.IsRailWaypoint(tile) || simulation.IsRoadWaypoint(tile)) && !DrawWaypointModel(tile, at)) DrawWaypoint(at);
             if (map.OneWayRoads.TryGetValue(tile, out var way)) DrawOneWay(at, way);
 
+            before = holder.childCount;
             if (simulation.RailStationAt(tile) != null && !DrawStationModel(tile, at))
             {
                 Shape(PrimitiveType.Cube, at + new Vector3(0.38f, 0.06f, 0.38f), new Vector3(0.24f, 0.12f, 0.24f), Color.gray);
@@ -103,6 +110,7 @@ namespace UnityTTD.Game
                 Shape(PrimitiveType.Cylinder, post + Vector3.up * 0.4f, new Vector3(0.08f, 0.4f, 0.08f), Color.white);
                 Shape(PrimitiveType.Cube, post + Vector3.up * 0.9f, new Vector3(0.35f, 0.25f, 0.1f), Color.yellow);
             }
+            Mark(holder, before, SeeKind.Buildings);
 
             // Ends of bridges and tunnels and whatever passes overhead are placed at their true
             // height, so they are drawn after the rest has been settled on the ground.
@@ -113,8 +121,11 @@ namespace UnityTTD.Game
             }
             else if (type == TileType.Lock) DrawLock(tile);
             else DrawGround(tile, ground, sea || type == TileType.Water, holder);
-            if (span != null) DrawSpanEnd(tile, span);
+            before = holder.childCount;
+            if (span != null && !span.Tunnel) DrawSpanEnd(tile, span);
             DrawSpansOver(tile);
+            Mark(holder, before, SeeKind.Bridges);
+            if (span != null && span.Tunnel) DrawSpanEnd(tile, span);
             DrawSpanSignal(tile);
             DrawLand(tile);
         }
@@ -247,8 +258,10 @@ namespace UnityTTD.Game
                     Put(TrackLength, middle + Vector3.up * (i % 2 * 0.0008f), along, along.magnitude * 1.06f / TrackLengthTiles);
                     if (kind != RailType.Electric) continue;
                     // Electric rail has a mast beside each run and a wire above.
+                    int wired = parent.childCount;
                     if (i == 0 && HasModel(ElectricMast)) Put(ElectricMast, start, along);
                     Bar(middle + Vector3.up * WireHeight, along, new Vector3(0.012f, 0.012f, along.magnitude * 1.1f), Mast);
+                    Mark(parent, wired, SeeKind.Wires);
                     continue;
                 }
                 if (kind == RailType.Monorail)
@@ -268,8 +281,10 @@ namespace UnityTTD.Game
                 // Electric rail has a mast beside each run and a wire above.
                 if (kind == RailType.Electric)
                 {
+                    int wired = parent.childCount;
                     if (i == 0) Shape(PrimitiveType.Cube, start + across * 0.24f + Vector3.up * 0.3f, new Vector3(0.03f, 0.6f, 0.03f), Mast);
                     Bar(middle + Vector3.up * WireHeight, along, new Vector3(0.012f, 0.012f, along.magnitude * 1.1f), Mast);
+                    Mark(parent, wired, SeeKind.Wires);
                 }
                 Bar(middle + Vector3.up * 0.015f, along, new Vector3(0.26f, 0.03f, 0.07f), sleeper);
                 foreach (float offset in new[] { -RailOffset, RailOffset })

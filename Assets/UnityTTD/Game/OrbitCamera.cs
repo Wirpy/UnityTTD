@@ -41,6 +41,16 @@ namespace UnityTTD.Game
         /// <summary>The point being looked at.</summary>
         public Vector3 Target => target;
         public float Distance => distance;
+        public Quaternion Angle => Quaternion.Euler(pitch, yaw, 0f);
+
+        /// <summary>Looks at a point from a given distance, keeping the angle.</summary>
+        public void LookAt(Vector3 point, float from)
+        {
+            following = null;
+            target = point;
+            distance = Mathf.Clamp(from, 5f, farthest);
+            Place();
+        }
 
         public void Frame(Vector3 centre, float size, float limit = 0f)
         {

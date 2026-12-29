@@ -35,18 +35,29 @@ namespace UnityTTD.Game
         /// Draws the squares within reach of a point and drops those left far behind. Only a few
         /// are drawn each time, nearest first, unless all are asked for at once.
         /// </summary>
-        public void Stream(Vector3 focus, float distance, bool allAtOnce = false)
+        /// <param name="also">Other places being looked at, as through an extra view.</param>
+        public void Stream(Vector3 focus, float distance, bool allAtOnce = false, IReadOnlyList<(Vector3 Focus, float Distance)> also = null)
         {
             if (!Streamed) return;
             var map = simulation.Map;
-            float reach = Mathf.Clamp(distance * 1.1f + 20f, 40f, 88f);
-            var centre = new Vector2(Mathf.Clamp(focus.x, 0f, map.Width), Mathf.Clamp(focus.z, 0f, map.Height));
-            float Away(Vector2Int chunk) => Vector2.Distance(centre, new Vector2((chunk.x + 0.5f) * Chunk, (chunk.y + 0.5f) * Chunk));
+            var looks = new List<(Vector2 Centre, float Reach)>();
+            void Look(Vector3 at, float from) =>
+                looks.Add((new Vector2(Mathf.Clamp(at.x, 0f, map.Width), Mathf.Clamp(at.z, 0f, map.Height)), Mathf.Clamp(from * 1.1f + 20f, 40f, 88f)));
+            Look(focus, distance);
+            for (int i = 0; also != null && i < also.Count; i++) Look(also[i].Focus, also[i].Distance);
+            // How far a square is beyond the reach of the look nearest to reaching it.
+            float Away(Vector2Int chunk)
+            {
+                var middle = new Vector2((chunk.x + 0.5f) * Chunk, (chunk.y + 0.5f) * Chunk);
+                float least = float.MaxValue;
+                foreach (var look in looks) least = Mathf.Min(least, Vector2.Distance(look.Centre, middle) - look.Reach);
+                return least;
+            }
 
             List<Vector2Int> gone = null;
             foreach (var chunk in chunks)
             {
-                if (Away(chunk) > reach + Chunk * 2) (gone ?? (gone = new List<Vector2Int>())).Add(chunk);
+                if (Away(chunk) > Chunk * 2) (gone ?? (gone = new List<Vector2Int>())).Add(chunk);
             }
             if (gone != null)
             {
@@ -54,13 +65,17 @@ namespace UnityTTD.Game
             }
 
             var missing = new List<Vector2Int>();
+            var found = new HashSet<Vector2Int>();
             int across = (map.Width - 1) / Chunk, up = (map.Height - 1) / Chunk;
-            for (int y = Mathf.Max(0, (int)(centre.y - reach) / Chunk); y <= Mathf.Min(up, (int)(centre.y + reach) / Chunk); y++)
+            foreach (var (centre, reach) in looks)
             {
-                for (int x = Mathf.Max(0, (int)(centre.x - reach) / Chunk); x <= Mathf.Min(across, (int)(centre.x + reach) / Chunk); x++)
+                for (int y = Mathf.Max(0, (int)(centre.y - reach) / Chunk); y <= Mathf.Min(up, (int)(centre.y + reach) / Chunk); y++)
                 {
-                    var chunk = new Vector2Int(x, y);
-                    if (!chunks.Contains(chunk) && Away(chunk) <= reach) missing.Add(chunk);
+                    for (int x = Mathf.Max(0, (int)(centre.x - reach) / Chunk); x <= Mathf.Min(across, (int)(centre.x + reach) / Chunk); x++)
+                    {
+                        var chunk = new Vector2Int(x, y);
+                        if (!chunks.Contains(chunk) && Away(chunk) <= 0f && found.Add(chunk)) missing.Add(chunk);
+                    }
                 }
             }
             missing.Sort((a, b) => Away(a).CompareTo(Away(b)));
@@ -105,6 +120,33 @@ namespace UnityTTD.Game
                     spanLamps.Remove(tile);
                 }
             }
+        }
+
+        private readonly HashSet<Vector2Int> borrowed = new HashSet<Vector2Int>();
+
+        /// <summary>Tiles along a side of the squares that a large map is drawn in.</summary>
+        public const int SquareTiles = Chunk;
+
+        /// <summary>
+        /// Draws these squares, and drops those drawn by an earlier call that are not among them.
+        /// Squares the camera had drawn stay. An empty list gives back all that was borrowed.
+        /// </summary>
+        public void Borrow(ICollection<Vector2Int> wanted)
+        {
+            if (!Streamed) return;
+            foreach (var chunk in new List<Vector2Int>(borrowed))
+            {
+                if (wanted.Contains(chunk)) continue;
+                borrowed.Remove(chunk);
+                Drop(chunk);
+            }
+            foreach (var chunk in wanted)
+            {
+                if (chunks.Contains(chunk)) continue;
+                borrowed.Add(chunk);
+                Draw(chunk);
+            }
+            industriesStale = true;
         }
 
         /// <summary>The colour of a tile seen from far off, as on the small map.</summary>

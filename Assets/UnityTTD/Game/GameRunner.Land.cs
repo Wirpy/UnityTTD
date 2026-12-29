@@ -207,6 +207,12 @@ namespace UnityTTD.Game
                 Do(new RenameSignCommand(sign.Id, ""), result => message = result.Error ?? "");
                 CloseSign();
             }
+            if (sign != null && GUILayout.Button(T("Move")))
+            {
+                int id = sign.Id;
+                CloseSign();
+                MoveSign(id);
+            }
             if (GUILayout.Button("Cancel")) CloseSign();
             GUILayout.EndHorizontal();
         }

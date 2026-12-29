@@ -184,7 +184,10 @@ namespace UnityTTD.Game
             {
                 Bar(middle + across * offset + Vector3.up * 0.035f, along, new Vector3(0.025f, 0.04f, along.magnitude), kind == RailType.Maglev ? Magnet : Steel);
             }
-            if (kind == RailType.Electric) Bar(middle + Vector3.up * WireHeight, along, new Vector3(0.012f, 0.012f, along.magnitude), Mast);
+            if (kind != RailType.Electric) return;
+            int wired = parent.childCount;
+            Bar(middle + Vector3.up * WireHeight, along, new Vector3(0.012f, 0.012f, along.magnitude), Mast);
+            Mark(parent, wired, SeeKind.Wires);
         }
     }
 }

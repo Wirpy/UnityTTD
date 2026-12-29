@@ -92,7 +92,7 @@ namespace UnityTTD.Game
                 Item("Game settings", () => Show(Screens.Rules)),
                 Item("Town names", () => { playerOptions.townNames = !playerOptions.townNames; SavePlayerOptions(); }, playerOptions.townNames),
                 Item("Station names", () => { playerOptions.stationNames = !playerOptions.stationNames; SavePlayerOptions(); }, playerOptions.stationNames),
-                Item("See-through buildings", () => SetSeeThrough(!seeThrough), seeThrough),
+                Item("See-through options", () => Toggle(Window.SeeThrough)),
                 Item("Smoke and explosions", () => { playerOptions.effects = !playerOptions.effects; SavePlayerOptions(); }, playerOptions.effects))));
             buttons.Add(Button("save", "Save, load or quit", at =>
             {
@@ -102,7 +102,10 @@ namespace UnityTTD.Game
                 Drop("save", at, items.ToArray());
             }));
             buttons.Add(null);
-            buttons.Add(Button("map", "Map", _ => Toggle(Window.Map), Find(Window.Map) != null));
+            buttons.Add(Button("map", "Map", at => Drop("map", at,
+                Item("Map", () => Toggle(Window.Map), Find(Window.Map) != null),
+                Item("Extra viewport", OpenExtraView),
+                Item("Sign list", () => Toggle(Window.Signs))), Find(Window.Map) != null));
             if (!editing)
             {
                 buttons.Add(Button("towns", "Towns", _ => Toggle(Window.Towns)));
@@ -156,6 +159,7 @@ namespace UnityTTD.Game
                 Item("Land information", () => PickTool(Tool.Query), tool == Tool.Query),
                 Item("Shortcut keys", () => Toggle(Window.Keys)),
                 Item("Screenshot", () => TakeScreenshot(withPanels: false)),
+                Item("Whole map screenshot", TakeMapScreenshot),
                 Item("Screenshot with panels", () => TakeScreenshot(withPanels: true)))));
             return buttons;
         }

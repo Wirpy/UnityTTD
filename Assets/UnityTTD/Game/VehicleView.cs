@@ -44,6 +44,17 @@ namespace UnityTTD.Game
             camera.transform.SetPositionAndRotation(place.Value - rotation * Vector3.forward * 5f, rotation);
         }
 
+        /// <summary>Looks at a fixed place from an angle, as an extra view of the map does.</summary>
+        public void Watch(Vector3 target, Quaternion angle, float distance, float field)
+        {
+            camera.enabled = true;
+            camera.fieldOfView = field;
+            camera.farClipPlane = 2000f;
+            camera.transform.SetPositionAndRotation(target - angle * Vector3.forward * distance, angle);
+        }
+
+        public void Hide() => camera.enabled = false;
+
         public void Dispose()
         {
             if (camera != null) Object.Destroy(camera.gameObject);

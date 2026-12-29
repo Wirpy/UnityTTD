@@ -77,6 +77,7 @@ namespace UnityTTD.Game
             if (!corner.HasValue || !corner.Value.Equals(tile)) return;
             // The middle of the four tiles.
             var middle = new Vector3(tile.X + 1f, map.TileHeight(tile) * LevelHeight, tile.Y + 1f);
+            int before = parent.childCount;
             int level = company.HeadquartersLevel;
             if (models != null && models.Has(HeadquartersModel + level))
             {
@@ -90,6 +91,7 @@ namespace UnityTTD.Game
             var pole = middle + new Vector3(0.75f, 0f, -0.7f);
             Shape(PrimitiveType.Cylinder, pole + Vector3.up * 0.45f, new Vector3(0.05f, 0.45f, 0.05f), Color.gray);
             Shape(PrimitiveType.Cube, pole + new Vector3(0.14f, 0.82f, 0f), new Vector3(0.26f, 0.16f, 0.02f), Shade(company.Id));
+            Mark(parent, before, SeeKind.Buildings);
         }
     }
 }
