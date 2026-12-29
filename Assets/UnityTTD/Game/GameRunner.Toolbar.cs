@@ -93,6 +93,7 @@ namespace UnityTTD.Game
                 Item("Town names", () => { playerOptions.townNames = !playerOptions.townNames; SavePlayerOptions(); }, playerOptions.townNames),
                 Item("Station names", () => { playerOptions.stationNames = !playerOptions.stationNames; SavePlayerOptions(); }, playerOptions.stationNames),
                 Item("See-through options", () => Toggle(Window.SeeThrough)),
+                Item("Underground view", ToggleUnderground, underground),
                 Item("Smoke and explosions", () => { playerOptions.effects = !playerOptions.effects; SavePlayerOptions(); }, playerOptions.effects))));
             buttons.Add(Button("save", "Save, load or quit", at =>
             {

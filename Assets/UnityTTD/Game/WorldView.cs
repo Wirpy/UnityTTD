@@ -128,6 +128,11 @@ namespace UnityTTD.Game
             if (span != null && span.Tunnel) DrawSpanEnd(tile, span);
             DrawSpanSignal(tile);
             DrawLand(tile);
+            if (Underground)
+            {
+                Ghost(holder);
+                DrawTunnels(tile, holder);
+            }
         }
 
         /// <summary>A heap of earth behind two striped barriers.</summary>
@@ -230,6 +235,7 @@ namespace UnityTTD.Game
                 // holder first would not do, as Shape places things in the world.
                 var centre = Centre(curve.Legs[0].Tile);
                 holder.position = OnGround(centre) - centre;
+                if (Underground) Ghost(holder);
             }
         }
 

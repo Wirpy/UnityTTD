@@ -90,6 +90,7 @@ Goal=Objectif
 Pause=Pause
 New trucks wait for a full load=Les nouveaux camions attendent d'être pleins
 See-through buildings=Bâtiments transparents
+Underground view=Vue souterraine
 Sell newest tram (via depot)=Vendre le dernier tram (au dépôt)
 Finances=Finances
 Hide finances=Masquer les finances

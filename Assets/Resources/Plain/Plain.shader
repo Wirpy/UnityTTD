@@ -8,6 +8,7 @@ Shader "UnityTTD/Plain"
         _Color ("Colour", Color) = (1, 1, 1, 1)
         _MainTex ("Texture", 2D) = "white" {}
         _Fade ("See-through", Float) = 0
+        _Grid ("Only the edges", Float) = 0
     }
     SubShader
     {
@@ -20,6 +21,8 @@ Shader "UnityTTD/Plain"
         fixed4 _Color;
         // Set for single renderers, to see through them.
         half _Fade;
+        // Set for the ground in the underground view: only the edges of each tile are left.
+        half _Grid;
 
         struct Input
         {
@@ -29,6 +32,11 @@ Shader "UnityTTD/Plain"
 
         void surf(Input i, inout SurfaceOutput o)
         {
+            if (_Grid > 0.5)
+            {
+                float2 edge = min(i.uv_MainTex, 1 - i.uv_MainTex);
+                clip(0.025 - min(edge.x, edge.y));
+            }
             if (_Fade > 0.5)
             {
                 // Keeps one screen pixel in four, which needs no sorting as glass would.

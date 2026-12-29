@@ -90,6 +90,7 @@ Goal=Mål
 Pause=Pausa
 New trucks wait for a full load=Nya lastbilar väntar på full last
 See-through buildings=Genomskinliga byggnader
+Underground view=Underjordsvy
 Sell newest tram (via depot)=Sälj nyaste spårvagnen (via depå)
 Finances=Ekonomi
 Hide finances=Dölj ekonomi

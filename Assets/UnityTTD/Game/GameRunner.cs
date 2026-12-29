@@ -73,6 +73,7 @@ namespace UnityTTD.Game
             CancelMapShot();
             if (world != null) Destroy(world.gameObject);
 
+            underground = underground && keepView;
             simulation = game;
             simulation.Paid = NoteSum;
             // Someone only watching sees the first company's numbers.
@@ -165,6 +166,7 @@ namespace UnityTTD.Game
             // While a picture of the whole map is being taken, it has the say in what is drawn.
             if (orbit != null && !TakingMapShot) world.Stream(orbit.Target, orbit.Distance, false, ExtraLooks());
             MakeAwaitedMap();
+            UpdateUnderground(orbit);
             world.Refresh();
             TickMapShot();
             UpdateVehicleViews();
