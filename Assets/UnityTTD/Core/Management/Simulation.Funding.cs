@@ -25,7 +25,7 @@ namespace UnityTTD.Core
             if (!built)
             {
                 return CommandResult.Fail(IsProspected(type) ? "The prospectors found no suitable ground."
-                    : "It needs flat open ground, away from towns and other industries.");
+                    : "It needs flat open ground, away from towns and other industries. Related industries must be well apart.");
             }
             Company.Spend(cost, FinanceCategory.Other);
 

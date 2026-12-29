@@ -149,6 +149,7 @@ namespace UnityTTD.Core
             StepRivalPlans();
             StepSubmarines();
             GeneratePassengers(StepSeconds);
+            GenerateHeadquartersPassengers(StepSeconds);
             TickStations();
 
             for (int i = 0; i < buses.Count; i++)
@@ -250,11 +251,11 @@ namespace UnityTTD.Core
             {
                 // A town's bridge is guarded like its streets.
                 townRoads.TryGetValue(tile, out var builder);
-                if (builder != null && CouncilsObject && builder.RatingOf(acting.Id) < RatingNeededForRoad) return Refused(builder);
+                if (builder != null && CouncilsObject && builder.RatingOf(acting.Id) < RatingNeededForBridge) return Refused(builder);
                 var taken = RemoveSpan(span);
                 if (taken.Ok && builder != null)
                 {
-                    builder.ChangeRating(acting.Id, -50, -100);
+                    builder.ChangeRating(acting.Id, -BridgeRemovalRating, 0);
                     townRoads.Remove(span.A);
                     townRoads.Remove(span.B);
                 }

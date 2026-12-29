@@ -11,6 +11,7 @@ namespace UnityTTD.Core
         internal SaveNode ToSave()
         {
             var node = new SaveNode();
+            node.Set("rules", RulesVersion);
             node.Set("settings", SaveFields.Write(Settings));
             node.Set("content", SaveFields.Write(Cargo.Content));
             node.Set("map", Map.ToSave());
@@ -198,6 +199,7 @@ namespace UnityTTD.Core
         private Simulation(SaveNode node)
         {
             Settings = SaveFields.Read<GameSettings>(node.GetNode("settings"));
+            if (!node.Has("rules")) CorrectPrices(Settings);
             // A save from before there were kinds of rail lists the engines without their weight or power.
             if (!node.GetNode("map").Has("railTypes")) Settings.engines = WithNewEngines(Settings.engines);
             Settings.ships = CraftType.UpToDate(Settings.ships, CraftType.Ships());
@@ -251,9 +253,11 @@ namespace UnityTTD.Core
             }
 
             var content = SaveFields.Read<Content>(node.GetNode("content"));
+            if (!node.Has("rules") && Settings.climate == "temperate") CorrectIndustries(content);
             Cargo = new CargoNetwork(content, HousesNear, Settings) { RatingBonus = TruckStopBonus };
             Cargo.Restore(node.GetNode("cargo"));
             ListenForSupplies();
+            ConnectHeadquarters();
             foreach (var index in node.GetList("truckStops"))
             {
                 truckStops.Add(new TruckStop(Cargo.Stations[Convert.ToInt32(index)]));
@@ -804,6 +808,7 @@ namespace UnityTTD.Core
             node.Set("vehicleAgeYears", queue.VehicleAgeYears);
             node.Set("vehicleSpeed", queue.VehicleSpeed);
             node.Set("rating", queue.Rating);
+            node.Set("byShip", queue.ByShip);
             node.Set("served", queue.Served);
             node.SetPackets("transfers", queue.Transfers);
             node.Set("history", queue.History.ToSave());
@@ -819,6 +824,7 @@ namespace UnityTTD.Core
             queue.VehicleAgeYears = node.GetInt("vehicleAgeYears");
             queue.VehicleSpeed = node.GetInt("vehicleSpeed");
             queue.Rating = node.GetInt("rating", StationRating.Initial);
+            queue.ByShip = node.Has("byShip") && node.GetBool("byShip");
             queue.Served = node.GetBool("served");
             node.GetPackets("transfers", queue.Transfers);
             queue.History.Restore(node.GetNode("history"));
@@ -970,6 +976,7 @@ namespace UnityTTD.Core
                 saved.Set("periodsSincePickup", pair.Value.PeriodsSincePickup);
                 saved.Set("vehicleAgeYears", pair.Value.VehicleAgeYears);
                 saved.Set("vehicleSpeed", pair.Value.VehicleSpeed);
+                saved.Set("byShip", pair.Value.ByShip);
                 saved.SetPackets("transfers", pair.Value.Transfers);
                 saved.Set("history", pair.Value.History.ToSave());
                 return saved;
@@ -997,6 +1004,7 @@ namespace UnityTTD.Core
                     PeriodsSincePickup = saved.GetInt("periodsSincePickup"),
                     VehicleAgeYears = saved.GetFloat("vehicleAgeYears"),
                     VehicleSpeed = saved.GetInt("vehicleSpeed"),
+                    ByShip = saved.Has("byShip") && saved.GetBool("byShip"),
                 };
                 saved.GetPackets("transfers", goods.Transfers);
                 goods.History.Restore(saved.GetNode("history"));

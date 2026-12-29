@@ -79,7 +79,7 @@ namespace UnityTTD.Core
         public int terraformCost = 187;
         /// <summary>What a bridge's price factor applies to, for each tile.</summary>
         public int bridgeBasePrice = 206;
-        public int tunnelCostPerTile = 450;
+        public int tunnelCostPerTile = 337;
         public int maxBridgeLength = 64;
         public int maxTunnelLength = 64;
         public int seed = 1;
@@ -175,8 +175,8 @@ namespace UnityTTD.Core
         public int removeStopCost = 100;
         /// <summary>Tiles from one signal to the next when a line of them is dragged.</summary>
         public int dragSignalSpacing = 4;
-        public int aqueductTileCost = 900;
-        public int removeAqueductTileCost = 180;
+        public int aqueductTileCost = 7500;
+        public int removeAqueductTileCost = 1500;
         /// <summary>Seconds for the sea to take each further ring of lowered land.</summary>
         public float floodSeconds = 3f;
         public int truckStopCost = 150;
@@ -247,15 +247,16 @@ namespace UnityTTD.Core
         public int tramRunningCostPerYear = 600;
         public int tramCapacity = 45;
         public float tramTilesPerSecond = 1.2f;
-        public int canalCost = 450;
-        public int removeCanalCost = 300;
-        public int lockCost = 560;
-        public int removeLockCost = 225;
-        public int dockCost = 560;
-        public int removeDockCost = 225;
-        public int shipDepotCost = 560;
-        public int removeShipDepotCost = 225;
-        public int buoyCost = 100;
+        public int canalCost = 3750;
+        public int removeCanalCost = 3750;
+        public int lockCost = 5625;
+        public int removeLockCost = 1500;
+        public int dockCost = 262;
+        public int removeDockCost = 41;
+        public int shipDepotCost = 525;
+        public int removeShipDepotCost = 67;
+        public int buoyCost = 262;
+        public int removeBuoyCost = 37;
         public int dockCatchmentTiles = 5;
         /// <summary>For each tile an airport covers.</summary>
         public int airportTileCost = 420;

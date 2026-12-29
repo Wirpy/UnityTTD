@@ -25,6 +25,8 @@ namespace UnityTTD.Core
             /// <summary>Cargo put off here to wait for another vehicle, on top of Waiting.</summary>
             public List<CargoPacket> Transfers = new List<CargoPacket>();
             public int VehicleSpeed;
+            /// <summary>Whether the vehicle that loaded last was a ship.</summary>
+            public bool ByShip;
             /// <summary>By month: waiting at its end, and picked up.</summary>
             public MonthLog History = new MonthLog(2);
         }
@@ -72,6 +74,7 @@ namespace UnityTTD.Core
                 }
                 g.Waiting = Math.Min(MostWaiting, g.Waiting + pair.Value.Waiting);
                 g.Served |= pair.Value.Served;
+                g.ByShip |= pair.Value.ByShip;
                 g.Transfers.AddRange(pair.Value.Transfers);
                 g.History.Absorb(pair.Value.History);
             }
@@ -208,6 +211,7 @@ namespace UnityTTD.Core
             g.PeriodsSincePickup = 0;
             g.VehicleAgeYears = vehicleAgeYears;
             g.VehicleSpeed = vehicleSpeed;
+            g.ByShip = false;
 
             int taken = Math.Max(0, Math.Min(most, g.Waiting));
             g.Waiting -= taken;
@@ -230,6 +234,9 @@ namespace UnityTTD.Core
             CargoPacket.Add(aboard, fresh, Place, age);
             return moved + fresh;
         }
+
+        /// <summary>Call after a ship has loaded, for the longer wait this cargo then puts up with.</summary>
+        internal void CalledByShip(string cargoId) => Entry(cargoId).ByShip = true;
 
         internal IReadOnlyList<CargoPacket> Transfers(string cargoId) =>
             goods.TryGetValue(cargoId, out var g) ? g.Transfers : (IReadOnlyList<CargoPacket>)Array.Empty<CargoPacket>();
@@ -335,7 +342,7 @@ namespace UnityTTD.Core
                     if (packet.Bound) bound += (int)packet.Units;
                 }
                 int waiting = g.Waiting + bound;
-                g.Rating = StationRating.Next(g.Rating, g.PeriodsSincePickup, waiting, (int)g.VehicleAgeYears, g.VehicleSpeed, bonus);
+                g.Rating = StationRating.Next(g.Rating, g.PeriodsSincePickup, waiting, (int)g.VehicleAgeYears, g.VehicleSpeed, bonus, g.ByShip);
 
                 int lost = 0;
                 if (g.Rating <= 64 && waiting >= 100) lost += 1 + random.Next(waiting < 200 ? 8 : 32);

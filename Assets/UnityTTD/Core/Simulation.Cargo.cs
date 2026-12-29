@@ -149,6 +149,7 @@ namespace UnityTTD.Core
         {
             Cargo = new CargoNetwork(content ?? new Content(), HousesNear, Settings) { RatingBonus = TruckStopBonus };
             ListenForSupplies();
+            ConnectHeadquarters();
             // Those the climate places somewhere in particular wait until the land has its shape.
             MapGenerator.AddIndustries(Map, Cargo, Settings.seed, Towns, Settings.startYear, type => string.IsNullOrEmpty(type.zone),
                 counts: IndustryShares());

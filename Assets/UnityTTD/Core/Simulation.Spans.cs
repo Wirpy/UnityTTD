@@ -89,7 +89,29 @@ namespace UnityTTD.Core
             if (!road && !Available(railType)) return NotYet();
             var allowed = CheckTunnel(from, road, out var span);
             if (!allowed.Ok) return allowed;
-            return Build(span, Settings.tunnelCostPerTile * (span.Length + 1), railType);
+            return Build(span, TunnelPrice(span.Length + 1, road, railType), railType);
+        }
+
+        /// <summary>
+        /// The price of a tunnel covering so many tiles, ends included: the road or track in it,
+        /// both mouths, and the boring. Each tile bored adds a share of what was bored before it,
+        /// as in OpenTTD; the share halves at 25 tiles, 50, 100 and so on, so that it stays payable.
+        /// </summary>
+        public int TunnelPrice(int tiles, bool road, RailType railType = RailType.Rail)
+        {
+            long bored = 0;
+            for (int i = 1, shift = 3, halveAt = 25; i <= tiles - 2 && bored < int.MaxValue; i++)
+            {
+                if (i == halveAt)
+                {
+                    shift++;
+                    halveAt *= 2;
+                }
+                bored += Settings.tunnelCostPerTile;
+                bored += bored >> shift;
+            }
+            long total = bored + 2L * Settings.tunnelCostPerTile + (long)tiles * (road ? Settings.roadCost : RailCost(railType));
+            return (int)Math.Min(int.MaxValue / 4, total);
         }
 
         /// <summary>Whether a tunnel may be bored from there, and if so where it would come out.</summary>

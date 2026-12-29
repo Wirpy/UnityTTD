@@ -71,6 +71,8 @@ namespace UnityTTD.Core
         }
         /// <summary>Which disaster can strike it: "subsidence", "airplane", "helicopter" or none.</summary>
         public string disaster = "";
+        /// <summary>Ids of industries it may not be built near, such as the one that buys what it makes.</summary>
+        public string[] farFrom = new string[0];
         /// <summary>Where the climate puts it: "snow", "belowSnow", "desert", "notDesert" or anywhere.</summary>
         public string zone = "";
     }

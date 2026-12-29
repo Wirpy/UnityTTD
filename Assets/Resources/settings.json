@@ -5,7 +5,7 @@
     "rivers": 1,
     "terraformCost": 187,
     "bridgeBasePrice": 206,
-    "tunnelCostPerTile": 450,
+    "tunnelCostPerTile": 337,
     "maxBridgeLength": 64,
     "maxTunnelLength": 64,
     "seed": 1,

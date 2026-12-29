@@ -16,6 +16,8 @@ namespace UnityTTD.Core
             public float SinceRating;
             public int VehicleAgeYears;
             public int VehicleSpeed;
+            /// <summary>Whether the vehicle that called last was a ship.</summary>
+            public bool ByShip;
             public int Rating = StationRating.Initial;
             public bool Served;
             /// <summary>By month: waiting at its end, and picked up.</summary>
@@ -107,7 +109,7 @@ namespace UnityTTD.Core
             if (queue.SinceRating < settings.periodSeconds) return;
             queue.SinceRating -= settings.periodSeconds;
             queue.Rating = StationRating.Next(queue.Rating, (int)(queue.SincePickup / settings.periodSeconds), Waiting,
-                queue.VehicleAgeYears, queue.VehicleSpeed, bonus);
+                queue.VehicleAgeYears, queue.VehicleSpeed, bonus, queue.ByShip);
             float leaving = StationRating.GivingUp(queue.Rating, Waiting);
             leaving -= Math.Min(leaving, queue.Waiting);
             queue.Waiting = Math.Max(0f, queue.Waiting - StationRating.GivingUp(queue.Rating, Waiting));
@@ -179,7 +181,11 @@ namespace UnityTTD.Core
             queue.SincePickup = 0f;
             queue.VehicleAgeYears = vehicleAge;
             queue.VehicleSpeed = speed;
+            queue.ByShip = false;
         }
+
+        /// <summary>Call after a ship has called, for the longer wait its passengers put up with.</summary>
+        internal void CalledByShip() => queue.ByShip = true;
 
         /// <summary>People put off by a vehicle, to wait here for another.</summary>
         internal void Receive(CargoPacket packet) =>
