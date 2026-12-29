@@ -36,7 +36,7 @@ namespace UnityTTD.Game
 
         /// <summary>Draws a company's books. A loan button gives its command to "send".</summary>
         public static void Draw(Simulation simulation, Company company, System.Action<Command> send,
-            System.Func<double, string> money, System.Func<string, string> words)
+            System.Func<double, string> money, System.Func<string, string> words, bool loans = true)
         {
             var years = company.Years;
 
@@ -81,6 +81,8 @@ namespace UnityTTD.Game
                     ? $"Warning: deep in debt. Your company closes after {Simulation.MonthsUntilClosed - company.MonthsInTrouble} more months like this."
                     : "Warning: your company is deep in debt.");
             }
+            // Only its own company can be borrowed for.
+            if (!loans) return;
             GUILayout.BeginHorizontal();
             bool all = Event.current.control;
             if (GUILayout.Button($"{words("Borrow")} {money(simulation.Settings.loanStep)}")) send(new BorrowCommand(all));

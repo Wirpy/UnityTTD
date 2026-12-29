@@ -14,6 +14,10 @@ namespace UnityTTD.Core
         public bool[] tickerOnly = { false, false, false, false, false, true, false, false, false };
         /// <summary>The language file to use; empty is English.</summary>
         public string language = "";
+        /// <summary>Weights in short tons (0), tonnes (1) or kilograms (2).</summary>
+        public int weightUnit = 1;
+        /// <summary>Heights in feet rather than metres.</summary>
+        public bool heightInFeet;
         public string currency = "GBP";
         public SpeedUnit speedUnit = SpeedUnit.Kmh;
         /// <summary>Names written on the map.</summary>

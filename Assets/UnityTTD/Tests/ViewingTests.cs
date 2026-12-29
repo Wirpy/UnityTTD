@@ -181,7 +181,7 @@ namespace UnityTTD.Tests
             Assert.AreEqual(3, Measure.Length(at, at.Offset(2, 2)));
             Assert.AreEqual((5, 2), Measure.Area(at, at.Offset(-4, 1)));
             Assert.IsNull(Measure.Text(at, at, false, 0, w => w));
-            Assert.AreEqual("Area: 2 x 2\nHeight difference: 1", Measure.Text(at, at.Offset(1, 1), true, -1, w => w));
+            Assert.AreEqual("Area: 2 x 2\nHeight difference: 50 m", Measure.Text(at, at.Offset(1, 1), true, -1, w => w));
         }
 
         [Test]

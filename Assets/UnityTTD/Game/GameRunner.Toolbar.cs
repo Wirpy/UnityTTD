@@ -109,7 +109,7 @@ namespace UnityTTD.Game
             buttons.Add(null);
             buttons.Add(Button("map", "Map", at => Drop("map", at,
                 Item("Map", () => Toggle(Window.Map), Find(Window.Map) != null),
-                Item("Extra viewport", OpenExtraView),
+                Item("Extra viewport", () => OpenExtraView()),
                 Item("Sign list", () => Toggle(Window.Signs))), Find(Window.Map) != null));
             if (!editing)
             {

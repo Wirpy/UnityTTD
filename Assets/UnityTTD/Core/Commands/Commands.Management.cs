@@ -409,19 +409,25 @@ namespace UnityTTD.Core
     {
         public TileCoord Tile;
         public bool Large;
+        /// <summary>What to call it; empty picks a name.</summary>
+        public string Name = "";
+        /// <summary>One more than the <see cref="RoadLayout"/> of its streets; 0 follows the game's setting.</summary>
+        public int Layout;
 
         public FoundTownCommand()
         {
         }
 
-        public FoundTownCommand(TileCoord tile, bool large)
+        public FoundTownCommand(TileCoord tile, bool large, string name = "", int layout = 0)
         {
+            Name = name;
+            Layout = layout;
             Tile = tile;
             Large = large;
         }
 
         protected internal override bool AllowedInEditor => true;
-        protected internal override CommandResult Run(Simulation game) => game.FoundTown(Tile, Large);
+        protected internal override CommandResult Run(Simulation game) => game.FoundTown(Tile, Large, Name, Layout);
     }
 
     public sealed class FundIndustryCommand : Command

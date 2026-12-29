@@ -411,14 +411,18 @@ namespace UnityTTD.Core
         {
             about[news.Count] = (kind, tile);
             news.Add(text);
+            Announced?.Invoke();
         }
+
+        /// <summary>Told of each line, so that it is collected at once and what it is about is never left to be saved.</summary>
+        internal Action Announced;
 
         /// <summary>
         /// What each line of news is about and where. Not saved, as every line is collected in the step it is written.
         /// </summary>
         private readonly Dictionary<int, (NewsKind, TileCoord?)> about = new Dictionary<int, (NewsKind, TileCoord?)>();
 
-        internal (NewsKind, TileCoord?) About(int line) => about.TryGetValue(line, out var found) ? found : (NewsKind.Industry, null);
+        internal (NewsKind, TileCoord?) About(int line) => about.Remove(line, out var found) ? found : (NewsKind.Industry, null);
 
         /// <summary>The name of the town nearest a place, or null.</summary>
         internal Func<TileCoord, string> TownNear = _ => null;

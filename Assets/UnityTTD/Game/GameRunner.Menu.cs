@@ -23,6 +23,7 @@ namespace UnityTTD.Game
 
         private void Show(Screens next)
         {
+            sure = 0;
             if (next != screen) menuScroll = Vector2.zero;
             screen = next;
             drag.Clear();
@@ -144,7 +145,9 @@ namespace UnityTTD.Game
             if (MenuButton("Game settings")) Show(Screens.Rules);
             if (MenuButton("High scores")) Show(Screens.Scores);
             if (MenuButton("Options")) Show(Screens.Options);
-            if (MenuButton(Joined ? "Leave game" : "Quit to title"))
+            // Taken before the buttons, so that the layout matches in the event that presses one.
+            int asked = sure;
+            if (MenuButton(Joined ? "Leave game" : "Quit to title") && Confirmed(1))
             {
                 RecordScore();
                 LeaveNetworkGame();
@@ -152,7 +155,23 @@ namespace UnityTTD.Game
                 NewGame();
                 Show(Screens.Title);
             }
-            if (MenuButton("Quit")) Quit();
+            if (asked == 1) GUILayout.Label(T("Press again to leave. What is not saved is lost."));
+            if (MenuButton("Quit") && Confirmed(2)) Quit();
+            if (asked == 2) GUILayout.Label(T("Press again to leave. What is not saved is lost."));
+        }
+
+        /// <summary>Which way out has been pressed once, or 0.</summary>
+        private int sure;
+
+        private bool Confirmed(int way)
+        {
+            if (sure == way)
+            {
+                sure = 0;
+                return true;
+            }
+            sure = way;
+            return false;
         }
 
         private void OpenNewGame(bool editor = false)

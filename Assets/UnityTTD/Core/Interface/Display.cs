@@ -50,6 +50,12 @@ namespace UnityTTD.Core
         /// <summary>Aircraft show their true speed, four times what they move at, as in OpenTTD.</summary>
         public const float PlaneFactor = 4f;
 
+        public static string Weight(double tonnes, int unit) =>
+            unit == 0 ? $"{Math.Round(tonnes * 1.102311)} tons" : unit == 2 ? $"{Math.Round(tonnes * 1000)} kg" : $"{Math.Round(tonnes)} t";
+
+        /// <summary>As OpenTTD counts it, a level of the land is 50 metres, or 150 feet.</summary>
+        public static string Height(int levels, bool feet) => feet ? $"{levels * 150} ft" : $"{levels * 50} m";
+
         public static string Speed(float kmh, SpeedUnit unit) =>
             unit == SpeedUnit.Mph ? $"{Math.Round(kmh * 0.621371f)} mph"
             : unit == SpeedUnit.Metric ? $"{Math.Round(kmh / 3.6f)} m/s"

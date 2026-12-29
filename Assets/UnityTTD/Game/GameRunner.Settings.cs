@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityTTD.Core;
 
@@ -77,6 +78,28 @@ namespace UnityTTD.Game
             GUILayout.EndHorizontal();
         }
 
+        /// <summary>Full screen and resolution, which Unity itself remembers.</summary>
+        private void DrawScreenOptions()
+        {
+            bool full = GUILayout.Toggle(Screen.fullScreen, T("Full screen"));
+            if (full != Screen.fullScreen) Screen.fullScreen = full;
+            var sizes = new List<Vector2Int>();
+            foreach (var one in Screen.resolutions)
+            {
+                var size = new Vector2Int(one.width, one.height);
+                if (!sizes.Contains(size)) sizes.Add(size);
+            }
+            if (sizes.Count == 0) return;
+            int at = sizes.IndexOf(new Vector2Int(Screen.width, Screen.height));
+            GUILayout.BeginHorizontal();
+            GUILayout.Label($"{T("Resolution")}: {Screen.width} x {Screen.height}");
+            int step = Small("<") ? -1 : Small(">") ? 1 : 0;
+            GUILayout.EndHorizontal();
+            if (step == 0) return;
+            var picked = sizes[Mathf.Clamp(at < 0 ? sizes.Count - 1 : at + step, 0, sizes.Count - 1)];
+            Screen.SetResolution(picked.x, picked.y, Screen.fullScreen);
+        }
+
         private static readonly string[] NewsWays = { "off", "ticker", "full" };
 
         private static readonly float[] InterfaceSizes = { 0f, 1f, 1.5f, 2f, 3f };
@@ -97,7 +120,11 @@ namespace UnityTTD.Game
             options.currency = codes[GUILayout.SelectionGrid(Math.Max(0, Array.IndexOf(codes, options.currency)), codes, codes.Length)];
             GUILayout.Label(T("Speed and power"));
             options.speedUnit = (SpeedUnit)GUILayout.SelectionGrid((int)options.speedUnit, new[] { "km/h, kW", "mph, hp", "m/s, kW" }, 3);
+            GUILayout.Label(T("Weight and height"));
+            options.weightUnit = GUILayout.SelectionGrid(options.weightUnit, new[] { "tons", "t", "kg" }, 3);
+            options.heightInFeet = GUILayout.SelectionGrid(options.heightInFeet ? 1 : 0, new[] { "m", "ft" }, 2) == 1;
             ApplyLanguageAndCurrency();
+            DrawScreenOptions();
 
             GUILayout.BeginHorizontal();
             options.townNames = GUILayout.Toggle(options.townNames, T("Town names"));

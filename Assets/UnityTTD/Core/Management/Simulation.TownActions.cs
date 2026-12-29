@@ -176,7 +176,7 @@ namespace UnityTTD.Core
         public int FoundTownCost(bool large) => large ? Settings.foundTownCost / 15 * 25 : Settings.foundTownCost;
 
         /// <summary>Founds a town around this tile, well away from the others.</summary>
-        public CommandResult FoundTown(TileCoord tile, bool large = false)
+        public CommandResult FoundTown(TileCoord tile, bool large = false, string name = "", int layout = 0)
         {
             if (!Editing && !Settings.foundingTowns) return CommandResult.Fail("Founding towns is turned off in the settings.");
             const int edge = 4;
@@ -190,10 +190,20 @@ namespace UnityTTD.Core
             }
             if (!IsOpenGround(tile) || !Map.IsFlat(tile)) return CommandResult.Fail("A town needs flat open ground at its centre.");
 
+            name = (name ?? "").Trim();
+            if (name.Length > MaxPlaceNameLength) return CommandResult.Fail($"A name has from 1 to {MaxPlaceNameLength} letters.");
+            foreach (var other in Towns)
+            {
+                if (other.Name == name) return CommandResult.Fail("Another town is called that.");
+            }
+
             var result = Pay(FoundTownCost(large), FinanceCategory.Other);
             if (!result.Ok) return result;
 
-            var town = new Town(NewTownName(), tile) { Layout = LayoutFor(tile) };
+            var town = new Town(name.Length > 0 ? name : NewTownName(), tile)
+            {
+                Layout = layout > 0 && layout <= RandomLayout ? (RoadLayout)(layout - 1) : LayoutFor(tile),
+            };
             ((List<Town>)Towns).Add(town);
             AddTownRoad(town, tile);
             foreach (var (dx, dy) in Directions)

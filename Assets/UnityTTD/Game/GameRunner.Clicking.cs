@@ -195,6 +195,7 @@ namespace UnityTTD.Game
 
         private void DrawInfo()
         {
+            if (PlacePictured(current) != null) DrawPlacePicture();
             switch (subject)
             {
                 case Subject.Town: DrawTown(subjectId); break;
@@ -207,6 +208,7 @@ namespace UnityTTD.Game
                         DrawStation(station);
                         DrawReachButton(subjectTile);
                         DrawAirportClosure(station);
+                        DrawCallers(subjectTile);
                     }
                     break;
                 case Subject.TruckStop:
@@ -217,6 +219,7 @@ namespace UnityTTD.Game
                         DrawOwner(stop.Owner);
                         DrawTruckStop(stop);
                         DrawReachButton(subjectTile);
+                        DrawCallers(subjectTile);
                     }
                     break;
                 case Subject.Industry: DrawIndustryInfo(); break;

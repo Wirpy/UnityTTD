@@ -30,6 +30,7 @@ namespace UnityTTD.Core
         {
             Economy = new Economy(Settings);
             Cargo.InRecession = () => Economy.InRecession;
+            Cargo.Announced = CollectCargoNews;
             Cargo.TownNear = tile => Towns.Count == 0 ? null : NearestTown(tile).Name;
         }
 

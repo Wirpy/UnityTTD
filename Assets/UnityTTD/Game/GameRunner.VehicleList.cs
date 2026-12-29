@@ -11,7 +11,7 @@ namespace UnityTTD.Game
     /// </summary>
     public partial class GameRunner
     {
-        private static readonly string[] VehicleSorts = { "Number", "Profit this year", "Profit last year", "Age", "Reliability", "Value", "Top speed", "Name" };
+        private static readonly string[] VehicleSorts = { "Number", "Profit this year", "Profit last year", "Age", "Reliability", "Value", "Top speed", "Name", "Capacity", "Aboard", "Running cost", "Shared orders" };
 
         /// <summary>The id of the group being given another name, or 0.</summary>
         private int renamingGroup;
@@ -49,11 +49,11 @@ namespace UnityTTD.Game
                 y += line;
             }
 
-            var group = listGroup == 0 ? null : simulation.Group(listGroup);
-            if (group == null) listGroup = 0;
+            var group = listGroup <= 0 ? null : simulation.Group(listGroup);
+            if (group == null && listGroup > 0) listGroup = 0;
             var order = new Rect(left, y, 24f, line);
             if (GUI.Button(order, list.Descending ? "▼" : "▲", style)) list.Descending = !list.Descending;
-            var sorts = new Rect(order.xMax, y, (width - 24f) / 2f, line);
+            var sorts = new Rect(order.xMax, y, (width - 24f) / 3f, line);
             if (GUI.Button(sorts, T(VehicleSorts[Mathf.Clamp(list.Sort, 0, VehicleSorts.Length - 1)]), style))
             {
                 var items = new List<Choosable>();
@@ -64,10 +64,25 @@ namespace UnityTTD.Game
                 }
                 DropHere("sort", sorts, items.ToArray());
             }
-            var groups = new Rect(sorts.xMax, y, left + width - sorts.xMax, line);
-            if (GUI.Button(groups, group == null ? T("All groups") : group.Name, style))
+            var cargoes = new Rect(sorts.xMax, y, sorts.width, line);
+            if (GUI.Button(cargoes, ListCargo(list.Cargo), style))
             {
-                var items = new List<Choosable> { Item("All groups", () => list.ListGroup = 0, group == null) };
+                var items = new List<Choosable>();
+                foreach (var id in CargoChoices())
+                {
+                    var which = id;
+                    items.Add(Item(ListCargo(which), () => list.Cargo = which, list.Cargo == which));
+                }
+                DropHere("cargo", cargoes, items.ToArray());
+            }
+            var groups = new Rect(cargoes.xMax, y, left + width - cargoes.xMax, line);
+            if (GUI.Button(groups, group != null ? group.Name : T(listGroup < 0 ? "Ungrouped" : "All groups"), style))
+            {
+                var items = new List<Choosable>
+                {
+                    Item("All groups", () => list.ListGroup = 0, list.ListGroup == 0),
+                    Item("Ungrouped", () => list.ListGroup = -1, list.ListGroup < 0),
+                };
                 AddGroupItems(items, list, 0, "");
                 DropHere("groups", groups, items.ToArray());
             }
@@ -87,7 +102,18 @@ namespace UnityTTD.Game
                 GUI.Label(new Rect(left + 2f, y + 2f, 44f, line), T("Filter"));
                 list.Filter = TextBoxAt(new Rect(left + 46f, y + 1f, width - 46f, line - 2f), "text filter " + list.Serial, list.Filter, 30);
             }
-            y += line + 2f;
+            y += line;
+            if (list.Listed != null)
+            {
+                double now = 0, before = 0;
+                foreach (var one in list.Listed)
+                {
+                    now += one.ProfitThisYear;
+                    before += one.ProfitLastYear;
+                }
+                GUI.Label(new Rect(left + 2f, y, width - 4f, line), $"{list.Listed.Count}: {T("Profit this year")} {Money(now)} ({T("last year")}: {Money(before)})", oneLine);
+            }
+            y += line;
 
             if (Event.current.type == EventType.Layout || list.Listed == null) list.Listed = VehiclesListed();
             var view = new Rect(left, y, width, list.Area.height - y - FootHeight - 6f);
@@ -113,7 +139,8 @@ namespace UnityTTD.Game
             var listed = new List<IVehicle>();
             foreach (var vehicle in simulation.Vehicles)
             {
-                if (vehicle.Owner == localCompany && vehicle.Kind == listKind && (listGroup == 0 || simulation.InGroup(vehicle, listGroup))) listed.Add(vehicle);
+                if (vehicle.Owner == localCompany && vehicle.Kind == listKind && (listGroup == 0 || (listGroup < 0 ? vehicle.GroupId == 0 : simulation.InGroup(vehicle, listGroup)))
+                    && (current.Cargo == "" || Carries(vehicle, current.Cargo))) listed.Add(vehicle);
             }
             int sort = current.Sort;
             return Listing.Apply(listed, v => $"{T(v.Kind.ToString())} {v.Number} {v.Name} {Describe(v)}", current.Filter, v =>
@@ -127,6 +154,10 @@ namespace UnityTTD.Game
                     case 5: return simulation.FactsOf(v).Value;
                     case 6: return simulation.FactsOf(v).TopSpeedKmh;
                     case 7: return Titled(v);
+                    case 8: return simulation.FactsOf(v).Capacity;
+                    case 9: return simulation.FactsOf(v).Load;
+                    case 10: return simulation.FactsOf(v).RunningCostPerYear;
+                    case 11: return SharedWith(v);
                     default: return v.Number;
                 }
             }, current.Descending);
@@ -142,6 +173,7 @@ namespace UnityTTD.Game
             }
             float picture = listKind == VehicleKind.Aircraft ? 36f : listKind == VehicleKind.Ship ? 28f : 20f;
             float row = picture + 40f, across = view.width - 18f;
+            DragToGroup(listed, view, row);
             current.Scroll = GUI.BeginScrollView(view, current.Scroll, new Rect(0f, 0f, across, listed.Count * row));
             // Only those in sight are drawn, as there can be thousands.
             int first = Mathf.Max(0, (int)(current.Scroll.y / row)), last = Mathf.Min(listed.Count - 1, (int)((current.Scroll.y + view.height) / row));
@@ -158,11 +190,13 @@ namespace UnityTTD.Game
                 GUI.Label(new Rect(22f, area.y + 2f, 40f, 20f), vehicle.Number.ToString(), oneLine);
                 DrawVehicleStrip(new Rect(62f, area.y + 2f, across - 66f, picture), vehicle);
                 string name = vehicle.Name != null ? vehicle.Name + ", " : "";
+                if (current.Sort == 11 && SharedWith(vehicle) != IdOf(vehicle)) name = $"{T("Shares orders")}, {name}";
                 GUI.Label(new Rect(22f, area.y + picture + 2f, across - 24f, 18f), name + Describe(vehicle), oneLine);
                 GUI.Label(new Rect(22f, area.y + picture + 18f, across - 24f, 18f),
                     $"{T("Profit this year")}: {Money(vehicle.ProfitThisYear)} ({T("last year")}: {Money(vehicle.ProfitLastYear)})", oneLine);
             }
             GUI.EndScrollView();
+            DrawGroupTargets(view);
         }
 
         private void DrawVehicleListFoot(GameWindow list, Rect area)

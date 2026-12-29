@@ -80,6 +80,13 @@ namespace UnityTTD.Game
             new Rect(4f, CaptionHeight + 4f, open.Area.width - 8f, open.Area.height - CaptionHeight - ViewFoot - 10f);
 
         /// <summary>Another view of the map, starting where the main one looks. Several can be open.</summary>
+        private void OpenExtraView(Vector3 point)
+        {
+            OpenExtraView();
+            var view = windows.FindLast(w => !w.Closed && w.Kind == Window.ExtraView);
+            if (view != null) view.Target = point;
+        }
+
         private void OpenExtraView()
         {
             var orbit = Orbit();
