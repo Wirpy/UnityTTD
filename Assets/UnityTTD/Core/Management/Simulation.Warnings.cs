@@ -146,7 +146,7 @@ namespace UnityTTD.Core
                 case RoadVehicle _: return StopAt(tile) != null;
                 case Train _: return RailStationAt(tile) != null;
                 case Ship _: return DockAt(tile) != null;
-                default: return AirportAt(tile) != null;
+                default: return LandingPlaceAt(tile) != null;
             }
         }
 

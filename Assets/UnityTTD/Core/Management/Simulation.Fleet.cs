@@ -544,6 +544,7 @@ namespace UnityTTD.Core
                 var engine = old.IsEngine ? Replacement(train, old.Engine) ?? old.Engine : null;
                 var renewed = new Wagon(engine, old.CargoId, 0);
                 renewed.Price = Price(BasePrice(renewed));
+                renewed.Flipped = old.Flipped;
                 // Cargo stays aboard.
                 renewed.Aboard.AddRange(old.Aboard);
                 vehicles.Add(renewed);
