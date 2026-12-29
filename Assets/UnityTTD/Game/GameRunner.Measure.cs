@@ -15,7 +15,7 @@ namespace UnityTTD.Game
             var e = Event.current;
             if (e.type != EventType.Repaint) return;
             TileCoord from, to;
-            bool area = tool == Tool.Station || tool == Tool.Convert || tool == Tool.Curve;
+            bool area = tool == Tool.Station || tool == Tool.Convert;
             if (areaStart.HasValue)
             {
                 from = areaStart.Value;
