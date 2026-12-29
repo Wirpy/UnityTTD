@@ -85,7 +85,9 @@ namespace UnityTTD.Core
             if (!Map.Contains(tile)) return CommandResult.Fail("That is outside the map.");
             var type = Map[tile];
             if (StopAt(tile) != null || TruckStopAt(tile) != null) return RemoveStop(tile);
-            if (RailStationAt(tile) != null) return RemoveStationTile(tile);
+            var platform = RailStationAt(tile);
+            // A station in a tunnel is under whatever stands here, which goes first.
+            if (platform != null && (platform.LevelAt(tile) == null || platform.LevelAt(tile) >= Map.TileHeight(tile))) return RemoveStationTile(tile);
             if (DockAt(tile) != null || buoys.Contains(tile)) return RemoveWaterWork(tile);
             // A bridge built piece by piece over open ground is all there is to take.
             var overhead = TopFreeTrack(tile);
@@ -93,6 +95,13 @@ namespace UnityTTD.Core
             {
                 return RemoveFreeTrack(tile, overhead.Piece, overhead.HeightA, overhead.HeightB);
             }
+            var road = TopFreeRoad(tile);
+            if (road != null && (type == TileType.Grass || type == TileType.OwnedLand) && Map.IsRaised(road))
+            {
+                return RemoveFreeRoad(tile, road.Piece, road.HeightA, road.HeightB);
+            }
+            if (type == TileType.RoadRamp && Structure(tile).Exists(free => free.Tram)) return RemoveTram(tile);
+            if (type == TileType.RoadRamp && road != null) return RemoveFreeRoad(tile, road.Piece, road.HeightA, road.HeightB);
             switch (type)
             {
                 case TileType.Airport: return RemoveAirport(tile);

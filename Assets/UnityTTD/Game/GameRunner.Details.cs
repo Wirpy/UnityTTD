@@ -108,6 +108,8 @@ namespace UnityTTD.Game
                 return;
             }
             DrawPlaceName(subjectTile);
+            if (simulation.RailWaypointTiles(subjectTile).Count > 1 && simulation.Map.OwnerAt(subjectTile) == localCompany
+                && Small("Move name")) MoveWaypointName(subjectTile);
             if (Small("Show")) Look(subjectTile);
         }
 
@@ -119,7 +121,11 @@ namespace UnityTTD.Game
 
         private IEnumerable<TileCoord> WaypointsAndBuoys()
         {
-            foreach (var tile in simulation.RailWaypoints) yield return tile;
+            // Once for a waypoint over several tracks, over the tile its name is written on.
+            foreach (var tile in simulation.RailWaypoints)
+            {
+                if (simulation.WaypointNamePlace(tile).Equals(tile)) yield return tile;
+            }
             foreach (var tile in simulation.RoadWaypoints) yield return tile;
             foreach (var tile in simulation.Buoys) yield return tile;
         }

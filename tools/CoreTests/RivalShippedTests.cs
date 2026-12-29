@@ -36,6 +36,25 @@ namespace UnityTTD.Tests
         }
 
         [Test]
+        public void RivalsBridgeWithTrackThatBendsAndClimbsWhereStraightSpansWillNot()
+        {
+            foreach (int seed in new[] { 2, 8 })
+            {
+                var settings = new GameSettings { seed = seed, rivals = 1, startYear = 1980, mapSize = 64, hillHeight = 4, seaCoasts = 1, rivers = 2, vehicleBreakdowns = 0 };
+                var simulation = Play(settings, 3);
+                var rival = simulation.Companies[1];
+                var raised = simulation.Map.FreeTracks.Where(simulation.Map.IsRaised).ToList();
+                Assert.IsNotEmpty(raised, $"Seed {seed} should have a shaped bridge.");
+                Assert.IsTrue(raised.All(f => f.Owner == rival.Id));
+                Assert.IsTrue(simulation.Trains.All(t => t.State != TrainState.Crashed && t.ProfitThisYear + t.ProfitLastYear > 0),
+                    $"Seed {seed}: every train should be getting through.");
+
+                var loaded = SaveGame.Read(SaveGame.Write(simulation));
+                Assert.AreEqual(StateHash.Of(simulation), StateHash.Of(loaded));
+            }
+        }
+
+        [Test]
         public void RivalsUseShipsAndAircraftAsWellAsRailAndRoad()
         {
             int ships = 0, planes = 0, trains = 0, trucks = 0, carriages = 0;

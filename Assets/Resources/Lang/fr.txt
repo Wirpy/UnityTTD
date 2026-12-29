@@ -430,3 +430,4 @@ Climbs=Monte
 Goes down=Descend
 Stays level=Reste à niveau
 Drag from where the track starts. Ctrl+click lifts a piece.=Tracez depuis le début de la voie. Ctrl+clic retire une pièce.
+Drag from where the road starts. Ctrl+click lifts a piece.=Tracez depuis le début de la route. Ctrl+clic retire une pièce.

@@ -187,7 +187,7 @@ namespace UnityTTD.Core
                 var vehicle = vehicles[i];
                 if (vehicle.GoingToDepot && vehicle.InDepot) continue;
                 vehicle.GetSegment(out var from, out var to, out var fraction);
-                if (from.ManhattanDistance(to) > 2) continue;
+                if (from.ManhattanDistance(to) > 2 || vehicle.OffTheGround) continue;
                 float vx = from.X + (to.X - from.X) * fraction, vy = from.Y + (to.Y - from.Y) * fraction;
                 if ((vx - x) * (vx - x) + (vy - y) * (vy - y) >= 0.45f * 0.45f) continue;
                 vehicles.RemoveAt(i);

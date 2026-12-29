@@ -255,24 +255,67 @@ namespace UnityTTD.Core
         protected internal override CommandResult Run(Simulation game) => game.RemoveFreeTrack(Tile, Piece, HeightA, HeightB);
     }
 
+    public sealed class BuildFreeRoadCommand : Command
+    {
+        public List<TileCoord> Tiles;
+        public int Climb;
+
+        public BuildFreeRoadCommand()
+        {
+        }
+
+        public BuildFreeRoadCommand(List<TileCoord> tiles, int climb)
+        {
+            Tiles = tiles;
+            Climb = climb;
+        }
+
+        protected internal override CommandResult Run(Simulation game) => game.TilesOk(Tiles) ? game.BuildFreeRoad(Tiles, Climb) : CommandResult.Fail("Drag from tile to tile.");
+    }
+
+    public sealed class RemoveFreeRoadCommand : Command
+    {
+        public TileCoord Tile;
+        public TrackPieces Piece;
+        public int HeightA;
+        public int HeightB;
+
+        public RemoveFreeRoadCommand()
+        {
+        }
+
+        public RemoveFreeRoadCommand(TileCoord tile, TrackPieces piece, int heightA, int heightB)
+        {
+            Tile = tile;
+            Piece = piece;
+            HeightA = heightA;
+            HeightB = heightB;
+        }
+
+        protected internal override CommandResult Run(Simulation game) => game.RemoveFreeRoad(Tile, Piece, HeightA, HeightB);
+    }
+
     public sealed class BuildRailStationCommand : Command
     {
         public TileCoord From;
         public TileCoord To;
         public RailType Rail;
+        /// <summary>Put the platforms on track in a tunnel, rather than on the ground above it.</summary>
+        public bool Tunnel;
 
         public BuildRailStationCommand()
         {
         }
 
-        public BuildRailStationCommand(TileCoord from, TileCoord to, RailType rail = RailType.Rail)
+        public BuildRailStationCommand(TileCoord from, TileCoord to, RailType rail = RailType.Rail, bool tunnel = false)
         {
             From = from;
             To = to;
             Rail = rail;
+            Tunnel = tunnel;
         }
 
-        protected internal override CommandResult Run(Simulation game) => game.BuildRailStation(From, To, Rail);
+        protected internal override CommandResult Run(Simulation game) => game.BuildRailStation(From, To, Rail, Tunnel);
     }
 
     public sealed class BuildRailDepotCommand : Command

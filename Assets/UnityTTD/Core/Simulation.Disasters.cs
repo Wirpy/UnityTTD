@@ -145,7 +145,7 @@ namespace UnityTTD.Core
 
         /// <summary>Plain track with no train on it. Stations, curves and bridges hold.</summary>
         private bool CanCollapse(TileCoord tile) =>
-            Map.TrackAt(tile) != TrackPieces.None && Map.SpanAt(tile) == null && RailStationAt(tile) == null
+            Map.TrackAt(tile) != TrackPieces.None && Map.SpanAt(tile) == null && GroundStationAt(tile) == null
             && !Map.HasTram(tile) && !IsDepot(tile) && !OnCurve(tile) && !trains.Exists(t => t.Uses(tile));
 
         /// <summary>Crashes on an airfield or city airport, closing its runway. With neither, it just flies past.</summary>

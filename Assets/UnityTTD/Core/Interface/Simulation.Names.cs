@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace UnityTTD.Core
 {
-    /// <summary>Moving signs and the names of stations about.</summary>
+    /// <summary>Moving signs and the names of stations and waypoints about.</summary>
     public partial class Simulation
     {
         public CommandResult MoveSign(int id, TileCoord tile)
@@ -78,6 +78,41 @@ namespace UnityTTD.Core
             foreach (var each in cargos) each.NamePlace = to;
             return CommandResult.Success;
         }
+
+        /// <summary>The waypoint tiles the player has picked to write a waypoint's name over.</summary>
+        private readonly SortedSet<TileCoord> waypointNameTiles = new SortedSet<TileCoord>(TileOrder.ByRow);
+
+        /// <summary>
+        /// Where the one name of a rail waypoint is written: where the player put it, or else over
+        /// the part built first. Any other tile is given back as it is.
+        /// </summary>
+        public TileCoord WaypointNamePlace(TileCoord tile)
+        {
+            var tiles = RailWaypointTiles(tile);
+            if (tiles.Count < 2) return tile;
+            foreach (var each in tiles)
+            {
+                if (waypointNameTiles.Contains(each)) return each;
+            }
+            foreach (var each in railWaypoints)
+            {
+                if (tiles.Contains(each)) return each;
+            }
+            return tile;
+        }
+
+        /// <summary>Writes a waypoint's name over another of its tracks, as in OpenTTD.</summary>
+        public CommandResult MoveWaypointName(TileCoord waypoint, TileCoord to)
+        {
+            var tiles = RailWaypointTiles(waypoint);
+            if (tiles.Count == 0) return CommandResult.Fail("There is no waypoint there.");
+            var allowed = MayChange(Map.OwnerAt(waypoint));
+            if (!allowed.Ok) return allowed;
+            if (!tiles.Contains(to)) return CommandResult.Fail("The name has to stay over the waypoint.");
+            foreach (var each in tiles) waypointNameTiles.Remove(each);
+            waypointNameTiles.Add(to);
+            return CommandResult.Success;
+        }
     }
 
     public sealed class MoveSignCommand : Command
@@ -114,5 +149,23 @@ namespace UnityTTD.Core
         }
 
         protected internal override CommandResult Run(Simulation game) => game.MoveStationName(Station, To);
+    }
+
+    public sealed class MoveWaypointNameCommand : Command
+    {
+        public TileCoord Waypoint;
+        public TileCoord To;
+
+        public MoveWaypointNameCommand()
+        {
+        }
+
+        public MoveWaypointNameCommand(TileCoord waypoint, TileCoord to)
+        {
+            Waypoint = waypoint;
+            To = to;
+        }
+
+        protected internal override CommandResult Run(Simulation game) => game.MoveWaypointName(Waypoint, To);
     }
 }

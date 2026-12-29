@@ -67,9 +67,8 @@ namespace UnityTTD.Tests
                 Assert.IsTrue(simulation.Map.UnderBridge(path[i]));
                 Assert.AreEqual(TileType.Grass, simulation.Map[path[i]]);
             }
-            // Ground track goes underneath; a station does not.
+            // Ground track goes underneath.
             Assert.IsTrue(simulation.BuildRail(path[1], TrackPieces.SouthNorth).Ok);
-            Assert.IsFalse(simulation.BuildRailStation(path[2], path[2]).Ok);
         }
 
         [Test]
@@ -283,6 +282,199 @@ namespace UnityTTD.Tests
                 simulation.Step();
                 Assert.AreNotEqual(TrainState.Crashed, second.State);
             }
+        }
+
+        /// <summary>A depot on the ground, a ramp, and a long level bridge east of it at height one.</summary>
+        private static TileCoord Viaduct(Simulation simulation, int length = 14)
+        {
+            var at = OpenBlock(simulation, length + 2, 4);
+            Assert.IsTrue(simulation.BuildRail(at.Offset(1, 0), TrackPieces.WestEast).Ok);
+            Assert.IsTrue(simulation.BuildDepot(at).Ok);
+            var built = simulation.BuildFreeTrack(East(at.Offset(1, 0), length), 1);
+            Assert.IsTrue(built.Ok, built.Error);
+            return at;
+        }
+
+        [Test]
+        public void ASignalGoesOnABridgeTurnsAndComesDownBeforeTheTrack()
+        {
+            var simulation = Rich();
+            var at = Viaduct(simulation);
+            var tile = at.Offset(5, 0);
+            var result = simulation.BuildSignal(tile);
+            Assert.IsTrue(result.Ok, result.Error);
+            var free = simulation.Map.FreeTrackAt(tile)[0];
+            Assert.IsTrue(free.Signal.HasValue);
+            Assert.AreEqual(0, simulation.Signals.Count);
+            var facing = free.Signal.Value.Facing;
+            Assert.IsTrue(simulation.BuildSignal(tile).Ok);
+            Assert.AreNotEqual(facing, free.Signal.Value.Facing);
+            Assert.IsTrue(simulation.BuildSignal(tile, SignalType.Block).Ok);
+            Assert.AreEqual(SignalType.Block, free.Signal.Value.Type);
+            SaveTests.AssertSame(simulation, SaveGame.Read(SaveGame.Write(simulation)));
+
+            // Nothing may join it there, and a platform may not take its place.
+            Assert.IsFalse(simulation.BuildPieceAt(tile, TrackPieces.SouthNorth, 1, 1).Ok);
+            Assert.IsFalse(simulation.BuildRailStation(tile, tile).Ok);
+
+            Assert.IsTrue(simulation.RemoveRail(tile).Ok);
+            Assert.IsFalse(free.Signal.HasValue);
+            Assert.AreEqual(1, simulation.Map.FreeTrackAt(tile).Count);
+            Assert.IsTrue(simulation.RemoveRail(tile).Ok);
+            Assert.AreEqual(0, simulation.Map.FreeTrackAt(tile).Count);
+        }
+
+        [Test]
+        public void DraggingPutsSignalsAlongRampAndBridge()
+        {
+            var simulation = Rich();
+            var at = Viaduct(simulation);
+            var result = simulation.BuildSignalLine(East(at.Offset(1, 0), 12));
+            Assert.IsTrue(result.Ok, result.Error);
+            int raised = 0;
+            foreach (var free in simulation.Map.FreeTracks)
+            {
+                if (!free.Signal.HasValue) continue;
+                raised++;
+                Assert.AreEqual(Side.East, free.Signal.Value.Facing);
+            }
+            Assert.GreaterOrEqual(raised, 2);
+        }
+
+        [Test]
+        public void AOneWaySignalOnABridgeStopsTrainsFromBehind()
+        {
+            var simulation = Rich();
+            var at = Viaduct(simulation);
+            var near = at.Offset(3, 0);
+            var far = at.Offset(10, 0);
+            Assert.IsTrue(simulation.BuildRailStation(far, far.Offset(2, 0)).Ok);
+            var tile = at.Offset(7, 0);
+            Assert.IsTrue(simulation.BuildSignal(tile).Ok);
+            var free = simulation.Map.FreeTrackAt(tile)[0];
+            while (free.Signal.Value.Facing != Side.West) Assert.IsTrue(simulation.BuildSignal(tile).Ok);
+            var train = TrainTests.Start(simulation, at, far);
+            for (int i = 0; i < 1000; i++) simulation.Step();
+            Assert.AreEqual(TrainState.InDepot, train.State, "It went past the back of " + near);
+        }
+
+        [Test]
+        public void ABlockSignalOnABridgeHoldsTheSecondTrain()
+        {
+            var simulation = Rich();
+            var at = Viaduct(simulation);
+            var far = at.Offset(12, 0);
+            Assert.IsTrue(simulation.BuildRailStation(far, far.Offset(2, 0)).Ok);
+            var tile = at.Offset(6, 0);
+            Assert.IsTrue(simulation.BuildSignal(tile, SignalType.Block).Ok);
+            var free = simulation.Map.FreeTrackAt(tile)[0];
+            Assert.IsTrue(simulation.BlockSignalGreen(free, Side.East));
+            var first = TrainTests.Start(simulation, at, far);
+            for (int i = 0; i < 3000 && !(first.State == TrainState.Loading || first.GetCar(0, out var leg, out _) && leg.Tile.X > tile.X + 1); i++) simulation.Step();
+            Assert.IsFalse(simulation.BlockSignalGreen(free, Side.East), "The first train is beyond it.");
+        }
+
+        [Test]
+        public void TrainsCallAtStationsUpOnABridge()
+        {
+            var simulation = Rich();
+            var at = Viaduct(simulation);
+            var near = at.Offset(3, 0);
+            var far = at.Offset(12, 0);
+            // A road of track underneath the far platform keeps out of it.
+            Assert.IsTrue(simulation.BuildRail(far, TrackPieces.SouthNorth).Ok);
+            var first = simulation.BuildRailStation(near, near.Offset(2, 0));
+            Assert.IsTrue(first.Ok, first.Error);
+            var second = simulation.BuildRailStation(far, far.Offset(2, 0));
+            Assert.IsTrue(second.Ok, second.Error);
+            Assert.AreEqual(1, simulation.RailStationAt(far).LevelAt(far));
+            Assert.IsNull(simulation.GroundStationAt(far));
+            Assert.AreEqual(3, simulation.RailStationAt(far).PlatformLength(far));
+            Assert.IsFalse(simulation.BuildPieceAt(far, TrackPieces.NorthEast, 1, 1).Ok, "A platform is plain track.");
+            Assert.IsFalse(simulation.BuildSignal(far).Ok && simulation.Map.FreeTrackAt(far)[0].Signal.HasValue);
+            SaveTests.AssertSame(simulation, SaveGame.Read(SaveGame.Write(simulation)));
+
+            var train = TrainTests.Start(simulation, at, near, far);
+            int nearCalls = 0, farCalls = 0;
+            bool wasLoading = false;
+            for (int i = 0; i < (int)(120f / Simulation.StepSeconds); i++)
+            {
+                simulation.Step();
+                Assert.AreNotEqual(TrainState.Crashed, train.State);
+                bool loading = train.State == TrainState.Loading;
+                if (loading && !wasLoading)
+                {
+                    var end = train.Path[train.Path.Count - 1];
+                    Assert.IsNotNull(end.Free);
+                    if (simulation.RailStationAt(far).Covers(end.Tile)) farCalls++;
+                    else nearCalls++;
+                }
+                wasLoading = loading;
+            }
+            Assert.GreaterOrEqual(nearCalls, 2);
+            Assert.GreaterOrEqual(farCalls, 2);
+        }
+
+        [Test]
+        public void ATrainUpOnAPlatformKeepsTheWholeStationFromBeingLifted()
+        {
+            var simulation = Rich();
+            var at = Viaduct(simulation);
+            var near = at.Offset(3, 0);
+            var far = at.Offset(12, 0);
+            Assert.IsTrue(simulation.BuildRailStation(near, near.Offset(2, 0)).Ok);
+            Assert.IsTrue(simulation.BuildRailStation(far, far.Offset(2, 0)).Ok);
+            // A platform on the ground beside the raised one is part of the same station.
+            var below = near.Offset(0, 1);
+            var joined = simulation.BuildRailStation(below, below.Offset(2, 0));
+            Assert.IsTrue(joined.Ok, joined.Error);
+            Assert.AreSame(simulation.RailStationAt(near), simulation.RailStationAt(below));
+
+            var train = TrainTests.Start(simulation, at, near, far);
+            for (int i = 0; i < (int)(60f / Simulation.StepSeconds) && train.State != TrainState.Loading; i++) simulation.Step();
+            Assert.AreEqual(TrainState.Loading, train.State);
+
+            Assert.IsFalse(simulation.RemoveRail(below).Ok, "A train stands on the platform above.");
+            Assert.IsTrue(simulation.Map.FreeTrackAt(near).Count > 0);
+            Assert.IsNotNull(simulation.RailStationAt(below));
+        }
+
+        [Test]
+        public void ARaisedStationIsTakenDownWithItsTrack()
+        {
+            var simulation = Rich();
+            var at = Viaduct(simulation);
+            var from = at.Offset(5, 0);
+            Assert.IsTrue(simulation.BuildRailStation(from, from.Offset(2, 0)).Ok);
+            Assert.IsTrue(simulation.ClearTile(from).Ok);
+            Assert.AreEqual(0, simulation.Map.FreeTrackAt(from).Count);
+            Assert.IsNull(simulation.RailStationAt(from));
+            Assert.IsTrue(simulation.RemoveRail(from.Offset(1, 0)).Ok);
+            Assert.IsTrue(simulation.RemoveRail(from.Offset(2, 0)).Ok);
+            Assert.AreEqual(0, simulation.RailStations.Count);
+        }
+
+        [Test]
+        public void AStationInATunnelIsAskedForAndTheGroundAboveStaysFree()
+        {
+            var simulation = Rich();
+            var at = OpenBlock(simulation, 10, 4);
+            for (int y = at.Y; y <= at.Y + 1; y++)
+            {
+                for (int x = at.X; x <= at.X + 9; x++) Assert.IsTrue(simulation.ChangeHeight(x, y, 1).Ok);
+            }
+            Assert.IsTrue(simulation.BuildFreeTrack(East(at, 8), -1).Ok);
+            var from = at.Offset(3, 0);
+            var built = simulation.Execute(new BuildRailStationCommand(from, from.Offset(2, 0), RailType.Rail, true));
+            Assert.IsTrue(built.Ok, built.Error);
+            Assert.AreEqual(0, simulation.RailStationAt(from).LevelAt(from));
+            Assert.AreEqual(TileType.Grass, simulation.Map[from]);
+            Assert.IsTrue(simulation.BuildRail(from, TrackPieces.SouthNorth).Ok, "Track crosses above it.");
+            SaveTests.AssertSame(simulation, SaveGame.Read(SaveGame.Write(simulation)));
+            // What is on the surface goes first.
+            Assert.IsTrue(simulation.ClearTile(from).Ok);
+            Assert.IsNotNull(simulation.RailStationAt(from));
+            Assert.AreEqual(TrackPieces.None, simulation.Map.TrackAt(from));
         }
 
         [Test]

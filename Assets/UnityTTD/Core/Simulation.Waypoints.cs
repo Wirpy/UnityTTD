@@ -45,7 +45,7 @@ namespace UnityTTD.Core
         private CommandResult MayBuildRailWaypoint(TileCoord tile)
         {
             var pieces = Map.TrackAt(tile);
-            if (Map[tile] != TileType.Rail || Map.HasTram(tile) || RailStationAt(tile) != null || Map.SpanAt(tile) != null
+            if (Map[tile] != TileType.Rail || Map.HasTram(tile) || GroundStationAt(tile) != null || Map.SpanAt(tile) != null
                 || (pieces != TrackPieces.WestEast && pieces != TrackPieces.SouthNorth) || OnCurve(tile))
             {
                 return CommandResult.Fail("A rail waypoint goes on plain straight track.");
@@ -81,8 +81,10 @@ namespace UnityTTD.Core
             var result = Pay(Settings.removeStationCost);
             if (!result.Ok) return result;
             var rest = RailWaypointTiles(tile);
+            SpreadWaypointName(rest);
             rest.Remove(tile);
             railWaypoints.Remove(tile);
+            waypointNameTiles.Remove(tile);
             // Orders to this part go on to what is left of the waypoint.
             if (rest.Count > 0) MoveOrders(OrderKind.Waypoint, tile, rest[0]);
             return result;

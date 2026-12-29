@@ -16,6 +16,7 @@ namespace UnityTTD.Core
         {
             if (there) foundations.Add(c);
             else foundations.Remove(c);
+            if (freeRoad.Count > 0) roadRoutes.Clear();
         }
 
         public int HighestCorner(TileCoord c) => System.Math.Max(

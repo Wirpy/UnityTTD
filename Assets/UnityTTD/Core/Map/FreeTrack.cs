@@ -19,6 +19,8 @@ namespace UnityTTD.Core
         public readonly int HeightA, HeightB;
         public RailType RailType { get; internal set; }
         public int Owner { get; internal set; }
+        /// <summary>The signal on this piece, or null.</summary>
+        public Signal? Signal { get; internal set; }
 
         internal FreeTrack(TileCoord tile, TrackPieces piece, int heightA, int heightB, RailType railType, int owner)
         {

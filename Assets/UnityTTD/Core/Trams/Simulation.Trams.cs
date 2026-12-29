@@ -17,6 +17,7 @@ namespace UnityTTD.Core
             if (Map.Contains(tile) && Map.IsBay(tile)) return CommandResult.Fail("Trams cannot use a bay stop.");
             if (!Map.Contains(tile)) return CommandResult.Fail("That is outside the map.");
             var type = Map[tile];
+            if (type == TileType.RoadRamp) return BuildTramOnFreeRoad(tile);
             if (Map.HasTram(tile)) return CommandResult.Fail("There is already tramway there.");
             if (type != TileType.Road && type != TileType.Grass && type != TileType.Trees && type != TileType.Rail && !OpenForCompany(tile))
             {
@@ -32,7 +33,7 @@ namespace UnityTTD.Core
                 var owns = MayCross(Map.OwnerAt(tile));
                 if (!owns.Ok) return owns;
                 if (!Map.IsFlat(tile)) return CommandResult.Fail(NeedsFlat);
-                if (RailStationAt(tile) != null || IsRailWaypoint(tile) || signals.ContainsKey(tile) || OnCurve(tile)
+                if (GroundStationAt(tile) != null || IsRailWaypoint(tile) || signals.ContainsKey(tile) || OnCurve(tile)
                     || !TramCanCross(tile, Map.TrackAt(tile), added: tile))
                 {
                     return CommandResult.Fail("Tramway can only cross straight track at a right angle.");
@@ -118,6 +119,7 @@ namespace UnityTTD.Core
         public CommandResult RemoveTram(TileCoord tile)
         {
             if (Map.Contains(tile) && Map[tile] == TileType.TramDepot) return RemoveTramDepot(tile);
+            if (Map.Contains(tile) && Map[tile] == TileType.RoadRamp) return RemoveTramFromFreeRoad(tile);
             if (!Map.HasTram(tile)) return CommandResult.Fail("There is no tramway there.");
             if (Map.SpanAt(tile) != null) return RemoveTramFromSpan(Map.SpanAt(tile));
             var allowed = MayChange(Map.TramOwnerAt(tile));

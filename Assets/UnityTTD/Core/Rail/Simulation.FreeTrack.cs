@@ -5,7 +5,8 @@ namespace UnityTTD.Core
 {
     /// <summary>
     /// Laying and lifting track at its own height (<see cref="FreeTrack"/>): bridges and tunnels
-    /// that bend, climb and branch. It takes no signals, stations, waypoints or depots.
+    /// that bend, climb and branch. It takes signals, and stations where level and straight, but no
+    /// waypoints or depots.
     /// </summary>
     public partial class Simulation
     {
@@ -143,18 +144,7 @@ namespace UnityTTD.Core
         }
 
         /// <summary>Twice the height of the ground where a side of a tile is crossed, so that it is whole.</summary>
-        private int EdgeHeight2(TileCoord tile, Side side)
-        {
-            if (Map.HasFoundation(tile)) return 2 * Map.HighestCorner(tile);
-            int x = tile.X, y = tile.Y;
-            switch (side)
-            {
-                case Side.East: return Map.CornerHeight(x + 1, y) + Map.CornerHeight(x + 1, y + 1);
-                case Side.North: return Map.CornerHeight(x, y + 1) + Map.CornerHeight(x + 1, y + 1);
-                case Side.West: return Map.CornerHeight(x, y) + Map.CornerHeight(x, y + 1);
-                default: return Map.CornerHeight(x, y) + Map.CornerHeight(x + 1, y);
-            }
-        }
+        private int EdgeHeight2(TileCoord tile, Side side) => Map.EdgeHeight2(tile, side);
 
         private int EdgeHeight(TileCoord tile, Side side) => EdgeHeight2(tile, side) / 2;
 
@@ -183,9 +173,28 @@ namespace UnityTTD.Core
             }
 
             var free = new FreeTrack(tile, piece, heightA, heightB, railType, acting.Id);
-            if (Map.FreeTrackAt(tile, piece, heightA, heightB) is FreeTrack there)
+            var allowed = CheckPiece(free, out long cost);
+            if (!allowed.Ok) return allowed;
+
+            var result = Pay((int)cost);
+            if (!result.Ok) return result;
+            Map.AddFreeTrack(free);
+            if (!Map.IsRaised(free) && !Map.IsBuried(free) && Map[tile] != TileType.TrackRamp)
             {
-                return there.RailType == railType && there.Owner == acting.Id ? CommandResult.Fail(AlreadyThere)
+                if (Map[tile] == TileType.Trees) TreesCleared(tile);
+                Map[tile] = TileType.TrackRamp;
+            }
+            return result;
+        }
+
+        /// <summary>Whether a piece clear of the ground, or cutting into it, could be laid, and at what price.</summary>
+        private CommandResult CheckPiece(FreeTrack free, out long cost)
+        {
+            var tile = free.Tile;
+            cost = RailCost(free.RailType);
+            if (Map.FreeTrackAt(tile, free.Piece, free.HeightA, free.HeightB) is FreeTrack there)
+            {
+                return there.RailType == free.RailType && there.Owner == free.Owner ? CommandResult.Fail(AlreadyThere)
                     : CommandResult.Fail("Other track is already there.");
             }
             if (Map.SpanAt(tile) != null) return CommandResult.Fail("A bridge or tunnel ends there.");
@@ -195,15 +204,20 @@ namespace UnityTTD.Core
                 if (!Meets(tile, free, layer)) return CommandResult.Fail("Something else is at that height.");
             }
 
-            bool raised = Map.IsRaised(free), buried = Map.IsBuried(free);
-            long cost = RailCost(railType);
-            if (raised)
+            foreach (var other in Map.FreeTrackAt(tile))
+            {
+                if (!other.Layer.Overlaps(free.Layer)) continue;
+                if (other.Signal.HasValue) return CommandResult.Fail("Remove the signal first.");
+                if (StationOn(other) != null) return CommandResult.Fail("A station is in the way.");
+            }
+
+            if (Map.IsRaised(free))
             {
                 if (!FitsUnderBridge(tile) && Map[tile] != TileType.TrackRamp) return CommandResult.Fail("Something there is too tall to bridge.");
                 // The higher the bridge, the more it costs.
                 cost += (long)Settings.bridgeBasePrice * (free.High - Map.TileHeight(tile));
             }
-            else if (buried) cost += Settings.tunnelCostPerTile;
+            else if (Map.IsBuried(free)) cost += Settings.tunnelCostPerTile;
             else
             {
                 // A ramp, a cutting or the mouth of a tunnel takes the ground.
@@ -214,16 +228,7 @@ namespace UnityTTD.Core
                 }
                 cost += Settings.bridgeBasePrice / 2;
             }
-
-            var result = Pay((int)cost);
-            if (!result.Ok) return result;
-            Map.AddFreeTrack(free);
-            if (!raised && !buried && Map[tile] != TileType.TrackRamp)
-            {
-                if (Map[tile] == TileType.Trees) TreesCleared(tile);
-                Map[tile] = TileType.TrackRamp;
-            }
-            return result;
+            return CommandResult.Success;
         }
 
         /// <summary>Whether a new piece may share a level with a layer: a level junction or crossing with its own track.</summary>
@@ -238,7 +243,10 @@ namespace UnityTTD.Core
             return false;
         }
 
-        /// <summary>Lifts one piece of raised or sunken track.</summary>
+        /// <summary>
+        /// Lifts one piece of raised or sunken track. As on the ground, a signal on it comes down
+        /// first, and a platform goes with its track.
+        /// </summary>
         public CommandResult RemoveFreeTrack(TileCoord tile, TrackPieces piece, int heightA, int heightB)
         {
             var free = Map.Contains(tile) ? Map.FreeTrackAt(tile, piece, heightA, heightB) : null;
@@ -246,6 +254,15 @@ namespace UnityTTD.Core
             var allowed = MayChange(free.Owner);
             if (!allowed.Ok) return allowed;
             if (trains.Exists(t => t.Path.Exists(leg => leg.Free == free))) return CommandResult.Fail("A train uses that track.");
+            if (StationOn(free) != null) return RemoveStationTile(tile);
+            if (free.Signal.HasValue)
+            {
+                var result = Pay(Settings.removeSignalCost);
+                if (!result.Ok) return result;
+                free.Signal = null;
+                Map.Redraw(tile);
+                return result;
+            }
             int cost = Price(-Settings.railRefund);
             if (cost > 0 && Company.Money < cost) return CommandResult.Fail($"You need {cost} money for that.");
             Company.Spend(cost);

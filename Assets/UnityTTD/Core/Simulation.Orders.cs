@@ -101,7 +101,7 @@ namespace UnityTTD.Core
         public CommandResult TurnVehicleRound(RoadVehicle vehicle)
         {
             if (vehicle.Parked || vehicle.GoingToDepot) return CommandResult.Fail("It cannot turn round now.");
-            vehicle.GetSegment(out var from, out var to, out _);
+            vehicle.PathSegment(out var from, out var to, out _);
             if (Map.OneWayRoads.ContainsKey(from) || Map.OneWayRoads.ContainsKey(to)) return CommandResult.Fail("It cannot turn round on a one-way road.");
             return vehicle.TurnRound() ? CommandResult.Success : CommandResult.Fail("It cannot turn round here.");
         }

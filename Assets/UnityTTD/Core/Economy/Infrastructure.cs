@@ -101,6 +101,12 @@ namespace UnityTTD.Core
                 if (free.Owner == id) rail[(int)free.RailType] += 4;
             }
 
+            foreach (var free in Map.FreeRoads)
+            {
+                if (free.Owner == id) road += 8;
+                if (free.Tram && free.TramOwner == id) tram += 8;
+            }
+
             foreach (var span in Map.Spans)
             {
                 int length = 2;
@@ -120,6 +126,10 @@ namespace UnityTTD.Core
 
             // A two-way signal counts as two.
             foreach (var pair in signals) signalCount += Map.OwnerAt(pair.Key) != id ? 0 : pair.Value.OneWay ? 1 : 2;
+            foreach (var free in Map.FreeTracks)
+            {
+                if (free.Owner == id && free.Signal is Signal there) signalCount += there.OneWay ? 1 : 2;
+            }
             foreach (var end in signalledSpans) signalCount += Map.OwnerAt(end) == id ? 4 : 0;
 
             foreach (var stop in stops) stationTiles += stop.Owner == id ? 1 : 0;

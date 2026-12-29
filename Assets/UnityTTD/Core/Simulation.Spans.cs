@@ -219,7 +219,7 @@ namespace UnityTTD.Core
             var type = Map[tile];
             bool low = type == TileType.Grass || type == TileType.Water || type == TileType.Trees
                 || type == TileType.Road || type == TileType.Rail || type == TileType.OwnedLand || type == TileType.Tramway;
-            return low && StopAt(tile) == null && TruckStopAt(tile) == null && RailStationAt(tile) == null;
+            return low && StopAt(tile) == null && TruckStopAt(tile) == null && GroundStationAt(tile) == null;
         }
 
         private bool Overlaps(TileCoord tile, TileLayer layer)

@@ -49,6 +49,7 @@ namespace UnityTTD.Game
             tiles[index] = holder;
             parent = holder;
             lamps.Remove(tile);
+            freeLamps.Remove(tile);
             spanLamps.Remove(tile);
 
             var at = Centre(tile);
@@ -97,11 +98,7 @@ namespace UnityTTD.Game
             if (map.OneWayRoads.TryGetValue(tile, out var way)) DrawOneWay(at, way);
 
             before = holder.childCount;
-            if (simulation.RailStationAt(tile) != null && !DrawStationModel(tile, at))
-            {
-                Shape(PrimitiveType.Cube, at + new Vector3(0.38f, 0.06f, 0.38f), new Vector3(0.24f, 0.12f, 0.24f), Color.gray);
-                Shape(PrimitiveType.Cube, at + new Vector3(0.38f, 0.3f, 0.38f), new Vector3(0.22f, 0.36f, 0.22f), new Color(0.2f, 0.35f, 0.7f));
-            }
+            if (simulation.GroundStationAt(tile) != null) DrawStation(tile, at);
 
             if (simulation.TruckStopAt(tile) != null) DrawTruckStopModel(tile, at);
             if (simulation.StopAt(tile) != null && !DrawBusStopModel(tile, at))
@@ -125,7 +122,9 @@ namespace UnityTTD.Game
             if (span != null && !span.Tunnel) DrawSpanEnd(tile, span);
             DrawSpansOver(tile);
             DrawFreeTrack(tile);
+            DrawFreeRoad(tile);
             Mark(holder, before, SeeKind.Bridges);
+            DrawOnFreeTrack(tile, holder, buried: false);
             if (span != null && span.Tunnel) DrawSpanEnd(tile, span);
             DrawSpanSignal(tile);
             DrawLand(tile);
@@ -133,6 +132,7 @@ namespace UnityTTD.Game
             {
                 Ghost(holder);
                 DrawTunnels(tile, holder);
+                DrawOnFreeTrack(tile, holder, buried: true);
             }
         }
 
@@ -300,6 +300,18 @@ namespace UnityTTD.Game
             }
         }
 
+        /// <summary>The tiles a road tile has an arm towards: where it leads, and where it goes up or down.</summary>
+        private IEnumerable<TileCoord> RoadArms(TileCoord tile)
+        {
+            var found = new List<TileCoord>(simulation.Map.RoadLinks(tile));
+            foreach (var side in simulation.Map.FreeRoadSides(tile))
+            {
+                var next = Track.Next(tile, side);
+                if (!found.Contains(next)) found.Add(next);
+            }
+            return found;
+        }
+
         /// <summary>A middle piece and an arm towards each tile the road leads to.</summary>
         private void DrawRoad(TileCoord tile, Vector3 at)
         {
@@ -307,7 +319,7 @@ namespace UnityTTD.Game
             const float width = 0.6f;
             bool onlyDiagonal = true, linked = false;
 
-            foreach (var next in simulation.Map.RoadLinks(tile))
+            foreach (var next in RoadArms(tile))
             {
                 linked = true;
                 if (next.X == tile.X || next.Y == tile.Y) onlyDiagonal = false;
@@ -540,8 +552,11 @@ namespace UnityTTD.Game
 
         private void Place(Transform shape, RoadVehicle vehicle)
         {
-            vehicle.GetSegment(out var from, out var to, out var fraction);
-            Place(shape, from, to, fraction, 0.18f);
+            if (!PlaceOver(shape, vehicle))
+            {
+                vehicle.GetSegment(out var from, out var to, out var fraction);
+                Place(shape, from, to, fraction, 0.18f);
+            }
             KeepToTheSide(shape, vehicle.Overtaking);
         }
 

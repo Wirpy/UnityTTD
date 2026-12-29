@@ -229,8 +229,9 @@ namespace UnityTTD.Game
         private Spot PlatformSpot(TileCoord tile)
         {
             var spot = new Spot();
-            var at = OnGround(Centre(tile));
-            var facing = (simulation.Map.TrackAt(tile) & TrackPieces.WestEast) != 0 ? Vector3.right : Vector3.forward;
+            var station = simulation.RailStationAt(tile);
+            var at = station.LevelAt(tile) is int level ? Centre(tile) + Vector3.up * (level * LevelHeight) : OnGround(Centre(tile));
+            var facing = (station.AxisAt(tile, simulation.Map) & TrackPieces.WestEast) != 0 ? Vector3.right : Vector3.forward;
             for (int i = 0; i < 12; i++) spot.People.Add(Place(at, facing, -17f + i % 6 * 6f + i / 6 * 3f, i < 6 ? -10.5f : -14.5f, 3.3f));
             for (int i = 0; i < 5; i++) spot.Cargo.Add(Place(at, facing, -16f + i * 8f, 10.5f, 3.3f));
             return spot;

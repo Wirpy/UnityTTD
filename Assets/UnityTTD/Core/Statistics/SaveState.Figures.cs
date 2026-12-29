@@ -21,6 +21,7 @@ namespace UnityTTD.Core
                 saved.Set("figures", pair.Value.ToSave());
                 return saved;
             });
+            node.SetTiles("waypointNameTiles", waypointNameTiles);
             node.SetNodes("placeNames", placeNames, pair =>
             {
                 var saved = new SaveNode();
@@ -40,6 +41,7 @@ namespace UnityTTD.Core
                 log.Restore(saved.GetNode("figures"));
                 legs[(saved.GetInt("company"), from.X, from.Y, to.X, to.Y)] = log;
             }
+            foreach (var tile in node.GetTiles("waypointNameTiles")) waypointNameTiles.Add(tile);
             foreach (var saved in node.GetNodes("placeNames")) placeNames[saved.GetTile("tile")] = saved.GetString("name");
         }
     }

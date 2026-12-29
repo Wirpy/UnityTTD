@@ -49,6 +49,11 @@ namespace UnityTTD.Core
                 if (!UnderGround(c, free.A, free.HeightA) && !UnderGround(c, free.B, free.HeightB)) continue;
                 into.Add(new TunnelPiece(c, free.A, free.B, free.HeightA, free.HeightB, false, free.RailType));
             }
+            foreach (var free in FreeRoadAt(c))
+            {
+                if (!UnderGround(c, free.A, free.HeightA) && !UnderGround(c, free.B, free.HeightB)) continue;
+                into.Add(new TunnelPiece(c, free.A, free.B, free.HeightA, free.HeightB, true, RailType.Rail));
+            }
             foreach (var span in spans)
             {
                 if (!span.Tunnel) continue;

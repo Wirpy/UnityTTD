@@ -207,7 +207,7 @@ namespace UnityTTD.Core
             {
                 var owns = MayCross(Map.OwnerAt(tile));
                 if (!owns.Ok) return owns;
-                if (RailStationAt(tile) != null || !CanCross(tile, Map.TrackAt(tile)))
+                if (GroundStationAt(tile) != null || !CanCross(tile, Map.TrackAt(tile)))
                 {
                     return CommandResult.Fail("Road can only cross straight track at a right angle.");
                 }
@@ -239,6 +239,10 @@ namespace UnityTTD.Core
         public CommandResult RemoveRoad(TileCoord tile)
         {
             if (Map.Contains(tile) && Map[tile] == TileType.RoadDepot) return RemoveRoadDepot(tile);
+            if (Map.Contains(tile) && Map[tile] != TileType.Road && TopFreeRoad(tile) is FreeRoad top)
+            {
+                return RemoveFreeRoad(tile, top.Piece, top.HeightA, top.HeightB);
+            }
             if (!Map.Contains(tile) || Map[tile] != TileType.Road) return CommandResult.Fail("There is no road there.");
             var allowed = MayChange(Map.RoadOwnerAt(tile));
             if (!allowed.Ok) return allowed;

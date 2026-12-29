@@ -497,6 +497,28 @@ namespace UnityTTD.Core
                     saved.Set("heightB", free.HeightB);
                     saved.Set("rail", free.RailType.ToString());
                     saved.Set("owner", free.Owner);
+                    if (free.Signal is Signal signal)
+                    {
+                        saved.Set("facing", signal.Facing.ToString());
+                        saved.Set("oneWay", signal.OneWay);
+                        saved.Set("signal", signal.Type.ToString());
+                        saved.Set("semaphore", signal.Semaphore);
+                    }
+                    return saved;
+                });
+            }
+            if (HasFreeRoads)
+            {
+                node.SetNodes("freeRoad", FreeRoads, free =>
+                {
+                    var saved = new SaveNode();
+                    saved.Set("tile", free.Tile);
+                    saved.Set("piece", (int)free.Piece);
+                    saved.Set("heightA", free.HeightA);
+                    saved.Set("heightB", free.HeightB);
+                    saved.Set("owner", free.Owner);
+                    saved.Set("tram", free.Tram);
+                    saved.Set("tramOwner", free.TramOwner);
                     return saved;
                 });
             }
@@ -593,8 +615,21 @@ namespace UnityTTD.Core
             }
             foreach (var saved in node.GetNodes("freeTrack"))
             {
-                map.AddFreeTrack(new FreeTrack(saved.GetTile("tile"), (TrackPieces)saved.GetInt("piece"), saved.GetInt("heightA"), saved.GetInt("heightB"),
-                    saved.GetEnum("rail", RailType.Rail), saved.GetInt("owner")));
+                var free = new FreeTrack(saved.GetTile("tile"), (TrackPieces)saved.GetInt("piece"), saved.GetInt("heightA"), saved.GetInt("heightB"),
+                    saved.GetEnum("rail", RailType.Rail), saved.GetInt("owner"));
+                if (saved.Has("signal"))
+                {
+                    free.Signal = new Signal(saved.GetEnum<Side>("facing"), saved.GetBool("oneWay"), saved.GetEnum("signal", SignalType.Path), saved.GetBool("semaphore"));
+                }
+                map.AddFreeTrack(free);
+            }
+            foreach (var saved in node.GetNodes("freeRoad"))
+            {
+                map.AddFreeRoad(new FreeRoad(saved.GetTile("tile"), (TrackPieces)saved.GetInt("piece"), saved.GetInt("heightA"), saved.GetInt("heightB"), saved.GetInt("owner"))
+                {
+                    Tram = saved.GetBool("tram"),
+                    TramOwner = saved.GetInt("tramOwner"),
+                });
             }
             foreach (var saved in node.GetNodes("houseYears"))
             {
@@ -872,6 +907,7 @@ namespace UnityTTD.Core
             var part = new SaveNode();
             part.Set("tile", pair.Key);
             part.Set("length", pair.Value);
+            if (levels.TryGetValue(pair.Key, out var level)) part.Set("level", level);
             return part;
         });
 
@@ -881,6 +917,7 @@ namespace UnityTTD.Core
             {
                 var tile = part.GetTile("tile");
                 platformLength[tile] = part.GetInt("length");
+                if (part.Has("level")) levels[tile] = part.GetInt("level");
                 minX = Math.Min(minX, tile.X);
                 minY = Math.Min(minY, tile.Y);
                 maxX = Math.Max(maxX, tile.X);
