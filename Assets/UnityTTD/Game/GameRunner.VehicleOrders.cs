@@ -78,7 +78,7 @@ namespace UnityTTD.Game
         private string CraftPlace(IVehicle vehicle, Order order)
         {
             if (order.IsDepot) return $"{(vehicle is Ship ? "Depot" : "Hangar")} {order.Tile}";
-            var station = vehicle is Ship ? (HubStation)simulation.DockAt(order.Tile) : simulation.AirportAt(order.Tile);
+            var station = vehicle is Ship ? (HubStation)simulation.DockAt(order.Tile) : simulation.LandingPlaceAt(order.Tile);
             if (station != null) return simulation.StationName(station);
             foreach (var buoy in simulation.Buoys)
             {
@@ -184,7 +184,8 @@ namespace UnityTTD.Game
                 {
                     if (adding) placing = null;
                     else placing = tile => new AddOrderCommand(id, tile);
-                    message = adding ? "" : "Click stops, stations, depots or waypoints in order.";
+                    message = adding ? "" : vehicle is Aircraft ? "Click airports in order; a hangar to stop there. Helicopters can use oil rigs."
+                        : "Click stops, stations, depots or waypoints in order.";
                 }
             }
             if (Small(vehicle is Aircraft ? "Nearest hangar" : "Nearest depot")) act = new AddNearestDepotOrderCommand(id);

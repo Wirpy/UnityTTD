@@ -68,12 +68,7 @@ namespace UnityTTD.Game
             if (GUI.Button(groups, group == null ? T("All groups") : group.Name, style))
             {
                 var items = new List<Choosable> { Item("All groups", () => list.ListGroup = 0, group == null) };
-                foreach (var one in simulation.Groups)
-                {
-                    if (one.Kind != listKind || one.Owner != localCompany) continue;
-                    int id = one.Id;
-                    items.Add(Item(one.Name, () => list.ListGroup = id, id == listGroup));
-                }
+                AddGroupItems(items, list, 0, "");
                 DropHere("groups", groups, items.ToArray());
             }
             y += line;
@@ -100,13 +95,25 @@ namespace UnityTTD.Game
             DrawVehicleListFoot(list, new Rect(left, view.yMax + 2f, width - GripSize, FootHeight));
         }
 
+        /// <summary>The groups inside this one, each followed by its own, set further in.</summary>
+        private void AddGroupItems(List<Choosable> items, GameWindow list, int parent, string indent)
+        {
+            foreach (var one in simulation.Groups)
+            {
+                if (one.Kind != list.ListKind || one.Owner != localCompany || one.ParentId != parent) continue;
+                int id = one.Id;
+                items.Add(Item(indent + one.Name, () => list.ListGroup = id, id == list.ListGroup));
+                AddGroupItems(items, list, id, indent + "    ");
+            }
+        }
+
         /// <summary>The vehicles that the group and filter leave, in order.</summary>
         private List<IVehicle> VehiclesListed()
         {
             var listed = new List<IVehicle>();
             foreach (var vehicle in simulation.Vehicles)
             {
-                if (vehicle.Owner == localCompany && vehicle.Kind == listKind && (listGroup == 0 || vehicle.GroupId == listGroup)) listed.Add(vehicle);
+                if (vehicle.Owner == localCompany && vehicle.Kind == listKind && (listGroup == 0 || simulation.InGroup(vehicle, listGroup))) listed.Add(vehicle);
             }
             int sort = current.Sort;
             return Listing.Apply(listed, v => $"{T(v.Kind.ToString())} {v.Number} {v.Name} {Describe(v)}", current.Filter, v =>
@@ -196,6 +203,7 @@ namespace UnityTTD.Game
                 }));
             }
             if (group == 0) return items;
+            items.Add(Item("New group inside", () => Do(new CreateGroupCommand(kind, null, group), r => Report(r, "Group made."))));
             items.Add(Item("Rename group", () =>
             {
                 renamingGroup = group;

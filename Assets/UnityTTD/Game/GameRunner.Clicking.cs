@@ -178,6 +178,7 @@ namespace UnityTTD.Game
                         DrawOwner(station.Owner);
                         DrawStation(station);
                         DrawReachButton(subjectTile);
+                        DrawAirportClosure(station);
                     }
                     break;
                 case Subject.TruckStop:

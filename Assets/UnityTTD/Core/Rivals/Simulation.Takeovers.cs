@@ -79,7 +79,7 @@ namespace UnityTTD.Core
             var company = new Company(Settings.startMoney, Settings.startLoan, Calendar.Date.Year)
             {
                 Id = old.Id, Name = old.Name, FoundedAs = old.FoundedAs, Manager = old.Manager, Colour = old.Colour,
-                Autorenew = Settings.autorenew,
+                Autorenew = Settings.autorenew, RenewMonthsBefore = Settings.autorenewMonthsBefore, RenewMoney = Settings.autorenewMoney,
             };
             company.CopyLiveries(old);
             companies[old.Id] = company;

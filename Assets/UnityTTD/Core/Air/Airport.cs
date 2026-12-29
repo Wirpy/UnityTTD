@@ -64,6 +64,9 @@ namespace UnityTTD.Core
     {
         public AirportType Type { get; }
 
+        /// <summary>Set by its owner to stop aircraft landing. Those on the ground can still leave.</summary>
+        public bool Closed { get; internal set; }
+
         /// <summary>Days a wreck still blocks the runways. No aeroplane lands or takes off meanwhile.</summary>
         public int ClosedDays { get; internal set; }
 

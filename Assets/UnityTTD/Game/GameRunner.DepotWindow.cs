@@ -126,7 +126,9 @@ namespace UnityTTD.Game
             }
 
             var kind = found.Value;
-            var view = new Rect(inner.x, inner.y, inner.width - SideButton - 2f, inner.height - FootHeight - 2f);
+            // A hangar's window has one more button, to close its airport.
+            float closing = kind == DepotKind.Hangar ? FootHeight : 0f;
+            var view = new Rect(inner.x, inner.y, inner.width - SideButton - 2f, inner.height - FootHeight - closing - 2f);
             GUI.Box(view, GUIContent.none);
             var whole = PlaceSpots(tile, kind, view.width - 18f);
             current.Scroll = GUI.BeginScrollView(view, current.Scroll, new Rect(0f, 0f, whole.x, whole.y));
@@ -135,7 +137,8 @@ namespace UnityTTD.Game
             if (spots.Count == 0) GUI.Label(new Rect(view.x + 6f, view.y + 4f, view.width - 12f, 40f), T("Empty. Buy something with New vehicles."));
 
             var bin = DrawDepotSide(tile, kind, new Rect(view.xMax + 2f, view.y, SideButton, view.height));
-            DrawDepotFoot(tile, kind, new Rect(inner.x, view.yMax + 2f, inner.width - GripSize, FootHeight));
+            if (closing > 0f) DrawAirportClosureAt(new Rect(inner.x, view.yMax + 2f, inner.width, closing), simulation.AirportAt(tile));
+            DrawDepotFoot(tile, kind, new Rect(inner.x, view.yMax + closing + 2f, inner.width - GripSize, FootHeight));
             HandleDepotMouse(tile, kind, view, bin);
         }
 

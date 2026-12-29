@@ -215,7 +215,7 @@ namespace UnityTTD.Core
         public CommandResult AddAircraftOrder(Aircraft plane, TileCoord tile)
         {
             var airport = AirportAt(tile);
-            if (airport == null) return CommandResult.Fail("Click an airport.");
+            if (airport == null) return AddRigOrder(plane, tile);
             var allowed = MayChange(airport.Owner);
             if (!allowed.Ok) return allowed;
             if (!Takes(airport, plane.Type)) return CommandResult.Fail("Only helicopters can use a heliport.");
@@ -248,10 +248,10 @@ namespace UnityTTD.Core
             Airport best = null;
             foreach (var airport in airports)
             {
-                if (!airport.Type.HasHangar || !Takes(airport, plane.Type) || airport.Owner != plane.Owner) continue;
+                if (!airport.Type.HasHangar || !Takes(airport, plane.Type) || airport.Owner != plane.Owner || airport.Closed) continue;
                 if (best == null || Far(plane, airport) < Far(plane, best)) best = airport;
             }
-            if (best == null) return CommandResult.Fail("There is no hangar to go to.");
+            if (best == null) return CommandResult.Fail("There is no open hangar to go to.");
             plane.Servicing = false;
             plane.HeadingToDepot = best.Tile;
             plane.Started = true;
@@ -269,7 +269,7 @@ namespace UnityTTD.Core
         }
 
         /// <summary>The airport the aircraft should be at next, skipping orders to ones since removed.</summary>
-        private Airport AircraftTarget(Aircraft plane, out bool hangar)
+        private HubStation AircraftTarget(Aircraft plane, out bool hangar)
         {
             hangar = true;
             if (plane.HeadingToDepot.HasValue)
@@ -295,8 +295,8 @@ namespace UnityTTD.Core
                     plane.Orders.Advance();
                     continue;
                 }
-                var airport = AirportAt(order.Tile);
-                if (airport != null && Takes(airport, plane.Type))
+                var airport = LandingPlaceAt(order.Tile);
+                if (airport != null && (airport is Airport one ? Takes(one, plane.Type) : plane.Type.helicopter))
                 {
                     hangar = order.IsDepot;
                     return airport;
@@ -379,9 +379,13 @@ namespace UnityTTD.Core
         {
             var airport = AirportAt(plane.At);
             var target = AircraftTarget(plane, out bool hangar);
-            if (airport == null) return;
-            float ground = Map.TileHeight(airport.Corner);
             float speed = Math.Min(plane.Type.tilesPerSecond, OrderedSpeed(plane.Orders)) * (plane.BrokenDown ? FaultySpeed : 1f);
+            if (airport == null)
+            {
+                FlyAtRig(plane, target, speed);
+                return;
+            }
+            float ground = Map.TileHeight(airport.Corner);
             float x, y;
 
             switch (plane.Phase)
@@ -505,7 +509,8 @@ namespace UnityTTD.Core
                     }
                     int free = FreeGate(airport, plane);
                     int landing = plane.Type.helicopter ? 0 : FreeRunway(airport, airport.LandingRows, plane);
-                    if (free >= 0 && landing >= 0)
+                    // Nothing comes down at a closed airport. It circles until the airport opens or the orders change.
+                    if (!airport.Closed && free >= 0 && landing >= 0)
                     {
                         plane.Runway = landing;
                         plane.Gate = free;
