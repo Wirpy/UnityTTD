@@ -224,6 +224,13 @@ namespace UnityTTD.Game
             var items = new List<Choosable>();
             if (kind != VehicleKind.Tram) items.Add(Item("Replace vehicles", () => OpenReplace(kind, list.ListGroup)));
             items.Add(Item("All to depot", () => SendAllHome(listed)));
+            items.Add(Item("All for servicing", () =>
+            {
+                foreach (var vehicle in listed)
+                {
+                    if (!Inside(vehicle)) Do(new SendToServiceCommand(Simulation.VehicleId(vehicle)), r => Report(r, "On their way."));
+                }
+            }));
             items.Add(Item("Renew old vehicles", () => Do(new SetRuleCommand(GameRule.Autorenew, MyCompany.Autorenew ? 0 : 1)), MyCompany.Autorenew));
             items.Add(Item("New group", () => Do(new CreateGroupCommand(kind), r => Report(r, "Group made."))));
             int group = list.ListGroup;

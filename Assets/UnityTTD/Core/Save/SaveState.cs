@@ -77,6 +77,16 @@ namespace UnityTTD.Core
                 signal.Set("semaphore", pair.Value.Semaphore);
                 return signal;
             });
+            node.SetNodes("secondSignals", secondSignals, pair =>
+            {
+                var signal = new SaveNode();
+                signal.Set("tile", pair.Key);
+                signal.Set("facing", pair.Value.Facing.ToString());
+                signal.Set("oneWay", pair.Value.OneWay);
+                signal.Set("type", pair.Value.Type.ToString());
+                signal.Set("semaphore", pair.Value.Semaphore);
+                return signal;
+            });
 
             node.SetTiles("signalledSpans", signalledSpans);
             node.SetTiles("semaphoreSpans", semaphoreSpans);
@@ -285,6 +295,14 @@ namespace UnityTTD.Core
                 signals.Add(saved.GetTile("tile"), new Signal(saved.GetEnum<Side>("facing"), saved.GetBool("oneWay"),
                     saved.GetEnum("type", SignalType.Path), saved.GetBool("semaphore")));
             }
+            if (node.Has("secondSignals"))
+            {
+            foreach (var saved in node.GetNodes("secondSignals"))
+            {
+                secondSignals.Add(saved.GetTile("tile"), new Signal(saved.GetEnum<Side>("facing"), saved.GetBool("oneWay"),
+                    saved.GetEnum("type", SignalType.Path), saved.GetBool("semaphore")));
+            }
+            }
 
             if (node.Has("signalledSpans")) signalledSpans.AddRange(node.GetTiles("signalledSpans"));
             if (node.Has("semaphoreSpans")) semaphoreSpans.AddRange(node.GetTiles("semaphoreSpans"));
@@ -445,6 +463,13 @@ namespace UnityTTD.Core
             node.Set("roadOwner", roadOwner);
             node.Set("tramOwner", tramOwner);
             node.Set("cover", cover);
+            node.SetNodes("species", species, pair =>
+            {
+                var saved = new SaveNode();
+                saved.Set("tile", pair.Key);
+                saved.Set("kind", pair.Value);
+                return saved;
+            });
             node.SetNodes("saplings", saplings, pair =>
             {
                 var saved = new SaveNode();
@@ -598,6 +623,7 @@ namespace UnityTTD.Core
 
             var ground = node.GetBytes("cover");
             if (ground != null) Array.Copy(ground, map.cover, map.cover.Length);
+            if (node.Has("species")) foreach (var saved in node.GetNodes("species")) map.SetSpecies(saved.GetTile("tile"), saved.GetInt("kind"));
             foreach (var saved in node.GetNodes("saplings")) map.saplings[saved.GetTile("tile")] = saved.GetInt("months");
 
             // A save from before there were hills has neither, and is flat.
@@ -1313,6 +1339,10 @@ namespace UnityTTD.Core
             if (nearest.HasValue) node.Set("nearestDepot", nearest.Value);
             node.Set("startPending", startPending);
             node.Set("startIn", startIn);
+            node.Set("unbunching", Unbunching);
+            node.Set("unbunchSettled", UnbunchSettled);
+            node.Set("unbunchDay", UnbunchDay.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            node.Set("roundTrip", RoundTripDays);
             node.SetNodes("orders", orders, order =>
             {
                 var saved = new SaveNode();
@@ -1368,6 +1398,10 @@ namespace UnityTTD.Core
             nearest = node.Has("nearestDepot") ? node.GetTile("nearestDepot") : (TileCoord?)null;
             startPending = node.GetBool("startPending");
             startIn = node.GetInt("startIn");
+            Unbunching = node.GetBool("unbunching");
+            UnbunchSettled = node.GetBool("unbunchSettled");
+            UnbunchDay = node.Has("unbunchDay") ? long.Parse(node.GetString("unbunchDay"), System.Globalization.CultureInfo.InvariantCulture) : 0;
+            RoundTripDays = node.GetInt("roundTrip");
         }
     }
 

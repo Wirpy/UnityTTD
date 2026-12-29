@@ -1,9 +1,10 @@
+using System.Linq;
 using System;
 using System.Collections.Generic;
 
 namespace UnityTTD.Core
 {
-    public enum GameRule { TownGrowth, CouncilTolerance, Breakdowns, ServiceInterval, SubsidyMultiplier, SubsidyYears, FoundingTowns, Autorenew, Recessions, Disasters, PlaneCrashes, AirportNoise, ExclusiveRights, RoadWorks, Inflation, UnlimitedMoney, AllVehicles, Upkeep, ReplaceKeepLength, RenewMonthsBefore, RenewMoney, PassengerSharing, MailSharing, ValuablesSharing, CargoSharing, DistanceEffect, ReturnSize, DestinationAccuracy, Rivals, RivalInterval, EconomyType, MinutesPerYear, FreightWeight, MaxTrains, MaxRoadVehicles, MaxShips, MaxAircraft, TownCargoScale, IndustryCargoScale, CargoAgeing, MagicBulldozer, PerfectRatings, SetProduction }
+    public enum GameRule { TownGrowth, CouncilTolerance, Breakdowns, ServiceInterval, SubsidyMultiplier, SubsidyYears, FoundingTowns, Autorenew, Recessions, Disasters, PlaneCrashes, AirportNoise, ExclusiveRights, RoadWorks, Inflation, UnlimitedMoney, AllVehicles, Upkeep, ReplaceKeepLength, RenewMonthsBefore, RenewMoney, PassengerSharing, MailSharing, ValuablesSharing, CargoSharing, DistanceEffect, ReturnSize, DestinationAccuracy, Rivals, RivalInterval, EconomyType, MinutesPerYear, FreightWeight, MaxTrains, MaxRoadVehicles, MaxShips, MaxAircraft, TownCargoScale, IndustryCargoScale, CargoAgeing, MagicBulldozer, PerfectRatings, SetProduction, PlaneSpeed, NoElectricRail, TreeGrowth, ReverseAtSignals, StopsOnRivalRoads, CrossRivalTrack, SemaphoresBefore }
 
     /// <summary>The news, the figures for the graphs, and the rules that can change during a game.</summary>
     public partial class Simulation
@@ -146,9 +147,38 @@ namespace UnityTTD.Core
                 case GameRule.MagicBulldozer: return Settings.magicBulldozer ? 1 : 0;
                 case GameRule.PerfectRatings: return Settings.perfectRatings ? 1 : 0;
                 case GameRule.SetProduction: return Settings.setProduction ? 1 : 0;
+                case GameRule.PlaneSpeed: return Settings.planeSpeedDivisor;
+                case GameRule.NoElectricRail: return Settings.noElectricRail ? 1 : 0;
+                case GameRule.TreeGrowth: return Settings.treeGrowth ? 1 : 0;
+                case GameRule.ReverseAtSignals: return Settings.reverseAtSignals ? 1 : 0;
+                case GameRule.StopsOnRivalRoads: return Settings.roadStopOnCompetitorRoad ? 1 : 0;
+                case GameRule.CrossRivalTrack: return Settings.crossingWithCompetitor ? 1 : 0;
+                case GameRule.SemaphoresBefore: return Settings.semaphoreBuildBefore;
                 default: return Company.Autorenew ? 1 : 0;
             }
         }
+
+        /// <summary>Makes the electric engines run on plain rail, or back on wires, as the rules say.</summary>
+        private void SetWires()
+        {
+            foreach (var engine in Settings.engines)
+            {
+                if (Settings.noElectricRail && engine.railType == RailType.Electric)
+                {
+                    engine.railType = RailType.Rail;
+                    engine.wired = true;
+                }
+                else if (!Settings.noElectricRail && engine.wired)
+                {
+                    engine.railType = RailType.Electric;
+                    engine.wired = false;
+                }
+            }
+        }
+
+        private bool WiredEngineInUse() =>
+            trains.Exists(t => t.Vehicles().Exists(v => v.IsEngine && v.Engine.wired))
+            || loose.Values.Any(row => row.Any(v => v.IsEngine && v.Engine.wired));
 
         /// <summary>
         /// Changes a rule of this game. Values out of range are pulled into it. Autorenew and how
@@ -251,6 +281,17 @@ namespace UnityTTD.Core
                     Settings.setProduction = value != 0;
                     Settings.sandbox |= value != 0;
                     break;
+                case GameRule.PlaneSpeed: Settings.planeSpeedDivisor = Math.Max(1, Within(4)); break;
+                case GameRule.NoElectricRail:
+                    if (value == 0 && WiredEngineInUse()) return CommandResult.Fail("Sell the electric trains first.");
+                    Settings.noElectricRail = value != 0;
+                    SetWires();
+                    break;
+                case GameRule.TreeGrowth: Settings.treeGrowth = value != 0; break;
+                case GameRule.ReverseAtSignals: Settings.reverseAtSignals = value != 0; break;
+                case GameRule.StopsOnRivalRoads: Settings.roadStopOnCompetitorRoad = value != 0; break;
+                case GameRule.CrossRivalTrack: Settings.crossingWithCompetitor = value != 0; break;
+                case GameRule.SemaphoresBefore: Settings.semaphoreBuildBefore = Within(5000); break;
                 default: Company.Autorenew = value != 0; break;
             }
             return CommandResult.Success;

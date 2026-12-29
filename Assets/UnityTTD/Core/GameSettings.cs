@@ -224,6 +224,10 @@ namespace UnityTTD.Core
         public bool airportNoise;
         /// <summary>How often aircraft crash landing: 0 never, 1 reduced, 2 normal. Jets on short runways always risk it.</summary>
         public int planeCrashes = 1;
+        /// <summary>Planes fly at their speed divided by this, 1 to 4.</summary>
+        public int planeSpeedDivisor = 1;
+        /// <summary>No wires: electric engines run on plain rail, and electric rail cannot be built.</summary>
+        public bool noElectricRail;
         /// <summary>Whether each game shifts the dates of new models, draws how reliable they are and offers them to one company first.</summary>
         public bool modelVariation = true;
         /// <summary>Old models stay on sale for ever.</summary>
@@ -289,6 +293,8 @@ namespace UnityTTD.Core
         public float tramTilesPerSecond = 1.2f;
         public int canalCost = 3750;
         public int removeCanalCost = 3750;
+        /// <summary>What filling in a tile of sea costs, besides moving its corners.</summary>
+        public int clearWaterCost = 7500;
         public int lockCost = 5625;
         public int removeLockCost = 1500;
         public int dockCost = 262;

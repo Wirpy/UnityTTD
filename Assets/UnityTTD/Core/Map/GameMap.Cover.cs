@@ -21,6 +21,21 @@ namespace UnityTTD.Core
         /// <summary>Young trees, with the months each has left before it is grown.</summary>
         private readonly SortedDictionary<TileCoord, int> saplings = new SortedDictionary<TileCoord, int>(TileOrder.ByRow);
 
+        /// <summary>The kind of tree planted on a tile, where one was chosen.</summary>
+        private readonly SortedDictionary<TileCoord, int> species = new SortedDictionary<TileCoord, int>(TileOrder.ByRow);
+
+        /// <summary>How many kinds of tree there are to choose from.</summary>
+        public const int TreeSpecies = 19;
+
+        /// <summary>The kind of tree chosen for a tile, or -1 for a mixed wood.</summary>
+        public int SpeciesAt(TileCoord c) => species.TryGetValue(c, out var kind) ? kind : -1;
+
+        internal void SetSpecies(TileCoord c, int kind)
+        {
+            if (kind >= 0 && kind < TreeSpecies) species[c] = kind;
+            else species.Remove(c);
+        }
+
         public GroundCover CoverAt(TileCoord c) => (GroundCover)cover[c.Y * Width + c.X];
 
         public bool IsField(TileCoord c) => CoverAt(c) >= GroundCover.Field;

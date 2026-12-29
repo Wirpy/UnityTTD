@@ -218,7 +218,13 @@ namespace UnityTTD.Game
                 break;
             }
             if (!DrawSignalHeads(signal, at, facing, ends.a, ends.b, out var shown)) return false;
-            lamps[tile] = shown;
+            // Where a tile has two tracks, the second signal's lamps go in the list beside.
+            if (!lamps.ContainsKey(tile)) lamps[tile] = shown;
+            else
+            {
+                if (!freeLamps.TryGetValue(tile, out var list)) freeLamps.Add(tile, list = new List<SignalLamps>());
+                list.Add(shown);
+            }
             return true;
         }
 

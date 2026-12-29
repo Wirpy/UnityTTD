@@ -7,6 +7,14 @@ namespace UnityTTD.Game
     public partial class GameRunner
     {
         private TileCoord? joinFrom;
+
+        /// <summary>Picks up joining with a station just built, as Ctrl+build does in OpenTTD.</summary>
+        private void JoinDistant(TileCoord built)
+        {
+            PickTool(Tool.JoinStations);
+            joinFrom = built;
+            message = T("Now click the station it is to be part of.");
+        }
         private TileCoord? renamingStation;
         private string stationName = "";
 

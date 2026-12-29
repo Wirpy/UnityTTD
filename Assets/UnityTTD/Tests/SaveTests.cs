@@ -293,11 +293,11 @@ namespace UnityTTD.Tests
         // there, then name it here. Classes of plain public fields are saved without help.
         private static readonly Dictionary<string, string> Accounted = new Dictionary<string, string>
         {
-            { "Simulation", "Settings Map companies acting nextVehicleId Calendar Towns Cargo stops buses roadDepots breakdownRandom railStations trains loose depots signals truckStops trucks wantedIndustries builder curves townRoads changedTiles growth signalledSpans semaphoreSpans railWaypoints roadWaypoints groups replaceRules subsidies news cargoNewsSeen NewsPosted visited management trams tramDepots docks shipDepots buoys ships airports aircraft Economy disasterRandom daysToDisaster goalStates rivalRandom rivalPlans signs routingRandom routes submarines townSquares townsIndexed houseCounts housesInReach townTotals stationSquares countedFor stationsByTown planOpen planNodes planBest steppingTowns housesChanged offers passedOver lowLand untilFlood Networked landscape scripts blasts Paid BlastsMade LastBlast lastCalls legs placeNames waypointNameTiles nextRivalDay" },
+            { "Simulation", "Settings Map companies acting nextVehicleId Calendar Towns Cargo stops buses roadDepots breakdownRandom railStations trains loose depots signals secondSignals truckStops trucks wantedIndustries builder curves townRoads changedTiles growth signalledSpans semaphoreSpans railWaypoints roadWaypoints groups replaceRules subsidies news cargoNewsSeen NewsPosted visited management trams tramDepots docks shipDepots buoys ships airports aircraft Economy disasterRandom daysToDisaster goalStates rivalRandom rivalPlans signs routingRandom routes submarines townSquares townsIndexed houseCounts housesInReach townTotals stationSquares countedFor stationsByTown planOpen planNodes planBest steppingTowns housesChanged offers passedOver lowLand untilFlood Networked landscape scripts blasts Paid BlastsMade LastBlast lastCalls legs placeNames waypointNameTiles nextRivalDay" },
             { "HouseCount", "Town Finished Population Mail InReach" },
             { "TownTotals", "Population Mail Tiles" },
             { "ModelOffer", "Model Company DaysLeft Accepted Asked" },
-            { "GameMap", "houseYears BuildYear Width Height houseTiles trackTiles buildingCorners tiles track owner roadOwner changedTiles heights layers spans ends railTypes oneWay tram canal tramOwner foundations roadWorks buildings bays cover saplings freeTrack freeRoad roadRoutes changedHouses" },
+            { "GameMap", "houseYears BuildYear Width Height houseTiles trackTiles buildingCorners tiles track owner roadOwner changedTiles heights layers spans ends railTypes oneWay tram canal tramOwner foundations roadWorks buildings bays cover saplings freeTrack freeRoad roadRoutes changedHouses species" },
             { "Building", "Tile Kind Width Depth Rebuilt Age" },
             { "Submarine", "From To Progress HeadingX HeadingY DaysLeft Big" },
             { "Span", "A B Tunnel Road Water Level Bridge" },
@@ -318,7 +318,7 @@ namespace UnityTTD.Tests
             { "Subsidy", "Cargo From To MonthsLeft Winner" },
             { "NewsItem", "Date Kind Text Tile Company" },
             { "QuarterStats", "Year Quarter Income OperatingProfit Delivered CompanyValue CargoTypes Score" },
-            { "OrderList", "orders Index LateSeconds elapsed autofill atPlace nearest startPending startIn" },
+            { "OrderList", "orders Index LateSeconds elapsed autofill atPlace nearest startPending startIn Unbunching UnbunchDay RoundTripDays UnbunchSettled" },
             { "Order", "Tile Kind Load Unload Depot Variable Compare Value JumpTo WaitDays TravelDays Nearest Refit CallsOnTheWay StopAt SpeedLimit" },
             { "Ship", "Upkeep Id Owner Path Position Retry Type CargoId Orders State Started HeadingToDepot Depot Price Value Hold Age UntilSlice DaysOwned Number GroupId ProfitThisYear ProfitLastYear Servicing Delivered transferred MailHold mailTransferred FeederCredit" },
             { "Aircraft", "Wreck Upkeep Phase X Y Altitude HeadingX HeadingY At Gate OnRunway Circle Id Owner Type CargoId Orders State Started HeadingToDepot Depot Price Value Hold Age UntilSlice DaysOwned Number GroupId ProfitThisYear ProfitLastYear Servicing Delivered transferred MailHold mailTransferred FeederCredit Runway" },

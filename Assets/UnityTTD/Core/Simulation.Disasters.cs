@@ -142,6 +142,7 @@ namespace UnityTTD.Core
             Map.SetTrack(tile, TrackPieces.None);
             Map.SetOwner(tile, Nobody);
             signals.Remove(tile);
+            secondSignals.Remove(tile);
             if (Map[tile] == TileType.Rail) Map[tile] = TileType.Grass;
         }
 

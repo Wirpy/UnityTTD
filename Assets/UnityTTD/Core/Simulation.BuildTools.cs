@@ -139,20 +139,22 @@ namespace UnityTTD.Core
         /// Clears everything in a rectangle that may be cleared, stops first so that the road a bay
         /// opens onto can go too. It succeeds if anything went.
         /// </summary>
-        public CommandResult DemolishArea(TileCoord from, TileCoord to)
+        public CommandResult DemolishArea(TileCoord from, TileCoord to, bool diagonal = false)
         {
             if (!Map.Contains(from) || !Map.Contains(to)) return CommandResult.Fail("That is outside the map.");
             var problem = CommandResult.Fail("There is nothing to clear there.");
             bool cleared = false;
-            foreach (var tile in Area(from, to))
+            foreach (var tile in Area(from, to, diagonal))
             {
+                if (!Map.Contains(tile)) continue;
                 if (StopAt(tile) == null && TruckStopAt(tile) == null) continue;
                 var result = RemoveStop(tile);
                 if (result.Ok) cleared = true;
                 else problem = result;
             }
-            foreach (var tile in Area(from, to))
+            foreach (var tile in Area(from, to, diagonal))
             {
+                if (!Map.Contains(tile)) continue;
                 var type = Map[tile];
                 // Open ground and the sea have nothing to clear.
                 if (type == TileType.Grass || type == TileType.Water && DockAt(tile) == null && !buoys.Contains(tile)) continue;

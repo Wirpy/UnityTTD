@@ -17,6 +17,8 @@ namespace UnityTTD.Core
 
         public CommandResult BuildBridge(TileCoord from, TileCoord to, bool road, RailType railType = RailType.Rail, BridgeKind kind = BridgeKind.Wooden)
         {
+            if (Map.Contains(from) && Map.Contains(to) && Map.SpanAt(from) is Span old && !old.Tunnel && !old.Water
+                && old.Road == road && old.Other(from).Equals(to)) return ChangeBridge(old, kind);
             if (!road && !Available(railType)) return NotYet();
             var allowed = CheckBridge(from, to, road, kind, out var span);
             if (!allowed.Ok) return allowed;
@@ -55,11 +57,32 @@ namespace UnityTTD.Core
             if (betweenChecked) return CommandResult.Success;
             foreach (var tile in span.Between())
             {
-                if (Map.SpanAt(tile) != null || !FitsUnderBridge(tile)) return CommandResult.Fail("Something there is too tall to bridge.");
+                if (Map.SpanAt(tile) != null || !FitsUnderBridge(tile) && !StationFitsUnder(tile, deck)) return CommandResult.Fail("Something there is too tall to bridge.");
                 if (Highest(tile) >= deck) return CommandResult.Fail("The ground is too high for the bridge.");
                 if (Overlaps(tile, span.Layer)) return CommandResult.Fail("Another bridge or tunnel is at that height.");
             }
             return CommandResult.Success;
+        }
+
+        /// <summary>As in OpenTTD, building another kind of bridge over one replaces it where it stands.</summary>
+        private CommandResult ChangeBridge(Span span, BridgeKind kind)
+        {
+            if ((uint)kind >= (uint)BridgeType.All.Length) return CommandResult.Fail("There is no such bridge.");
+            var type = BridgeType.Of(kind);
+            if (kind == span.Bridge) return CommandResult.Fail("That bridge is there already.");
+            if (!CanBuild(type)) return CommandResult.Fail($"{type.Name} bridges appear in {type.Year}.");
+            if (span.Length - 1 < type.Shortest || span.Length - 1 > type.Longest) return CommandResult.Fail($"A {type.Name.ToLowerInvariant()} bridge cannot be that long.");
+            var allowed = MayChange(span.Road ? Map.RoadOwnerAt(span.A) : Map.OwnerAt(span.A));
+            if (!allowed.Ok) return allowed;
+            if (span.Road && townRoads.TryGetValue(span.A, out var builder) && builder != null && CouncilsObject
+                && builder.RatingOf(acting.Id) < RatingNeededForBridge) return Refused(builder);
+            var result = Pay(BridgePrice(type, span.Length + 1, span.Road, span.Road ? RailType.Rail : Map.RailTypeAt(span.A)));
+            if (!result.Ok) return result;
+            span.Bridge = kind;
+            foreach (var tile in span.Between()) Map.Redraw(tile);
+            Map.Redraw(span.A);
+            Map.Redraw(span.B);
+            return result;
         }
 
         public bool CanBuild(BridgeType type) => Settings.allVehicles || Calendar.Date.Year >= type.Year;
@@ -221,6 +244,16 @@ namespace UnityTTD.Core
                 || type == TileType.Road || type == TileType.Rail || type == TileType.OwnedLand || type == TileType.Tramway;
             return low && StopAt(tile) == null && TruckStopAt(tile) == null && GroundStationAt(tile) == null;
         }
+
+        /// <summary>How far above the ground a bridge has to be to pass over a station.</summary>
+        private const int StationClearance = 2;
+
+        /// <summary>Whether a stop or platform stands there and a bridge at this height clears it.</summary>
+        private bool StationFitsUnder(TileCoord tile, int deck) =>
+            (StopAt(tile) != null || TruckStopAt(tile) != null || GroundStationAt(tile) != null)
+            && deck - Highest(tile) >= StationClearance;
+
+        private bool ClearsBridges(TileCoord tile) => Map.RoomUnderBridges(tile, Highest(tile), StationClearance);
 
         private bool Overlaps(TileCoord tile, TileLayer layer)
         {

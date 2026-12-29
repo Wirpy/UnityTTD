@@ -59,8 +59,18 @@ namespace UnityTTD.Core
         public CommandResult SetOrderLoad(IHasOrders vehicle, int index, LoadChoice load)
         {
             if (!HasOrder(vehicle, index) || vehicle.Orders.All[index].Kind != OrderKind.Station || !Enum.IsDefined(typeof(LoadChoice), load)) return NoSuchOrder();
+            if ((load == LoadChoice.Full || load == LoadChoice.FullAny) && Unbunches(vehicle)) return CommandResult.Fail("A vehicle that unbunches cannot wait for a full load.");
             vehicle.Orders.All[index].Load = load;
             return CommandResult.Success;
+        }
+
+        private static bool Unbunches(IHasOrders vehicle)
+        {
+            foreach (var order in vehicle.Orders.All)
+            {
+                if (order.IsDepot && order.Depot == DepotChoice.Unbunch) return true;
+            }
+            return false;
         }
 
         public CommandResult SetOrderUnload(IHasOrders vehicle, int index, UnloadChoice unload)
@@ -74,6 +84,17 @@ namespace UnityTTD.Core
         {
             if (!HasOrder(vehicle, index) || !vehicle.Orders.All[index].IsDepot || !Enum.IsDefined(typeof(DepotChoice), choice)) return NoSuchOrder();
             if (vehicle is Craft && choice == DepotChoice.ServiceIfNeeded) return CommandResult.Fail("Ships and aircraft need no service.");
+            if (choice == DepotChoice.Unbunch)
+            {
+                for (int i = 0; i < vehicle.Orders.All.Count; i++)
+                {
+                    var other = vehicle.Orders.All[i];
+                    if (other.Kind == OrderKind.Conditional || other.FullLoad || i != index && other.IsDepot && other.Depot == DepotChoice.Unbunch)
+                    {
+                        return CommandResult.Fail("Unbunching takes one such order, and no full load or conditional orders.");
+                    }
+                }
+            }
             vehicle.Orders.All[index].Depot = choice;
             Changed(vehicle);
             return CommandResult.Success;

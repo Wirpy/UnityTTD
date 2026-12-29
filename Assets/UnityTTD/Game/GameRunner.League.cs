@@ -40,7 +40,7 @@ namespace UnityTTD.Game
                 string manager = company.Manager.Length > 0 ? $", run by {company.Manager}" : "";
                 GUILayout.Label($"{place++}. {company.Name}{you}{manager}: {Money(simulation.CompanyValue(company))}, rating {simulation.PerformanceScore(company)}");
                 if (company.Id != localCompany && Small(lookedInto == company.Id ? "Close" : "Look into")) lookedInto = lookedInto == company.Id ? -1 : company.Id;
-                if (company.Id != localCompany && simulation.IsForSale(company))
+                if (company.Id != localCompany && (simulation.IsForSale(company) || company.Computer && !simulation.Networked))
                 {
                     int id = company.Id;
                     if (GUILayout.Button($"Buy for {Money(simulation.TakeoverPrice(company))}", GUILayout.Width(130f)))

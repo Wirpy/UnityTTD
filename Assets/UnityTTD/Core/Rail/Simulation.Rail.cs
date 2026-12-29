@@ -252,7 +252,7 @@ namespace UnityTTD.Core
                 cost += Settings.stationCost;
                 var allowed = MayChange(Map.OwnerAt(tile));
                 if (!allowed.Ok) return allowed;
-                if (Map.SpanAt(tile) != null || Map.UnderBridge(tile)) return CommandResult.Fail("A bridge or tunnel is in the way.");
+                if (Map.SpanAt(tile) != null || !ClearsBridges(tile)) return CommandResult.Fail("A bridge or tunnel is in the way.");
                 if (RailStationAt(tile) is RailStation other && other.LevelAt(tile) != null) return CommandResult.Fail("A station is in the way.");
                 if (type == TileType.Rail && Map.TrackAt(tile) == axis && !OnCurve(tile) && RailStationAt(tile) == null && !signals.ContainsKey(tile)
                     && Map.RailTypeAt(tile) == railType && !IsRailWaypoint(tile))

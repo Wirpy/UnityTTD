@@ -313,7 +313,7 @@ namespace UnityTTD.Core
             {
                 var next = new RailLeg(tile, entry, exit);
                 if (Track.IsRightAngle(leg, next)) continue;
-                if (signals.TryGetValue(tile, out var signal) && signal.OneWay && signal.Facing != exit) continue;
+                if (SignalFor(tile, exit, out var signal) && signal.OneWay && signal.Facing != exit) continue;
                 yield return next;
             }
         }
@@ -631,6 +631,11 @@ namespace UnityTTD.Core
                         {
                             train.Started = false;
                             train.Upkeep.NewlyParked = true;
+                        }
+                        else if (order.Depot == DepotChoice.Unbunch)
+                        {
+                            train.Started = false;
+                            train.Orders.StartUnbunching();
                         }
                         RefitWagons(train, order, null);
                     }

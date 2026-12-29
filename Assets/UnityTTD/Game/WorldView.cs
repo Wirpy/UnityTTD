@@ -94,6 +94,7 @@ namespace UnityTTD.Game
             // The track that runs into a depot stays.
             Mark(holder, before, SeeKind.Buildings);
             if (simulation.Signals.TryGetValue(tile, out var signal) && !DrawSignalModel(tile, signal)) DrawSignal(at, signal);
+            if (simulation.SecondSignals.TryGetValue(tile, out var second) && !DrawSignalModel(tile, second)) DrawSignal(at, second);
             if ((simulation.IsRailWaypoint(tile) || simulation.IsRoadWaypoint(tile)) && !DrawWaypointModel(tile, at)) DrawWaypoint(at);
             if (map.OneWayRoads.TryGetValue(tile, out var way)) DrawOneWay(at, way);
 

@@ -190,6 +190,13 @@ namespace UnityTTD.Game
             Rule("Exclusive transport rights", GameRule.ExclusiveRights, onOff, bits);
             Rule("Paying for road works", GameRule.RoadWorks, onOff, bits);
             Rule("Upkeep of track, road and stations", GameRule.Upkeep, onOff, bits);
+            Rule("Plane speed", GameRule.PlaneSpeed, new[] { "Full", "Half", "Third", "Quarter" }, new[] { 1, 2, 3, 4 });
+            Rule("No electric rail", GameRule.NoElectricRail, onOff, bits);
+            Rule("Trees spread", GameRule.TreeGrowth, onOff, bits);
+            Rule("Stuck trains turn round", GameRule.ReverseAtSignals, onOff, bits);
+            Rule("Stops on other companies' roads", GameRule.StopsOnRivalRoads, onOff, bits);
+            Rule("Crossing other companies' track", GameRule.CrossRivalTrack, onOff, bits);
+            Rule("Semaphores before", GameRule.SemaphoresBefore, new[] { "Never", "1950", "1975", "2000", "Always" }, new[] { 0, 1950, 1975, 2000, 5000 });
             GUILayout.Space(8f);
             Rule("Economy", GameRule.EconomyType, NewGameChoices.EconomyNames, NewGameChoices.EconomyTypes);
             if (simulation.Settings.timeInMinutes) Rule("A calendar year takes", GameRule.MinutesPerYear, NewGameChoices.YearLengthNames, NewGameChoices.YearLengths);

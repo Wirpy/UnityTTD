@@ -23,6 +23,10 @@ namespace UnityTTD.Core
 
         public bool IsForSale(Company company) => CanGoBankrupt(company) && company.MonthsInTrouble >= MonthsUntilForSale;
 
+        /// <summary>As in OpenTTD, a computer company can be bought out even while it does well, when playing alone.</summary>
+        public bool CanBeBought(Company company) =>
+            company.Id != acting.Id && !company.Closed && (IsForSale(company) || company.Computer && !Networked);
+
         /// <summary>Cash after the loan, plus its vehicles and stations.</summary>
         public double CompanyValue(Company company)
         {
@@ -56,11 +60,24 @@ namespace UnityTTD.Core
         }
 
         /// <summary>What it costs to buy a company that is for sale.</summary>
-        public int TakeoverPrice(Company company) => (int)System.Math.Max(Inflated(1000), System.Math.Round(CompanyValue(company)));
+        public int TakeoverPrice(Company company)
+        {
+            double price = CompanyValue(company);
+            if (!IsForSale(company))
+            {
+                // What it has, leaving its cash aside, its debt, and two years of what its vehicles earn.
+                price += 2.0 * company.Loan - company.Money;
+                if (company.Money < 0) price -= company.Money;
+                double earned = 0;
+                foreach (var vehicle in Vehicles) earned += vehicle.Owner == company.Id ? vehicle.ProfitLastYear : 0;
+                price += 2 * System.Math.Max(0, earned);
+            }
+            return (int)System.Math.Min(int.MaxValue / 2, System.Math.Max(Inflated(1000), System.Math.Round(price)));
+        }
 
         internal CommandResult BuyCompany(int id)
         {
-            if (id < 0 || id >= companies.Count || id == acting.Id || !IsForSale(companies[id])) return CommandResult.Fail("That company is not for sale.");
+            if (id < 0 || id >= companies.Count || id == acting.Id || !CanBeBought(companies[id])) return CommandResult.Fail("That company is not for sale.");
             var bought = companies[id];
             int price = TakeoverPrice(bought);
             if (Company.Money < price) return CommandResult.Fail($"You need {price} money to buy {bought.Name}.");

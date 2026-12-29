@@ -29,7 +29,7 @@ namespace UnityTTD.Core
         private CommandResult BuildBayStop(TileCoord tile, Side? wanted, bool forTrucks)
         {
             if (!Map.IsFlat(tile)) return CommandResult.Fail(NeedsFlat);
-            if (Map.UnderBridge(tile) || Map.LayersAt(tile).Count > 0) return CommandResult.Fail("A bridge or tunnel is in the way.");
+            if (!ClearsBridges(tile) || Map.FreeRoadAt(tile).Count > 0 || Map.FreeTrackAt(tile).Count > 0) return CommandResult.Fail("A bridge or tunnel is in the way.");
             if (forTrucks && !CargoInReach(tile)) return CommandResult.Fail("No industry or big enough group of houses is close enough.");
             var allowed = AllowsNewStation(tile);
             if (!allowed.Ok) return allowed;

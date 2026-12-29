@@ -112,7 +112,7 @@ namespace UnityTTD.Game
                     Do(new CloneVehicleCommand(vehicle, Event.current.control || Event.current.command), r => Report(r, "Cloned."));
                 }
             }
-            else if (pressed(home, "Send to a depot", vehicle is RoadVehicle going && going.StoppingAtDepot)) SendHome(vehicle);
+            else if (pressed(home, "Send to a depot; with Ctrl, only for servicing", vehicle is RoadVehicle going && going.StoppingAtDepot)) SendHome(vehicle);
 
             if (vehicle is Train train)
             {
