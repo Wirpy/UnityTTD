@@ -739,8 +739,8 @@ namespace UnityTTD.Core
                 station.Visit(train.AgeYears(Settings), SpeedRating(train));
                 if (move == PacketMove.Transfer)
                 {
-                    train.ProfitThisYear += packet.Transfer(Fares.ForPassengers((int)packet.Units,
-                        packet.Origin.ManhattanDistance(station.Tile), packet.Seconds, Settings), Settings) * Economy.PaymentFactor;
+                    train.ProfitThisYear += train.HandedOn(packet.Transfer(Fares.ForPassengers((int)packet.Units,
+                        packet.Origin.ManhattanDistance(station.Tile), packet.Seconds, Settings), Settings) * Economy.PaymentFactor);
                     station.Receive(packet);
                     train.Transferred = true;
                 }
@@ -881,9 +881,9 @@ namespace UnityTTD.Core
             {
                 if (plan.Unloading(packet, station.Cargo.Place, choice, accepted) == PacketMove.Transfer)
                 {
-                    train.ProfitThisYear += packet.Transfer(CargoPayment.Income(type.basePayment,
+                    train.ProfitThisYear += train.HandedOn(packet.Transfer(CargoPayment.Income(type.basePayment,
                         packet.Origin.ManhattanDistance(station.Tile), (int)packet.Units, (int)(packet.Seconds / Settings.daySeconds),
-                        type.fastPeriods, type.slowPeriods, Settings.cargoAgeing), Settings) * Economy.PaymentFactor;
+                        type.fastPeriods, type.slowPeriods, Settings.cargoAgeing), Settings) * Economy.PaymentFactor);
                     station.Cargo.Receive(wagon.CargoId, packet);
                     wagon.Transferred = true;
                     continue;

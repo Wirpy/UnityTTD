@@ -276,16 +276,22 @@ def rotorcraft(length, r, colour, belly, blades):
     m.box(nose - 2.4, nose - 1, -r * .8, r * .8, z - .1, z + r * .6, PANE)
     windows(m, rear + 2, nose - 3, r, z + .2)
     m.tube('z', (.5, 0), z + r - .1, z + r + 1.3, .5, GREY, 8)
+    for y in (-r * .8, r * .8):
+        m.box(rear + 1, nose - 1, y - .25, y + .25, .2, .6, IRON)
+        for x in (rear + 2.5, nose - 3):
+            m.box(x, x + .4, y - .2, y + .2, .6, z - r * .6, STEEL)
+    return m
+
+
+def rotor(length, r, blades):
+    """The blades of a rotorcraft, which the game turns."""
+    m, z = Model(), r + 1.8
     for i in range(blades):
         turn = math.pi * i / blades + .4
         c, s = math.cos(turn), math.sin(turn)
         ring = [(.5 + a * c - b * s, a * s + b * c, z + r + 1.3 + i * .08)
                 for a, b in ((-length * .56, -.4), (length * .56, -.4), (length * .56, .4), (-length * .56, .4))]
         m.solid(ring, [(x, y, h + .12) for x, y, h in ring], SOOT, SOOT, SOOT)
-    for y in (-r * .8, r * .8):
-        m.box(rear + 1, nose - 1, y - .25, y + .25, .2, .6, IRON)
-        for x in (rear + 2.5, nose - 3):
-            m.box(x, x + .4, y - .2, y + .2, .6, z - r * .6, STEEL)
     return m
 
 
@@ -587,7 +593,7 @@ def buoy():
 
 
 # Numbers of the sprites the vehicles follow; the tram and the buildings have their own.
-VEHICLES = {300001: tram,
+VEHICLES = {603813: lambda: rotor(19, 2.2, 2), 603893: lambda: rotor(23, 2.7, 3), 300001: tram,
             3669: tanker, 3677: cargo_ship, 3685: ferry, 3693: hovercraft,
             3741: luckett_lb8, 3749: darwin_300, 3757: haugan, 3765: coleman_count, 3773: sampson_u52,
             3781: dart, 3789: luckett_lb10, 3797: darwin_400, 3805: cotswald, 3813: tricario,

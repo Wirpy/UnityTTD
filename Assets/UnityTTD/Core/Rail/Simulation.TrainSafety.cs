@@ -192,6 +192,7 @@ namespace UnityTTD.Core
                 if ((vx - x) * (vx - x) + (vy - y) * (vy - y) >= 0.45f * 0.45f) continue;
                 vehicles.RemoveAt(i);
                 Explode(vx + 0.5f, vy + 0.5f);
+                Saw(SightKind.Wreck, vx + 0.5f, vy + 0.5f);
                 Cargo.Announce($"A {name} has been destroyed by a train at a level crossing.");
                 PunishStations(new TileCoord((int)Math.Round(x), (int)Math.Round(y)));
             }

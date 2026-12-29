@@ -162,6 +162,7 @@ namespace UnityTTD.Game
             }
             world.ShowCompanyColour(MyCompany.Colour, MyCompany.SecondColour);
             world.ShowEffects = playerOptions.effects;
+            world.Still = speed <= 0f || Hosting != null && Hosting.Paused;
             var orbit = Camera.main != null ? Camera.main.GetComponent<OrbitCamera>() : null;
             // While a picture of the whole map is being taken, it has the say in what is drawn.
             if (orbit != null && !TakingMapShot) world.Stream(orbit.Target, orbit.Distance, false, ExtraLooks());
@@ -209,6 +210,7 @@ namespace UnityTTD.Game
                 DrawMainFlows();
                 DrawMapSigns();
                 DrawSums();
+                DrawLoading();
             }
             DrawToolbar();
             DrawStatusBar();

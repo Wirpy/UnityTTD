@@ -114,6 +114,15 @@ namespace UnityTTD.Core
         public double ProfitThisYear { get; internal set; }
         public double ProfitLastYear { get; internal set; }
         public int AgeDays => daysOwned;
+        /// <summary>Everything it has been credited with for handing cargo on, for the sum shown on the map.</summary>
+        public double HandedOnTotal { get; private set; }
+
+        internal double HandedOn(double share)
+        {
+            HandedOnTotal += share;
+            return share;
+        }
+
         /// <summary>Feeder shares to add to its profit, less those paid out of it, taken straight after a step.</summary>
         internal double FeederCredit;
 

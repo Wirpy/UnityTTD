@@ -173,6 +173,18 @@ namespace UnityTTD.Game
         private void DrawAirportBuilding(Airport airport, TileCoord cell, Vector3 at)
         {
             var hangar = airport.HangarCell;
+            // How tall the terminal and the tower stand tells the kinds of airport apart.
+            float terminal = 1f, tower = 1f;
+            switch (airport.Type.Id)
+            {
+                case "small": terminal = 0.65f; tower = 0f; break;
+                case "commuter": terminal = 0.8f; tower = 0.75f; break;
+                case "metropolitan": terminal = 1.35f; tower = 1.15f; break;
+                case "international": terminal = 1.7f; tower = 1.45f; break;
+                case "intercontinental": terminal = 2.1f; tower = 1.8f; break;
+            }
+            int before = parent.childCount;
+            float tall = 1f;
             if (cell.X == hangar.X)
             {
                 if (!Scenery(HangarModel, at, Vector3.back))
@@ -180,11 +192,28 @@ namespace UnityTTD.Game
             }
             else if (cell.X == airport.Width - 1)
             {
+                tall = tower;
+                if (tower <= 0f)
+                {
+                    // A small airfield makes do with a windsock.
+                    Shape(PrimitiveType.Cube, at + Vector3.up * 0.2f, new Vector3(0.025f, 0.4f, 0.025f), Color.white);
+                    Shape(PrimitiveType.Cube, at + new Vector3(0.09f, 0.38f, 0f), new Vector3(0.18f, 0.06f, 0.06f), new Color(0.95f, 0.45f, 0.1f));
+                    return;
+                }
                 if (!Scenery(TowerModel, at, Vector3.back))
                     Shape(PrimitiveType.Cylinder, at + Vector3.up * 0.4f, new Vector3(0.2f, 0.4f, 0.2f), Color.white);
             }
-            else if (!Scenery(TerminalModel, at, Vector3.back))
-                Shape(PrimitiveType.Cube, at + Vector3.up * 0.18f, new Vector3(0.9f, 0.36f, 0.7f), Color.white);
+            else
+            {
+                tall = terminal;
+                if (!Scenery(TerminalModel, at, Vector3.back))
+                    Shape(PrimitiveType.Cube, at + Vector3.up * 0.18f, new Vector3(0.9f, 0.36f, 0.7f), Color.white);
+            }
+            if (parent.childCount == before + 1)
+            {
+                var made = parent.GetChild(before);
+                made.localScale = Vector3.Scale(made.localScale, new Vector3(1f, tall, 1f));
+            }
         }
 
         /// <summary>Redraws where docks, airports and buoys have come or gone, however that happened.</summary>
@@ -229,6 +258,17 @@ namespace UnityTTD.Game
             }
         }
 
+        private Transform Rotored(Transform craft, int number)
+        {
+            if (craft == null) return null;
+            var was = parent;
+            parent = craft;
+            // The mast is a little ahead of the middle, as in tools/models/craft.py.
+            AddMoving(number, Vector3.zero, new Vector3(0f, 0f, 0.011f), Motion.Rotor);
+            parent = was;
+            return craft;
+        }
+
         private void RefreshTransport()
         {
             RefreshBuildings();
@@ -241,7 +281,7 @@ namespace UnityTTD.Game
                     ?? Shape(PrimitiveType.Cube, Vector3.zero, new Vector3(0.28f, 0.2f, 0.7f), Color.white),
                 PlaceShip);
             Follow(simulation.Aircraft, planes,
-                plane => VehicleModel(plane.Type.model, 0f)
+                plane => Rotored(VehicleModel(plane.Type.model, 0f), plane.Type.model)
                     ?? Shape(PrimitiveType.Cube, Vector3.zero, new Vector3(0.6f, 0.15f, 0.5f), Color.white),
                 PlacePlane);
         }

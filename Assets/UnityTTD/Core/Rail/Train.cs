@@ -62,6 +62,15 @@ namespace UnityTTD.Core
     /// </summary>
     public partial class Train : IHasOrders
     {
+        /// <summary>Everything it has been credited with for handing cargo on, for the sum shown on the map.</summary>
+        public double HandedOnTotal { get; private set; }
+
+        internal double HandedOn(double share)
+        {
+            HandedOnTotal += share;
+            return share;
+        }
+
         /// <summary>Each vehicle is half a tile long, as in OpenTTD.</summary>
         public const float CarLength = 0.5f;
 
