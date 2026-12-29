@@ -243,11 +243,12 @@ namespace UnityTTD.Core
         {
             var from = train.Path[Math.Min(train.Path.Count - 1, (int)train.Head)];
             var following = FollowingFor(train);
-            Func<RailLeg, bool> depot = leg => leg.Span == null && IsDepot(leg.Tile);
+            Func<RailLeg, bool> depot = leg => leg.OnGround && IsDepot(leg.Tile);
             var route = RailPathFinder.Find(from, following, depot);
             if (route != null) return route;
             // Perhaps there is one behind.
-            var back = new RailLeg(train.Path[0].Tile, train.Path[0].Out, train.Path[0].In);
+            var rear = train.Path[0];
+            var back = rear.Free != null ? new RailLeg(rear.Tile, rear.Out, rear.In, rear.Free) : new RailLeg(rear.Tile, rear.Out, rear.In);
             return RailPathFinder.Find(back, following, depot);
         }
 
@@ -257,7 +258,7 @@ namespace UnityTTD.Core
         private IEnumerable<RailLeg> Following(RailLeg leg, RailType engine)
         {
             // A depot is the end of the line.
-            if (leg.Span == null && IsDepot(leg.Tile) && leg.Out != depots[leg.Tile]) yield break;
+            if (leg.OnGround && IsDepot(leg.Tile) && leg.Out != depots[leg.Tile]) yield break;
 
             var tile = Track.Next(leg.Tile, leg.Out);
             if (!Map.Contains(tile)) yield break;
@@ -265,7 +266,7 @@ namespace UnityTTD.Core
 
             // On a bridge or in a tunnel the way goes straight on, past whatever is below or above.
             var span = leg.Span;
-            var start = span == null ? Map.SpanAt(leg.Tile) : null;
+            var start = leg.OnGround ? Map.SpanAt(leg.Tile) : null;
             if (start != null && !start.Road && !start.Water && start.Inward(leg.Tile) == leg.Out)
             {
                 // A signalled span is one way, from the end its signals face.
@@ -281,11 +282,26 @@ namespace UnityTTD.Core
                     yield break;
                 }
             }
+
+            // Raised or sunken track carries on wherever it meets at the same height.
+            int owner = leg.Free?.Owner ?? Map.OwnerAt(leg.Span != null ? leg.Span.A : leg.Tile);
+            if (Map.HasFreeTrack)
+            {
+                int twice = leg.Free != null ? 2 * leg.Free.HeightAt(leg.Out) : span != null ? -1 : EdgeHeight2(leg.Tile, leg.Out);
+                foreach (var free in Map.FreeTrackAt(tile))
+                {
+                    if (!free.Has(entry) || 2 * free.HeightAt(entry) != twice || free.Owner != owner || !RailTypes.Runs(engine, free.RailType)) continue;
+                    var next = new RailLeg(tile, entry, free.Other(entry), free);
+                    if (!Track.IsRightAngle(leg, next)) yield return next;
+                }
+            }
+            // Ground track only carries on from raised track that comes down to it.
+            if (leg.Free != null && EdgeHeight2(tile, entry) != 2 * leg.Free.HeightAt(leg.Out)) yield break;
             // An end cannot be driven into from underneath.
-            else if (Map.SpanAt(tile)?.Inward(tile) == entry || !Map.Joins(leg.Tile, tile)) yield break;
+            if (span == null && (Map.SpanAt(tile)?.Inward(tile) == entry || leg.Free == null && !Map.Joins(leg.Tile, tile))) yield break;
 
             // Track of different companies does not connect.
-            if (Map.OwnerAt(tile) != Map.OwnerAt(leg.Span != null ? leg.Span.A : leg.Tile)) yield break;
+            if (Map.OwnerAt(tile) != owner) yield break;
             if (!RailTypes.Runs(engine, Map.RailTypeAt(tile))) yield break;
 
             if (depots.TryGetValue(tile, out var door))
@@ -310,7 +326,7 @@ namespace UnityTTD.Core
                 if (other == train || other.State == TrainState.InDepot) continue;
                 foreach (var held in other.Path)
                 {
-                    if (held.Tile.Equals(leg.Tile) && held.Span == leg.Span && Track.Overlap(held.Piece, leg.Piece)) return false;
+                    if (held.Tile.Equals(leg.Tile) && held.SameLevel(leg) && Track.Overlap(held.Piece, leg.Piece)) return false;
                 }
             }
             return true;
@@ -351,9 +367,9 @@ namespace UnityTTD.Core
                 // A waypoint over several tracks is passed on any of them.
                 var tiles = RailWaypointTiles(destination);
                 if (tiles.Count == 0) tiles.Add(destination);
-                return leg => leg.Span == null && tiles.Contains(leg.Tile);
+                return leg => leg.OnGround && tiles.Contains(leg.Tile);
             }
-            return leg => leg.Span == null && station.Covers(leg.Tile) && !station.Covers(Track.Next(leg.Tile, leg.Out));
+            return leg => leg.OnGround && station.Covers(leg.Tile) && !station.Covers(Track.Next(leg.Tile, leg.Out));
         }
 
         /// <summary>
@@ -377,7 +393,7 @@ namespace UnityTTD.Core
                 if (!train.Forced)
                 {
                     if (!IsFree(leg, train)) return false;
-                    if (leg.Span == null && signals.TryGetValue(leg.Tile, out var here) && here.IsBlock && here.Applies(leg.Out)
+                    if (leg.OnGround && signals.TryGetValue(leg.Tile, out var here) && here.IsBlock && here.Applies(leg.Out)
                         && !IsGreen(leg, here, train)) return false;
                 }
                 count++;
@@ -396,6 +412,7 @@ namespace UnityTTD.Core
         private bool HasSignalBefore(RailLeg leg)
         {
             if (leg.Span != null) return SpanSignalBefore(leg);
+            if (leg.Free != null) return false;
             return signals.TryGetValue(leg.Tile, out var signal) && signal.Applies(leg.Out);
         }
 
@@ -576,7 +593,7 @@ namespace UnityTTD.Core
         private bool CanTurn(Train train)
         {
             var last = train.Path[train.Path.Count - 1];
-            using (var next = Following(last, train.RailType).GetEnumerator()) return !next.MoveNext() || (last.Span == null && RailStationAt(last.Tile) != null);
+            using (var next = Following(last, train.RailType).GetEnumerator()) return !next.MoveNext() || (last.OnGround && RailStationAt(last.Tile) != null);
         }
 
         private bool TurnIfThatHelps(Train train, Func<RailLeg, bool> arrived)
@@ -667,7 +684,7 @@ namespace UnityTTD.Core
             for (int i = Math.Max(0, (int)train.Head - 1); i < train.Path.Count && i <= train.Head + step + Settings.maxCarriages; i++)
             {
                 var leg = train.Path[i];
-                if (leg.Span != null) continue;
+                if (!leg.OnGround) continue;
                 var station = RailStationAt(leg.Tile);
                 if (station == null || station == goal || station == last || station.Owner != train.Owner) continue;
                 // Only at the far end of a platform, in the direction of travel.

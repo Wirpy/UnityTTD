@@ -300,14 +300,14 @@ namespace UnityTTD.Core
         public int AgeYears(GameSettings settings) => (int)(Age / (settings.daySeconds * 365f));
 
         /// <summary>Whether the train stands on this tile or has reserved it.</summary>
-        public bool Uses(TileCoord tile) => Path.Exists(leg => leg.Span == null && leg.Tile.Equals(tile));
+        public bool Uses(TileCoord tile) => Path.Exists(leg => leg.OnGround && leg.Tile.Equals(tile));
 
         /// <summary>Whether the train has yet to pass this tile, going this way, on the path it has reserved.</summary>
         public bool WillPass(TileCoord tile, Side going)
         {
             for (int i = Math.Max(0, (int)(Head + 0.5f)); i < Path.Count; i++)
             {
-                if (Path[i].Span == null && Path[i].Out == going && Path[i].Tile.Equals(tile)) return true;
+                if (Path[i].OnGround && Path[i].Out == going && Path[i].Tile.Equals(tile)) return true;
             }
             return false;
         }
@@ -319,7 +319,7 @@ namespace UnityTTD.Core
             int front = Math.Min(Path.Count - 1, (int)Head + tilesAhead);
             for (int i = rear; i <= front; i++)
             {
-                if (Path[i].Span == null && Path[i].Tile.Equals(tile)) return true;
+                if (Path[i].OnGround && Path[i].Tile.Equals(tile)) return true;
             }
             return false;
         }
@@ -349,7 +349,7 @@ namespace UnityTTD.Core
             float rear = Math.Max(0f, Head - Length);
             Head = Path.Count - rear;
             Path.Reverse();
-            for (int i = 0; i < Path.Count; i++) Path[i] = new RailLeg(Path[i].Tile, Path[i].Out, Path[i].In, Path[i].Span);
+            for (int i = 0; i < Path.Count; i++) Path[i] = Path[i].Free != null ? new RailLeg(Path[i].Tile, Path[i].Out, Path[i].In, Path[i].Free) : new RailLeg(Path[i].Tile, Path[i].Out, Path[i].In, Path[i].Span);
         }
 
         /// <summary>Lets go of the track the last car has left behind.</summary>

@@ -36,9 +36,24 @@ namespace UnityTTD.Core
         public readonly Side Out;
         /// <summary>The bridge or tunnel this leg is part of, between its ends; else null.</summary>
         public readonly Span Span;
+        /// <summary>The raised or sunken piece this leg runs on; else null.</summary>
+        public readonly FreeTrack Free;
+
+        /// <summary>A leg on ordinary track, rather than on a bridge, ramp or tunnel between or above tiles.</summary>
+        public bool OnGround => Span == null && Free == null;
+
+        public RailLeg(TileCoord tile, Side entry, Side exit, FreeTrack free) : this(tile, entry, exit)
+        {
+            Free = free;
+        }
+
+        /// <summary>Whether two legs on the same tile are at heights where trains could meet.</summary>
+        internal bool SameLevel(RailLeg other) => Span == other.Span
+            && (Free == null ? other.Free == null : other.Free != null && Free.Layer.Overlaps(other.Free.Layer));
 
         public RailLeg(TileCoord tile, Side entry, Side exit, Span span = null)
         {
+            Free = null;
             Span = span;
             Tile = tile;
             In = entry;

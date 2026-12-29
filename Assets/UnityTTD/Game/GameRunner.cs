@@ -290,7 +290,7 @@ namespace UnityTTD.Game
                 return;
             }
             if (placing == null && (tool == Tool.Rail || tool == Tool.Station || tool == Tool.Curve || tool == Tool.RoadBridge || tool == Tool.RailBridge || tool == Tool.Convert
-                || tool == Tool.Signal || tool == Tool.Aqueduct || tool == Tool.Waypoint))
+                || tool == Tool.Signal || tool == Tool.Aqueduct || tool == Tool.Waypoint || tool == Tool.RailTunnel && shaped))
             {
                 HandleDrag(e);
                 return;
@@ -345,7 +345,7 @@ namespace UnityTTD.Game
                 return;
             }
 
-            if (tool == Tool.RoadTunnel || tool == Tool.RailTunnel)
+            if (tool == Tool.RoadTunnel || tool == Tool.RailTunnel && !shaped)
             {
                 var sound = tool == Tool.RailTunnel ? SoundId.BuildRail : SoundId.Build;
                 Do(new BuildTunnelCommand(tile, tool == Tool.RoadTunnel, railType), bored =>
@@ -491,13 +491,21 @@ namespace UnityTTD.Game
                 else if (used == Tool.Signal) command = tiles.Count > 1 ? (Command)new BuildSignalLineCommand(tiles, signalType) : new BuildSignalCommand(first, signalType);
                 else if (used == Tool.Aqueduct) command = new BuildAqueductCommand(first, last);
                 else if (used == Tool.Waypoint) command = WaypointCommand(first, last);
+                else if (shaped && (used == Tool.RailBridge || used == Tool.RailTunnel))
+                {
+                    // With Ctrl, a click lifts the highest such piece on a tile.
+                    var top = simulation.TopFreeTrack(first);
+                    if (tiles.Count == 1 && e.control && top != null) command = new RemoveFreeTrackCommand(first, top.Piece, top.HeightA, top.HeightB);
+                    else command = new BuildFreeTrackCommand(tiles, Climb, railType);
+                }
                 else command = new BuildBridgeCommand(first, last, used == Tool.RoadBridge, bridgeKind, railType);
                 var sound = BuildSound();
                 Do(command, result =>
                 {
                     message = result.Error ?? "";
                     PlayResult(result, sound);
-                    if (result.Ok && (used == Tool.RoadBridge || used == Tool.RailBridge || used == Tool.Aqueduct)) DrawSpan(first);
+                    bool straight = !(shaped && (used == Tool.RailBridge || used == Tool.RailTunnel));
+                    if (result.Ok && straight && (used == Tool.RoadBridge || used == Tool.RailBridge || used == Tool.Aqueduct)) DrawSpan(first);
                     foreach (var t in tiles) world.DrawAround(t);
                     // A curve covers tiles the mouse never crossed.
                     if (used == Tool.Curve && result.Ok)

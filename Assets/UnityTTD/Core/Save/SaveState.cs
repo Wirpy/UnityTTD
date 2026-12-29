@@ -323,7 +323,7 @@ namespace UnityTTD.Core
             }
             foreach (var saved in node.GetNodes("trains"))
             {
-                var train = Train.FromSave(saved, Settings, Map.Spans);
+                var train = Train.FromSave(saved, Settings, Map);
                 // A save from before trains had ids numbers them in order.
                 if (train.Id == 0) train.Id = trains.Count + 1;
                 trains.Add(train);
@@ -486,6 +486,20 @@ namespace UnityTTD.Core
                 if (!span.Tunnel) saved.Set("bridge", span.Bridge.ToString());
                 return saved;
             });
+            if (HasFreeTrack)
+            {
+                node.SetNodes("freeTrack", FreeTracks, free =>
+                {
+                    var saved = new SaveNode();
+                    saved.Set("tile", free.Tile);
+                    saved.Set("piece", (int)free.Piece);
+                    saved.Set("heightA", free.HeightA);
+                    saved.Set("heightB", free.HeightB);
+                    saved.Set("rail", free.RailType.ToString());
+                    saved.Set("owner", free.Owner);
+                    return saved;
+                });
+            }
             var years = new SortedDictionary<int, List<TileCoord>>();
             foreach (var pair in houseYears)
             {
@@ -577,6 +591,11 @@ namespace UnityTTD.Core
                     // Bridges saved before there were kinds never slowed anyone, so they stay fast.
                     saved.GetEnum("bridge", saved.GetBool("tunnel") ? BridgeKind.Wooden : BridgeKind.FastCantilever), saved.GetBool("water")));
             }
+            foreach (var saved in node.GetNodes("freeTrack"))
+            {
+                map.AddFreeTrack(new FreeTrack(saved.GetTile("tile"), (TrackPieces)saved.GetInt("piece"), saved.GetInt("heightA"), saved.GetInt("heightB"),
+                    saved.GetEnum("rail", RailType.Rail), saved.GetInt("owner")));
+            }
             foreach (var saved in node.GetNodes("houseYears"))
             {
                 int year = saved.GetInt("year");
@@ -604,6 +623,7 @@ namespace UnityTTD.Core
             node.Set("heading", Heading.ToString());
             node.Set("left", Left);
             node.Set("size", Size);
+            if (SBend) node.Set("sBend", true);
             node.SetNodes("added", Added, pair =>
             {
                 var saved = new SaveNode();
@@ -616,7 +636,10 @@ namespace UnityTTD.Core
 
         internal static TrackCurve FromSave(SaveNode node)
         {
-            var curve = Plan(node.GetTile("start"), node.GetEnum<Side>("heading"), node.GetBool("left"), node.GetInt("size"));
+            TileCoord start = node.GetTile("start");
+            var heading = node.GetEnum<Side>("heading");
+            var curve = node.GetBool("sBend") ? PlanSBend(start, heading, node.GetBool("left"), node.GetInt("size"))
+                : Plan(start, heading, node.GetBool("left"), node.GetInt("size"));
             foreach (var saved in node.GetNodes("added")) curve.Added.Add((saved.GetTile("tile"), (TrackPieces)saved.GetInt("piece")));
             return curve;
         }
@@ -1353,12 +1376,17 @@ namespace UnityTTD.Core
                 saved.Set("in", leg.In.ToString());
                 saved.Set("out", leg.Out.ToString());
                 if (leg.Span != null) saved.Set("span", spans.IndexOf(leg.Span));
+                if (leg.Free != null)
+                {
+                    saved.Set("heightA", leg.Free.HeightA);
+                    saved.Set("heightB", leg.Free.HeightB);
+                }
                 return saved;
             });
             return node;
         }
 
-        internal static Train FromSave(SaveNode node, GameSettings settings, IReadOnlyList<Span> spans)
+        internal static Train FromSave(SaveNode node, GameSettings settings, GameMap map)
         {
             var engine = Wagon.ReadEngine(node.GetNode("engine"), settings);
             // Before trains carried cargo, every car was a passenger carriage.
@@ -1417,8 +1445,16 @@ namespace UnityTTD.Core
             }
             foreach (var leg in node.GetNodes("path"))
             {
-                var span = leg.Has("span") ? spans[leg.GetInt("span")] : null;
-                train.Path.Add(new RailLeg(leg.GetTile("tile"), leg.GetEnum<Side>("in"), leg.GetEnum<Side>("out"), span));
+                var span = leg.Has("span") ? map.Spans[leg.GetInt("span")] : null;
+                var tile = leg.GetTile("tile");
+                Side entry = leg.GetEnum<Side>("in"), exit = leg.GetEnum<Side>("out");
+                if (leg.Has("heightA"))
+                {
+                    var free = map.FreeTrackAt(tile, Track.Joining(entry, exit), leg.GetInt("heightA"), leg.GetInt("heightB"));
+                    if (free == null) throw new FormatException("A train is on track that is not there.");
+                    train.Path.Add(new RailLeg(tile, entry, exit, free));
+                }
+                else train.Path.Add(new RailLeg(tile, entry, exit, span));
             }
             return train;
         }
