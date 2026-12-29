@@ -39,6 +39,8 @@ namespace UnityTTD.Core
             private readonly List<long> heap = new List<long>();
             public int Count => heap.Count;
 
+            public void Clear() => heap.Clear();
+
             public void Add(int total, int order)
             {
                 long item = (long)total << 32 | (uint)order;
@@ -70,16 +72,26 @@ namespace UnityTTD.Core
             }
         }
 
-        private sealed class PlanNode
+        private struct PlanNode
         {
             public TileCoord Tile;
             public Side Heading;
             /// <summary>1 or 3 after a bend one way or the other, else 0.</summary>
             public int Bend;
             public int Cost;
-            public PlanNode Back;
-            public Stretch Step;
+            /// <summary>The node before this one, or -1 for a starting point.</summary>
+            public int Back;
+            /// <summary>The step that led here: its tile, how it was entered and left, and any bridge or tunnel.</summary>
+            public TileCoord From;
+            public Side Entered, Left;
+            public Span Span;
         }
+
+        // Kept from one search to the next. A search looks at tens of thousands of places, and
+        // making these afresh each time leaves the game pausing to clear them away.
+        private readonly PlanQueue planOpen = new PlanQueue();
+        private readonly List<PlanNode> planNodes = new List<PlanNode>();
+        private readonly Dictionary<int, int> planBest = new Dictionary<int, int>();
 
         /// <summary>
         /// The cheapest way from one of the starting points, each a tile and the way it is entered,
@@ -102,32 +114,39 @@ namespace UnityTTD.Core
             int Ahead(TileCoord t) => perTile * (Math.Max(0, Math.Max(lowX - t.X, t.X - highX)) + Math.Max(0, Math.Max(lowY - t.Y, t.Y - highY)));
 
             // Ties go to whichever was found first, so every computer plans the same way.
-            var open = new PlanQueue();
-            var nodes = new List<PlanNode>();
-            var best = new Dictionary<int, int>();
+            var open = planOpen;
+            var nodes = planNodes;
+            var best = planBest;
+            open.Clear();
+            nodes.Clear();
+            best.Clear();
             // Four headings and four bends to a tile: 4096 by 4096 tiles still fit.
             int Key(TileCoord t, Side heading, int bend) => (t.Y * Map.Width + t.X) * 16 + (int)heading * 4 + bend;
 
-            void Push(PlanNode back, Stretch step, TileCoord tile, Side heading, int bend, int cost)
+            void Push(int back, TileCoord from, Side entered, Side left, Span span, TileCoord tile, Side heading, int bend, int cost)
             {
                 if (!Map.Contains(tile)) return;
                 int key = Key(tile, heading, bend);
                 if (best.TryGetValue(key, out var known) && known <= cost) return;
                 best[key] = cost;
                 open.Add(cost + Ahead(tile), nodes.Count);
-                nodes.Add(new PlanNode { Tile = tile, Heading = heading, Bend = bend, Cost = cost, Back = back, Step = step });
+                nodes.Add(new PlanNode { Tile = tile, Heading = heading, Bend = bend, Cost = cost, Back = back, From = from, Entered = entered, Left = left, Span = span });
             }
 
-            foreach (var (tile, heading) in starts) Push(null, null, tile, heading, 0, 0);
+            foreach (var (tile, heading) in starts) Push(-1, default, default, default, null, tile, heading, 0, 0);
 
             for (int steps = 0; open.Count > 0 && steps < MostPlanningSteps; steps++)
             {
-                var node = nodes[open.Take()];
+                int at = open.Take();
+                var node = nodes[at];
                 if (node.Cost > best[Key(node.Tile, node.Heading, node.Bend)]) continue;
                 if (arrived(node.Tile, node.Heading))
                 {
                     var way = new List<Stretch>();
-                    for (var back = node; back.Step != null; back = back.Back) way.Add(back.Step);
+                    for (var back = node; back.Back >= 0; back = nodes[back.Back])
+                    {
+                        way.Add(new Stretch { Tile = back.From, Heading = back.Entered, Exit = back.Left, Span = back.Span });
+                    }
                     way.Reverse();
                     if (!CrossesItself(way)) return way;
                     continue;
@@ -150,7 +169,7 @@ namespace UnityTTD.Core
                     if (!Map.Contains(next) || !Map.Joins(tile, next)) continue;
                     int weight = GroundWeight(road, tile, heading, exit);
                     if (weight < 0) continue;
-                    Push(node, new Stretch { Tile = tile, Heading = heading, Exit = exit }, next, exit, road ? 0 : bend, node.Cost + weight);
+                    Push(at, tile, heading, exit, null, next, exit, road ? 0 : bend, node.Cost + weight);
                 }
 
                 // A road bridge or tunnel already there is free to use.
@@ -159,7 +178,7 @@ namespace UnityTTD.Core
                 {
                     if (road && there.Road && there.Inward(tile) == heading)
                     {
-                        Push(node, new Stretch { Tile = tile, Heading = heading, Exit = heading, Span = there },
+                        Push(at, tile, heading, heading, there,
                             Track.Next(there.Other(tile), heading), heading, 0, node.Cost + ExistingRoadWeight * (there.Length + 1));
                     }
                     continue;
@@ -171,23 +190,29 @@ namespace UnityTTD.Core
                     if (CheckTunnel(tile, road, out var tunnel).Ok && tunnel.Inward(tile) == heading && tunnel.Length <= LongestPlannedSpan
                         && (taken == null || !taken.Contains(tunnel.B)))
                     {
-                        Push(node, new Stretch { Tile = tile, Heading = heading, Exit = heading, Span = tunnel },
+                        Push(at, tile, heading, heading, tunnel,
                             Track.Next(tunnel.B, heading), heading, 0, node.Cost + SpanWeight + TunnelTileWeight * tunnel.Length);
                     }
                 }
-                else if (WorthBridging(tile, heading) || taken != null && taken.Contains(Track.Next(tile, heading)))
+                else if ((Rise(tile, heading) == 0 || Rise(tile, heading) == -1)
+                    && (WorthBridging(tile, heading) || taken != null && taken.Contains(Track.Next(tile, heading))))
                 {
                     var far = Track.Next(tile, heading);
                     int deck = Map.TileHeight(tile) + 1;
+                    var level = new TileLayer(deck, deck + 1, road, TrackPieces.None);
                     for (int length = 2; length <= Math.Min(LongestPlannedSpan, Settings.maxBridgeLength); length++)
                     {
                         // What lies under the last stretch must be low enough, or no longer bridge will do.
-                        if (!Map.Contains(far) || Highest(far) >= deck || !FitsUnderBridge(far)) break;
+                        if (!Map.Contains(far) || Highest(far) >= deck || !FitsUnderBridge(far)
+                            || Map.SpanAt(far) != null || Overlaps(far, level)) break;
                         far = Track.Next(far, heading);
                         if (!Map.Contains(far)) break;
                         if (taken != null && taken.Contains(far)) continue;
-                        if (!CheckBridge(tile, far, road, PlannedBridge(length - 1, speed), out var bridge).Ok) continue;
-                        Push(node, new Stretch { Tile = tile, Heading = heading, Exit = heading, Span = bridge },
+                        // Most lengths end in the water or at the wrong height, which is quick to see.
+                        if (Map.TileHeight(far) + 1 != deck || !OpenForCompany(far)) continue;
+                        // The tiles between were looked at one by one above, so are not looked at again.
+                        if (!CheckBridge(tile, far, road, PlannedBridge(length - 1, speed), out var bridge, betweenChecked: true).Ok) continue;
+                        Push(at, tile, heading, heading, bridge,
                             Track.Next(far, heading), heading, 0, node.Cost + SpanWeight + BridgeTileWeight * length);
                     }
                 }

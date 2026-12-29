@@ -119,9 +119,9 @@ namespace UnityTTD.Core
             if (cargoId == Delivery.Passengers)
             {
                 float size = 1f;
-                foreach (var inReach in houseStops)
+                foreach (var house in housesInReach.Values)
                 {
-                    if (inReach.Exists(s => PlaceOf(s).Equals(place))) size++;
+                    if (house.InReach.Exists(s => PlaceOf(s).Equals(place))) size++;
                 }
                 return size;
             }

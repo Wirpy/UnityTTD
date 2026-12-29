@@ -109,13 +109,15 @@ namespace UnityTTD.Core
         private void HousesChanged()
         {
             if (steppingTowns) housesChanged = true;
-            else UpdateHousesInReach();
+            else CountChangedHouses();
         }
 
         private void StepTowns()
         {
             steppingTowns = true;
             StepBuildings();
+            // Towns lay roads and houses here, never stations.
+            stationsByTown = IndexStations();
             foreach (var town in Towns)
             {
                 if (!town.Growing) continue;
@@ -126,9 +128,10 @@ namespace UnityTTD.Core
                 town.Progress = Grow(town) ? 0f : 1f - Math.Min(1f, TicksPerTownTick * (Settings.daySeconds / TicksPerDay) / SecondsPerGrowth(town));
             }
             steppingTowns = false;
+            stationsByTown = null;
             if (!housesChanged) return;
             housesChanged = false;
-            UpdateHousesInReach();
+            CountChangedHouses();
         }
 
         /// <summary>Adds one building or one road tile to the town. False if the walk found no room.</summary>
