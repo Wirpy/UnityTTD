@@ -123,7 +123,7 @@ namespace UnityTTD.Core
                 int sum = SpanCosts(line, false, type);
                 foreach (var stretch in line)
                 {
-                    if (stretch.Span == null) sum += RailCost(type) + Settings.clearGrassCost;
+                    if (stretch.Span == null) sum += stretch.Free ? stretch.FreeCost : RailCost(type) + Settings.clearGrassCost;
                 }
                 return sum;
             }
@@ -174,6 +174,7 @@ namespace UnityTTD.Core
             }
 
             var built = new List<TileCoord>();
+            var shaped = new List<Stretch>();
             bool Keep(CommandResult result, TileCoord tile)
             {
                 if (result.Ok) built.Add(tile);
@@ -184,7 +185,12 @@ namespace UnityTTD.Core
                 foreach (var stretch in line)
                 {
                     var piece = Track.Joining(Track.Opposite(stretch.Heading), stretch.Exit);
-                    if (!Keep(stretch.Span != null ? BuildPlannedSpan(stretch, false, type) : BuildRail(stretch.Tile, piece, type), stretch.Tile)) return false;
+                    if (stretch.Free)
+                    {
+                        if (!BuildPieceAt(stretch.Tile, piece, stretch.HeightA, stretch.HeightB, type).Ok) return false;
+                        shaped.Add(stretch);
+                    }
+                    else if (!Keep(stretch.Span != null ? BuildPlannedSpan(stretch, false, type) : BuildRail(stretch.Tile, piece, type), stretch.Tile)) return false;
                 }
                 return true;
             }
@@ -230,6 +236,11 @@ namespace UnityTTD.Core
             if (!done)
             {
                 // A line that cannot be finished is taken up again, the newest first.
+                for (int i = shaped.Count - 1; i >= 0; i--)
+                {
+                    var stretch = shaped[i];
+                    RemoveFreeTrack(stretch.Tile, Track.Joining(Track.Opposite(stretch.Heading), stretch.Exit), stretch.HeightA, stretch.HeightB);
+                }
                 for (int i = built.Count - 1; i >= 0; i--)
                 {
                     while (RemoveRail(built[i]).Ok && Map.TrackAt(built[i]) != TrackPieces.None)
@@ -272,8 +283,15 @@ namespace UnityTTD.Core
                 || taken.Contains(first) || taken.Contains(final)) return null;
             // Neither switch tile may be run over on the way.
             taken.Add(first);
+            // Nor may anything pass over the first track's shaped pieces or through its tunnels.
+            var closed = new HashSet<TileCoord>();
+            foreach (var stretch in way)
+            {
+                if (stretch.Free) closed.Add(stretch.Tile);
+                else if (stretch.Span != null && stretch.Span.Tunnel) closed.UnionWith(stretch.Span.Between());
+            }
             var back = PlanWay(false, type, speed, starts, (t, heading) => t.Equals(final) && heading == start.Along,
-                new List<TileCoord> { final }, taken);
+                new List<TileCoord> { final }, taken, closed);
             taken.Remove(first);
             if (back == null || back.Count == 0) return null;
             back.Insert(0, StraightOn(first, end.Along));
@@ -351,7 +369,7 @@ namespace UnityTTD.Core
                 used.Add(start.At(i));
                 used.Add(end.At(i));
             }
-            bool Plain(Stretch s) => s.Span == null && s.Heading == s.Exit;
+            bool Plain(Stretch s) => s.Span == null && !s.Free && s.Heading == s.Exit;
             // The way back ends beside the loading platform, which is the best place for it.
             foreach (var line in new[] { back, way })
             {
@@ -385,7 +403,7 @@ namespace UnityTTD.Core
             var places = new List<Stretch>();
             foreach (var stretch in line)
             {
-                if (stretch != junction && stretch.Span == null && Map[stretch.Tile] == TileType.Rail && !Map.HasTram(stretch.Tile)
+                if (stretch != junction && stretch.Span == null && !stretch.Free && Map[stretch.Tile] == TileType.Rail && !Map.HasTram(stretch.Tile)
                     && Track.Count(Map.TrackAt(stretch.Tile)) == 1) places.Add(stretch);
             }
             if (places.Count == 0) return false;

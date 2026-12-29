@@ -173,9 +173,28 @@ namespace UnityTTD.Core
             }
 
             var free = new FreeTrack(tile, piece, heightA, heightB, railType, acting.Id);
-            if (Map.FreeTrackAt(tile, piece, heightA, heightB) is FreeTrack there)
+            var allowed = CheckPiece(free, out long cost);
+            if (!allowed.Ok) return allowed;
+
+            var result = Pay((int)cost);
+            if (!result.Ok) return result;
+            Map.AddFreeTrack(free);
+            if (!Map.IsRaised(free) && !Map.IsBuried(free) && Map[tile] != TileType.TrackRamp)
             {
-                return there.RailType == railType && there.Owner == acting.Id ? CommandResult.Fail(AlreadyThere)
+                if (Map[tile] == TileType.Trees) TreesCleared(tile);
+                Map[tile] = TileType.TrackRamp;
+            }
+            return result;
+        }
+
+        /// <summary>Whether a piece clear of the ground, or cutting into it, could be laid, and at what price.</summary>
+        private CommandResult CheckPiece(FreeTrack free, out long cost)
+        {
+            var tile = free.Tile;
+            cost = RailCost(free.RailType);
+            if (Map.FreeTrackAt(tile, free.Piece, free.HeightA, free.HeightB) is FreeTrack there)
+            {
+                return there.RailType == free.RailType && there.Owner == free.Owner ? CommandResult.Fail(AlreadyThere)
                     : CommandResult.Fail("Other track is already there.");
             }
             if (Map.SpanAt(tile) != null) return CommandResult.Fail("A bridge or tunnel ends there.");
@@ -192,15 +211,13 @@ namespace UnityTTD.Core
                 if (StationOn(other) != null) return CommandResult.Fail("A station is in the way.");
             }
 
-            bool raised = Map.IsRaised(free), buried = Map.IsBuried(free);
-            long cost = RailCost(railType);
-            if (raised)
+            if (Map.IsRaised(free))
             {
                 if (!FitsUnderBridge(tile) && Map[tile] != TileType.TrackRamp) return CommandResult.Fail("Something there is too tall to bridge.");
                 // The higher the bridge, the more it costs.
                 cost += (long)Settings.bridgeBasePrice * (free.High - Map.TileHeight(tile));
             }
-            else if (buried) cost += Settings.tunnelCostPerTile;
+            else if (Map.IsBuried(free)) cost += Settings.tunnelCostPerTile;
             else
             {
                 // A ramp, a cutting or the mouth of a tunnel takes the ground.
@@ -211,16 +228,7 @@ namespace UnityTTD.Core
                 }
                 cost += Settings.bridgeBasePrice / 2;
             }
-
-            var result = Pay((int)cost);
-            if (!result.Ok) return result;
-            Map.AddFreeTrack(free);
-            if (!raised && !buried && Map[tile] != TileType.TrackRamp)
-            {
-                if (Map[tile] == TileType.Trees) TreesCleared(tile);
-                Map[tile] = TileType.TrackRamp;
-            }
-            return result;
+            return CommandResult.Success;
         }
 
         /// <summary>Whether a new piece may share a level with a layer: a level junction or crossing with its own track.</summary>
