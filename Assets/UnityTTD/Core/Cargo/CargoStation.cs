@@ -39,6 +39,7 @@ namespace UnityTTD.Core
             public readonly List<CargoStation> Parts = new List<CargoStation>();
             public int PeriodsSinceUnload = ForgetAfterPeriods;
             public string Name;
+            public TileCoord? NamePlace;
             /// <summary>The cargo it was last seen to accept, to tell of changes. Null until looked at.</summary>
             public string Accepted;
         }
@@ -50,6 +51,7 @@ namespace UnityTTD.Core
         public TileCoord Place => shared.Parts[0].Tile;
         /// <summary>The name the player gave the station, or null.</summary>
         public string CustomName { get => shared.Name; internal set => shared.Name = value; }
+        internal TileCoord? NamePlace { get => shared.NamePlace; set => shared.NamePlace = value; }
         /// <summary>Whether it is the oldest part, which acts for the whole station where it must count once.</summary>
         internal bool IsFirst => shared.Parts[0] == this;
         internal string Accepted { get => shared.Accepted; set => shared.Accepted = value; }
@@ -76,6 +78,7 @@ namespace UnityTTD.Core
                 g.History.Absorb(pair.Value.History);
             }
             theirs.Name ??= mine.Name;
+            theirs.NamePlace ??= mine.NamePlace;
             theirs.PeriodsSinceUnload = Math.Min(theirs.PeriodsSinceUnload, mine.PeriodsSinceUnload);
             foreach (var part in mine.Parts)
             {

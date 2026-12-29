@@ -702,6 +702,8 @@ namespace UnityTTD.Core
             node.Set("name", Name);
             node.Set("foundedAs", FoundedAs);
             node.Set("manager", Manager);
+            if (face >= 0) node.Set("face", face);
+            if (secondColour.HasValue) node.Set("secondColour", secondColour.Value.ToString());
             LiveriesToSave(node);
             node.Set("money", Money);
             node.Set("loan", Loan);
@@ -723,6 +725,8 @@ namespace UnityTTD.Core
             Name = node.GetString("name", Name);
             FoundedAs = node.GetString("foundedAs", Name);
             Manager = node.GetString("manager", "");
+            face = node.Has("face") ? node.GetInt("face") : -1;
+            secondColour = node.Has("secondColour") ? node.GetEnum("secondColour", CompanyColour.DarkBlue) : (CompanyColour?)null;
             LiveriesFromSave(node);
             Money = node.GetDouble("money");
             Loan = node.GetDouble("loan");
@@ -799,6 +803,7 @@ namespace UnityTTD.Core
             var node = new SaveNode();
             node.Set("waiting", queue.Waiting);
             node.Set("name", queue.Name);
+            if (queue.NamePlace.HasValue) node.Set("namePlace", queue.NamePlace.Value);
             node.Set("sincePickup", queue.SincePickup);
             node.Set("sinceRating", queue.SinceRating);
             node.Set("vehicleAgeYears", queue.VehicleAgeYears);
@@ -814,6 +819,7 @@ namespace UnityTTD.Core
         {
             queue.Waiting = node.GetFloat("waiting");
             queue.Name = node.GetString("name");
+            queue.NamePlace = node.Has("namePlace") ? node.GetTile("namePlace") : (TileCoord?)null;
             queue.SincePickup = node.GetFloat("sincePickup");
             queue.SinceRating = node.GetFloat("sinceRating");
             queue.VehicleAgeYears = node.GetInt("vehicleAgeYears");
@@ -956,6 +962,7 @@ namespace UnityTTD.Core
             }
             node.Set("periodsSinceUnload", shared.PeriodsSinceUnload);
             node.Set("name", shared.Name);
+            if (shared.NamePlace.HasValue) node.Set("namePlace", shared.NamePlace.Value);
             if (shared.Accepted != null) node.Set("accepts", shared.Accepted);
             // In the order they were first seen, which is the order ratings draw random numbers.
             node.SetNodes("goods", goods, pair =>
@@ -984,6 +991,7 @@ namespace UnityTTD.Core
             if (node.Has("high")) station.Cover(node.GetTile("high"));
             station.shared.PeriodsSinceUnload = node.GetInt("periodsSinceUnload", ForgetAfterPeriods);
             station.shared.Name = node.GetString("name");
+            if (node.Has("namePlace")) station.shared.NamePlace = node.GetTile("namePlace");
             if (node.Has("accepts")) station.shared.Accepted = node.GetString("accepts");
             foreach (var saved in node.GetNodes("goods"))
             {
@@ -1220,6 +1228,7 @@ namespace UnityTTD.Core
             node.Set("late", LateSeconds);
             node.Set("elapsed", elapsed);
             node.Set("autofill", autofill);
+            node.Set("atPlace", atPlace);
             if (nearest.HasValue) node.Set("nearestDepot", nearest.Value);
             node.Set("startPending", startPending);
             node.Set("startIn", startIn);
@@ -1274,6 +1283,7 @@ namespace UnityTTD.Core
             LateSeconds = node.GetFloat("late");
             elapsed = node.GetFloat("elapsed");
             autofill = node.GetInt("autofill");
+            atPlace = node.GetBool("atPlace");
             nearest = node.Has("nearestDepot") ? node.GetTile("nearestDepot") : (TileCoord?)null;
             startPending = node.GetBool("startPending");
             startIn = node.GetInt("startIn");

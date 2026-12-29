@@ -22,6 +22,8 @@ namespace UnityTTD.Core
                 saved.Set("parent", group.ParentId);
                 saved.Set("keepLength", group.KeepLength);
                 saved.Set("protected", group.Protected);
+                if (group.Colour.HasValue) saved.Set("colour", group.Colour.Value.ToString());
+                if (group.SecondColour.HasValue) saved.Set("secondColour", group.SecondColour.Value.ToString());
                 return saved;
             });
             node.SetNodes("replaceRules", replaceRules, rule =>
@@ -112,6 +114,8 @@ namespace UnityTTD.Core
                     ParentId = saved.GetInt("parent"),
                     KeepLength = saved.GetBool("keepLength"),
                     Protected = saved.GetBool("protected"),
+                    Colour = saved.Has("colour") ? saved.GetEnum("colour", CompanyColour.DarkBlue) : (CompanyColour?)null,
+                    SecondColour = saved.Has("secondColour") ? saved.GetEnum("secondColour", CompanyColour.DarkBlue) : (CompanyColour?)null,
                 });
             }
             foreach (var saved in node.GetNodes("replaceRules"))

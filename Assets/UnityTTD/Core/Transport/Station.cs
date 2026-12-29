@@ -12,6 +12,8 @@ namespace UnityTTD.Core
             public float Waiting;
             /// <summary>What the player called it, or null.</summary>
             public string Name;
+            /// <summary>Where the player moved its name to, or null.</summary>
+            public TileCoord? NamePlace;
             public float SincePickup;
             public float SinceRating;
             public int VehicleAgeYears;
@@ -31,6 +33,7 @@ namespace UnityTTD.Core
         public TileCoord Tile { get; internal set; }
         /// <summary>The name the player gave it, or null.</summary>
         public string CustomName { get => queue.Name; internal set => queue.Name = value; }
+        internal TileCoord? NamePlace { get => queue.NamePlace; set => queue.NamePlace = value; }
         /// <summary>The id of the company that built it.</summary>
         public int Owner { get; internal set; }
         public int Waiting => (int)queue.Waiting + (int)CargoPacket.Total(queue.Transfers);
@@ -57,6 +60,7 @@ namespace UnityTTD.Core
             to.queue.Served |= queue.Served;
             to.queue.Transfers.AddRange(queue.Transfers);
             to.queue.Name ??= queue.Name;
+            to.queue.NamePlace ??= queue.NamePlace;
             to.queue.History.Absorb(queue.History);
         }
 
