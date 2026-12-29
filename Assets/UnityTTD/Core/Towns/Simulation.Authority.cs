@@ -36,6 +36,12 @@ namespace UnityTTD.Core
         private int RatingNeededForRoad =>
             Settings.townCouncilTolerance <= 0 ? 16 : Settings.townCouncilTolerance == 1 ? 64 : 112;
 
+        /// <summary>A town guards its bridges far more jealously than its streets, as in OpenTTD.</summary>
+        private const int BridgeRemovalRating = 250;
+
+        private int RatingNeededForBridge =>
+            Settings.townCouncilTolerance <= 0 ? 144 : Settings.townCouncilTolerance == 1 ? 208 : 400;
+
         /// <summary>Pulls down a house, if its town's council thinks well enough of the company.</summary>
         public CommandResult DemolishHouse(TileCoord tile)
         {

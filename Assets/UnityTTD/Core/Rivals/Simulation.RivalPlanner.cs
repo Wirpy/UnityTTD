@@ -314,7 +314,7 @@ namespace UnityTTD.Core
             {
                 var span = stretch.Span;
                 if (span == null || Map.SpanAt(stretch.Tile) != null) continue;
-                cost += span.Tunnel ? Settings.tunnelCostPerTile * (span.Length + 1)
+                cost += span.Tunnel ? TunnelPrice(span.Length + 1, road, railType)
                     : BridgePrice(BridgeType.Of(span.Bridge), span.Length + 1, road, railType);
             }
             return cost;

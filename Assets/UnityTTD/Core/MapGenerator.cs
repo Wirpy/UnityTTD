@@ -172,6 +172,7 @@ namespace UnityTTD.Core
 
                 bool sea = type.place == "sea";
                 if (!IsOpen(map, corner, shape, sea ? TileType.Water : TileType.Grass)) continue;
+                if (NearConflicting(type, corner, cargo)) continue;
                 // On a crowded map, industries may stand closer than usual.
                 if (type.place == "town" ? !BesideRoad(map, corner, shape)
                     : !FarFrom(corner, width, depth, towns, cargo, attempt < 3000 ? 6 : 2)) continue;
@@ -204,12 +205,27 @@ namespace UnityTTD.Core
                     inside &= map.Contains(corner.Offset(cell.X, cell.Y));
                 }
                 if (!inside || !IsOpen(map, corner, shape, sea ? TileType.Water : TileType.Grass)) continue;
+                if (NearConflicting(type, corner, cargo)) continue;
                 if (type.place == "town" ? !BesideRoad(map, corner, shape) : !FarFrom(corner, width, depth, towns, cargo, 6)) continue;
                 if ((sea || type.place == "edge") && !NearEdge(map, corner, width, depth)) continue;
 
                 foreach (var cell in shape) map[corner.Offset(cell.X, cell.Y)] = TileType.Industry;
                 cargo.Add(type, corner, shape);
                 return true;
+            }
+            return false;
+        }
+
+        /// <summary>How close, corner to corner and counting diagonals, two related industries may not stand, as in OpenTTD.</summary>
+        public const int ConflictReach = 14;
+
+        private static bool NearConflicting(IndustryType type, TileCoord corner, CargoNetwork cargo)
+        {
+            if (type.farFrom == null || type.farFrom.Length == 0) return false;
+            foreach (var other in cargo.Industries)
+            {
+                if (Array.IndexOf(type.farFrom, other.Type.id) < 0) continue;
+                if (Math.Abs(other.Tile.X - corner.X) <= ConflictReach && Math.Abs(other.Tile.Y - corner.Y) <= ConflictReach) return true;
             }
             return false;
         }

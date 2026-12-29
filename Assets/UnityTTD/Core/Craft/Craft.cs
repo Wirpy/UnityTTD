@@ -148,6 +148,7 @@ namespace UnityTTD.Core
                 int space = Math.Min(UnitsPerSlice, Capacity - Load);
                 int boarded = station.Board(Hold, space, years,
                     (int)Math.Min(255f, Type.tilesPerSecond * settings.speedPerTilePerSecond), transfersToo, plan.Boards);
+                if (this is Ship) station.CalledByShip();
                 if (Load >= Capacity) return true;
                 return !waitForFull && (station.Waiting == 0 || (plan.Routed && boarded < space));
             }
@@ -181,6 +182,7 @@ namespace UnityTTD.Core
 
             int wanted = Math.Min(UnitsPerSlice, Capacity - Load);
             int got = station.Cargo.Load(CargoId, Hold, wanted, years, transfersToo, boards: plan.Boards);
+            if (this is Ship) station.Cargo.CalledByShip(CargoId);
             if (Load >= Capacity) return true;
             return !waitForFull && got < UnitsPerSlice;
         }
@@ -213,6 +215,7 @@ namespace UnityTTD.Core
             if (!loads || MailLoad >= MailCapacity) return false;
             station.Cargo.Load(type.id, MailHold, Math.Min(UnitsPerSlice, MailCapacity - MailLoad), years,
                 plan.Routed ? choice != UnloadChoice.Transfer : !mailTransferred, boards: plan.Boards);
+            if (this is Ship) station.Cargo.CalledByShip(type.id);
             return false;
         }
 

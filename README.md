@@ -44,7 +44,7 @@ Pick a tool, then click the map:
 - **Level land**: drag over an area; it takes the height of the corner where you start.
 - **Plant trees** and **Buy land**: drag over an area. Towns cannot build on your land. **Remove** sells it.
 - **Sign**: click to put up a sign, or click a sign to change or remove it.
-- **HQ, colour**: click to build your 2 by 2 headquarters, or elsewhere to move it (1% of your company's value). It grows as you do better. The same window sets your company colour.
+- **HQ, colour**: click to build your 2 by 2 headquarters, or elsewhere to move it (1% of your company's value). It grows as you do better, sends a few passengers and some mail to stations that reach it, and more as it grows. The same window sets your company colour.
 
 Trains, buses, trucks and trams gather speed from a standstill. A train with a weak engine or a long load takes longer.
 
@@ -154,7 +154,7 @@ It works the way OpenTTD does, in our own code:
 - Vehicles are bought through a road depot and drive out of it. Selling one sends it back there first.
 - Vehicles queue behind one that is loading or unloading at a stop.
 
-- New industries open over time, mostly to replace closed ones on a map this small.
+- As in OpenTTD, related industries, such as a coal mine and a power station, are built more than 14 tiles apart. New industries open over time, mostly to replace closed ones on a map this small.
 - Vehicles lose reliability and can break down. About every 90 days each one visits a depot to be serviced. In `settings.json`, `vehicleBreakdowns` is 0 (off), 1 (reduced) or 2 (normal).
 
 **Companies** has the league table, each company's performance rating (nine measures adding up to 1000, as in OpenTTD) and, under **Your company**, its name, its manager's name and a colour for each kind of vehicle. **Graphs** compares companies' income, profit, deliveries, value and rating, and shows what each cargo pays.
@@ -171,7 +171,7 @@ As in OpenTTD, the new game screen sets the money difficulty: the largest loan (
 
 - **Tramway**: click or drag, on roads or open ground. Click the end of a road bridge or tunnel to carry it over or through, or lay it straight across a railway for a level crossing. **Tram depot** beside it, a **Bus stop** on a straight piece, then **Tram** and click two stops. Trams carry 45 and are faster than buses.
 - **Canal**: dig water on flat ground, at any height. **Lock**: click a slope that rises one way, to take ships up or down a level.
-- **Dock**: click land beside water. **Ship depot** and **Buoy**: click water.
+- **Dock**: click land beside water. As in OpenTTD, a station last served by ship keeps its rating four times as long between visits. **Ship depot** and **Buoy**: click water.
 - **Ship**: with **Look**, click a ship depot, press **New vehicles** and buy a ferry, hovercraft, cargo ship or tanker, fitted for passengers or one cargo (a tanker takes only oil). **Add orders**, click docks, buoys or depots, then **Start**.
 - **Aqueduct**: drag from a slope on one side of a valley to the slope facing it. Ships sail across; **Remove** an end to take it down.
 - **Airport**: pick a kind and click the corner of level ground. A town takes two at most. Metropolitan and international airports have two runways, the intercontinental four. Heliports, helidepots and helistations take helicopters only; the last two have a hangar.
@@ -251,7 +251,7 @@ Still different:
 - **Remove** on either end takes the whole bridge or tunnel away.
 - Road, track, stations, depots and headquarters put a stone foundation under a slope they cannot sit on. Road and track do not run off the low side of one.
 - Unlike OpenTTD, a bridge can cross over another bridge if it is higher up.
-- Road vehicles slow on climbs, the more so when loaded. Tunnel prices are placeholders.
+- Road vehicles slow on climbs, the more so when loaded. A long tunnel costs more for each tile than a short one, as in OpenTTD.
 
 ## Seas, rivers and heightmaps
 
@@ -269,7 +269,7 @@ Three switches on the new game screen, all off unless you turn them on, as in Op
 - **Recessions**: every few decades, about a year when industries send out half as much and none open.
 - **Disasters**: every two to three years, one that suits the date. A zeppelin crashes on a small airfield or city airport and blocks its runway for half a year (1930-1954), a small UFO wrecks a road vehicle (1940-1969), submarines cruise the sea and do no harm (1940-1964 and 1975-2009), the ground under a coal mine gives way, taking track and houses (1950-1984), jets and helicopters bomb industries (1960-1999; no industry in the list can be bombed yet), and a large UFO lands by one of your trains, breaking down vehicles around it before the air force blows it up along with the track and houses there (2000-2099). Apart from the zeppelin wreck and the submarines, drawn as plain shapes, they happen at once with a news message.
 
-In `settings.json` they are `inflation`, `recessions` and `disasters`. To let an industry be struck, give it `"disaster": "subsidence"`, `"airplane"` or `"helicopter"` in `content.json`.
+In `settings.json` they are `inflation`, `recessions` and `disasters`. Fighter jets (1960-1989) bomb oil refineries and helicopter gunships (1970-1999) attack factories. To let an industry be struck, give it `"disaster": "subsidence"`, `"airplane"` or `"helicopter"` in `content.json`.
 
 ## Scenarios
 
@@ -297,7 +297,7 @@ Towns grow by a house or a tile of road at a time, faster with more stops and st
 - A growing town now and then pulls an old house down and builds a grander one in its place.
 - A town big enough gets a church, a theatre and a stadium, from 1959 hotels and from 1983 shopping malls. The hotel covers two tiles, and the stadium and mall four. A town has one church and one stadium at most. Pulling down any part of a large building takes the whole of it.
 
-Each council rates you. Busy stations please it; neglected stations, felling trees, pulling down houses (use **Remove**) and taking up town streets upset it. A council that thinks badly of you refuses new stops and stations, and stops you removing its houses and streets.
+Each council rates you. Busy stations please it; neglected stations, felling trees, pulling down houses (use **Remove**) and taking up town streets upset it, and pulling down a town's bridge upsets it badly and needs a good rating. A council that thinks badly of you refuses new stops and stations, and stops you removing its houses and streets.
 
 **Towns** on the new game screen (`townNumber` in `settings.json`: 0 very few, 1 few, 2 normal, 3 many) sets how many a new map gets. As in OpenTTD the number grows with the map and varies a little from one map number to another; a 64 x 64 map on **Normal** has about five. Towns stand at least 16 tiles apart, so a small map may fit fewer.
 
@@ -353,6 +353,7 @@ Edit `Assets/Resources/settings.json` (bus speed, fares, loan interest, map seed
 Edit `Assets/Resources/content.json` to change cargo and industries, or to add your own:
 
 - To add a **cargo**, copy a line in `cargo` and give it a new `id`, `name` and `basePayment` (higher pays more).
+- `farFrom` lists the ids of industries that one may not be built within 14 tiles of.
 - To add an **industry**, copy a line in `industries`. `produces` is a cargo id or `""`; `producesAlso` and `unitsPerBatchAlso` add a second one. `keeps`, `declines`, `firstYear`, `lastYear` and `place` (`town`, `edge` or `sea`) are for industries like the bank, oil wells and oil rig. `accepts` is a list of cargo ids. An industry with both turns deliveries into its product. `unitsPerBatch` is how much it makes about every 7 seconds. `shapes` lists its possible ground plans: rows separated by `/`, with `X` for building and `.` for open ground. `count` is how many appear on the map.
 
 If the file has a mistake, the game says what is wrong above the status bar.

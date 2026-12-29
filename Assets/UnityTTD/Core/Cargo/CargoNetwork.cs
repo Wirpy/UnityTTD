@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace UnityTTD.Core
 {
@@ -64,6 +65,10 @@ namespace UnityTTD.Core
         internal Action<TileCoord, CargoType, int> HouseCarried = (house, type, amount) => { };
         /// <summary>Whether the people of a house tile have moved in, and so send cargo.</summary>
         internal Func<TileCoord, bool> MovedIn = tile => true;
+        /// <summary>Set by the game: the tiles of each headquarters that sends mail, with what it sends each time, in 256ths of a unit.</summary>
+        internal Func<IEnumerable<(TileCoord Corner, int Mail)>> Headquarters = () => Array.Empty<(TileCoord, int)>();
+        /// <summary>Set by the game: how much of the acceptance of a cargo a headquarters tile adds, in eighths.</summary>
+        internal Func<TileCoord, string, int> HeadquartersAccepts = (tile, cargo) => 0;
         public IReadOnlyList<Industry> Industries => industries;
         public IReadOnlyList<CargoStation> Stations => stations;
         /// <summary>Changes in production and closures, newest last.</summary>
@@ -274,6 +279,7 @@ namespace UnityTTD.Core
                     Send(industry, industry.Type.producesAlso, industry.ProduceAlso());
                 }
                 SendTownCargo();
+                SendHeadquartersMail();
             }
         }
 
@@ -366,6 +372,26 @@ namespace UnityTTD.Core
             }
         }
 
+        private void SendHeadquartersMail()
+        {
+            const string mail = "mail";
+            if (Content.Cargo(mail) == null) return;
+            foreach (var (corner, amount) in Headquarters())
+            {
+                var serving = stations.FindAll(s => s.IsFirst && s.Serves(mail) && s.Rating(mail) > 0 && MayReceive(s)
+                    && Simulation.HeadquartersTiles(corner).Any(tile => s.Catchment.Contains(tile)));
+                int best = 0, sum = 0;
+                foreach (var station in serving)
+                {
+                    best = Math.Max(best, station.Rating(mail));
+                    sum += station.Rating(mail);
+                }
+                if (sum == 0) continue;
+                int total = (InRecession() ? amount / 2 : amount) * (best + 1) / 256;
+                foreach (var station in serving) station.Supply(mail, total * station.Rating(mail) / sum);
+            }
+        }
+
         /// <summary>Months finished since this was last called.</summary>
         internal int TakeMonths()
         {
@@ -428,6 +454,7 @@ namespace UnityTTD.Core
             int houses = 0, eighths = 0;
             foreach (var tile in tiles)
             {
+                eighths += HeadquartersAccepts(tile, cargoId);
                 if (housesNear(tile, 0) == 0) continue;
                 int accepts = HouseAccepts(tile, cargoId);
                 if (accepts < 0) houses++;

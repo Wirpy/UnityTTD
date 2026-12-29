@@ -12,16 +12,16 @@
         {"id": "batteries", "name": "Batteries", "basePayment": 4322, "fastPeriods": 2, "slowPeriods": 30, "townHousesNeeded": 0}
     ],
     "industries": [
-        {"id": "sugar_mine", "name": "Sugar mine", "produces": "sugar", "accepts": [], "unitsPerBatch": 11, "count": 1, "shapes": ["XXX/XXX", "XX/XX"], "colour": "#f4f4ff", "height": 0.8},
-        {"id": "toffee_quarry", "name": "Toffee quarry", "produces": "toffee", "accepts": [], "unitsPerBatch": 11, "count": 1, "shapes": ["XXX/XXX", "XX/XX"], "colour": "#c8842c", "height": 0.5},
-        {"id": "candyfloss_forest", "name": "Candyfloss forest", "produces": "candyfloss", "accepts": [], "unitsPerBatch": 13, "count": 1, "shapes": ["XXX/XXX", "XX/XX"], "colour": "#ff9ad5", "height": 0.6},
-        {"id": "candy_factory", "name": "Candy factory", "produces": "sweets", "accepts": ["sugar", "toffee", "candyfloss"], "unitsPerBatch": 0, "count": 1, "shapes": ["XXX/XXX", "XX/XX"], "colour": "#ff5f7a", "height": 1.2},
-        {"id": "cola_wells", "name": "Cola wells", "produces": "cola", "accepts": [], "unitsPerBatch": 12, "count": 1, "shapes": ["XXX/XXX", "XX/XX"], "colour": "#6a2a1a", "height": 0.4},
-        {"id": "bubble_generator", "name": "Bubble generator", "produces": "bubbles", "accepts": [], "unitsPerBatch": 12, "count": 1, "shapes": ["XXX/XXX", "XX/XX"], "colour": "#a8e8ff", "height": 0.8},
-        {"id": "fizzy_drink_factory", "name": "Fizzy drink factory", "produces": "fizzy_drinks", "accepts": ["cola", "bubbles"], "unitsPerBatch": 0, "count": 1, "shapes": ["XXX/XXX", "XX/XX"], "colour": "#40c080", "height": 1.1},
-        {"id": "plastic_fountain", "name": "Plastic fountain", "produces": "plastic", "accepts": [], "unitsPerBatch": 12, "count": 1, "shapes": ["XXX/XXX", "XX/XX"], "colour": "#e05050", "height": 0.8},
-        {"id": "toy_factory", "name": "Toy factory", "produces": "toys", "accepts": ["plastic"], "unitsPerBatch": 0, "count": 1, "shapes": ["XXX/XXX", "XX/XX"], "colour": "#f0b020", "height": 1.1},
-        {"id": "battery_farm", "name": "Battery farm", "produces": "batteries", "accepts": [], "unitsPerBatch": 10, "count": 1, "shapes": ["XXX/XXX", "XX/XX"], "colour": "#50a050", "height": 0.4},
-        {"id": "toy_shop", "name": "Toy shop", "produces": "", "accepts": ["toys", "batteries"], "unitsPerBatch": 0, "count": 1, "shapes": ["XX", "X"], "colour": "#4060e0", "height": 1.0}
+        {"id": "sugar_mine", "name": "Sugar mine", "farFrom": ["candy_factory"], "produces": "sugar", "accepts": [], "unitsPerBatch": 11, "count": 1, "shapes": ["XXX/XXX", "XX/XX"], "colour": "#f4f4ff", "height": 0.8},
+        {"id": "toffee_quarry", "name": "Toffee quarry", "farFrom": ["candy_factory"], "produces": "toffee", "accepts": [], "unitsPerBatch": 11, "count": 1, "shapes": ["XXX/XXX", "XX/XX"], "colour": "#c8842c", "height": 0.5},
+        {"id": "candyfloss_forest", "name": "Candyfloss forest", "farFrom": ["candy_factory"], "produces": "candyfloss", "accepts": [], "unitsPerBatch": 13, "count": 1, "shapes": ["XXX/XXX", "XX/XX"], "colour": "#ff9ad5", "height": 0.6},
+        {"id": "candy_factory", "name": "Candy factory", "farFrom": ["candyfloss_forest", "toffee_quarry", "sugar_mine"], "produces": "sweets", "accepts": ["sugar", "toffee", "candyfloss"], "unitsPerBatch": 0, "count": 1, "shapes": ["XXX/XXX", "XX/XX"], "colour": "#ff5f7a", "height": 1.2},
+        {"id": "cola_wells", "name": "Cola wells", "farFrom": ["fizzy_drink_factory"], "produces": "cola", "accepts": [], "unitsPerBatch": 12, "count": 1, "shapes": ["XXX/XXX", "XX/XX"], "colour": "#6a2a1a", "height": 0.4},
+        {"id": "bubble_generator", "name": "Bubble generator", "farFrom": ["fizzy_drink_factory"], "produces": "bubbles", "accepts": [], "unitsPerBatch": 12, "count": 1, "shapes": ["XXX/XXX", "XX/XX"], "colour": "#a8e8ff", "height": 0.8},
+        {"id": "fizzy_drink_factory", "name": "Fizzy drink factory", "farFrom": ["cola_wells", "bubble_generator"], "produces": "fizzy_drinks", "accepts": ["cola", "bubbles"], "unitsPerBatch": 0, "count": 1, "shapes": ["XXX/XXX", "XX/XX"], "colour": "#40c080", "height": 1.1},
+        {"id": "plastic_fountain", "name": "Plastic fountain", "farFrom": ["toy_factory"], "produces": "plastic", "accepts": [], "unitsPerBatch": 12, "count": 1, "shapes": ["XXX/XXX", "XX/XX"], "colour": "#e05050", "height": 0.8},
+        {"id": "toy_factory", "name": "Toy factory", "farFrom": ["plastic_fountain", "battery_farm", "toy_shop"], "produces": "toys", "accepts": ["plastic"], "unitsPerBatch": 0, "count": 1, "shapes": ["XXX/XXX", "XX/XX"], "colour": "#f0b020", "height": 1.1},
+        {"id": "battery_farm", "name": "Battery farm", "farFrom": ["toy_factory"], "produces": "batteries", "accepts": [], "unitsPerBatch": 10, "count": 1, "shapes": ["XXX/XXX", "XX/XX"], "colour": "#50a050", "height": 0.4},
+        {"id": "toy_shop", "name": "Toy shop", "farFrom": ["toy_factory"], "produces": "", "accepts": ["toys", "batteries"], "unitsPerBatch": 0, "count": 1, "shapes": ["XX", "X"], "colour": "#4060e0", "height": 1.0}
     ]
 }

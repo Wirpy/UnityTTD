@@ -222,7 +222,7 @@ namespace UnityTTD.Core
 
             if (buoys.Contains(tile))
             {
-                var paid = Pay(Settings.buoyCost);
+                var paid = Pay(Settings.removeBuoyCost);
                 if (paid.Ok) buoys.Remove(tile);
                 return paid;
             }
