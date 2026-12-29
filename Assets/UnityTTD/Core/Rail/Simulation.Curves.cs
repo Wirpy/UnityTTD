@@ -78,7 +78,7 @@ namespace UnityTTD.Core
                 if (Map.SpanAt(leg.Tile) != null) return CommandResult.Fail("A bridge or tunnel ends there.");
                 var allowed = MayChange(Map.OwnerAt(leg.Tile));
                 if (!allowed.Ok) return allowed;
-                if (RailStationAt(leg.Tile) != null) return CommandResult.Fail("A station is in the way.");
+                if (GroundStationAt(leg.Tile) != null) return CommandResult.Fail("A station is in the way.");
                 if (signals.ContainsKey(leg.Tile)) return CommandResult.Fail("Remove the signal first.");
                 if (IsRailWaypoint(leg.Tile)) return CommandResult.Fail("A waypoint is in the way.");
                 if (Map.HasTram(leg.Tile)) return CommandResult.Fail("A tramway is in the way.");

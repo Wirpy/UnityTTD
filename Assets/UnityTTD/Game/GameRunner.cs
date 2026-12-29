@@ -488,7 +488,7 @@ namespace UnityTTD.Game
                 Command command;
                 if (used == Tool.Rail) command = new BuildRailLineCommand(tiles, railType);
                 else if (used == Tool.Curve) command = new BuildCurveByDragCommand(tiles, railType);
-                else if (used == Tool.Station) command = new BuildRailStationCommand(first, last, railType);
+                else if (used == Tool.Station) command = new BuildRailStationCommand(first, last, railType, underground);
                 else if (used == Tool.Convert) command = new ConvertRailCommand(first, last, railType);
                 else if (used == Tool.Signal) command = tiles.Count > 1 ? (Command)new BuildSignalLineCommand(tiles, signalType) : new BuildSignalCommand(first, signalType);
                 else if (used == Tool.Aqueduct) command = new BuildAqueductCommand(first, last);

@@ -27,7 +27,7 @@ namespace UnityTTD.Core
         {
             foreach (var leg in Following(train.Path[train.Path.Count - 1], train.RailType))
             {
-                if (!leg.OnGround || !signals.TryGetValue(leg.Tile, out var signal) || !signal.IsBlock || !signal.Applies(leg.Out)) continue;
+                if (!SignalOn(leg, out var signal) || !signal.IsBlock || !signal.Applies(leg.Out)) continue;
                 if (signal.OneWay) return Settings.waitOneWaySignalDays;
                 return FacedAcross(train, leg) ? 0f : Settings.waitTwoWaySignalDays;
             }
@@ -58,8 +58,8 @@ namespace UnityTTD.Core
                 train.Path.Add(next);
                 leg = next;
                 added++;
-                var station = next.OnGround ? RailStationAt(next.Tile) : null;
-                if (station != null && !station.Covers(Track.Next(next.Tile, next.Out))) break;
+                var station = StationOn(next);
+                if (station != null && !station.GoesOn(next)) break;
             }
             return added > 0;
         }
@@ -71,7 +71,7 @@ namespace UnityTTD.Core
                 if (!IsFree(next, train)) continue;
                 // Not round a loop into its own tail.
                 if (train.Path.Exists(held => held.Tile.Equals(next.Tile) && held.SameLevel(next) && Track.Overlap(held.Piece, next.Piece))) continue;
-                if (next.OnGround && signals.TryGetValue(next.Tile, out var here) && here.IsBlock && here.Applies(next.Out)
+                if (SignalOn(next, out var here) && here.IsBlock && here.Applies(next.Out)
                     && !IsGreen(next, here, train)) continue;
                 found = next;
                 return true;

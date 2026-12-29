@@ -5,7 +5,8 @@ namespace UnityTTD.Core
 {
     /// <summary>
     /// Laying and lifting track at its own height (<see cref="FreeTrack"/>): bridges and tunnels
-    /// that bend, climb and branch. It takes no signals, stations, waypoints or depots.
+    /// that bend, climb and branch. It takes signals, and stations where level and straight, but no
+    /// waypoints or depots.
     /// </summary>
     public partial class Simulation
     {
@@ -184,6 +185,13 @@ namespace UnityTTD.Core
                 if (!Meets(tile, free, layer)) return CommandResult.Fail("Something else is at that height.");
             }
 
+            foreach (var other in Map.FreeTrackAt(tile))
+            {
+                if (!other.Layer.Overlaps(free.Layer)) continue;
+                if (other.Signal.HasValue) return CommandResult.Fail("Remove the signal first.");
+                if (StationOn(other) != null) return CommandResult.Fail("A station is in the way.");
+            }
+
             bool raised = Map.IsRaised(free), buried = Map.IsBuried(free);
             long cost = RailCost(railType);
             if (raised)
@@ -227,7 +235,10 @@ namespace UnityTTD.Core
             return false;
         }
 
-        /// <summary>Lifts one piece of raised or sunken track.</summary>
+        /// <summary>
+        /// Lifts one piece of raised or sunken track. As on the ground, a signal on it comes down
+        /// first, and a platform goes with its track.
+        /// </summary>
         public CommandResult RemoveFreeTrack(TileCoord tile, TrackPieces piece, int heightA, int heightB)
         {
             var free = Map.Contains(tile) ? Map.FreeTrackAt(tile, piece, heightA, heightB) : null;
@@ -235,6 +246,15 @@ namespace UnityTTD.Core
             var allowed = MayChange(free.Owner);
             if (!allowed.Ok) return allowed;
             if (trains.Exists(t => t.Path.Exists(leg => leg.Free == free))) return CommandResult.Fail("A train uses that track.");
+            if (StationOn(free) != null) return RemoveStationTile(tile);
+            if (free.Signal.HasValue)
+            {
+                var result = Pay(Settings.removeSignalCost);
+                if (!result.Ok) return result;
+                free.Signal = null;
+                Map.Redraw(tile);
+                return result;
+            }
             int cost = Price(-Settings.railRefund);
             if (cost > 0 && Company.Money < cost) return CommandResult.Fail($"You need {cost} money for that.");
             Company.Spend(cost);

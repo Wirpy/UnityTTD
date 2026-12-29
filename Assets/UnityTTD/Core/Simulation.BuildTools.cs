@@ -85,7 +85,9 @@ namespace UnityTTD.Core
             if (!Map.Contains(tile)) return CommandResult.Fail("That is outside the map.");
             var type = Map[tile];
             if (StopAt(tile) != null || TruckStopAt(tile) != null) return RemoveStop(tile);
-            if (RailStationAt(tile) != null) return RemoveStationTile(tile);
+            var platform = RailStationAt(tile);
+            // A station in a tunnel is under whatever stands here, which goes first.
+            if (platform != null && (platform.LevelAt(tile) == null || platform.LevelAt(tile) >= Map.TileHeight(tile))) return RemoveStationTile(tile);
             if (DockAt(tile) != null || buoys.Contains(tile)) return RemoveWaterWork(tile);
             // A bridge built piece by piece over open ground is all there is to take.
             var overhead = TopFreeTrack(tile);

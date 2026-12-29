@@ -56,6 +56,43 @@ namespace UnityTTD.Game
             }
         }
 
+        /// <summary>A station's buildings and platforms, or a plain post where there is no model.</summary>
+        private void DrawStation(TileCoord tile, Vector3 at)
+        {
+            if (DrawStationModel(tile, at)) return;
+            Shape(PrimitiveType.Cube, at + new Vector3(0.38f, 0.06f, 0.38f), new Vector3(0.24f, 0.12f, 0.24f), Color.gray);
+            Shape(PrimitiveType.Cube, at + new Vector3(0.38f, 0.3f, 0.38f), new Vector3(0.22f, 0.36f, 0.22f), new Color(0.2f, 0.35f, 0.7f));
+        }
+
+        /// <summary>
+        /// Signals and platforms on raised and sunken track, at their own height. Those in a tunnel
+        /// are only drawn in the underground view.
+        /// </summary>
+        private void DrawOnFreeTrack(TileCoord tile, Transform holder, bool buried)
+        {
+            var map = simulation.Map;
+            var station = simulation.RailStationAt(tile);
+            foreach (var free in map.FreeTrackAt(tile))
+            {
+                if (map.IsBuried(free) != buried) continue;
+                if (free.Signal is Signal signal)
+                {
+                    int before = holder.childCount;
+                    DrawFreeSignal(free, signal);
+                    Mark(holder, before, SeeKind.Structures);
+                }
+                if (station != null && station.Holds(free))
+                {
+                    int before = holder.childCount;
+                    var at = Centre(tile) + Vector3.up * (free.Low * LevelHeight);
+                    // Something for the platforms to stand on, up in the air.
+                    if (map.IsRaised(free)) Shape(PrimitiveType.Cube, at + Vector3.down * 0.07f, new Vector3(1f, 0.06f, 1f), Stone);
+                    DrawStation(tile, at);
+                    Mark(holder, before, SeeKind.Buildings);
+                }
+            }
+        }
+
         /// <summary>Where the middle of a car on raised or sunken track is, and which way it points.</summary>
         private void PlaceOnFreeTrack(Transform car, RailLeg leg, float fraction)
         {

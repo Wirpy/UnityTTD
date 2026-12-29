@@ -56,7 +56,7 @@ namespace UnityTTD.Game
                     return new BuildTunnelCommand(to, false, railType);
                 case Tool.Rail: return new BuildRailLineCommand(tiles, railType);
                 case Tool.Curve: return new BuildCurveByDragCommand(tiles, railType);
-                case Tool.Station: return new BuildRailStationCommand(from, to, railType);
+                case Tool.Station: return new BuildRailStationCommand(from, to, railType, underground);
                 case Tool.Convert: return new ConvertRailCommand(from, to, railType);
                 case Tool.RoadBridge:
                     if (shaped) return new BuildFreeRoadCommand(tiles, Climb);
@@ -111,7 +111,7 @@ namespace UnityTTD.Game
             var tiles = drag.Count > 0 ? drag : new List<TileCoord> { hovered };
             var from = drag.Count > 0 ? tiles[0] : areaStart ?? hovered;
             var to = drag.Count > 0 ? tiles[tiles.Count - 1] : hovered;
-            string key = $"{tool} {from} {to} {tiles.Count} {railType} {signalType} {bridgeKind} {airportType} {shaped} {Climb}";
+            string key = $"{tool} {from} {to} {tiles.Count} {railType} {signalType} {bridgeKind} {airportType} {shaped} {Climb} {underground}";
             if (key != previewKey)
             {
                 previewKey = key;

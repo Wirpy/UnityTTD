@@ -207,7 +207,7 @@ namespace UnityTTD.Core
             {
                 var owns = MayCross(Map.OwnerAt(tile));
                 if (!owns.Ok) return owns;
-                if (RailStationAt(tile) != null || !CanCross(tile, Map.TrackAt(tile)))
+                if (GroundStationAt(tile) != null || !CanCross(tile, Map.TrackAt(tile)))
                 {
                     return CommandResult.Fail("Road can only cross straight track at a right angle.");
                 }

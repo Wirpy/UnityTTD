@@ -125,15 +125,27 @@ namespace UnityTTD.Core
             if (station == null) return CommandResult.Fail("There is no train station there.");
             var allowed = MayChange(station.Owner);
             if (!allowed.Ok) return allowed;
-            if (trains.Exists(t => t.Uses(tile))) return CommandResult.Fail("A train uses that track.");
-            int cost = Price(Settings.removeStationCost - Track.Count(Map.TrackAt(tile)) * Settings.railRefund);
+            FreeTrack raised = null;
+            foreach (var free in Map.FreeTrackAt(tile))
+            {
+                if (station.Holds(free)) raised = free;
+            }
+            if (raised != null ? trains.Exists(t => t.Path.Exists(leg => leg.Free == raised)) : trains.Exists(t => t.Uses(tile)))
+            {
+                return CommandResult.Fail("A train uses that track.");
+            }
+            int cost = Price(Settings.removeStationCost - (raised != null ? 1 : Track.Count(Map.TrackAt(tile))) * Settings.railRefund);
             if (cost > 0 && Company.Money < cost) return CommandResult.Fail($"You need {cost} money for that.");
             Company.Spend(cost);
 
-            Map.SetTrack(tile, TrackPieces.None);
-            Map.SetRailType(tile, RailType.Rail);
-            Map.SetOwner(tile, Nobody);
-            Map[tile] = Map.HasTram(tile) ? TileType.Tramway : TileType.Grass;
+            if (raised != null) TakeUp(raised);
+            else
+            {
+                Map.SetTrack(tile, TrackPieces.None);
+                Map.SetRailType(tile, RailType.Rail);
+                Map.SetOwner(tile, Nobody);
+                Map[tile] = Map.HasTram(tile) ? TileType.Tramway : TileType.Grass;
+            }
             station.RemoveTile(tile, Map);
 
             var rest = new List<TileCoord>(station.Tiles);
