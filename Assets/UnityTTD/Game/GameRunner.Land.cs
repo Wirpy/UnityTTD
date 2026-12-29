@@ -41,14 +41,14 @@ namespace UnityTTD.Game
         /// What a drag from one tile to another does. Raising and lowering level the area one step
         /// above or below where it began, as in OpenTTD, and on a single tile move one corner.
         /// </summary>
-        private Command AreaCommand(TileCoord from, TileCoord to)
+        private Command AreaCommand(TileCoord from, TileCoord to, bool diagonal = false)
         {
             int step = tool == Tool.Raise ? 1 : tool == Tool.Lower ? -1 : 0;
             if (step != 0 && from.Equals(to)) return new ChangeHeightCommand(areaCorner.x, areaCorner.y, step);
-            if (step != 0 || tool == Tool.Level) return new LevelLandCommand(from, to, levelHeight + step);
-            if (tool == Tool.Demolish) return new DemolishAreaCommand(from, to);
-            if (tool == Tool.Trees) return new PlantTreesCommand(from, to);
-            return new BuyLandCommand(from, to);
+            if (step != 0 || tool == Tool.Level) return new LevelLandCommand(from, to, levelHeight + step) { Diagonal = diagonal };
+            if (tool == Tool.Demolish) return new DemolishAreaCommand(from, to) { Diagonal = diagonal };
+            if (tool == Tool.Trees) return new PlantTreesCommand(from, to) { Diagonal = diagonal, Species = treeSpecies };
+            return new BuyLandCommand(from, to) { Diagonal = diagonal };
         }
 
         /// <summary>Level, trees and buying land work on the rectangle the mouse was dragged over.</summary>
@@ -79,11 +79,14 @@ namespace UnityTTD.Game
                     ChangeLand(areaCorner.x, areaCorner.y, tool == Tool.Raise ? 1 : -1);
                     return;
                 }
-                var command = AreaCommand(from, to);
+                // As in OpenTTD, Ctrl turns the area half a right angle.
+                bool diagonal = e.control || e.command;
+                var command = tool == Tool.Trees && scatterForest ? new ScatterForestCommand(to, treeSpecies) : AreaCommand(from, to, diagonal);
+                var around = new List<TileCoord>(diagonal ? Simulation.Area(from, to, true) : Between(from, to));
                 var removed = new List<TileCoord>();
                 if (tool == Tool.Demolish)
                 {
-                    foreach (var tile in Between(from, to)) removed.AddRange(TilesRemovedWith(tile));
+                    foreach (var tile in around) if (simulation.Map.Contains(tile)) removed.AddRange(TilesRemovedWith(tile));
                 }
                 bool land = tool == Tool.Level || tool == Tool.Raise || tool == Tool.Lower;
                 int margin = land ? Mathf.Max(levelHeight + 1, simulation.Map.HighestPoint) + 1 : 1;
@@ -93,7 +96,9 @@ namespace UnityTTD.Game
                     message = result.Error ?? "";
                     PlayResult(result, sound);
                     if (!result.Ok) return;
-                    DrawArea(from, to, margin);
+                    if (command is ScatterForestCommand) DrawArea(to, to, 8);
+                    else if (diagonal) foreach (var tile in around) DrawArea(tile, tile, margin);
+                    else DrawArea(from, to, margin);
                     foreach (var tile in removed) world.DrawAround(tile);
                     world.Refresh();
                 });

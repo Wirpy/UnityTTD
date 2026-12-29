@@ -380,7 +380,7 @@ namespace UnityTTD.Core
         {
             var airport = AirportAt(plane.At);
             var target = AircraftTarget(plane, out bool hangar);
-            float speed = Math.Min(plane.Type.tilesPerSecond, OrderedSpeed(plane.Orders)) * (plane.BrokenDown ? FaultySpeed : 1f);
+            float speed = Math.Min(plane.Type.tilesPerSecond / Math.Max(1, Math.Min(4, Settings.planeSpeedDivisor)), OrderedSpeed(plane.Orders)) * (plane.BrokenDown ? FaultySpeed : 1f);
             if (airport == null)
             {
                 FlyAtRig(plane, target, speed);
@@ -564,6 +564,11 @@ namespace UnityTTD.Core
                         {
                             plane.Started = false;
                             plane.Upkeep.NewlyParked = true;
+                        }
+                        else if (plane.Orders.Current?.Depot == DepotChoice.Unbunch)
+                        {
+                            plane.Started = false;
+                            plane.Orders.StartUnbunching();
                         }
                         RefitCraft(plane, plane.Orders.Current, null);
                         plane.Orders.Arrived(Settings.daySeconds);

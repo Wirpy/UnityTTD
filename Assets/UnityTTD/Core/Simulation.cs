@@ -105,6 +105,7 @@ namespace UnityTTD.Core
             StartTowns();
             StartLandscape();
             StartEconomy();
+            SetWires();
             StartDisasters();
             StartGoals();
             StartRivals();
@@ -168,6 +169,7 @@ namespace UnityTTD.Core
             StepShips();
             StepAircraft();
             StepFlooding();
+            StepUnbunching();
             StepCargo();
             acting = companies[0];
             StepTowns();
@@ -302,7 +304,7 @@ namespace UnityTTD.Core
             if (Map.TrackAt(tile) != TrackPieces.None) return CommandResult.Fail("A stop cannot go on a level crossing.");
             if ((Map[tile] == TileType.Road && !Map.IsStraightRoad(tile)) || (Map.HasTram(tile) && !Map.IsStraightTram(tile))) return CommandResult.Fail("A stop cannot go on a corner or junction.");
             if (!Map.IsFlat(tile)) return CommandResult.Fail(NeedsFlat);
-            if (Map.SpanAt(tile) != null || Map.UnderBridge(tile)) return CommandResult.Fail("A bridge or tunnel is in the way.");
+            if (Map.SpanAt(tile) != null || !ClearsBridges(tile)) return CommandResult.Fail("A bridge or tunnel is in the way.");
             var allowed = MayStopOn(tile);
             if (!allowed.Ok) return allowed;
             allowed = AllowsNewStation(tile);

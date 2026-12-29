@@ -535,10 +535,11 @@ namespace UnityTTD.Core
             if (order.Kind == OrderKind.Depot) RefitInDepot(order);
             Orders.Leaving(settings.daySeconds);
             Orders.Advance();
-            if (order.Kind == OrderKind.Depot && order.Depot == DepotChoice.Stop)
+            if (order.Kind == OrderKind.Depot && (order.Depot == DepotChoice.Stop || order.Depot == DepotChoice.Unbunch))
             {
                 phase = Phase.Parked;
-                upkeep.NewlyParked = true;
+                if (order.Depot == DepotChoice.Unbunch) Orders.StartUnbunching();
+                else upkeep.NewlyParked = true;
                 return 0;
             }
             return Depart(settings);

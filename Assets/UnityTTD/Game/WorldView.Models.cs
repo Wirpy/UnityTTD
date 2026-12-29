@@ -108,7 +108,8 @@ namespace UnityTTD.Game
             if (models == null) return false;
             for (int i = 0; i < 3; i++)
             {
-                int number = TreeKinds[Mix(tile.X, tile.Y, 3 + i) % TreeKinds.Length];
+                int chosen = simulation.Map.SpeciesAt(tile);
+                int number = TreeKinds[chosen >= 0 ? chosen % TreeKinds.Length : Mix(tile.X, tile.Y, 3 + i) % TreeKinds.Length];
                 if (!models.Has(number)) return false;
                 var spot = new Vector3(Mix(tile.X, tile.Y, 10 + i) % 100 / 160f - 0.31f, 0f, Mix(tile.X, tile.Y, 20 + i) % 100 / 160f - 0.31f);
                 var tree = models.Add(number, parent, at + spot);

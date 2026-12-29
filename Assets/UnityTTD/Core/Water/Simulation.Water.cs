@@ -525,6 +525,12 @@ namespace UnityTTD.Core
                 ship.State = CraftState.InDepot;
                 ship.Upkeep.NewlyParked = true;
             }
+            else if (order.Depot == DepotChoice.Unbunch)
+            {
+                ship.Started = false;
+                ship.State = CraftState.InDepot;
+                ship.Orders.StartUnbunching();
+            }
             CraftInDepot(ship);
         }
 

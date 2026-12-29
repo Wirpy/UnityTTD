@@ -15,6 +15,9 @@ namespace UnityTTD.Core
         Combo,
     }
 
+    /// <summary>Which look a new signal gets: by the year, a light or an arm.</summary>
+    public enum SignalLook { ByYear, Light, Semaphore }
+
     /// <summary>
     /// A signal on a piece of track. A train going the way it faces waits in front of it. A one-way
     /// signal stops trains from passing it the other way. A two-way path signal lets them pass from

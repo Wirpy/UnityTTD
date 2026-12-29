@@ -105,6 +105,15 @@ namespace UnityTTD.Game
 
         private static readonly string[] ComparatorSigns = { "=", "not", "<", "<=", ">", ">=" };
 
+        private static bool MayUnbunch(IHasOrders vehicle)
+        {
+            foreach (var order in vehicle.Orders.All)
+            {
+                if (order.Kind == OrderKind.Conditional || order.FullLoad || order.IsDepot && order.Depot == DepotChoice.Unbunch) return false;
+            }
+            return true;
+        }
+
         private static T Next<T>(T value) where T : Enum
         {
             var all = (T[])Enum.GetValues(typeof(T));
@@ -166,8 +175,11 @@ namespace UnityTTD.Game
                 else if (order.IsDepot)
                 {
                     string depot = order.Depot == DepotChoice.Go ? "Call and carry on"
-                        : order.Depot == DepotChoice.ServiceIfNeeded ? "Only if a service is due" : "Stop there";
-                    var then = vehicle is Craft ? (order.Depot == DepotChoice.Stop ? DepotChoice.Go : DepotChoice.Stop) : Next(order.Depot);
+                        : order.Depot == DepotChoice.ServiceIfNeeded ? "Only if a service is due"
+                        : order.Depot == DepotChoice.Unbunch ? "Wait to unbunch" : "Stop there";
+                    var then = Next(order.Depot);
+                    if (vehicle is Craft && then == DepotChoice.ServiceIfNeeded) then = Next(then);
+                    if (then == DepotChoice.Unbunch && !MayUnbunch((IHasOrders)vehicle)) then = DepotChoice.Go;
                     if (Small(depot)) act = new SetOrderDepotCommand(id, i, then);
                 }
                 else if (order.Kind == OrderKind.Conditional) act = DrawCondition(follower, i, order) ?? act;

@@ -14,6 +14,8 @@ namespace UnityTTD.Core
         public float tilesPerSecond;
         /// <summary>The kind of rail it is made for.</summary>
         public RailType railType;
+        /// <summary>An electric engine that runs on plain rail because this game has no wires.</summary>
+        public bool wired;
         /// <summary>In horsepower, and its own weight in tonnes. They decide how fast it climbs.</summary>
         public int power;
         public int weight;

@@ -39,7 +39,7 @@ namespace UnityTTD.Game
                 GUI.DrawTexture(GUILayoutUtility.GetRect(FaceWidth / 2f, FaceHeight / 2f, GUILayout.ExpandWidth(false)), FacePicture(company.Face));
                 string manager = company.Manager.Length > 0 ? $", run by {company.Manager}" : "";
                 GUILayout.Label($"{place++}. {company.Name}{you}{manager}: {Money(simulation.CompanyValue(company))}, rating {simulation.PerformanceScore(company)}");
-                if (company.Id != localCompany && simulation.IsForSale(company))
+                if (company.Id != localCompany && (simulation.IsForSale(company) || company.Computer && !simulation.Networked))
                 {
                     int id = company.Id;
                     if (GUILayout.Button($"Buy for {Money(simulation.TakeoverPrice(company))}", GUILayout.Width(130f)))

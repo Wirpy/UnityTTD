@@ -76,6 +76,8 @@ namespace UnityTTD.Core
         ServiceIfNeeded,
         /// <summary>Stop in the depot until the player starts the vehicle again.</summary>
         Stop,
+        /// <summary>Wait in the depot until it is well spaced from the others with these orders.</summary>
+        Unbunch,
     }
 
     /// <summary>One line in a vehicle's orders, as in OpenTTD: a place to call at, and what to do there.</summary>
@@ -156,6 +158,20 @@ namespace UnityTTD.Core
                 var order = orders[Index];
                 return order.Nearest && nearest.HasValue ? order.At(nearest.Value) : order;
             }
+        }
+
+        /// <summary>Set while this vehicle waits in a depot to be spaced out.</summary>
+        internal bool Unbunching;
+        /// <summary>The day it leaves, or left. Zero before its first wait, and while that is not yet settled.</summary>
+        internal long UnbunchDay;
+        /// <summary>How many days its last round trip took.</summary>
+        internal int RoundTripDays;
+        internal bool UnbunchSettled;
+
+        internal void StartUnbunching()
+        {
+            Unbunching = true;
+            UnbunchSettled = false;
         }
 
         /// <summary>The depot this vehicle picked for a nearest depot order it is following.</summary>

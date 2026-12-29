@@ -24,8 +24,26 @@ namespace UnityTTD.Core
         private int ClearCost(TileCoord tile) =>
             Map[tile] == TileType.Trees ? Settings.clearTreesCost : Map[tile] == TileType.Grass ? GrassCost(tile) : 0;
 
-        private static IEnumerable<TileCoord> Area(TileCoord from, TileCoord to)
+        /// <summary>
+        /// The tiles of a rectangle from one corner to the other: square to the map, or, as with
+        /// Ctrl in OpenTTD, turned half a right angle to it.
+        /// </summary>
+        public static IEnumerable<TileCoord> Area(TileCoord from, TileCoord to, bool diagonal = false)
         {
+            if (diagonal)
+            {
+                int u1 = from.X + from.Y, u2 = to.X + to.Y, v1 = from.X - from.Y, v2 = to.X - to.Y;
+                int low = Math.Min(u1, u2), high = Math.Max(u1, u2), left = Math.Min(v1, v2), right = Math.Max(v1, v2);
+                for (int u = low; u <= high; u++)
+                {
+                    for (int v = left; v <= right; v++)
+                    {
+                        // Both sums of a tile's two numbers are odd or both even.
+                        if (((u + v) & 1) == 0) yield return new TileCoord((u + v) >> 1, (u - v) >> 1);
+                    }
+                }
+                yield break;
+            }
             for (int y = Math.Min(from.Y, to.Y); y <= Math.Max(from.Y, to.Y); y++)
             {
                 for (int x = Math.Min(from.X, to.X); x <= Math.Max(from.X, to.X); x++) yield return new TileCoord(x, y);
@@ -36,57 +54,104 @@ namespace UnityTTD.Core
         /// Brings every corner of a rectangle of tiles to one height, as far as the money and
         /// whatever is in the way allow. It succeeds if any land moved.
         /// </summary>
-        public CommandResult LevelLand(TileCoord from, TileCoord to, int height)
+        public CommandResult LevelLand(TileCoord from, TileCoord to, int height, bool diagonal = false)
         {
             if (!Map.Contains(from) || !Map.Contains(to)) return CommandResult.Fail("That is outside the map.");
             if (height < 0 || height > GameMap.MaxHeight) return CommandResult.Fail("Land cannot go there.");
             bool moved = false;
             var problem = CommandResult.Fail("That land is already level.");
-            for (int y = Math.Min(from.Y, to.Y); y <= Math.Max(from.Y, to.Y) + 1; y++)
+            var corners = new List<(int x, int y)>();
+            var seen = new HashSet<(int, int)>();
+            foreach (var tile in Area(from, to, diagonal))
             {
-                for (int x = Math.Min(from.X, to.X); x <= Math.Max(from.X, to.X) + 1; x++)
+                if (!Map.Contains(tile)) continue;
+                for (int y = tile.Y; y <= tile.Y + 1; y++)
                 {
-                    while (Map.CornerHeight(x, y) != height)
+                    for (int x = tile.X; x <= tile.X + 1; x++)
                     {
-                        var result = ChangeHeight(x, y, Math.Sign(height - Map.CornerHeight(x, y)));
-                        if (!result.Ok)
-                        {
-                            problem = result;
-                            break;
-                        }
-                        moved = true;
+                        if (seen.Add((x, y))) corners.Add((x, y));
                     }
+                }
+            }
+            corners.Sort((a, b) => a.y != b.y ? a.y.CompareTo(b.y) : a.x.CompareTo(b.x));
+            foreach (var (x, y) in corners)
+            {
+                while (Map.CornerHeight(x, y) != height)
+                {
+                    var result = ChangeHeight(x, y, Math.Sign(height - Map.CornerHeight(x, y)));
+                    if (!result.Ok)
+                    {
+                        problem = result;
+                        break;
+                    }
+                    moved = true;
                 }
             }
             return moved ? CommandResult.Success : problem;
         }
 
         /// <summary>Plants trees on the open grass in a rectangle, which councils like a little.</summary>
-        public CommandResult PlantTrees(TileCoord from, TileCoord to)
+        public CommandResult PlantTrees(TileCoord from, TileCoord to, bool diagonal = false, int species = -1)
         {
             if (!Map.Contains(from) || !Map.Contains(to)) return CommandResult.Fail("That is outside the map.");
             var problem = CommandResult.Fail("Trees can only be planted on open grass.");
             bool planted = false;
-            foreach (var tile in Area(from, to))
+            foreach (var tile in Area(from, to, diagonal))
             {
-                if (Map[tile] != TileType.Grass || Map.CoverAt(tile) == GroundCover.Rocks || Map.SpanAt(tile) != null || Map.UnderBridge(tile)) continue;
+                if (!CanPlant(tile)) continue;
                 var result = Pay(Settings.plantTreesCost);
                 if (!result.Ok) return planted ? CommandResult.Success : result;
-                PutTrees(tile);
+                PutTrees(tile, species);
                 AuthorityAt(tile)?.ChangeRating(acting.Id, 7, 0);
                 planted = true;
             }
             return planted ? CommandResult.Success : problem;
         }
 
+        private bool CanPlant(TileCoord tile) =>
+            Map.Contains(tile) && Map[tile] == TileType.Grass && Map.CoverAt(tile) != GroundCover.Rocks
+            && Map.SpanAt(tile) == null && !Map.UnderBridge(tile);
+
+        /// <summary>How far from its middle a scattered forest reaches.</summary>
+        private const int ForestReach = 7;
+
+        /// <summary>
+        /// Plants a loose wood around a tile, thick in the middle and thin at the edge, as far as
+        /// the money goes.
+        /// </summary>
+        public CommandResult ScatterForest(TileCoord centre, int species = -1)
+        {
+            if (!Map.Contains(centre)) return CommandResult.Fail("That is outside the map.");
+            var problem = CommandResult.Fail("Trees can only be planted on open grass.");
+            bool planted = false;
+            for (int dy = -ForestReach; dy <= ForestReach; dy++)
+            {
+                for (int dx = -ForestReach; dx <= ForestReach; dx++)
+                {
+                    var tile = centre.Offset(dx, dy);
+                    int far = dx * dx + dy * dy, edge = ForestReach * ForestReach;
+                    // Worked out from the tile and the day, so that every computer gets the same wood.
+                    uint scrambled = unchecked((uint)(tile.X * 73856093) ^ (uint)(tile.Y * 19349663) ^ (uint)(Today * 83492791));
+                    if (far > edge || (scrambled >> 7) % 100 >= 85 - 70 * far / edge || !CanPlant(tile)) continue;
+                    var result = Pay(Settings.plantTreesCost);
+                    if (!result.Ok) return planted ? CommandResult.Success : result;
+                    PutTrees(tile, species);
+                    AuthorityAt(tile)?.ChangeRating(acting.Id, 7, 0);
+                    planted = true;
+                }
+            }
+            return planted ? CommandResult.Success : problem;
+        }
+
         /// <summary>Buys the open ground in a rectangle, so that towns cannot build there.</summary>
-        public CommandResult BuyLand(TileCoord from, TileCoord to)
+        public CommandResult BuyLand(TileCoord from, TileCoord to, bool diagonal = false)
         {
             if (!Map.Contains(from) || !Map.Contains(to)) return CommandResult.Fail("That is outside the map.");
             var problem = CommandResult.Fail("Only open ground can be bought.");
             bool bought = false;
-            foreach (var tile in Area(from, to))
+            foreach (var tile in Area(from, to, diagonal))
             {
+                if (!Map.Contains(tile)) continue;
                 var type = Map[tile];
                 if (type != TileType.Grass && type != TileType.Trees || Map.LayersAt(tile).Count > 0) continue;
                 var result = Pay(Settings.buyLandCost + (type == TileType.Trees ? Settings.clearTreesCost : GrassCost(tile)));

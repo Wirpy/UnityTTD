@@ -345,13 +345,20 @@ namespace UnityTTD.Core
         {
         }
 
-        public BuildSignalCommand(TileCoord tile, SignalType type = SignalType.Path)
+        /// <summary>A side the track meant goes to, where a tile has two, or -1.</summary>
+        public int Toward = -1;
+        public SignalLook Look;
+
+        public BuildSignalCommand(TileCoord tile, SignalType type = SignalType.Path, Side? toward = null, SignalLook look = SignalLook.ByYear)
         {
             Tile = tile;
             Type = type;
+            Toward = toward.HasValue ? (int)toward.Value : -1;
+            Look = look;
         }
 
-        protected internal override CommandResult Run(Simulation game) => game.BuildSignal(Tile, Type);
+        protected internal override CommandResult Run(Simulation game) =>
+            game.BuildSignal(Tile, Type, Toward >= 0 && Toward < 4 ? (Side)Toward : (Side?)null, Look);
     }
 
     public sealed class BuildBridgeCommand : Command
@@ -982,6 +989,22 @@ namespace UnityTTD.Core
         }
 
         protected internal override CommandResult Run(Simulation game) => TrainCommand.OnTrain(game, Train, game.StartStopTrain);
+    }
+
+    public sealed class SendToServiceCommand : Command
+    {
+        public int Vehicle;
+
+        public SendToServiceCommand()
+        {
+        }
+
+        public SendToServiceCommand(int vehicle)
+        {
+            Vehicle = vehicle;
+        }
+
+        protected internal override CommandResult Run(Simulation game) => VehicleCommand.OnVehicle(game, Vehicle, game.SendToService);
     }
 
     public sealed class SendToDepotCommand : Command

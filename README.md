@@ -51,6 +51,10 @@ Pick a tool, then click the map:
 - **Sign**: click to put up a sign, or click a sign to change or remove it.
 - **HQ, colour**: click to build your 2 by 2 headquarters, or elsewhere to move it (1% of your company's value). It grows as you do better, sends a few passengers and some mail to stations that reach it, and more as it grows. The same window sets your company colour.
 
+- **Ctrl**, as in OpenTTD: a land, trees or buy-land drag covers a diagonal area; **Road** removes; dragging **Rail** or **Signal** removes; a new stop or station can then be joined to a distant one; and **Send to a depot** only services the vehicle.
+- **More building**: raising the sea makes land; stops and platforms go under a bridge at least two levels up; dragging another kind of bridge over one replaces it; **Trees** offers a kind and a scattered forest; **Signal** offers lights or semaphores and the drag spacing.
+- **Unbunch**: a depot order can hold vehicles that share orders until they are spaced out.
+
 Trains, buses, trucks and trams gather speed from a standstill. A train with a weak engine or a long load takes longer.
 
 ## Menu and sound

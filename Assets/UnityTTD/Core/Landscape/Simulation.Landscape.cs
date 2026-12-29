@@ -165,9 +165,10 @@ namespace UnityTTD.Core
         }
 
         /// <summary>New trees, young if trees grow in this game.</summary>
-        private void PutTrees(TileCoord tile)
+        private void PutTrees(TileCoord tile, int species = -1)
         {
             Map[tile] = TileType.Trees;
+            Map.SetSpecies(tile, species);
             if (Settings.treeGrowth && !Editing) Map.SetSapling(tile, MonthsToGrow);
         }
 
