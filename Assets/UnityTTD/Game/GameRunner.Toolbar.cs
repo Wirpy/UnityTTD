@@ -92,6 +92,10 @@ namespace UnityTTD.Game
                 Item("Game settings", () => Show(Screens.Rules)),
                 Item("Town names", () => { playerOptions.townNames = !playerOptions.townNames; SavePlayerOptions(); }, playerOptions.townNames),
                 Item("Station names", () => { playerOptions.stationNames = !playerOptions.stationNames; SavePlayerOptions(); }, playerOptions.stationNames),
+                Item("Waypoint names", () => { playerOptions.waypointNames = !playerOptions.waypointNames; SavePlayerOptions(); }, playerOptions.waypointNames),
+                Item("Rivals' names and signs", () => { playerOptions.rivalSigns = !playerOptions.rivalSigns; SavePlayerOptions(); }, playerOptions.rivalSigns),
+                Item("Industry names", () => { playerOptions.industryNames = !playerOptions.industryNames; SavePlayerOptions(); }, playerOptions.industryNames),
+                Item("Waiting cargo and loads", () => { playerOptions.cargoLabels = !playerOptions.cargoLabels; SavePlayerOptions(); }, playerOptions.cargoLabels),
                 Item("See-through options", () => Toggle(Window.SeeThrough)),
                 Item("Underground view", ToggleUnderground, underground),
                 Item("Smoke and explosions", () => { playerOptions.effects = !playerOptions.effects; SavePlayerOptions(); }, playerOptions.effects))));

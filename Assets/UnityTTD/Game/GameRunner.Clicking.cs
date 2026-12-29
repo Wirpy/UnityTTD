@@ -53,8 +53,11 @@ namespace UnityTTD.Game
                 return new MapSign { Area = area, Text = text, Open = open };
             }
 
+            bool Wanted(int owner) => playerOptions.rivalSigns || owner == localCompany || owner < 0;
+
             foreach (var sign in simulation.Signs)
             {
+                if (!Wanted(sign.Owner)) continue;
                 var tile = sign.Tile;
                 var shown = At(tile, 0.3f, false, sign.Text, () => ClickWithSignTool(tile));
                 if (shown.HasValue) yield return shown.Value;
@@ -63,26 +66,30 @@ namespace UnityTTD.Game
             {
                 var town = simulation.Towns[i];
                 int index = i;
-                var shown = At(town.Centre, 1.6f, false, $"{town.Name} ({town.Houses})", () => OpenInfo(Subject.Town, default, index));
+                var shown = At(town.Centre, 1.6f, false, $"{town.Name} ({town.Population})", () => OpenInfo(Subject.Town, default, index));
                 if (shown.HasValue) yield return shown.Value;
             }
 
-            if (!playerOptions.stationNames) yield break;
             foreach (var tile in WaypointsAndBuoys())
             {
+                if (!playerOptions.waypointNames) break;
+                if (!Wanted(simulation.Map.OwnerAt(tile))) continue;
                 var at = tile;
                 var shown = At(tile, 0f, true, simulation.PlaceNameAt(tile), () => OpenInfo(Subject.Place, at));
                 if (shown.HasValue) yield return shown.Value;
             }
+            if (!playerOptions.stationNames) yield break;
             var stations = new List<Station>(simulation.Stations);
             foreach (var station in stations)
             {
+                if (!Wanted(station.Owner)) continue;
                 var tile = station.Tile;
                 var shown = At(simulation.NamePlaceOf(tile), 0f, true, simulation.StationName(station), () => OpenInfo(Subject.Station, tile));
                 if (shown.HasValue) yield return shown.Value;
             }
             foreach (var stop in simulation.TruckStops)
             {
+                if (!Wanted(stop.Owner)) continue;
                 // One built beside a train station, dock or airport goes by that station's name.
                 if (stations.Exists(s => (s is RailStation rail && rail.Cargo.SameStationAs(stop.Cargo))
                     || (s is HubStation hub && hub.Cargo.SameStationAs(stop.Cargo)))) continue;

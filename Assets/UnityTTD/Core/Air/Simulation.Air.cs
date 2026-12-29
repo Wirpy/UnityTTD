@@ -209,7 +209,7 @@ namespace UnityTTD.Core
             airport.Wipe();
             airport.Cargo.Wipe();
             string runway = plane.Type.jet && airport.Type.ShortRunway ? " on a short runway" : "";
-            Cargo.Announce($"Plane crash{runway}! {dead} die at {airport.Town.Name} airport.");
+            Cargo.Announce($"Plane crash{runway}! {dead} die at {airport.Town.Name} airport.", NewsKind.Accident, airport.Corner);
         }
 
         /// <summary>Adds an airport to the orders, or its hangar if that is where the click was.</summary>

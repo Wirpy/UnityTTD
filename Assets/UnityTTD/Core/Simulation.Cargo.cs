@@ -200,7 +200,7 @@ namespace UnityTTD.Core
             foreach (var kind in kinds)
             {
                 if (!MapGenerator.TryAddIndustry(Map, Cargo, builder, kind.Value, Towns, SuitsZone)) continue;
-                Cargo.Announce($"A new {kind.Value.name.ToLowerInvariant()} has opened.");
+                Cargo.Announce($"A new {kind.Value.name.ToLowerInvariant()} has opened.", NewsKind.Industry, Cargo.Industries[Cargo.Industries.Count - 1].Tile);
                 break;
             }
         }

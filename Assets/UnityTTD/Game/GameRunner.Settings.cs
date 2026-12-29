@@ -45,24 +45,39 @@ namespace UnityTTD.Game
 
             GUILayout.Label(T("News to show"));
             var kinds = (NewsKind[])Enum.GetValues(typeof(NewsKind));
-            if (playerOptions.news == null || playerOptions.news.Length != kinds.Length)
+            if (playerOptions.news == null || playerOptions.news.Length != kinds.Length || playerOptions.tickerOnly == null || playerOptions.tickerOnly.Length != kinds.Length)
             {
                 var all = new bool[kinds.Length];
-                for (int i = 0; i < all.Length; i++) all[i] = playerOptions.Shows((NewsKind)i);
+                var ticker = new bool[kinds.Length];
+                for (int i = 0; i < all.Length; i++)
+                {
+                    all[i] = playerOptions.Shows((NewsKind)i);
+                    ticker[i] = playerOptions.TickerOnly((NewsKind)i);
+                }
                 playerOptions.news = all;
+                playerOptions.tickerOnly = ticker;
             }
             GUILayout.BeginHorizontal();
             for (int i = 0; i < kinds.Length; i++)
             {
-                if (i == 3)
+                if (i > 0 && i % 3 == 0)
                 {
                     GUILayout.EndHorizontal();
                     GUILayout.BeginHorizontal();
                 }
-                playerOptions.news[i] = GUILayout.Toggle(playerOptions.news[i], T(kinds[i].ToString()));
+                // Off, in the status bar only, or in the newspaper too.
+                int how = !playerOptions.news[i] ? 0 : playerOptions.tickerOnly[i] ? 1 : 2;
+                if (GUILayout.Button($"{T(kinds[i].ToString())}: {T(NewsWays[how])}"))
+                {
+                    how = (how + 1) % NewsWays.Length;
+                    playerOptions.news[i] = how > 0;
+                    playerOptions.tickerOnly[i] = how == 1;
+                }
             }
             GUILayout.EndHorizontal();
         }
+
+        private static readonly string[] NewsWays = { "off", "ticker", "full" };
 
         private static readonly float[] InterfaceSizes = { 0f, 1f, 1.5f, 2f, 3f };
         private static readonly string[] InterfaceSizeNames = { "Automatic", "1x", "1.5x", "2x", "3x" };
@@ -87,6 +102,14 @@ namespace UnityTTD.Game
             GUILayout.BeginHorizontal();
             options.townNames = GUILayout.Toggle(options.townNames, T("Town names"));
             options.stationNames = GUILayout.Toggle(options.stationNames, T("Station names"));
+            GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal();
+            options.waypointNames = GUILayout.Toggle(options.waypointNames, T("Waypoint names"));
+            options.rivalSigns = GUILayout.Toggle(options.rivalSigns, T("Rivals' names and signs"));
+            GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal();
+            options.industryNames = GUILayout.Toggle(options.industryNames, T("Industry names"));
+            options.cargoLabels = GUILayout.Toggle(options.cargoLabels, T("Waiting cargo and loads"));
             GUILayout.EndHorizontal();
             options.buildEstimates = GUILayout.Toggle(options.buildEstimates, T("Show price and reach while building"));
             options.effects = GUILayout.Toggle(options.effects, T("Smoke and explosions"));

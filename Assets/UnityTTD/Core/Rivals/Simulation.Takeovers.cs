@@ -67,7 +67,7 @@ namespace UnityTTD.Core
             Company.Spend(price, FinanceCategory.Other);
             PassOn(id, acting.Id);
             bought.Closed = true;
-            Cargo.Announce($"{acting.Name} has bought {bought.Name}.");
+            Cargo.Announce($"{acting.Name} has bought {bought.Name}.", NewsKind.Company);
             return CommandResult.Success;
         }
 
@@ -85,7 +85,7 @@ namespace UnityTTD.Core
             companies[old.Id] = company;
             // The councils do not hold the old company against the new one.
             foreach (var town in Towns) town.Forget(company.Id);
-            Cargo.Announce($"{company.Name} is starting again.");
+            Cargo.Announce($"{company.Name} is starting again.", NewsKind.Company);
             return CommandResult.Success;
         }
 
@@ -205,13 +205,13 @@ namespace UnityTTD.Core
             foreach (var company in companies)
             {
                 if (company.Closed) continue;
-                if (company.MonthsInTrouble == MonthsUntilWarning) Cargo.Announce($"{company.Name} is in trouble: it owes more than the bank would lend.");
+                if (company.MonthsInTrouble == MonthsUntilWarning) Cargo.Announce($"{company.Name} is in trouble: it owes more than the bank would lend.", NewsKind.Company);
                 if (!CanGoBankrupt(company)) continue;
-                if (company.MonthsInTrouble == MonthsUntilForSale) Cargo.Announce($"{company.Name} is in trouble and can be bought.");
+                if (company.MonthsInTrouble == MonthsUntilForSale) Cargo.Announce($"{company.Name} is in trouble and can be bought.", NewsKind.Company);
                 if (company.MonthsInTrouble < MonthsUntilClosed) continue;
                 PassOn(company.Id, Nobody);
                 company.Closed = true;
-                Cargo.Announce($"{company.Name} has gone out of business.");
+                Cargo.Announce($"{company.Name} has gone out of business.", NewsKind.Company);
             }
         }
     }

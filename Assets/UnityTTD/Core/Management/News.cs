@@ -2,7 +2,7 @@ using System;
 
 namespace UnityTTD.Core
 {
-    public enum NewsKind { Industry, Subsidy, Town, Station, Vehicle, Advice }
+    public enum NewsKind { Industry, Subsidy, Town, Station, Vehicle, Advice, Accident, Company, Economy }
 
     /// <summary>One message about something that happened.</summary>
     public class NewsItem
