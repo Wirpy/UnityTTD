@@ -46,7 +46,7 @@ namespace UnityTTD.Core
             {
                 if (CanBuild(type) && !type.HelicoptersOnly && (field == null || type.Width * type.Depth < field.Width * field.Depth)) field = type;
             }
-            if (field == null) return false;
+            if (field == null || !RoomFor(VehicleKind.Aircraft).Ok) return false;
             var craft = RivalCraft(Settings.planes, t => !(t.jet && field.ShortRunway), null);
             if (craft == null) return false;
             int cost = craft.price + 2 * AirportPrice(field);
@@ -226,7 +226,7 @@ namespace UnityTTD.Core
             {
                 if (CanBuild(type) && !type.HelicoptersOnly && (field == null || type.Width * type.Depth < field.Width * field.Depth)) field = type;
             }
-            if (field == null) return false;
+            if (field == null || !RoomFor(VehicleKind.Aircraft).Ok) return false;
             var craft = RivalCraft(Settings.planes, t => !(t.jet && field.ShortRunway) && !t.helicopter, cargo);
             if (craft == null) return false;
             int cost = craft.price + 2 * AirportPrice(field);

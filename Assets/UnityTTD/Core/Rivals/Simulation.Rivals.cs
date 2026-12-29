@@ -33,7 +33,7 @@ namespace UnityTTD.Core
         /// <summary>The day the next computer company may start.</summary>
         private long nextRivalDay;
 
-        private long Today => Calendar.Date.Ticks / TimeSpan.TicksPerDay;
+        private long Today => Calendar.EconomyDate.Ticks / TimeSpan.TicksPerDay;
 
         private void StartRivals()
         {
@@ -90,7 +90,7 @@ namespace UnityTTD.Core
             int gone = companies.FindIndex(c => c.Computer && c.Closed);
             if (gone < 0) return false;
             var old = companies[gone];
-            companies[gone] = new Company(Settings.startMoney, Settings.startLoan, Calendar.Date.Year)
+            companies[gone] = new Company(Settings.startMoney, Settings.startLoan, Calendar.EconomyDate.Year)
             {
                 Id = gone, Name = name, FoundedAs = name, Colour = old.Colour, Autorenew = Settings.autorenew, Computer = true,
             };
@@ -423,7 +423,7 @@ namespace UnityTTD.Core
         {
             // One bus line for each company.
             var type = NewestRoadType();
-            if (type == null || Towns.Count < 2 || buses.Exists(b => b.Owner == acting.Id)) return false;
+            if (type == null || Towns.Count < 2 || buses.Exists(b => b.Owner == acting.Id) || !RoomFor(VehicleKind.Bus).Ok) return false;
             var (first, second) = NeighbouringTowns();
             return BuildRoute(t => NearCentre(first, t, 3), t => NearCentre(second, t, 3),
                 Around(first.Centre, 3), Around(second.Centre, 3), (from, to) =>

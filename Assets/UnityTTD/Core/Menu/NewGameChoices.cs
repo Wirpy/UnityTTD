@@ -22,7 +22,16 @@ namespace UnityTTD.Core
         public static readonly int[] SeaLevelPercents = { 0, 7, 17, 27, 42 };
         public static readonly string[] SmoothnessNames = { "Very smooth", "Smooth", "Rough", "Very rough" };
         public static readonly string[] VarietyNames = { "None", "Very low", "Low", "Medium", "High", "Very high" };
-        public static readonly string[] RiverNames = { "None", "Few", "Many" };
+        public static readonly string[] RiverNames = { "None", "Few", "Medium", "Many" };
+        /// <summary>What GameSettings.rivers is for each name.</summary>
+        public static readonly int[] RiverAmounts = { 0, 1, 3, 2 };
+        public static readonly string[] HeightmapTurnNames = { "Not turned", "Quarter right", "Half turn", "Quarter left" };
+        public static readonly string[] EconomyNames = { "Original", "Smooth", "Frozen" };
+        /// <summary>What GameSettings.economyType is for each name.</summary>
+        public static readonly int[] EconomyTypes = { CargoNetwork.OriginalEconomy, CargoNetwork.SmoothEconomy, CargoNetwork.FrozenEconomy };
+        public static readonly string[] TimeNames = { "Days and years", "Minutes" };
+        public static readonly string[] YearLengthNames = { "Date stands still", "12 min", "24 min", "60 min", "120 min" };
+        public static readonly int[] YearLengths = { 0, 12, 24, 60, 120 };
         public static readonly string[] RivalNames = { "None", "1", "2", "3", "5", "7", "10", "14" };
         public static readonly int[] RivalCounts = { 0, 1, 2, 3, 5, 7, 10, 14 };
         public static readonly string[] RivalIntervalNames = { "All at once", "5 min", "10 min", "20 min", "40 min", "60 min" };
@@ -58,6 +67,13 @@ namespace UnityTTD.Core
         public int Terrain;
         public int Sea;
         public int Rivers;
+        /// <summary>Quarter turns clockwise for a heightmap.</summary>
+        public int HeightmapTurn;
+        /// <summary>Index into EconomyNames.</summary>
+        public int Economy = 1;
+        public bool TimeInMinutes;
+        /// <summary>Index into YearLengths.</summary>
+        public int YearLength = 1;
         public int Industries = 2;
         /// <summary>Index into TownNumberNames.</summary>
         public int Towns;
@@ -121,7 +137,11 @@ namespace UnityTTD.Core
             Terrain = settings.hillHeight > 0 && Array.IndexOf(HillHeights, settings.hillHeight) < 0
                 ? CustomTerrain : Closest(HillHeights, settings.hillHeight),
             Sea = Math.Max(0, Math.Min(SeaNames.Length - 1, settings.seaCoasts)),
-            Rivers = Math.Max(0, Math.Min(RiverNames.Length - 1, settings.rivers)),
+            Rivers = Math.Max(0, Array.IndexOf(RiverAmounts, settings.rivers)),
+            HeightmapTurn = settings.heightmapTurn & 3,
+            Economy = Math.Max(0, Array.IndexOf(EconomyTypes, settings.economyType)),
+            TimeInMinutes = settings.timeInMinutes,
+            YearLength = Closest(YearLengths, settings.minutesPerYear),
             StartYear = Closest(StartYears, settings.startYear),
             Breakdowns = Math.Max(0, Math.Min(2, settings.vehicleBreakdowns)),
             TownRoads = Math.Max(0, Math.Min(TownRoadNames.Length - 1, settings.townRoadLayout)),
@@ -157,7 +177,11 @@ namespace UnityTTD.Core
             settings.seaCoasts = Sea;
             settings.waterEdges = WaterEdges;
             settings.seaPercent = SeaLevel == CustomSeaLevel ? Math.Max(1, Math.Min(90, SeaPercent)) : SeaLevelPercents[SeaLevel];
-            settings.rivers = Rivers;
+            settings.rivers = RiverAmounts[Rivers];
+            settings.heightmapTurn = HeightmapTurn;
+            settings.economyType = EconomyTypes[Economy];
+            settings.timeInMinutes = TimeInMinutes;
+            settings.minutesPerYear = YearLengths[YearLength];
             settings.startYear = StartYears[StartYear];
             settings.townRoadLayout = TownRoads;
             settings.vehicleBreakdowns = Breakdowns;

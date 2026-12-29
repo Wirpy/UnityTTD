@@ -16,7 +16,7 @@ namespace UnityTTD.Core
 
         public static float ForPassengers(int passengers, int distance, float secondsAboard, GameSettings settings)
         {
-            int periods = (int)(secondsAboard / settings.periodSeconds);
+            int periods = (int)(secondsAboard / settings.periodSeconds) * settings.cargoAgeing / 100;
             int rate = Math.Max(LowestRate, FullRate - periods - Math.Max(0, periods - FasterFallAfter));
             return passengers * distance * rate * settings.passengerPayment / Divisor;
         }

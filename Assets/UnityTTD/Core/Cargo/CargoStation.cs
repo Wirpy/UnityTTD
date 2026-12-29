@@ -321,7 +321,7 @@ namespace UnityTTD.Core
         }
 
         /// <summary>Moves each rating a little towards what the service deserves, and loses neglected cargo.</summary>
-        internal void UpdateRatings(Random random, int bonus = 0)
+        internal void UpdateRatings(Random random, int bonus = 0, bool perfect = false)
         {
             if (shared.PeriodsSinceUnload < ForgetAfterPeriods) shared.PeriodsSinceUnload++;
             foreach (var g in goods.Values)
@@ -342,7 +342,8 @@ namespace UnityTTD.Core
                     if (packet.Bound) bound += (int)packet.Units;
                 }
                 int waiting = g.Waiting + bound;
-                g.Rating = StationRating.Next(g.Rating, g.PeriodsSincePickup, waiting, (int)g.VehicleAgeYears, g.VehicleSpeed, bonus, g.ByShip);
+                g.Rating = perfect ? StationRating.Maximum
+                    : StationRating.Next(g.Rating, g.PeriodsSincePickup, waiting, (int)g.VehicleAgeYears, g.VehicleSpeed, bonus, g.ByShip);
 
                 int lost = 0;
                 if (g.Rating <= 64 && waiting >= 100) lost += 1 + random.Next(waiting < 200 ? 8 : 32);

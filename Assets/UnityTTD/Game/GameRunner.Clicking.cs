@@ -243,6 +243,17 @@ namespace UnityTTD.Game
             {
                 GUILayout.Label($"Makes: {makes}");
                 if (industry.Rate > 0) GUILayout.Label($"{industry.Rate} in each batch");
+                if (simulation.Settings.setProduction && industry.Extracts)
+                {
+                    int rate = industry.Rate;
+                    GUILayout.BeginHorizontal();
+                    if (Small("Half")) rate = Math.Max(1, industry.Rate / 2);
+                    if (Small("Less")) rate = Math.Max(1, industry.Rate - 1);
+                    if (Small("More")) rate = Math.Min(255, industry.Rate + 1);
+                    if (Small("Double")) rate = Math.Min(255, industry.Rate * 2);
+                    GUILayout.EndHorizontal();
+                    if (rate != industry.Rate) DoAsHost(new SandboxSetProductionCommand(industry.Tile, rate));
+                }
             }
             DrawProduction(industry);
             GUILayout.Label($"{industry.Received} delivered here so far");

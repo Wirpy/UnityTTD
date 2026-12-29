@@ -77,7 +77,7 @@ namespace UnityTTD.Core
         private bool BuildTramRoute()
         {
             // One tram line for each company.
-            if (Towns.Count < 2 || trams.Exists(t => t.Owner == acting.Id)) return false;
+            if (Towns.Count < 2 || trams.Exists(t => t.Owner == acting.Id) || !RoomFor(VehicleKind.Tram).Ok) return false;
             var (first, second) = NeighbouringTowns();
             int length = first.Centre.ManhattanDistance(second.Centre) + 2;
             int extras = Settings.stopCost * 2 + Settings.tramDepotCost + Settings.tramVehicleCost * 2 + length * Settings.tramCost * 2;

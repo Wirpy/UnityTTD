@@ -144,6 +144,8 @@ namespace UnityTTD.Core
             int pieces = 0;
             foreach (var like in wanted) pieces += Pieces(like);
             if (pieces > MaxVehicles) return TooLong();
+            var room = RoomFor(VehicleKind.Train);
+            if (!room.Ok) return room;
             var vehicles = new List<Wagon>();
             int basePrice = 0;
             foreach (var like in wanted)
@@ -868,7 +870,7 @@ namespace UnityTTD.Core
                 {
                     train.ProfitThisYear += packet.Transfer(CargoPayment.Income(type.basePayment,
                         packet.Origin.ManhattanDistance(station.Tile), (int)packet.Units, (int)(packet.Seconds / Settings.daySeconds),
-                        type.fastPeriods, type.slowPeriods), Settings) * Economy.PaymentFactor;
+                        type.fastPeriods, type.slowPeriods, Settings.cargoAgeing), Settings) * Economy.PaymentFactor;
                     station.Cargo.Receive(wagon.CargoId, packet);
                     wagon.Transferred = true;
                     continue;
@@ -876,7 +878,7 @@ namespace UnityTTD.Core
                 int delivered = Cargo.Deliver(station.Cargo, wagon.CargoId, (int)packet.Units);
                 TrainDelivers(train, new Delivery(wagon.CargoId, packet.Origin, station.Tile, delivered,
                     CargoPayment.Income(type.basePayment, packet.Origin.ManhattanDistance(station.Tile), delivered,
-                        (int)(packet.Seconds / Settings.daySeconds), type.fastPeriods, type.slowPeriods)));
+                        (int)(packet.Seconds / Settings.daySeconds), type.fastPeriods, type.slowPeriods, Settings.cargoAgeing)));
                 if (packet.Units >= 1f) train.ProfitThisYear -= packet.FeederShare * delivered / (int)packet.Units * Economy.PaymentFactor;
             }
         }

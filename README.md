@@ -80,6 +80,12 @@ Very large maps are heavy: 4096 by 4096 takes about a minute to make, several gi
 
 When adding something to the game, save it in `Assets/UnityTTD/Core/Save/SaveState.cs`. A test fails if a field is missed. Older saves must keep loading, so read each new name with a fallback.
 
+## Economy, time and limits
+
+As in OpenTTD, the new game screen picks the **Economy**: **Smooth** (industries change their output a little, fairly often), **Original** (rarely, but it doubles or halves) or **Frozen** (no changes or closures; new industries still open). **Time told in** can be **Minutes** instead of days: durations are shown in minutes and seconds, a company's books are numbered periods of about 12 minutes, and you choose how long a calendar year takes, or stop the date altogether. The year decides which vehicles there are.
+
+**Game settings** also has the cargo that towns and industries make (15% to 300%), how fast cargo ages, how much freight weighs in trains, and the most trains, road vehicles, ships and aircraft a company may have. In `settings.json` these are `economyType`, `timeInMinutes`, `minutesPerYear`, `townCargoScale`, `industryCargoScale`, `cargoAgeing`, `freightWeight`, `maxTrains`, `maxRoadVehicles`, `maxShips` and `maxAircraft`.
+
 ## Vehicle models come and go
 
 As in OpenTTD, each game shifts when new models appear and how reliable they are. A new one is offered to one company for a year first, and old ones are withdrawn from sale; those you own keep running. `modelVariation` and `neverExpireVehicles` in `settings.json` switch these off.
@@ -122,7 +128,7 @@ A **vehicle's window** has a view that stays on it, buttons down the side to fin
 
 Holding the mouse still with a building tool shows what it would cost, or why it cannot be done. Station tools also outline their reach and say what would be accepted and supplied; a station's window can show its reach too. **See-through buildings** (or X) thins houses, trees and industries. **Screenshot** in the toolbar's **Help** menu saves a picture without the panels, Ctrl+S one with them, both in the `screenshots` folder of Unity's persistent data path.
 
-**Game settings** in the Esc menu changes the rules of the running game. Its sandbox switches give unlimited money, or every vehicle, bridge and airport whatever the year; a game that has used them keeps no high score. **Options** sets the language, currency, speed units, names on the map, building estimates, the camera, autosave (every 10 minutes unless changed) and which news to show.
+**Game settings** in the Esc menu changes the rules of the running game. Its sandbox switches give unlimited money, or every vehicle, bridge and airport whatever the year, let **Remove** take down industries with no council objecting, hold every station rating at full, and let you set what a raw industry makes (in its window). The same screen jumps to another year and, on one computer, lets you play as another company. A game that has used any of these keeps no high score. **Options** sets the language, currency, speed units, names on the map, building estimates, the camera, autosave (every 10 minutes unless changed) and which news to show.
 
 German, French and Swedish cover the menus, tools, buttons and window names; longer messages, news and some window text are still in English. A language is one file in `Assets/Resources/Lang`.
 
@@ -257,7 +263,7 @@ Still different:
 
 ## Seas, rivers and heightmaps
 
-The new game screen picks the **Sea** (none, one coast, two coasts or an island) and the **Rivers** (none, few or many). In `settings.json` these are `seaCoasts` (0 to 3) and `rivers` (0 to 2). Rivers run downhill from inland springs to the sea or a lake, with rapids where they drop a level. Some end inland in a lake or wetland of their own, and a long river that reaches sea level grows two and then three tiles wide. Cross water with a bridge.
+The new game screen picks the **Sea** (none, one coast, two coasts or an island) and the **Rivers** (none, few, medium or many). In `settings.json` these are `seaCoasts` (0 to 3) and `rivers` (0 none, 1 few, 2 many, 3 medium). A heightmap can be given a quarter turn either way or a half turn (`heightmapTurn`). Rivers run downhill from inland springs to the sea or a lake, with rapids where they drop a level. Some end inland in a lake or wetland of their own, and a long river that reaches sea level grows two and then three tiles wide. Cross water with a bridge.
 
 To make land from a picture, put a PNG or JPG in the folder that **Open folder** shows, then pick it at **Land from** on the new game screen. As in OpenTTD, black is sea and brighter is higher; **Terrain** sets how high white is. A game from a heightmap starts with its towns but no road or bus.
 

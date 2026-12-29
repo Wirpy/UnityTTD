@@ -42,7 +42,7 @@ namespace UnityTTD.Game
 
             GUILayout.BeginHorizontal();
             GUILayout.Label(words("Finances"), GUILayout.Width(LabelWidth));
-            for (int i = 0; i < years.Count; i++) Cell(years[i].Year.ToString());
+            for (int i = 0; i < years.Count; i++) Cell(simulation.YearLabel(years[i].Year));
             GUILayout.EndHorizontal();
 
             // Grouped the way OpenTTD groups its finance window.

@@ -316,7 +316,7 @@ namespace UnityTTD.Game
             {
                 var take = new Rect((ScreenW - 520f) / 2f, above - 30f, 520f, 28f);
                 bars.Add(take);
-                if (GUI.Button(take, $"Offered to you first, for {offer.DaysLeft} more days: {offer.Model}. Click to take it."))
+                if (GUI.Button(take, $"Offered to you first, for {simulation.Duration(offer.DaysLeft)} more: {offer.Model}. Click to take it."))
                 {
                     var model = offer.Model;
                     Do(new AcceptOfferCommand(model), r => message = r.Error ?? $"You can buy the {model}.");

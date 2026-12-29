@@ -101,11 +101,19 @@ namespace UnityTTD.Core
         internal CommandResult EditRemoveIndustry(TileCoord tile)
         {
             if (!Editing) return NotEditing;
+            return RemoveIndustry(tile);
+        }
+
+        /// <summary>Takes down an industry, leaving grass, or open water where it stood at sea.</summary>
+        private CommandResult RemoveIndustry(TileCoord tile)
+        {
             var industry = Map.Contains(tile) ? Cargo.At(tile) : null;
             if (industry == null || Map[tile] != TileType.Industry) return CommandResult.Fail("There is no industry there.");
+            // An oil rig takes its dock with it.
+            if (industry.Type.id == OilRig && !RemoveRigDock(industry)) return CommandResult.Fail("Something is using the oil rig's dock.");
             foreach (var cell in industry.Cells)
             {
-                Map[cell] = TileType.Grass;
+                Map[cell] = industry.Type.place == "sea" ? TileType.Water : TileType.Grass;
                 changedTiles.Add(cell);
             }
             Cargo.Remove(industry);

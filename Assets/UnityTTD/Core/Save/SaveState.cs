@@ -254,7 +254,7 @@ namespace UnityTTD.Core
 
             var content = SaveFields.Read<Content>(node.GetNode("content"));
             if (!node.Has("rules") && Settings.climate == "temperate") CorrectIndustries(content);
-            Cargo = new CargoNetwork(content, HousesNear, Settings) { RatingBonus = TruckStopBonus };
+            Cargo = new CargoNetwork(content, HousesNear, Settings) { OriginalChanges = IndustryChangesAMonth, RatingBonus = TruckStopBonus };
             Cargo.Restore(node.GetNode("cargo"));
             ListenForSupplies();
             ConnectHeadquarters();
@@ -688,6 +688,8 @@ namespace UnityTTD.Core
             var node = new SaveNode();
             node.Set("date", Date.Ticks);
             node.Set("stepsToday", stepsToday);
+            node.Set("economy", EconomyDate.Ticks);
+            node.Set("carry", carry);
             return node;
         }
 
@@ -695,6 +697,9 @@ namespace UnityTTD.Core
         {
             Date = new DateTime(node.GetLong("date"));
             stepsToday = node.GetInt("stepsToday");
+            // Saves from before there were two dates have the one.
+            EconomyDate = node.Has("economy") ? new DateTime(node.GetLong("economy")) : Date;
+            carry = node.Has("carry") ? node.GetInt("carry") : 0;
         }
     }
 

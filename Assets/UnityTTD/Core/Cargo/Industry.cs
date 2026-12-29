@@ -79,10 +79,10 @@ namespace UnityTTD.Core
         private bool Processes => !Type.keeps && Type.accepts != null && Type.accepts.Length > 0;
 
         /// <summary>The next batch: what it makes by itself, plus what it made from deliveries.</summary>
-        internal int Produce()
+        internal int Produce(Func<int, int> scale = null)
         {
             if (!Makes || Wrecked) return 0;
-            int batch = Rate + delivered;
+            int batch = scale?.Invoke(Rate + delivered) ?? Rate + delivered;
             delivered = 0;
             madeThisMonth += batch;
             Figures.Add(Made, batch);
@@ -90,10 +90,11 @@ namespace UnityTTD.Core
         }
 
         /// <summary>The next batch of its second cargo, which rises and falls with the first.</summary>
-        internal int ProduceAlso()
+        internal int ProduceAlso(Func<int, int> scale = null)
         {
             if (string.IsNullOrEmpty(Type.producesAlso) || Type.unitsPerBatch <= 0) return 0;
             int batch = Math.Max(1, Type.unitsPerBatchAlso * Rate / Type.unitsPerBatch);
+            batch = scale?.Invoke(batch) ?? batch;
             madeThisMonth += batch;
             Figures.Add(MadeAlso, batch);
             return batch;
@@ -133,11 +134,45 @@ namespace UnityTTD.Core
             if (Rate > 0) Rate = Math.Max(1, Math.Min(255, Rate * (128 + random.Next(256)) / 256));
         }
 
+        /// <summary>Whether it makes goods of its own accord, at a rate that can change.</summary>
+        public bool Extracts => Makes && !Type.keeps && !Processes && Type.unitsPerBatch > 0;
+
+        internal void SetRate(int rate) => Rate = Math.Max(1, Math.Min(255, rate));
+
+        /// <summary>
+        /// One of the rare changes of the original economy: a raw industry doubles or halves what
+        /// it makes, between a quarter and eight times its usual rate, and one already at the
+        /// bottom closes. An idle processor may give up. Returns false if it closes down.
+        /// </summary>
+        internal bool ChangeAsOriginal(Random random)
+        {
+            if (Wrecked || !Makes || Type.keeps) return true;
+            if (Processes) return monthsIdle < 5 * 12 || random.Next(2) != 0;
+            if (!Extracts) return true;
+            bool up = false;
+            if (!Type.declines)
+            {
+                if (random.Next(3) != 0) return true;
+                // Two times in three it goes the way the service earned.
+                up = (Transported > 0.6f) != (random.Next(3) == 0);
+            }
+            int usual = Type.unitsPerBatch;
+            if (up)
+            {
+                if (Rate < usual * 8) SetRate(Math.Min(usual * 8, Rate * 2));
+                return true;
+            }
+            int lowest = Math.Max(1, (usual + 3) / 4);
+            if (Rate <= lowest) return false;
+            SetRate(Math.Max(lowest, (Rate + 1) / 2));
+            return true;
+        }
+
         /// <summary>
         /// Monthly change, as OpenTTD behaves. Raw industries sometimes rise or fall, more likely
         /// rising the more of their output is carried away. Returns false if it closes down.
         /// </summary>
-        internal bool EndMonth(Random random)
+        internal bool EndMonth(Random random, bool smooth = true)
         {
             float transported = Transported = madeThisMonth == 0 ? 0f : (float)sentThisMonth / madeThisMonth;
             madeThisMonth = sentThisMonth = 0;
@@ -149,11 +184,11 @@ namespace UnityTTD.Core
             // Sinks, and banks, never change.
             if (!Makes || Type.keeps) return true;
 
-            if (Processes)
-            {
-                // A processor nobody has supplied for five years may give up.
-                return ++monthsIdle < 5 * 12 || random.Next(180) != 0;
-            }
+            if (Processes) ++monthsIdle;
+            // The other economies change by ChangeAsOriginal, or not at all.
+            if (!smooth) return true;
+            // A processor nobody has supplied for five years may give up.
+            if (Processes) return monthsIdle < 5 * 12 || random.Next(180) != 0;
 
             if (random.Next(22) != 0) return true;
 

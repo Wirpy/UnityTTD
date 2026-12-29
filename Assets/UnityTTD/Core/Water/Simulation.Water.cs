@@ -268,6 +268,7 @@ namespace UnityTTD.Core
             var allowed = MayChange(Map.OwnerAt(depot));
             if (!allowed.Ok) return allowed;
             var check = CanFit(type, cargoId);
+            if (check.Ok) check = RoomFor(VehicleKind.Ship);
             if (!check.Ok) return check;
             var result = Pay(type.price, FinanceCategory.Vehicles);
             if (result.Ok) ships.Add(new Ship(type, cargoId, depot, Price(type.price)) { Id = nextVehicleId++, Owner = acting.Id, Number = NextNumber(VehicleKind.Ship) });
@@ -536,9 +537,21 @@ namespace UnityTTD.Core
             foreach (var dock in docks)
             {
                 if (dock.Owner != Nobody || !dock.Served) continue;
-                float crew = Settings.passengersPerHousePerSecond * RigCrew * StepSeconds * dock.Rating / StationRating.Maximum;
+                float crew = PassengersPerHouse * RigCrew * StepSeconds * dock.Rating / StationRating.Maximum;
                 dock.Generate(crew, Settings.maxWaitingPassengers);
             }
+        }
+
+        /// <summary>Takes away the dock of a rig that is being pulled down. False if a ship is using it.</summary>
+        private bool RemoveRigDock(Industry rig)
+        {
+            var dock = docks.Find(d => d.Tile.Equals(d.Berth) && rig.Within(d.Tile, 1));
+            if (dock == null) return true;
+            if (ships.Exists(s => s.Uses(dock.Berth))) return false;
+            docks.Remove(dock);
+            Cargo.RemoveStation(dock.Cargo);
+            UpdateHousesInReach();
+            return true;
         }
 
         /// <summary>An oil rig comes with a dock in the water beside it.</summary>

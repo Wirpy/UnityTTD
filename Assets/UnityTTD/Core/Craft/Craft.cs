@@ -164,14 +164,14 @@ namespace UnityTTD.Core
                 if (plan.Unloading(packet, station.Cargo.Place, choice, accepted) == PacketMove.Transfer)
                 {
                     FeederCredit += packet.Transfer(CargoPayment.Income(type.basePayment, packet.Origin.ManhattanDistance(station.Tile),
-                        (int)packet.Units, (int)(packet.Seconds / settings.daySeconds), type.fastPeriods, type.slowPeriods), settings);
+                        (int)packet.Units, (int)(packet.Seconds / settings.daySeconds), type.fastPeriods, type.slowPeriods, settings.cargoAgeing), settings);
                     station.Cargo.Receive(CargoId, packet);
                     transferred = true;
                     continue;
                 }
                 int delivered = cargo.Deliver(station.Cargo, CargoId, (int)packet.Units);
                 double paid = CargoPayment.Income(type.basePayment, packet.Origin.ManhattanDistance(station.Tile), delivered,
-                    (int)(packet.Seconds / settings.daySeconds), type.fastPeriods, type.slowPeriods);
+                    (int)(packet.Seconds / settings.daySeconds), type.fastPeriods, type.slowPeriods, settings.cargoAgeing);
                 if (delivered > 0) Delivered.Add(new Delivery(CargoId, packet.Origin, station.Tile, delivered, paid));
                 earned += paid;
                 if (packet.Units >= 1f) FeederCredit -= packet.FeederShare * delivered / (int)packet.Units;
@@ -207,7 +207,7 @@ namespace UnityTTD.Core
                 }
                 int delivered = cargo.Deliver(station.Cargo, type.id, (int)packet.Units);
                 double paid = CargoPayment.Income(type.basePayment, packet.Origin.ManhattanDistance(station.Tile), delivered,
-                    (int)(packet.Seconds / settings.daySeconds), type.fastPeriods, type.slowPeriods);
+                    (int)(packet.Seconds / settings.daySeconds), type.fastPeriods, type.slowPeriods, settings.cargoAgeing);
                 if (delivered > 0) Delivered.Add(new Delivery(type.id, packet.Origin, station.Tile, delivered, paid));
                 earned += paid;
             }

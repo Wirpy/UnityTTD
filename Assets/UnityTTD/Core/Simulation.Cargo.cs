@@ -98,6 +98,8 @@ namespace UnityTTD.Core
             if (route == null) return CommandResult.Fail("No road connects those stops.");
             var lead = PathFromDepot(from.Tile);
             if (lead == null) return CommandResult.Fail("No road depot is connected to the first stop.");
+            var room = RoomFor(VehicleKind.Truck);
+            if (!room.Ok) return room;
             if (type == null) type = NewestRoadType(cargoId);
             if (type == null) return NoneOnSale(cargoId);
             if (!RoadTypesOnSale(cargoId).Contains(type)) return CommandResult.Fail($"The {type.name} is not on sale for that cargo.");
@@ -141,13 +143,16 @@ namespace UnityTTD.Core
             return houses;
         }
 
+        /// <summary>As often as in OpenTTD, where a map of 256 by 256 has about one a month.</summary>
+        private float IndustryChangesAMonth => MapGenerator.IndustryArea(Map.Area) / 65536f;
+
         /// <summary>How many of each kind a new map is to get, or null for the content's own counts.</summary>
         private Dictionary<IndustryType, int> IndustryShares() => Settings.industryCount > 0
             ? MapGenerator.IndustryShares(Cargo.Content, Settings.startYear, Settings.industryCount) : null;
 
         private void CreateIndustries(Content content)
         {
-            Cargo = new CargoNetwork(content ?? new Content(), HousesNear, Settings) { RatingBonus = TruckStopBonus };
+            Cargo = new CargoNetwork(content ?? new Content(), HousesNear, Settings) { RatingBonus = TruckStopBonus, OriginalChanges = IndustryChangesAMonth };
             ListenForSupplies();
             ConnectHeadquarters();
             // Those the climate places somewhere in particular wait until the land has its shape.
