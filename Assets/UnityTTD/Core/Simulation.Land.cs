@@ -336,6 +336,7 @@ namespace UnityTTD.Core
         /// <summary>Gives a road vehicle what it has to look out for on the way.</summary>
         private void Watch(RoadVehicle vehicle)
         {
+            vehicle.OpenToPass = OpenToPass;
             vehicle.TileClosed = tile => CrossingClosed(tile) || Map.HasRoadWorks(tile);
             vehicle.Uphill = (from, to) => Map.SpanAt(from) == null && Map.SpanAt(to) == null
                 && Map.SurfaceHeight(to.X + 0.5f, to.Y + 0.5f) - Map.SurfaceHeight(from.X + 0.5f, from.Y + 0.5f) > 0.25f;
@@ -344,6 +345,24 @@ namespace UnityTTD.Core
                 var span = Map.SpanAt(from);
                 return span != null && span.Other(from).Equals(to) ? span.SpeedLimit : float.MaxValue;
             };
+        }
+
+        /// <summary>
+        /// Straight road on to the far side from <paramref name="from"/>, with no junction, stop,
+        /// bridge or tunnel: somewhere one vehicle may go past another.
+        /// </summary>
+        private bool OpenToPass(TileCoord tile, TileCoord from)
+        {
+            if (!Map.Contains(tile) || Map[tile] != TileType.Road || Map.SpanAt(tile) != null || Map.IsBay(tile)) return false;
+            if (StopAt(tile) != null || TruckStopAt(tile) != null) return false;
+            var on = tile.Offset(tile.X - from.X, tile.Y - from.Y);
+            int links = 0;
+            foreach (var next in Map.RoadLinks(tile))
+            {
+                if (!next.Equals(from) && !next.Equals(on)) return false;
+                links++;
+            }
+            return links == 2;
         }
 
         /// <summary>The fastest a train can go with every part of it on the bridges it is on now.</summary>

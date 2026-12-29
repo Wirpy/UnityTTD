@@ -1029,6 +1029,9 @@ namespace UnityTTD.Core
             node.Set("retry", retry);
             node.Set("pace", pace);
             node.Set("pullingAway", pullingAway);
+            node.Set("speedNow", speedNow);
+            node.Set("passingLeft", passingLeft);
+            node.Set("passingId", passingId);
             upkeep.ToSave(node);
             node.Set("daysOwned", daysOwned);
             node.Set("number", Number);
@@ -1047,6 +1050,9 @@ namespace UnityTTD.Core
             blocked = node.GetFloat("blocked");
             pace = node.GetFloat("pace", 1f);
             pullingAway = node.GetBool("pullingAway");
+            speedNow = node.GetFloat("speedNow");
+            passingLeft = node.GetFloat("passingLeft");
+            passingId = node.GetInt("passingId");
             upkeep.Restore(node);
             daysOwned = node.GetInt("daysOwned");
             Number = node.GetInt("number");
@@ -1302,6 +1308,8 @@ namespace UnityTTD.Core
             node.Set("transferred", Transferred);
             node.Set("pace", Pace);
             node.Set("forced", Forced);
+            node.Set("stuckSeconds", StuckSeconds);
+            node.Set("backingOff", BackingOff);
             node.Set("reckless", Reckless);
             node.Set("servicing", Servicing);
             node.Set("wreck", Wreck);
@@ -1355,6 +1363,8 @@ namespace UnityTTD.Core
                 Transferred = node.GetBool("transferred"),
                 Pace = node.GetFloat("pace", engine.tilesPerSecond),
                 Forced = node.GetBool("forced"),
+                StuckSeconds = node.GetFloat("stuckSeconds"),
+                BackingOff = node.GetBool("backingOff"),
                 Reckless = node.GetBool("reckless"),
                 Servicing = node.GetBool("servicing"),
                 Wreck = node.GetFloat("wreck"),

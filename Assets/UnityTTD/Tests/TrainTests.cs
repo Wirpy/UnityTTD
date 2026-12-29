@@ -92,14 +92,14 @@ namespace UnityTTD.Tests
             Assert.IsFalse(simulation.RefitTrain(train, new[] { "", "", "" }).Ok);
         }
 
-        private static TileCoord Front(Train train)
+        internal static TileCoord Front(Train train)
         {
             Assert.IsTrue(train.GetCar(0, out var leg, out _));
             return leg.Tile;
         }
 
         /// <summary>Runs until the engine is on a tile, or fails.</summary>
-        private static void RunUntilAt(Simulation simulation, Train train, TileCoord tile, float limit = 200f)
+        internal static void RunUntilAt(Simulation simulation, Train train, TileCoord tile, float limit = 200f)
         {
             for (int i = 0; i < limit / Simulation.StepSeconds; i++)
             {
@@ -110,7 +110,7 @@ namespace UnityTTD.Tests
         }
 
         /// <summary>No two trains may ever hold the same track.</summary>
-        private static void AssertApart(Simulation simulation)
+        internal static void AssertApart(Simulation simulation)
         {
             var held = new Dictionary<TileCoord, Train>();
             foreach (var train in simulation.Trains)
