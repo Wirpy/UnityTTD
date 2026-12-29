@@ -122,7 +122,12 @@ namespace UnityTTD.Core
         {
             if (!Map.Contains(tile)) return CommandResult.Fail("There is no track there.");
             if (IsDepot(tile)) return RemoveDepot(tile);
-            if (Map.TrackAt(tile) == TrackPieces.None) return CommandResult.Fail("There is no track there.");
+            if (Map.TrackAt(tile) == TrackPieces.None)
+            {
+                var top = TopFreeTrack(tile);
+                if (top != null) return RemoveFreeTrack(tile, top.Piece, top.HeightA, top.HeightB);
+                return CommandResult.Fail("There is no track there.");
+            }
             var allowed = MayChange(Map.OwnerAt(tile));
             if (!allowed.Ok) return allowed;
             var span = Map.SpanAt(tile);

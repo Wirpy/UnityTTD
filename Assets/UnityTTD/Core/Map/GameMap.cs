@@ -31,6 +31,8 @@ namespace UnityTTD.Core
         /// <summary>Lighthouses and transmitters stand where the map was made with them, for good.</summary>
         Lighthouse,
         Transmitter,
+        /// <summary>A ramp, cutting or tunnel mouth of raised or sunken track, which takes the ground.</summary>
+        TrackRamp,
     }
 
     /// <summary>Owns what is on every tile.</summary>

@@ -11,9 +11,9 @@ namespace UnityTTD.Core
         /// </summary>
         public static List<RailLeg> Find(RailLeg start, Func<RailLeg, IEnumerable<RailLeg>> following, Func<RailLeg, bool> arrived)
         {
-            var cameFrom = new Dictionary<(TileCoord, Side, Side, Span), RailLeg>();
+            var cameFrom = new Dictionary<(TileCoord, Side, Side, Span, FreeTrack), RailLeg>();
             var open = new Queue<RailLeg>();
-            var startKey = (start.Tile, start.In, start.Out, start.Span);
+            var startKey = (start.Tile, start.In, start.Out, start.Span, start.Free);
             open.Enqueue(start);
 
             while (open.Count > 0)
@@ -21,7 +21,7 @@ namespace UnityTTD.Core
                 var current = open.Dequeue();
                 foreach (var next in following(current))
                 {
-                    var key = (next.Tile, next.In, next.Out, next.Span);
+                    var key = (next.Tile, next.In, next.Out, next.Span, next.Free);
                     if (key.Equals(startKey) || cameFrom.ContainsKey(key)) continue;
                     cameFrom[key] = current;
                     if (!arrived(next))
@@ -31,7 +31,7 @@ namespace UnityTTD.Core
                     }
 
                     var route = new List<RailLeg>();
-                    for (var leg = next; !(leg.Tile, leg.In, leg.Out, leg.Span).Equals(startKey); leg = cameFrom[(leg.Tile, leg.In, leg.Out, leg.Span)])
+                    for (var leg = next; !(leg.Tile, leg.In, leg.Out, leg.Span, leg.Free).Equals(startKey); leg = cameFrom[(leg.Tile, leg.In, leg.Out, leg.Span, leg.Free)])
                     {
                         route.Add(leg);
                     }

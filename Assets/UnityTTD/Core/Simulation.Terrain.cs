@@ -205,14 +205,17 @@ namespace UnityTTD.Core
             return true;
         }
 
-        /// <summary>Only the two straight pieces can climb, each up its own kind of slope.</summary>
+        /// <summary>
+        /// A straight piece climbs up its own kind of slope. A piece that cuts a corner lies across
+        /// either, climbing half as fast, so that track can bend on a hillside.
+        /// </summary>
         private bool TrackFitsSlope(TileCoord tile, TrackPieces piece)
         {
             if (Map.IsFlat(tile)) return true;
             if (OnCurve(tile)) return false;
             if (piece == TrackPieces.WestEast) return Map.SlopeAt(tile) == Slope.AlongX;
             if (piece == TrackPieces.SouthNorth) return Map.SlopeAt(tile) == Slope.AlongY;
-            return false;
+            return Map.SlopeAt(tile) != Slope.Other;
         }
     }
 }

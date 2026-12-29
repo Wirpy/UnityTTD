@@ -127,6 +127,7 @@ namespace UnityTTD.Core
                 case TileType.ShipDepot: return "Ship depot";
                 case TileType.Lock: return "Lock";
                 case TileType.OwnedLand: return "Company land";
+                case TileType.TrackRamp: return "Railway ramp or tunnel mouth";
                 case TileType.Headquarters: return "Headquarters";
                 default: return Map[tile].ToString();
             }
