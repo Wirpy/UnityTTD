@@ -214,6 +214,12 @@ namespace UnityTTD.Core
         public int semaphoreBuildBefore = 1950;
         /// <summary>Road vehicles keep to the left, and signals stand on that side of the track.</summary>
         public bool leftHandTraffic = false;
+
+        /// <summary>A train that cannot get on turns round after a while. OpenTTD ships with this off.</summary>
+        public bool reverseAtSignals = true;
+        /// <summary>Days a train waits before turning round: at a one-way block signal, at a two-way
+        /// one, and for a path to come free.</summary>
+        public int waitOneWaySignalDays = 15, waitTwoWaySignalDays = 41, waitForPathDays = 30;
         /// <summary>Whether drive-through stops may go on another company's road.</summary>
         public bool roadStopOnCompetitorRoad = true;
         /// <summary>Whether road and track of different companies may cross.</summary>

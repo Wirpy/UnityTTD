@@ -30,6 +30,8 @@ Pick a tool, then click the map:
 - **Join stations**: click a station, then the one it is to be part of; they need not touch. The **Stations** list can rename a station.
 - **Rail depot**: click next to the end of a track.
 - **Signal**: pick a kind (path, block, entry, exit or combo), then click plain track, or the end of a rail bridge or tunnel to signal its whole length. Click again to turn it. Drag along track to put one every 4 tiles (`dragSignalSpacing` in `settings.json`). Path signals are yellow if one-way and white if two-way; the others are square and coloured by kind. Signals put up before 1950 are old arm semaphores (`semaphoreBuildBefore` in `settings.json`).
+- **Stuck trains**: a train that cannot get on turns round after a while (15 days at a one-way block signal, 41 at a two-way one, 30 waiting for a path, at once if another train faces it across a two-way block signal). OpenTTD ships with this off: set `reverseAtSignals` to `false` in `settings.json` for that.
+- **Overtaking**: buses and trucks pass slower or standing vehicles on a straight stretch of plain road with nothing else on it, and otherwise follow them. Trams do not pass.
 - **Other companies' roads**: as in OpenTTD, you can put drive-through stops on them and cross them with track (`roadStopOnCompetitorRoad` and `crossingWithCompetitor` in `settings.json`).
 - **Traffic side**: the new game screen chooses whether road vehicles keep right or left. Signals stand on the same side.
 - **Waypoint**: click straight road or track, then add it to a vehicle's orders to route it that way. Drag across tracks side by side for one rail waypoint over all of them; a train may pass any of them.

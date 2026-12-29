@@ -522,7 +522,7 @@ namespace UnityTTD.Game
         {
             vehicle.GetSegment(out var from, out var to, out var fraction);
             Place(shape, from, to, fraction, 0.18f);
-            KeepToTheSide(shape);
+            KeepToTheSide(shape, vehicle.Overtaking);
         }
 
         /// <summary>How far from the middle of the road a vehicle's middle is, in tiles.</summary>
@@ -535,10 +535,10 @@ namespace UnityTTD.Game
         /// Puts a road vehicle in its lane, on the right or the left of the way it is heading. It
         /// eases over, so that it does not jump at a corner.
         /// </summary>
-        private void KeepToTheSide(Transform vehicle)
+        private void KeepToTheSide(Transform vehicle, bool overtaking)
         {
             var side = Vector3.Cross(Vector3.up, vehicle.forward).normalized;
-            var wanted = side * (simulation.Settings.leftHandTraffic ? -LaneOffset : LaneOffset);
+            var wanted = side * (simulation.Settings.leftHandTraffic != overtaking ? -LaneOffset : LaneOffset);
             if (!lanes.TryGetValue(vehicle, out var lane))
             {
                 // A new vehicle is a good moment to forget those that are gone.
