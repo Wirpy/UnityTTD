@@ -260,7 +260,8 @@ namespace UnityTTD.Core
         internal void ShareWith(OrderList other, bool keepPlace = false)
         {
             orders = other.orders;
-            nearest = null;
+            // Kept when a loaded game joins them up again, and with it the depot each one picked.
+            if (!keepPlace) nearest = null;
             if (!keepPlace || Index >= orders.Count) Index = 0;
         }
 

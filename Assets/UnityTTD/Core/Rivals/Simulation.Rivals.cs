@@ -42,7 +42,7 @@ namespace UnityTTD.Core
             if (Editing) return;
             if (Settings.rivalStartInterval <= 0)
             {
-                for (int i = 0; i < Math.Min(Settings.rivals, MostRivals) && StartRival(); i++)
+                for (int i = 0; i < Math.Min(Settings.rivals, MostRivals) && StartRival(out _); i++)
                 {
                 }
             }
@@ -67,8 +67,9 @@ namespace UnityTTD.Core
             if (Today < nextRivalDay) return;
             int trading = companies.Count(c => c.Computer && !c.Closed);
             int wanted = Math.Min(Settings.rivals, MostRivals);
-            while (trading < wanted && StartRival())
+            while (trading < wanted && StartRival(out var started))
             {
+                StartScript(started);
                 trading++;
                 if (Settings.rivalStartInterval > 0) break;
             }
@@ -79,12 +80,14 @@ namespace UnityTTD.Core
         /// Adds a computer company. When there is no more room in the list, it takes the place of
         /// one that has closed. False if there is no room at all.
         /// </summary>
-        private bool StartRival()
+        private bool StartRival(out Company started)
         {
+            started = null;
             var name = RivalNames.First(n => !companies.Exists(c => c.FoundedAs == n && !c.Closed));
             if (companies.Count < MaxCompanies)
             {
-                AddCompany(name).Computer = true;
+                started = AddCompany(name);
+                started.Computer = true;
                 return true;
             }
             int gone = companies.FindIndex(c => c.Computer && c.Closed);
@@ -96,6 +99,7 @@ namespace UnityTTD.Core
             };
             rivalPlans.RemoveAll(p => p.Company == gone);
             foreach (var town in Towns) town.Forget(gone);
+            started = companies[gone];
             return true;
         }
 
