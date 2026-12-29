@@ -43,12 +43,12 @@ namespace UnityTTD.Core
                 if ((!late || lastChance) && GoalProgress(goal) >= goal.target)
                 {
                     goalStates[i] = GoalState.Met;
-                    Cargo.Announce($"Goal met: {goal.Describe()}.");
+                    Cargo.Announce($"Goal met: {goal.Describe()}.", NewsKind.Company);
                 }
                 else if (late)
                 {
                     goalStates[i] = GoalState.Missed;
-                    Cargo.Announce($"Goal missed: {goal.Describe()}.");
+                    Cargo.Announce($"Goal missed: {goal.Describe()}.", NewsKind.Company);
                 }
             }
         }

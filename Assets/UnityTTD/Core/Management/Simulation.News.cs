@@ -34,7 +34,11 @@ namespace UnityTTD.Core
 
         private void CollectCargoNews()
         {
-            for (; cargoNewsSeen < Cargo.News.Count; cargoNewsSeen++) Post(NewsKind.Industry, Cargo.News[cargoNewsSeen]);
+            for (; cargoNewsSeen < Cargo.News.Count; cargoNewsSeen++)
+            {
+                var (kind, tile) = Cargo.About(cargoNewsSeen);
+                Post(kind, Cargo.News[cargoNewsSeen], tile);
+            }
         }
 
         /// <summary>Counts a delivery, announces a station's first, and returns what it pays.</summary>

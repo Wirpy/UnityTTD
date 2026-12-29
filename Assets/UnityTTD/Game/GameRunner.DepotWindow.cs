@@ -43,6 +43,7 @@ namespace UnityTTD.Game
         /// <summary>Opens a vehicle's window, or copies it if a depot is waiting for one to copy.</summary>
         private void ClickVehicle(IVehicle vehicle)
         {
+            if (TakeOrdersFrom(vehicle)) return;
             if (!cloning.HasValue)
             {
                 OpenInfo(Subject.Vehicle, default, IdOf(vehicle));
@@ -139,6 +140,8 @@ namespace UnityTTD.Game
             current.Scroll = GUI.BeginScrollView(view, current.Scroll, new Rect(0f, 0f, whole.x, whole.y));
             DrawDepotRows(kind);
             GUI.EndScrollView();
+            var calling = new Rect(view.xMax - 48f, view.y + 2f, 28f, 20f);
+            if (GUI.Button(calling, new GUIContent("≡", T("Vehicles calling here")))) DropCallers(tile, calling);
             if (spots.Count == 0) GUI.Label(new Rect(view.x + 6f, view.y + 4f, view.width - 12f, 40f), T("Empty. Buy something with New vehicles."));
 
             var bin = DrawDepotSide(tile, kind, new Rect(view.xMax + 2f, view.y, SideButton, view.height));

@@ -29,6 +29,11 @@ namespace UnityTTD.Game
             public string Filter = "";
             public int Sort;
             public bool Descending;
+            /// <summary>The cargo a list is narrowed to, or empty for all.</summary>
+            public string Cargo = "";
+            public bool Cities;
+            /// <summary>Whether a station's or order window also lists vehicles.</summary>
+            public bool Callers;
             public bool Closed;
             /// <summary>What an extra view of the map looks at, and from how far and which way.</summary>
             public Vector3 Target;

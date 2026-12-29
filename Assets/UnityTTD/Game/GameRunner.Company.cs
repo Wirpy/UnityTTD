@@ -24,7 +24,10 @@ namespace UnityTTD.Game
         {
             var camera = Camera.main;
             if (camera == null) return;
-            camera.GetComponent<OrbitCamera>()?.Focus(new Vector3(tile.X + 0.5f, 0f, tile.Y + 0.5f));
+            var point = new Vector3(tile.X + 0.5f, 0f, tile.Y + 0.5f);
+            // With Ctrl, in a view of its own.
+            if (Event.current != null && (Event.current.control || Event.current.command)) OpenExtraView(point);
+            else camera.GetComponent<OrbitCamera>()?.Focus(point);
         }
 
         private static bool Small(string text) => GUILayout.Button(T(text), GUILayout.ExpandWidth(false));
@@ -173,10 +176,12 @@ namespace UnityTTD.Game
                 });
             }
 
-            DrawSortAndFilter("Name", "Waiting", "Rating");
+            DrawCargoFilter();
+            if (current.Cargo != "") listed.RemoveAll(e => !(CargoAt(e.station, e.stop)?.ServedCargo.Contains(current.Cargo) ?? false));
+            DrawSortAndFilter("Name", "Waiting", "Rating", "Type");
             int sort = current.Sort;
             foreach (var entry in Listing.Apply(listed, e => e.name, current.Filter,
-                e => sort == 1 ? e.waiting : sort == 2 ? e.rating : (IComparable)e.name, current.Descending))
+                e => sort == 1 ? e.waiting : sort == 2 ? e.rating : sort == 3 ? (e.station?.GetType().Name ?? "TruckStop") + e.name : (IComparable)e.name, current.Descending))
             {
                 if (entry.station != null) DrawStation(entry.station);
                 else DrawTruckStop(entry.stop);
@@ -312,26 +317,56 @@ namespace UnityTTD.Game
 
         private void DrawTowns()
         {
-            DrawSortAndFilter("Name", "Houses", "Rating");
+            DrawSortAndFilter("Name", "Houses", "Rating", "Population");
+            bool cities = GUILayout.Toggle(current.Cities, T("Cities only"));
+            current.Cities = cities;
             var order = new List<int>();
-            for (int t = 0; t < simulation.Towns.Count; t++) order.Add(t);
+            for (int t = 0; t < simulation.Towns.Count; t++) if (!cities || simulation.Towns[t].City) order.Add(t);
             int sort = current.Sort;
             foreach (var t in Listing.Apply(order, t => simulation.Towns[t].Name, current.Filter,
-                t => sort == 1 ? simulation.Towns[t].Houses : sort == 2 ? simulation.Towns[t].RatingOf(localCompany) : (IComparable)simulation.Towns[t].Name,
+                t => sort == 3 ? simulation.Towns[t].Population : sort == 1 ? simulation.Towns[t].Houses : sort == 2 ? simulation.Towns[t].RatingOf(localCompany) : (IComparable)simulation.Towns[t].Name,
                 current.Descending)) DrawTown(t);
 
             if (!simulation.Settings.foundingTowns) return;
-            GUILayout.Label("Found a town, then click its centre:");
-            for (int size = 0; size < 2; size++)
+            DrawFounding();
+        }
+
+        private static readonly string[] TownSizes = { "Small", "Large", "Random" };
+        private static readonly string[] TownStreets = { "As set", "Original", "Better roads", "2x2 grid", "3x3 grid" };
+        private string foundName = "";
+        private int foundSize, foundLayout;
+
+        private void DrawFounding()
+        {
+            GUILayout.Label(T("Found a town, then click its centre:"));
+            GUILayout.BeginHorizontal();
+            GUILayout.Label(T("Name"), GUILayout.ExpandWidth(false));
+            foundName = TextBox("text found", foundName, 30);
+            GUILayout.EndHorizontal();
+            foundSize = GUILayout.SelectionGrid(foundSize, Translated(TownSizes), 3);
+            foundLayout = GUILayout.SelectionGrid(foundLayout, Translated(TownStreets), 3);
+            // A random one may turn out large, so the dearer price has to be there.
+            bool dear = foundSize != 0;
+            GUI.enabled = MyCompany.Money >= simulation.FoundTownCost(dear);
+            string cost = Money(simulation.Price(simulation.FoundTownCost(false)));
+            if (foundSize == 1) cost = Money(simulation.Price(simulation.FoundTownCost(true)));
+            else if (foundSize == 2) cost += $" - {Money(simulation.Price(simulation.FoundTownCost(true)))}";
+            if (GUILayout.Button($"{T("Found town")}: {cost}"))
             {
-                bool large = size == 1;
-                GUI.enabled = MyCompany.Money >= simulation.FoundTownCost(large);
-                if (GUILayout.Button($"{(large ? "Large" : "Small")} town: {Money(simulation.Price(simulation.FoundTownCost(large)))}"))
-                {
-                    placing = tile => new FoundTownCommand(tile, large);
-                    message = "Click where the new town should be. Choose a tool to cancel.";
-                }
-                GUI.enabled = true;
+                bool large = foundSize == 1 || foundSize == 2 && UnityEngine.Random.value < 0.5f;
+                placing = tile => new FoundTownCommand(tile, large, foundName, foundLayout);
+                message = "Click where the new town should be. Choose a tool to cancel.";
+            }
+            GUI.enabled = true;
+        }
+
+        private void DrawTownZone(int t)
+        {
+            if (Small(shownZone == t ? "Hide area" : "Show area")) shownZone = shownZone == t ? -1 : t;
+            foreach (var company in simulation.Companies)
+            {
+                if (company.Closed || company.Id == localCompany) continue;
+                GUILayout.Label($"{company.Name}: {Town.NameOfRating(simulation.Towns[t].RatingOf(company.Id))}");
             }
         }
 
@@ -357,6 +392,7 @@ namespace UnityTTD.Game
                 return;
             }
             DrawTownFigures(t);
+            DrawTownZone(t);
             if (town.ExclusiveMonths > 0) GUILayout.Label($"{simulation.Companies[town.ExclusiveCompany].Name} has exclusive transport rights for {town.ExclusiveMonths} more months.");
             if (town.RoadWorkMonths > 0) GUILayout.Label($"Road works for {town.RoadWorkMonths} more months.");
             foreach (var action in ActionOrder)
@@ -374,7 +410,8 @@ namespace UnityTTD.Game
 
         private void DrawIndustries()
         {
-            DrawSortAndFilter("Name", "Production", "Carried");
+            DrawSortAndFilter("Name", "Production", "Carried", "Town");
+            DrawCargoFilter();
             int sort = current.Sort;
             string Words(Industry industry)
             {
@@ -384,8 +421,9 @@ namespace UnityTTD.Game
                 return words;
             }
             List<Industry> Shown(IEnumerable<Industry> from) => Listing.Apply(from, Words, current.Filter,
-                i => sort == 1 ? i.Rate : sort == 2 ? i.Transported : (IComparable)i.Type.name, current.Descending).ToList();
-            var listed = Shown(simulation.Cargo.Industries);
+                i => sort == 3 ? TownNear(i.Tile) : sort == 1 ? i.Rate : sort == 2 ? i.Transported : (IComparable)i.Type.name, current.Descending).ToList();
+            var listed = Shown(simulation.Cargo.Industries.Where(i => current.Cargo == ""
+                || i.Type.Outputs.Contains(current.Cargo) || (i.Type.accepts ?? new string[0]).Contains(current.Cargo)));
             var orbit = Camera.main != null ? Camera.main.GetComponent<OrbitCamera>() : null;
             if (listed.Count > MostListed && orbit != null)
             {
@@ -440,8 +478,19 @@ namespace UnityTTD.Game
             }
         }
 
+        /// <summary>News the player has thrown away. It is each player's own, so it is not saved.</summary>
+        private readonly HashSet<NewsItem> binned = new HashSet<NewsItem>();
+
         private void DrawNews()
         {
+            GUILayout.BeginHorizontal();
+            if (Small("Show last message again")) ShowLastNewsAgain();
+            if (Small("Delete all messages"))
+            {
+                binned.UnionWith(simulation.News);
+                papers.Clear();
+            }
+            GUILayout.EndHorizontal();
             for (int i = simulation.News.Count - 1; i >= 0; i--)
             {
                 var item = simulation.News[i];
@@ -454,7 +503,7 @@ namespace UnityTTD.Game
         }
 
         private bool Shows(NewsItem item) =>
-            (item.Company == Simulation.Nobody || item.Company == localCompany) && playerOptions.Shows(item.Kind);
+            (item.Company == Simulation.Nobody || item.Company == localCompany) && playerOptions.Shows(item.Kind) && !binned.Contains(item);
 
         private string LatestNews()
         {

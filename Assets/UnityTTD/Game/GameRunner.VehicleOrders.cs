@@ -147,6 +147,7 @@ namespace UnityTTD.Game
                 GUILayout.BeginVertical(GUI.skin.box);
                 GUILayout.BeginHorizontal();
                 var mark = i == orders.Index ? "> " : "";
+                // A click shows where it is; dragged onto another, it moves there.
                 GUILayout.Label($"{mark}{i + 1}. {(order.Kind == OrderKind.Conditional ? $"Jump to {order.JumpTo + 1} if" : PlaceName(vehicle, order))}");
                 if (Small("Go")) act = new SkipToOrderCommand(id, i);
                 if (Small("x")) act = new RemoveOrderCommand(id, i);
@@ -177,6 +178,7 @@ namespace UnityTTD.Game
                 act = DrawChoices(vehicle, i, order, inWindow) ?? act;
                 if (showTimetable && order.Kind != OrderKind.Conditional) act = DrawTimes(follower, i, order) ?? act;
                 GUILayout.EndVertical();
+                act = DragOrder(id, i, order, GUILayoutUtility.GetLastRect()) ?? act;
             }
 
             GUILayout.BeginHorizontal();
@@ -216,7 +218,9 @@ namespace UnityTTD.Game
                 GUILayout.EndHorizontal();
             }
 
+            if (showTimetable && orders.All.Count > 0) DrawTimetableTools(follower);
             act = DrawSharing(vehicle, sharing) ?? act;
+            if (sharing > 1) DrawSharers(follower);
             if (act != null) Do(act, r => message = r.Error ?? "");
         }
 
@@ -335,15 +339,29 @@ namespace UnityTTD.Game
             int wait = order.WaitDays, travel = order.TravelDays;
             GUILayout.BeginHorizontal();
             GUILayout.Label($"Travel {simulation.Duration(travel)}", GUILayout.ExpandWidth(false));
+            travel = DaysBox($"text travel {current.Serial} {i}", travel);
             if (Small("-")) travel--;
             if (Small("+")) travel++;
             if (order.Kind == OrderKind.Station)
             {
                 GUILayout.Label($"Stay {simulation.Duration(wait)}", GUILayout.ExpandWidth(false));
+                wait = DaysBox($"text stay {current.Serial} {i}", wait);
                 if (Small("-")) wait--;
                 if (Small("+")) wait++;
             }
             GUILayout.EndHorizontal();
+            // With Ctrl, the change is made to every order.
+            bool everywhere = Event.current.control || Event.current.command;
+            if (everywhere && (wait != order.WaitDays || travel != order.TravelDays))
+            {
+                var all = OrdersOf((IVehicle)follower).All;
+                for (int n = 0; n < all.Count; n++)
+                {
+                    if (n == i || all[n].Kind == OrderKind.Conditional) continue;
+                    Do(new SetTimetableCommand(follower, n, wait != order.WaitDays ? wait : all[n].WaitDays,
+                        travel != order.TravelDays ? travel : all[n].TravelDays), r => message = r.Error ?? "");
+                }
+            }
 
             int limit = order.SpeedLimit;
             GUILayout.BeginHorizontal();

@@ -15,6 +15,8 @@ namespace UnityTTD.Game
         private float distance = 40f;
         private float yaw = 30f;
         private float pitch = 50f;
+        /// <summary>True while a button that moves or turns the view is held, having gone down on the map.</summary>
+        private bool dragging;
 
         private float farthest = 100f;
         /// <summary>Where the thing being followed is now, or null while it cannot be seen.</summary>
@@ -83,16 +85,53 @@ namespace UnityTTD.Game
                 if (!GameRunner.Typing && !e.control && !e.command) held.Add(e.keyCode);
             }
             else if (e.type == EventType.KeyUp) held.Remove(e.keyCode);
-            else if (e.type == EventType.ScrollWheel && OverInterface?.Invoke(e.mousePosition) != true) distance = Mathf.Clamp(distance * ((e.delta.y > 0) != InvertZoom ? 1.1f : 0.9f), 5f, farthest);
-            else if (e.type == EventType.MouseDrag && e.button == 1)
+            else if (e.type == EventType.ScrollWheel && OverInterface?.Invoke(e.mousePosition) != true) ZoomAt(e.mousePosition, (e.delta.y > 0) != InvertZoom ? 1.1f : 0.9f);
+            // As in OpenTTD, the right button drags the map. With Ctrl, or the middle button, it turns the view.
+            else if (e.type == EventType.MouseDown && e.button != 0) dragging = OverInterface?.Invoke(e.mousePosition) != true;
+            else if (e.rawType == EventType.MouseUp && e.button != 0) dragging = false;
+            else if (e.type == EventType.MouseDrag && dragging && (e.button == 2 || (e.button == 1 && (e.control || e.command))))
             {
                 yaw += e.delta.x * 0.3f;
                 pitch = Mathf.Clamp(pitch + e.delta.y * 0.3f, 15f, 85f);
             }
+            else if (e.type == EventType.MouseDrag && dragging && e.button == 1)
+            {
+                // The ground stays under the pointer.
+                if (!GroundAt(e.mousePosition - e.delta, out var before) || !GroundAt(e.mousePosition, out var now)) return;
+                following = null;
+                target += before - now;
+                Place();
+            }
+        }
+
+        /// <summary>The point under the pointer, on flat ground at the height being looked at.</summary>
+        private bool GroundAt(Vector2 point, out Vector3 ground)
+        {
+            ground = target;
+            var view = GetComponent<Camera>();
+            if (view == null) return false;
+            var ray = view.ScreenPointToRay(new Vector3(point.x, Screen.height - point.y, 0f));
+            if (!new Plane(Vector3.up, target).Raycast(ray, out float along)) return false;
+            ground = ray.GetPoint(along);
+            return true;
+        }
+
+        /// <summary>Zooms while what the pointer is on stays put. A followed vehicle stays in the middle.</summary>
+        private void ZoomAt(Vector2 point, float factor)
+        {
+            bool found = GroundAt(point, out var fixedPoint);
+            float before = distance;
+            distance = Mathf.Clamp(distance * factor, 5f, farthest);
+            if (found && following == null) target = fixedPoint + (target - fixedPoint) * (distance / before);
+            Place();
         }
 
         // A key let go while a menu is open would otherwise stay held.
-        private void OnDisable() => held.Clear();
+        private void OnDisable()
+        {
+            held.Clear();
+            dragging = false;
+        }
 
         private void OnApplicationFocus(bool focused)
         {

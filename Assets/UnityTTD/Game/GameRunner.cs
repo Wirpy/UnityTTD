@@ -204,7 +204,7 @@ namespace UnityTTD.Game
             // What lies on the map goes under the bars and windows.
             if (!simulation.Editing)
             {
-                DrawTransportLabels();
+                if (playerOptions.cargoLabels) DrawTransportLabels();
                 DrawCargoLabels();
                 DrawMainFlows();
                 DrawMapSigns();

@@ -39,6 +39,7 @@ namespace UnityTTD.Game
                 GUI.DrawTexture(GUILayoutUtility.GetRect(FaceWidth / 2f, FaceHeight / 2f, GUILayout.ExpandWidth(false)), FacePicture(company.Face));
                 string manager = company.Manager.Length > 0 ? $", run by {company.Manager}" : "";
                 GUILayout.Label($"{place++}. {company.Name}{you}{manager}: {Money(simulation.CompanyValue(company))}, rating {simulation.PerformanceScore(company)}");
+                if (company.Id != localCompany && Small(lookedInto == company.Id ? "Close" : "Look into")) lookedInto = lookedInto == company.Id ? -1 : company.Id;
                 if (company.Id != localCompany && simulation.IsForSale(company))
                 {
                     int id = company.Id;
@@ -49,6 +50,7 @@ namespace UnityTTD.Game
                 }
                 GUILayout.EndHorizontal();
             }
+            DrawRival();
         }
 
         private void DrawRating()

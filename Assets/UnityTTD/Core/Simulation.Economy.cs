@@ -30,12 +30,14 @@ namespace UnityTTD.Core
         {
             Economy = new Economy(Settings);
             Cargo.InRecession = () => Economy.InRecession;
+            Cargo.Announced = CollectCargoNews;
+            Cargo.TownNear = tile => Towns.Count == 0 ? null : NearestTown(tile).Name;
         }
 
         private void EndEconomyMonth()
         {
             var news = Economy.EndMonth(Settings, Calendar.Date.Year);
-            if (news != null) Cargo.Announce(news);
+            if (news != null) Cargo.Announce(news, NewsKind.Economy);
         }
     }
 }

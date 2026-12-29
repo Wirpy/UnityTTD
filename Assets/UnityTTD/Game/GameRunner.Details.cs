@@ -111,6 +111,7 @@ namespace UnityTTD.Game
             if (simulation.RailWaypointTiles(subjectTile).Count > 1 && simulation.Map.OwnerAt(subjectTile) == localCompany
                 && Small("Move name")) MoveWaypointName(subjectTile);
             if (Small("Show")) Look(subjectTile);
+            DrawCallers(subjectTile);
         }
 
         private bool IsWaypointOrBuoy(TileCoord tile)
