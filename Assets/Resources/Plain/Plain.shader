@@ -7,6 +7,7 @@ Shader "UnityTTD/Plain"
     {
         _Color ("Colour", Color) = (1, 1, 1, 1)
         _MainTex ("Texture", 2D) = "white" {}
+        _Fade ("See-through", Float) = 0
     }
     SubShader
     {
@@ -17,14 +18,23 @@ Shader "UnityTTD/Plain"
 
         sampler2D _MainTex;
         fixed4 _Color;
+        // Set for single renderers, to see through them.
+        half _Fade;
 
         struct Input
         {
             float2 uv_MainTex;
+            float4 screenPos;
         };
 
         void surf(Input i, inout SurfaceOutput o)
         {
+            if (_Fade > 0.5)
+            {
+                // Keeps one screen pixel in four, which needs no sorting as glass would.
+                float2 spot = floor(i.screenPos.xy / max(i.screenPos.w, 0.0001) * _ScreenParams.xy);
+                clip(fmod(spot.x, 2) + fmod(spot.y, 2) < 0.5 ? 1 : -1);
+            }
             o.Albedo = tex2D(_MainTex, i.uv_MainTex).rgb * _Color.rgb;
         }
         ENDCG

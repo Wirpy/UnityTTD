@@ -25,7 +25,7 @@ namespace UnityTTD.Core
     }
 
     /// <summary>A named set of vehicles of one kind.</summary>
-    public class VehicleGroup
+    public partial class VehicleGroup
     {
         public int Id { get; }
         /// <summary>The id of the company whose group it is.</summary>

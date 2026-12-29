@@ -4,15 +4,23 @@ using UnityTTD.Core;
 
 namespace UnityTTD.Game
 {
-    /// <summary>What the controls need of the view: where a vehicle is, a station's reach, and see-through buildings.</summary>
+    /// <summary>What the controls need of the view: where a vehicle is, a station's reach, and seeing through things.</summary>
     public partial class WorldView
     {
-        private const string SceneryName = "Scenery";
+        private const string SeeName = "See:";
+        private static readonly string[] SeeNames = NamesOfKinds();
         private static readonly int Fade = Shader.PropertyToID("_Fade");
 
-        private bool seeThrough;
+        private SeeOptions see = new SeeOptions();
         private Transform reachShown;
         private (TileCoord, TileCoord) reachBounds;
+
+        private static string[] NamesOfKinds()
+        {
+            var names = new string[SeeOptions.Count];
+            for (int i = 0; i < names.Length; i++) names[i] = SeeName + (char)('a' + i);
+            return names;
+        }
 
         /// <summary>Where a vehicle is drawn, or null while it is out of sight.</summary>
         public Vector3? PositionOf(IVehicle vehicle)
@@ -24,43 +32,42 @@ namespace UnityTTD.Game
             return null;
         }
 
-        /// <summary>Lets houses, trees and industries be seen through.</summary>
-        public bool SeeThrough
+        /// <summary>Which sorts of thing are seen through or hidden. Call again after changing it.</summary>
+        public void Show(SeeOptions options)
         {
-            set
+            see = options;
+            foreach (var part in GetComponentsInChildren<Transform>(true))
             {
-                seeThrough = value;
-                foreach (var part in GetComponentsInChildren<Transform>(true))
-                {
-                    if (part.name == SceneryName) SeeThroughPart(part);
-                }
+                var name = part.name;
+                if (name.Length == SeeName.Length + 1 && name.StartsWith(SeeName)) SeePart(part, (SeeKind)(name[SeeName.Length] - 'a'));
             }
         }
 
-        /// <summary>Marks what has been added under a holder since it had this many parts as scenery.</summary>
-        private void MarkScenery(Transform holder, int from)
+        /// <summary>
+        /// Says what sort of thing has been added under a holder since it had this many parts.
+        /// Parts that have been told already, such as wires on a bridge, stay as they were.
+        /// </summary>
+        private void Mark(Transform holder, int from, SeeKind kind)
         {
             for (int i = from; i < holder.childCount; i++)
             {
                 var part = holder.GetChild(i);
-                part.name = SceneryName;
-                if (seeThrough) SeeThroughPart(part);
+                if (part.name.StartsWith(SeeName)) continue;
+                part.name = SeeNames[(int)kind];
+                if (see[kind] != SeeMode.Solid) SeePart(part, kind);
             }
         }
 
-        private void SeeThroughPart(Transform part)
+        private void SeePart(Transform part, SeeKind kind)
         {
+            var mode = see[kind];
             foreach (var renderer in part.GetComponentsInChildren<Renderer>(true))
             {
-                // The models can be drawn thin; the plain shapes are just left out.
-                if (renderer.sharedMaterial != null && renderer.sharedMaterial.shader.name == "UnityTTD/Painted")
-                {
-                    var block = new MaterialPropertyBlock();
-                    renderer.GetPropertyBlock(block);
-                    block.SetFloat(Fade, seeThrough ? 1f : 0f);
-                    renderer.SetPropertyBlock(block);
-                }
-                else renderer.enabled = !seeThrough;
+                renderer.enabled = mode != SeeMode.Hidden;
+                var block = new MaterialPropertyBlock();
+                renderer.GetPropertyBlock(block);
+                block.SetFloat(Fade, mode == SeeMode.SeeThrough ? 1f : 0f);
+                renderer.SetPropertyBlock(block);
             }
         }
 

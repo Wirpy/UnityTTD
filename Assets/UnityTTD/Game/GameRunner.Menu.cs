@@ -35,9 +35,17 @@ namespace UnityTTD.Game
         private void HandleEscape(Event e)
         {
             if (e.type != EventType.KeyDown || e.keyCode != KeyCode.Escape) return;
+            // While a shortcut is being changed, Esc only gives that up.
+            if (listening != null) return;
             e.Use();
             // It puts down what is in the hand first, as in OpenTTD.
-            if (screen == Screens.None && playerOptions.openTtdKeys && (tool != Tool.Look || cloning.HasValue))
+            if (screen == Screens.None && TakingMapShot) CancelMapShot();
+            else if (screen == Screens.None && placing != null)
+            {
+                placing = null;
+                message = "";
+            }
+            else if (screen == Screens.None && playerOptions.openTtdKeys && (tool != Tool.Look || cloning.HasValue))
             {
                 PickTool(Tool.Look);
                 cloning = null;

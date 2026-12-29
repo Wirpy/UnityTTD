@@ -22,7 +22,7 @@ namespace UnityTTD.Game
             parent = holder;
             if (DrawIndustryModels(industry))
             {
-                MarkScenery(holder, 0);
+                Mark(holder, 0, SeeKind.Industries);
                 return;
             }
 
@@ -31,7 +31,7 @@ namespace UnityTTD.Game
                 Shape(PrimitiveType.Cube, OnGround(Centre(cell)) + Vector3.up * (height / 2f), new Vector3(0.92f, height, 0.92f), colour);
             }
             Shape(PrimitiveType.Cylinder, OnGround(Centre(industry.Cells[0])) + Vector3.up * (height + 0.3f), new Vector3(0.3f, 0.3f, 0.3f), Color.grey);
-            MarkScenery(holder, 0);
+            Mark(holder, 0, SeeKind.Industries);
         }
 
         /// <summary>Set when what is drawn of the map has changed.</summary>

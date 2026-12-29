@@ -49,7 +49,7 @@ namespace UnityTTD.Game
                 var area = new Rect(point.x / uiScale - 80f, (Screen.height - point.y) / uiScale - 20f - SumRise * age, 160f, 20f);
                 if (OverBars(area)) continue;
                 var text = sum.Sum > 0 ? $"{T("Income")}: {Money(sum.Sum)}" : $"{T("Cost")}: {Money(-sum.Sum)}";
-                float solid = Mathf.Clamp01((1f - age) * 3f);
+                float solid = Mathf.Clamp01((1f - age) * 3f) * (see[SeeKind.Sums] == SeeMode.Solid ? 1f : 0.45f);
                 // A dark edge keeps it readable over any ground.
                 GUI.color = new Color(0f, 0f, 0f, solid);
                 GUI.Label(new Rect(area.x + 1f, area.y + 1f, area.width, area.height), text, mapText);

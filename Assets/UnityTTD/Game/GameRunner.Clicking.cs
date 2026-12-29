@@ -38,6 +38,7 @@ namespace UnityTTD.Game
         private IEnumerable<MapSign> MapSigns()
         {
             var style = SignStyle();
+            if (see[SeeKind.Signs] == SeeMode.Hidden) yield break;
 
             // Built at the point on screen over or under a place on the map.
             MapSign? At(TileCoord tile, float above, bool below, string text, Action open)
@@ -77,7 +78,7 @@ namespace UnityTTD.Game
             foreach (var station in stations)
             {
                 var tile = station.Tile;
-                var shown = At(tile, 0f, true, simulation.StationName(station), () => OpenInfo(Subject.Station, tile));
+                var shown = At(simulation.NamePlaceOf(tile), 0f, true, simulation.StationName(station), () => OpenInfo(Subject.Station, tile));
                 if (shown.HasValue) yield return shown.Value;
             }
             foreach (var stop in simulation.TruckStops)
@@ -86,16 +87,21 @@ namespace UnityTTD.Game
                 if (stations.Exists(s => (s is RailStation rail && rail.Cargo.SameStationAs(stop.Cargo))
                     || (s is HubStation hub && hub.Cargo.SameStationAs(stop.Cargo)))) continue;
                 var tile = stop.Tile;
-                var shown = At(tile, 0f, true, simulation.TruckStopName(stop), () => OpenInfo(Subject.TruckStop, tile));
+                var shown = At(simulation.NamePlaceOf(tile), 0f, true, simulation.TruckStopName(stop), () => OpenInfo(Subject.TruckStop, tile));
                 if (shown.HasValue) yield return shown.Value;
             }
         }
 
         private void DrawMapSigns()
         {
-            var style = SignStyle();
+            // See-through names lose the board behind them, as in OpenTTD.
+            var style = see[SeeKind.Signs] == SeeMode.SeeThrough ? mapText : SignStyle();
             // Boxes take no clicks, so that building tools work through them.
-            foreach (var sign in MapSigns()) GUI.Box(sign.Area, sign.Text, style);
+            foreach (var sign in MapSigns())
+            {
+                if (style == mapText) GUI.Label(sign.Area, sign.Text, style);
+                else GUI.Box(sign.Area, sign.Text, style);
+            }
         }
 
         /// <summary>Opens whatever was clicked: a name first, then a vehicle, then what is on the tile.</summary>

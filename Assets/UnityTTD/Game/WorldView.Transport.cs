@@ -286,7 +286,11 @@ namespace UnityTTD.Game
             Put(number, deck, turned ? -along : along);
             Put(span.Road ? StraightRoad : StraightTrack, deck + Vector3.up * OnDeck, along);
             if (!span.Road && simulation.Map.RailTypeAt(span.A) == RailType.Electric)
+            {
+                int wired = parent.childCount;
                 Bar(deck + Vector3.up * WireHeight, along, new Vector3(0.012f, 0.012f, 1f), Mast);
+                Mark(parent, wired, SeeKind.Wires);
+            }
 
             foreach (float side in new[] { -0.5f, 0.5f })
             {

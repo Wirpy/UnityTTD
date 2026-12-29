@@ -193,7 +193,11 @@ namespace UnityTTD.Core
         /// <summary>Keeps this vehicle's place after an order it shares was removed.</summary>
         internal void Removed(int index)
         {
-            if (index == Index) nearest = null;
+            if (index == Index)
+            {
+                nearest = null;
+                atPlace = false;
+            }
             if (index < Index) Index--;
             if (Index >= orders.Count || Index < 0) Index = 0;
         }
@@ -227,6 +231,7 @@ namespace UnityTTD.Core
         {
             if (orders.Count > 0) Index = (Index + 1) % orders.Count;
             nearest = null;
+            atPlace = false;
         }
 
         /// <summary>Makes this order the one being followed.</summary>
@@ -235,6 +240,7 @@ namespace UnityTTD.Core
             if (index < 0 || index >= orders.Count) return;
             Index = index;
             nearest = null;
+            atPlace = false;
         }
 
         /// <summary>Works through conditional orders until the current one is a place to go.</summary>
@@ -327,6 +333,7 @@ namespace UnityTTD.Core
         {
             var order = Current;
             if (order == null) return;
+            atPlace = true;
             if (autofill > 0) orders[Index].TravelDays = Days(elapsed, daySeconds);
             else if (order.TravelDays > 0) LateSeconds += elapsed - order.TravelDays * daySeconds;
             elapsed = 0f;
@@ -347,6 +354,7 @@ namespace UnityTTD.Core
         {
             var order = Current;
             if (order == null) return;
+            atPlace = false;
             if (startPending && order.Kind == OrderKind.Station)
             {
                 // The timetable counts from here. Leaving after the date is running late.

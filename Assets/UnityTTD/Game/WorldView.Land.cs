@@ -20,7 +20,7 @@ namespace UnityTTD.Game
         };
 
         /// <summary>The colour each vehicle was last given.</summary>
-        private readonly Dictionary<Transform, CompanyColour> tinted = new Dictionary<Transform, CompanyColour>();
+        private readonly Dictionary<Transform, (CompanyColour, CompanyColour)> tinted = new Dictionary<Transform, (CompanyColour, CompanyColour)>();
         private MaterialPropertyBlock livery;
 
         private Color Shade(int company) => CompanyColours[(int)simulation.Companies[Mathf.Max(0, company)].Colour];
@@ -29,7 +29,11 @@ namespace UnityTTD.Game
         /// The colour of liveries in the painted models that belong to no vehicle, such as
         /// stations: the player's own.
         /// </summary>
-        public void ShowCompanyColour(CompanyColour own) => Shader.SetGlobalColor("_CompanyColour", CompanyColours[(int)own]);
+        public void ShowCompanyColour(CompanyColour own, CompanyColour trim)
+        {
+            Shader.SetGlobalColor("_CompanyColour", CompanyColours[(int)own]);
+            Shader.SetGlobalColor("_CompanyColour2", CompanyColours[(int)trim]);
+        }
 
         /// <summary>Paints each vehicle in its own company's colour for its kind.</summary>
         private void TintVehicles()
@@ -47,11 +51,12 @@ namespace UnityTTD.Game
 
         private void Tint(Transform shape, IVehicle vehicle)
         {
-            var colour = simulation.Companies[vehicle.Owner].ColourOf(vehicle.Kind);
-            if (tinted.TryGetValue(shape, out var had) && had == colour) return;
-            tinted[shape] = colour;
+            var colours = simulation.ColoursOf(vehicle);
+            if (tinted.TryGetValue(shape, out var had) && had == colours) return;
+            tinted[shape] = colours;
             if (livery == null) livery = new MaterialPropertyBlock();
-            livery.SetColor("_CompanyColour", CompanyColours[(int)colour]);
+            livery.SetColor("_CompanyColour", CompanyColours[(int)colours.First]);
+            livery.SetColor("_CompanyColour2", CompanyColours[(int)colours.Second]);
             foreach (var renderer in shape.GetComponentsInChildren<Renderer>(true)) renderer.SetPropertyBlock(livery);
         }
 
@@ -77,6 +82,7 @@ namespace UnityTTD.Game
             if (!corner.HasValue || !corner.Value.Equals(tile)) return;
             // The middle of the four tiles.
             var middle = new Vector3(tile.X + 1f, map.TileHeight(tile) * LevelHeight, tile.Y + 1f);
+            int before = parent.childCount;
             int level = company.HeadquartersLevel;
             if (models != null && models.Has(HeadquartersModel + level))
             {
@@ -90,6 +96,7 @@ namespace UnityTTD.Game
             var pole = middle + new Vector3(0.75f, 0f, -0.7f);
             Shape(PrimitiveType.Cylinder, pole + Vector3.up * 0.45f, new Vector3(0.05f, 0.45f, 0.05f), Color.gray);
             Shape(PrimitiveType.Cube, pole + new Vector3(0.14f, 0.82f, 0f), new Vector3(0.26f, 0.16f, 0.02f), Shade(company.Id));
+            Mark(parent, before, SeeKind.Buildings);
         }
     }
 }

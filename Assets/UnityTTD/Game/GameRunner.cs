@@ -36,6 +36,8 @@ namespace UnityTTD.Game
             if (StartDedicatedServer()) return;
             sounds = new SoundPlayer(gameObject);
             LoadPlayerOptions();
+            LoadKeys();
+            LoadSee();
             ApplyLanguageAndCurrency();
             music = new MusicPlayer(gameObject, sounds.Options);
             NewGame();
@@ -68,6 +70,7 @@ namespace UnityTTD.Game
         private void Begin(Simulation game, bool keepView = false)
         {
             RecordScore();
+            CancelMapShot();
             if (world != null) Destroy(world.gameObject);
 
             simulation = game;
@@ -78,7 +81,7 @@ namespace UnityTTD.Game
             world = new GameObject("World").AddComponent<WorldView>();
             world.transform.SetParent(transform);
             world.Build(simulation);
-            world.SeeThrough = seeThrough;
+            world.Show(see);
             menu = null;
             // A shared game that catches up keeps what the player had open.
             if (!keepView)
@@ -99,6 +102,7 @@ namespace UnityTTD.Game
             autosave.Reset();
             ResetTransportPanel();
             drag.Clear();
+            paintFrom = null;
             message = "";
 
             var camera = Camera.main;
@@ -147,7 +151,7 @@ namespace UnityTTD.Game
             PollNetwork();
             PollDownload();
             if (Hosting != null && Hosting.Paused) pending = 0f;
-            else if (Running) pending += Mathf.Min(Time.deltaTime, 0.1f) * (inGame ? speed : 1f);
+            else if (Running && !TakingMapShot) pending += Mathf.Min(Time.deltaTime, 0.1f) * (inGame ? speed : 1f);
             while (pending >= Simulation.StepSeconds)
             {
                 // A host steps the game for everyone; a player who has joined waits to be told.
@@ -155,12 +159,14 @@ namespace UnityTTD.Game
                 else if (!Joined) simulation.Step();
                 pending -= Simulation.StepSeconds;
             }
-            world.ShowCompanyColour(MyCompany.Colour);
+            world.ShowCompanyColour(MyCompany.Colour, MyCompany.SecondColour);
             world.ShowEffects = playerOptions.effects;
             var orbit = Camera.main != null ? Camera.main.GetComponent<OrbitCamera>() : null;
-            if (orbit != null) world.Stream(orbit.Target, orbit.Distance);
+            // While a picture of the whole map is being taken, it has the say in what is drawn.
+            if (orbit != null && !TakingMapShot) world.Stream(orbit.Target, orbit.Distance, false, ExtraLooks());
             MakeAwaitedMap();
             world.Refresh();
+            TickMapShot();
             UpdateVehicleViews();
             CheckFinalYear();
             PlayGameSounds();
@@ -207,6 +213,7 @@ namespace UnityTTD.Game
             if (!simulation.Editing)
             {
                 DrawPreview();
+                DrawMeasure();
                 DrawChat();
             }
             NoteTooltip();
@@ -214,6 +221,7 @@ namespace UnityTTD.Game
             DrawPaper();
             SendWaiting();
             DrawMenuList();
+            DrawMapShotProgress();
             DrawTooltip();
             // A button, switch or choice was used.
             if (GUI.changed) sounds.Play(SoundId.Click);
@@ -265,6 +273,7 @@ namespace UnityTTD.Game
         private void HandleMapClick(Event e)
         {
             if (e.button != 0) return;
+            if (e.rawType == EventType.MouseUp) paintFrom = null;
             if (tool == Tool.Query && placing == null)
             {
                 if (e.type == EventType.MouseDown && !OverUi(e.mousePosition) && TileUnder(e.mousePosition, out var asked)) OpenInfo(Subject.Tile, asked);
@@ -303,6 +312,7 @@ namespace UnityTTD.Game
 
             if (dragged)
             {
+                paintTo = tile;
                 // A fast drag skips tiles, so fill in the line from the last one.
                 var step = lastTile;
                 while (!step.Equals(tile))
@@ -317,6 +327,7 @@ namespace UnityTTD.Game
                 return;
             }
             lastTile = tile;
+            if (tool == Tool.Road || tool == Tool.Remove || tool == Tool.Tramway || tool == Tool.Canal) paintFrom = paintTo = tile;
 
             Apply(tile);
         }
