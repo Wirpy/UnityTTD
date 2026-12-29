@@ -28,11 +28,14 @@ namespace UnityTTD.Core
         public bool CanBeBought(Company company) =>
             company.Id != acting.Id && !company.Closed && (IsForSale(company) || company.Computer && !Networked);
 
+        /// <summary>The same, never below 1.</summary>
+        public double CompanyValue(Company company) => System.Math.Max(1, NetWorth(company));
+
         /// <summary>
         /// As in OpenTTD: cash after the loan, each kind of facility of each station, and one and a
-        /// half times what the vehicles are worth. Never below 1.
+        /// half times what the vehicles are worth. It may be below zero.
         /// </summary>
-        public double CompanyValue(Company company)
+        private double NetWorth(Company company)
         {
             double value = company.Money - company.Loan;
             double vehicles = 0;
@@ -49,7 +52,7 @@ namespace UnityTTD.Core
             }
             foreach (var stop in truckStops) value += stop.Owner == company.Id ? Inflated(StationWorth) : 0;
             value += facilities.Count * Inflated(StationWorth) + vehicles * 1.5;
-            return System.Math.Max(1, value);
+            return value;
         }
 
         /// <summary>The companies still trading, the most valuable first.</summary>
@@ -72,7 +75,7 @@ namespace UnityTTD.Core
         /// <summary>What it costs to buy a company that is for sale.</summary>
         public int TakeoverPrice(Company company)
         {
-            double price = CompanyValue(company);
+            double price = IsForSale(company) ? CompanyValue(company) : NetWorth(company);
             if (!IsForSale(company))
             {
                 // What it has, leaving its cash aside, its debt, and two years of what its vehicles earn.
