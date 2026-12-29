@@ -171,6 +171,7 @@ namespace UnityTTD.Core
             var result = Pay(Settings.removeRoadCost * (span.Length + 1));
             if (!result.Ok) return result;
             signalledSpans.RemoveAll(end => Map.SpanAt(end) == span);
+            semaphoreSpans.RemoveAll(end => Map.SpanAt(end) == span);
             if (Map.HasTram(span.A)) ClearTramFromSpan(span);
             Map.RemoveSpan(span);
             foreach (var end in new[] { span.A, span.B })

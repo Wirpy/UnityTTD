@@ -13,6 +13,11 @@ namespace UnityTTD.Core
         public readonly float Mail;
         public readonly int AcceptsMail;
         public readonly int AcceptsGoods;
+        /// <summary>The first and last year it is built in.</summary>
+        public int FromYear { get; private set; }
+        public int UntilYear { get; private set; } = int.MaxValue;
+
+        public bool BuiltIn(int year) => year >= FromYear && year <= UntilYear;
 
         /// <summary>The population of the house that travels exactly as much as the settings say.</summary>
         public const int UsualPopulation = 30;
@@ -29,15 +34,52 @@ namespace UnityTTD.Core
         private static HouseType[] Each(int population, float mail, int acceptsMail, int acceptsGoods, params int[] models) =>
             System.Array.ConvertAll(models, m => new HouseType(m, population, mail, acceptsMail, acceptsGoods));
 
+        private static HouseType[] Between(int from, int until, HouseType[] types)
+        {
+            foreach (var type in types)
+            {
+                type.FromYear = from;
+                type.UntilYear = until;
+            }
+            return types;
+        }
+
+        private static HouseType[] Join(params HouseType[][] groups)
+        {
+            var all = new System.Collections.Generic.List<HouseType>();
+            foreach (var group in groups) all.AddRange(group);
+            return all.ToArray();
+        }
+
+        // The years are those in which OpenTTD builds the house each model is drawn after.
+
         /// <summary>Cottages and small houses, out at the edge of a town.</summary>
-        public static readonly HouseType[] Small =
-            Each(14, 0.6f, 2, 0, 1446, 1488, 1490, 1492, 1494, 1496, 1500, 1506, 1512, 1518, 1567, 1569, 1575);
+        public static readonly HouseType[] Small = Join(
+            Each(14, 0.6f, 2, 0, 1446),
+            Between(0, 1951, Each(14, 0.6f, 2, 0, 1488, 1490, 1492, 1494)),
+            Between(0, 1952, Each(14, 0.6f, 2, 0, 1496)),
+            Between(1931, int.MaxValue, Each(14, 0.6f, 2, 0, 1500)),
+            Each(14, 0.6f, 2, 0, 1506),
+            Between(1931, int.MaxValue, Each(14, 0.6f, 2, 0, 1512, 1518)),
+            Between(0, 1960, Each(14, 0.6f, 2, 0, 1567, 1569)),
+            Between(1931, int.MaxValue, Each(14, 0.6f, 2, 0, 1575)));
 
         /// <summary>Flats, shops and offices of a few floors.</summary>
-        public static readonly HouseType[] Middle = Each(40, 1.2f, 3, 2, 1423, 1425, 1460, 1463, 1466, 1469, 1475, 1478, 1523, 1529, 1537, 1539);
+        public static readonly HouseType[] Middle = Join(
+            Between(1963, int.MaxValue, Each(40, 1.2f, 3, 2, 1423, 1425)),
+            Between(1951, int.MaxValue, Each(40, 1.2f, 3, 2, 1460)),
+            Between(1930, 1960, Each(40, 1.2f, 3, 2, 1463, 1466, 1469)),
+            Between(1983, int.MaxValue, Each(40, 1.2f, 3, 2, 1475)),
+            Between(1985, int.MaxValue, Each(40, 1.2f, 3, 2, 1478)),
+            Between(1935, int.MaxValue, Each(40, 1.2f, 3, 2, 1523, 1529)),
+            Between(0, 1955, Each(40, 1.2f, 3, 2, 1537, 1539)));
 
-        /// <summary>The tall buildings of the middle of a town.</summary>
-        public static readonly HouseType[] Tall = Each(90, 2.5f, 5, 4, 1442, 1535, 1545, 1551);
+        /// <summary>The tall buildings of the middle of a town. None stand before 1963.</summary>
+        public static readonly HouseType[] Tall = Join(
+            Between(1975, int.MaxValue, Each(90, 2.5f, 5, 4, 1442)),
+            Between(1963, int.MaxValue, Each(90, 2.5f, 5, 4, 1535)),
+            Between(1973, int.MaxValue, Each(90, 2.5f, 5, 4, 1545)),
+            Between(1963, int.MaxValue, Each(90, 2.5f, 5, 4, 1551)));
 
         public static readonly HouseType Church = new HouseType(1436, 4, 0.2f, 1, 0);
         public static readonly HouseType Theatre = new HouseType(1553, 30, 1f, 3, 2);

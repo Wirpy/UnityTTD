@@ -1,11 +1,10 @@
 using System;
-using System.Linq;
 using UnityEngine;
 using UnityTTD.Core;
 
 namespace UnityTTD.Game
 {
-    /// <summary>The scenario editor's panel.</summary>
+    /// <summary>The scenario editor's window.</summary>
     public partial class GameRunner
     {
         private static readonly Tool[] EditorTools =
@@ -13,8 +12,6 @@ namespace UnityTTD.Game
             Tool.Look, Tool.Road, Tool.Remove, Tool.Raise, Tool.Lower, Tool.Water,
             Tool.House, Tool.Industry, Tool.RoadBridge, Tool.RoadTunnel, Tool.Trees, Tool.Query,
         };
-
-        private static readonly Tool[] PlayToolList = Enumerable.Range(0, PlayTools).Select(i => (Tool)i).ToArray();
 
         /// <summary>Whether the new game screen is making a scenario.</summary>
         private bool forEditor;
@@ -25,23 +22,6 @@ namespace UnityTTD.Game
 
         private void DrawEditor()
         {
-            BeginPanel();
-            GUILayout.Label("Scenario editor");
-            var picked = ToolGrid(EditorTools, tool, 7);
-            if (picked != tool)
-            {
-                placing = null;
-                PickTool(picked);
-            }
-
-            var industries = simulation.Cargo.Content.industries;
-            if (tool == Tool.Industry && industries.Length > 0)
-            {
-                int current = Math.Max(0, Array.FindIndex(industries, i => i.id == editorIndustry));
-                current = GUILayout.SelectionGrid(current, Array.ConvertAll(industries, i => i.name), 2);
-                editorIndustry = industries[current].id;
-            }
-
             GUILayout.BeginHorizontal();
             for (int size = 0; size < 2; size++)
             {
@@ -82,10 +62,16 @@ namespace UnityTTD.Game
             GUILayout.EndHorizontal();
 
             if (GUILayout.Button("Save scenario")) OpenSaves(Screens.Save);
-            if (GUILayout.Button("Menu (Esc)")) Show(Screens.Pause);
-            GUILayout.Label(message);
-            GUILayout.Label("Right-drag: turn. Scroll: zoom. WASD: move.");
-            EndPanel();
+            GUILayout.Label(T(playerOptions.openTtdKeys ? "Right-drag: turn. Scroll: zoom. Arrow keys: move." : "Right-drag: turn. Scroll: zoom. WASD: move."));
+        }
+
+        private void DrawIndustryChoice()
+        {
+            var industries = simulation.Cargo.Content.industries;
+            if (industries.Length == 0) return;
+            int current = Math.Max(0, Array.FindIndex(industries, i => i.id == editorIndustry));
+            current = GUILayout.SelectionGrid(current, Array.ConvertAll(industries, i => i.name), 2);
+            editorIndustry = industries[current].id;
         }
 
         private void ChangeStartYear(int year) => Do(new EditStartYearCommand(year), r => message = r.Error ?? "");

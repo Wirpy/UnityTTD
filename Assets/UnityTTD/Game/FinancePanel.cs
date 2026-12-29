@@ -10,10 +10,6 @@ namespace UnityTTD.Game
         private const float LabelWidth = 120f;
         private const float ColumnWidth = 70f;
 
-        private static Vector2 scroll;
-
-        public static Rect Area => new Rect(320, 10, 360, Mathf.Min(580f, Screen.height - 20f));
-
         private static readonly (TransportGroup group, string name)[] Kinds =
         {
             (TransportGroup.Trains, "Trains"),
@@ -43,9 +39,6 @@ namespace UnityTTD.Game
             System.Func<double, string> money, System.Func<string, string> words)
         {
             var years = company.Years;
-
-            GUILayout.BeginArea(Area, GUI.skin.box);
-            scroll = GUILayout.BeginScrollView(scroll);
 
             GUILayout.BeginHorizontal();
             GUILayout.Label(words("Finances"), GUILayout.Width(LabelWidth));
@@ -95,8 +88,6 @@ namespace UnityTTD.Game
             GUILayout.EndHorizontal();
             GUILayout.Label("Ctrl-click to borrow or repay all you can.");
 
-            GUILayout.EndScrollView();
-            GUILayout.EndArea();
         }
 
         private static void Row(IReadOnlyList<YearlyFinances> years, string name, System.Func<double, string> money,

@@ -35,6 +35,21 @@ namespace UnityTTD.Core
         public bool passengerDestinations;
         public bool mailDestinations;
         public bool cargoDestinations;
+        /// <summary>People pick from all takers alike, not by how many come back.</summary>
+        public bool passengerAsymmetric;
+        /// <summary>As much mail, or cargo, comes back as is sent.</summary>
+        public bool mailSymmetric;
+        public bool cargoSymmetric;
+        /// <summary>Valuables' own sharing: 0 as other cargo, 1 manual, 2 asymmetric, 3 symmetric.</summary>
+        public int valuablesSharing;
+        /// <summary>How much being far away counts against a destination, in percent.</summary>
+        public int distanceEffect = 100;
+        /// <summary>With symmetric sharing, how much a destination's own output counts, in percent.</summary>
+        public int returnSize = 100;
+        /// <summary>From 1 to 64: the higher, the fewer units choose a destination together.</summary>
+        public int destinationAccuracy = 16;
+        /// <summary>The language town names are made in; see TownNames.Languages.</summary>
+        public string townNames = "english";
         public bool inflation;
         /// <summary>Now and then a year of recession halves what industries send out.</summary>
         public bool recessions;
@@ -47,8 +62,10 @@ namespace UnityTTD.Core
         public bool allVehicles;
         /// <summary>Set once a sandbox option has been used. Such a game keeps no high score.</summary>
         public bool sandbox;
-        /// <summary>Computer companies, up to 7.</summary>
+        /// <summary>Computer companies, up to 14.</summary>
         public int rivals;
+        /// <summary>Real minutes from one computer company starting to the next. 0 starts them all at once.</summary>
+        public int rivalStartInterval;
         /// <summary>"temperate", "arctic", "tropic" or "toyland".</summary>
         public string climate = "temperate";
         /// <summary>Arctic land this high is under snow. 0 picks half the height of the hills.</summary>
@@ -71,6 +88,10 @@ namespace UnityTTD.Core
         public int maxLoan = 300000;
         public int loanStep = 10000;
         public float loanInterestPercentPerYear = 2f;
+        /// <summary>What building and buying costs: 0 low, 1 medium, 2 high, as in OpenTTD.</summary>
+        public int buildingCosts;
+        /// <summary>What running vehicles and upkeep cost: 0 low, 1 medium, 2 high.</summary>
+        public int runningCosts;
         public int companyFeePerMonth = 25;
         /// <summary>Whether owning track, road, stations and canals costs money each month. OpenTTD's default is off.</summary>
         public bool infrastructureMaintenance;
@@ -189,6 +210,14 @@ namespace UnityTTD.Core
         public int depotCost = 450;
         public int removeDepotCost = 60;
         public int waypointCost = 150;
+        /// <summary>Signals put up before this year are semaphores, as in OpenTTD.</summary>
+        public int semaphoreBuildBefore = 1950;
+        /// <summary>Road vehicles keep to the left, and signals stand on that side of the track.</summary>
+        public bool leftHandTraffic = false;
+        /// <summary>Whether drive-through stops may go on another company's road.</summary>
+        public bool roadStopOnCompetitorRoad = true;
+        /// <summary>Whether road and track of different companies may cross.</summary>
+        public bool crossingWithCompetitor = true;
         public int oneWayCost = 150;
         public int signalCost = 49;
         public int removeSignalCost = 7;

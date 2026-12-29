@@ -29,7 +29,7 @@ namespace UnityTTD.Core
             if (span != null) return BuildTramOnSpan(span);
             if (Map.TrackAt(tile) != TrackPieces.None)
             {
-                var owns = MayChange(Map.OwnerAt(tile));
+                var owns = MayCross(Map.OwnerAt(tile));
                 if (!owns.Ok) return owns;
                 if (!Map.IsFlat(tile)) return CommandResult.Fail(NeedsFlat);
                 if (RailStationAt(tile) != null || IsRailWaypoint(tile) || signals.ContainsKey(tile) || OnCurve(tile)
@@ -266,7 +266,7 @@ namespace UnityTTD.Core
                 var tram = trams[i];
                 acting = companies[tram.Owner];
                 double yearsPerStep = StepSeconds / (Settings.daySeconds * 365.0);
-                double cost = Settings.tramRunningCostPerYear * Economy.PriceFactor * yearsPerStep;
+                double cost = Settings.tramRunningCostPerYear * RunningFactor * yearsPerStep;
                 Company.SpendRunning(VehicleKind.Tram, cost);
                 Drive(tram, cost);
                 if (tram.WantsService(Settings)) SendForService(tram);

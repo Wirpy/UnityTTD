@@ -33,8 +33,8 @@ namespace UnityTTD.Core
                 if (Map.OwnerAt(pair.Key) != company.Id) continue;
                 foreach (var wagon in pair.Value) value += LooseValue(wagon);
             }
-            foreach (var station in Stations) value += station.Owner == company.Id ? Price(StationWorth) : 0;
-            foreach (var stop in truckStops) value += stop.Owner == company.Id ? Price(StationWorth) : 0;
+            foreach (var station in Stations) value += station.Owner == company.Id ? Inflated(StationWorth) : 0;
+            foreach (var stop in truckStops) value += stop.Owner == company.Id ? Inflated(StationWorth) : 0;
             return value;
         }
 
@@ -56,7 +56,7 @@ namespace UnityTTD.Core
         }
 
         /// <summary>What it costs to buy a company that is for sale.</summary>
-        public int TakeoverPrice(Company company) => (int)System.Math.Max(Price(1000), System.Math.Round(CompanyValue(company)));
+        public int TakeoverPrice(Company company) => (int)System.Math.Max(Inflated(1000), System.Math.Round(CompanyValue(company)));
 
         internal CommandResult BuyCompany(int id)
         {
@@ -79,7 +79,7 @@ namespace UnityTTD.Core
             var company = new Company(Settings.startMoney, Settings.startLoan, Calendar.Date.Year)
             {
                 Id = old.Id, Name = old.Name, FoundedAs = old.FoundedAs, Manager = old.Manager, Colour = old.Colour,
-                Autorenew = Settings.autorenew,
+                Autorenew = Settings.autorenew, RenewMonthsBefore = Settings.autorenewMonthsBefore, RenewMoney = Settings.autorenewMoney,
             };
             company.CopyLiveries(old);
             companies[old.Id] = company;

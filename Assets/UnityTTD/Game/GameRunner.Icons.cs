@@ -7,8 +7,6 @@ namespace UnityTTD.Game
     /// <summary>Buttons with OpenGFX's icons, named when the mouse rests on them.</summary>
     public partial class GameRunner
     {
-        private const float IconButton = 32f;
-
         private Texture2D iconSheet;
         private Dictionary<string, SpriteRect> icons;
 
@@ -32,52 +30,54 @@ namespace UnityTTD.Game
         /// A button showing an icon, or its name where there is no such icon. It stays down while
         /// <paramref name="on"/>. True when it was clicked.
         /// </summary>
-        private bool IconPressed(string icon, string name, bool on = false, float width = IconButton)
+        private bool IconButtonAt(Rect area, string icon, string name, bool on, GUIStyle style)
         {
             bool drawn = icon != null && HasIcons && icons.ContainsKey(icon);
-            var area = GUILayoutUtility.GetRect(width, IconButton, GUILayout.Width(width), GUILayout.Height(IconButton));
             var words = drawn ? new GUIContent("", name) : new GUIContent(name, name);
-            bool pressed = GUI.Toggle(area, on, words, GUI.skin.button) != on;
-            if (drawn && Event.current.type == EventType.Repaint)
-            {
-                var sprite = icons[icon];
-                // Shrunk only if it would not fit; whole pixels keep it sharp.
-                float scale = Mathf.Min(1f, (area.width - 2f) / sprite.Width, (area.height - 2f) / sprite.Height);
-                float w = sprite.Width * scale, h = sprite.Height * scale;
-                var place = new Rect(Mathf.Round(area.center.x - w / 2f), Mathf.Round(area.center.y - h / 2f), w, h);
-                var part = new Rect(sprite.X / (float)iconSheet.width, 1f - (sprite.Y + sprite.Height) / (float)iconSheet.height,
-                    sprite.Width / (float)iconSheet.width, sprite.Height / (float)iconSheet.height);
-                GUI.DrawTextureWithTexCoords(place, iconSheet, part);
-            }
+            bool pressed = GUI.Toggle(area, on, words, style) != on;
+            if (drawn && Event.current.type == EventType.Repaint) DrawIcon(area, icon);
             return pressed;
         }
 
-        /// <summary>The tools in rows, with the chosen one's name below. Returns the tool picked.</summary>
-        private Tool ToolGrid(IReadOnlyList<Tool> tools, Tool chosen, int across)
+        private void DrawIcon(Rect area, string icon)
         {
-            var picked = chosen;
-            for (int row = 0; row < tools.Count; row += across)
-            {
-                GUILayout.BeginHorizontal();
-                for (int i = row; i < row + across && i < tools.Count; i++)
-                {
-                    var kind = tools[i];
-                    if (IconPressed(SpriteList.ToolIcons[(int)kind], T(ToolNames[(int)kind]), kind == chosen)) picked = kind;
-                }
-                GUILayout.EndHorizontal();
-            }
-            GUILayout.Label(T(ToolNames[(int)chosen]));
-            return picked;
+            if (!icons.TryGetValue(icon, out var sprite)) return;
+            // Shrunk only if it would not fit; whole pixels keep it sharp.
+            float scale = Mathf.Min(1f, (area.width - 2f) / sprite.Width, (area.height - 2f) / sprite.Height);
+            float w = sprite.Width * scale, h = sprite.Height * scale;
+            var place = new Rect(Mathf.Round(area.center.x - w / 2f), Mathf.Round(area.center.y - h / 2f), w, h);
+            var part = new Rect(sprite.X / (float)iconSheet.width, 1f - (sprite.Y + sprite.Height) / (float)iconSheet.height,
+                sprite.Width / (float)iconSheet.width, sprite.Height / (float)iconSheet.height);
+            GUI.DrawTextureWithTexCoords(place, iconSheet, part);
         }
 
-        /// <summary>The name of the button under the mouse, drawn over everything else.</summary>
+        /// <summary>The name of the button under the mouse, this frame and the one before.</summary>
+        private string tip = "", shownTip = "";
+
+        private void StartTooltips()
+        {
+            // Windows draw after everything else, so what they name is shown a frame later.
+            if (Event.current.type == EventType.Layout) shownTip = tip;
+            if (Event.current.type == EventType.Repaint) tip = "";
+        }
+
+        private void NoteTooltip()
+        {
+            if (Event.current.type == EventType.Repaint && !string.IsNullOrEmpty(GUI.tooltip)) tip = GUI.tooltip;
+        }
+
+        /// <summary>Drawn as a window, so that it lies over the others.</summary>
         private void DrawTooltip()
         {
-            if (string.IsNullOrEmpty(GUI.tooltip) || Event.current.type != EventType.Repaint) return;
-            var words = new GUIContent(GUI.tooltip);
-            var size = GUI.skin.box.CalcSize(words);
+            if (string.IsNullOrEmpty(shownTip)) return;
+            var style = panels[(int)Tint.Cream];
+            var words = new GUIContent(shownTip);
+            var size = nameStyle.CalcSize(words);
             var mouse = Event.current.mousePosition;
-            GUI.Box(new Rect(Mathf.Min(mouse.x + 12f, Screen.width - size.x - 8f), mouse.y + 18f, size.x + 8f, size.y + 4f), words);
+            var area = new Rect(Mathf.Min(mouse.x + 12f, ScreenW - size.x - 12f), Mathf.Min(mouse.y + 18f, ScreenH - size.y - 8f), size.x + 8f, size.y + 4f);
+            var label = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, wordWrap = false };
+            GUI.Window(TipWindowId, area, _ => GUI.Label(new Rect(0f, 0f, area.width, area.height), words, label), GUIContent.none, style);
+            GUI.BringWindowToFront(TipWindowId);
         }
     }
 }

@@ -20,6 +20,14 @@ namespace UnityTTD.Game
         private const int BusStopModel = 2700, BusSign = 2704, TruckStopModel = 2716, TruckSign = 2720;
         private const int RailDepot = 1066, RoadDepot = 1411;
         private const int RedSignal = 1275, GreenSignal = 1276;
+
+        /// <summary>A model of a signal, mirrored to stand on the left where traffic keeps left.</summary>
+        private Transform PutSignal(int number, Vector3 at, Vector3 facing)
+        {
+            var model = Put(number, at, facing);
+            if (simulation.Settings.leftHandTraffic) model.localScale = new Vector3(-1f, 1f, 1f);
+            return model;
+        }
         private const int RailRamp = 2443, RoadRamp = 2451, BridgePillar = 2505, WoodenPillar = 2551;
         private const int RailGirders = 2553, RoadGirders = 2555;
         private const int RailTunnel = 2365, RoadTunnel = 2389;
@@ -203,10 +211,26 @@ namespace UnityTTD.Game
                 break;
             }
             var shown = new SignalLamps { Facing = signal.Facing, Block = signal.IsBlock };
-            if (signal.IsBlock && HasModel(BlockSignal))
+            bool arms = signal.Semaphore && HasModel(Semaphore);
+            if (arms)
+            {
+                int kind = Semaphore + 2 * (int)signal.Type;
+                shown.Red = PutSignal(kind, at, facing).gameObject;
+                shown.Green = PutSignal(kind + 1, at, facing).gameObject;
+                shown.Green.SetActive(false);
+                if (signal.OneWay) PutSignal(SignalBoard, at, facing);
+                else if (signal.IsBlock)
+                {
+                    shown.BackRed = PutSignal(kind, at, -facing).gameObject;
+                    shown.BackGreen = PutSignal(kind + 1, at, -facing).gameObject;
+                    shown.BackGreen.SetActive(false);
+                    shown.Back = signal.Facing == ends.a ? ends.b : ends.a;
+                }
+            }
+            else if (signal.IsBlock && HasModel(BlockSignal))
             {
                 PutBlockHead(signal.Type, at, facing, out shown.Red, out shown.Green);
-                if (signal.OneWay) Put(SignalBoard, at, facing);
+                if (signal.OneWay) PutSignal(SignalBoard, at, facing);
                 else
                 {
                     // Turned round, it stands on the other side of the track, for trains going back.
@@ -218,8 +242,8 @@ namespace UnityTTD.Game
             else
             {
                 int kind = signal.OneWay ? Own : 0;
-                shown.Red = Put(kind + RedSignal, at, facing).gameObject;
-                shown.Green = Put(kind + GreenSignal, at, facing).gameObject;
+                shown.Red = PutSignal(kind + RedSignal, at, facing).gameObject;
+                shown.Green = PutSignal(kind + GreenSignal, at, facing).gameObject;
                 shown.Green.SetActive(false);
             }
             lamps[tile] = shown;

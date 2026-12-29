@@ -18,6 +18,8 @@ namespace UnityTTD.Core
             public int VehicleSpeed;
             public int Rating = StationRating.Initial;
             public bool Served;
+            /// <summary>By month: waiting at its end, and picked up.</summary>
+            public MonthLog History = new MonthLog(2);
             /// <summary>People put off here to wait for another vehicle, on top of those above.</summary>
             public List<CargoPacket> Transfers = new List<CargoPacket>();
         }
@@ -39,6 +41,8 @@ namespace UnityTTD.Core
 
         /// <summary>Whether this is part of the same station as another stop or platform.</summary>
         public bool SameStationAs(Station other) => queue == other.queue;
+        /// <summary>The same object for all parts of one station, to group them by.</summary>
+        public object Whole => queue;
 
         /// <summary>Makes this newly built part belong to an existing station.</summary>
         internal void Join(Station existing) => queue = existing.queue;
@@ -53,6 +57,7 @@ namespace UnityTTD.Core
             to.queue.Served |= queue.Served;
             to.queue.Transfers.AddRange(queue.Transfers);
             to.queue.Name ??= queue.Name;
+            to.queue.History.Absorb(queue.History);
         }
 
         protected Station(Town town, TileCoord tile)
@@ -74,7 +79,23 @@ namespace UnityTTD.Core
         /// <summary>Whether a vehicle has called here in the last so many seconds.</summary>
         internal bool UsedWithin(float seconds) => queue.Served && queue.SincePickup < seconds;
 
-        internal void Generate(float passengers, int maximum) => queue.Waiting = Math.Min(maximum, queue.Waiting + passengers);
+        /// <summary>Returns how many of them found room to wait.</summary>
+        internal float Generate(float passengers, int maximum)
+        {
+            float before = queue.Waiting;
+            queue.Waiting = Math.Min(maximum, queue.Waiting + passengers);
+            return Math.Max(0f, queue.Waiting - before);
+        }
+
+        /// <summary>Passengers who waited and were picked up, month by month.</summary>
+        public MonthLog History => queue.History;
+
+        /// <summary>Call once a month for each station, not for each of its parts.</summary>
+        internal void CloseMonth()
+        {
+            queue.History.Set(0, Waiting);
+            queue.History.Close();
+        }
 
         /// <summary>Updates the rating. Call once for each station, not for each of its parts.</summary>
         internal void Tick(float seconds, GameSettings settings, int bonus = 0)
@@ -116,6 +137,7 @@ namespace UnityTTD.Core
             Visit(vehicleAge, speed);
             int boarding = Math.Max(0, Math.Min(space, (int)queue.Waiting));
             queue.Waiting -= boarding;
+            queue.History.Add(1, boarding);
             return boarding;
         }
 
@@ -127,6 +149,7 @@ namespace UnityTTD.Core
             Func<CargoPacket, bool> boards = null)
         {
             int moved = transfersToo ? (int)CargoPacket.Move(queue.Transfers, aboard, Math.Max(0, space), boards) : 0;
+            queue.History.Add(1, moved);
             if (!transfersToo) Visit(vehicleAge, speed);
             int fresh = Board(space - moved, vehicleAge, speed);
             CargoPacket.Add(aboard, fresh, Tile, 0f);
@@ -143,6 +166,11 @@ namespace UnityTTD.Core
 
         /// <summary>Lets those waiting pick destinations. They all wait as packets from then on.</summary>
         internal void ChooseDestinations(Chooser choose) => choose(queue.Transfers, ref queue.Waiting);
+
+        internal void Unbind()
+        {
+            foreach (var packet in queue.Transfers) packet.Bound = false;
+        }
 
         /// <summary>A vehicle has called, whether or not it takes anyone on.</summary>
         internal void Visit(int vehicleAge, int speed)

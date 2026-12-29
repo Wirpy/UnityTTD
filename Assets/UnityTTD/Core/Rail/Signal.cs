@@ -27,8 +27,12 @@ namespace UnityTTD.Core
         public readonly bool OneWay;
         public readonly SignalType Type;
 
-        public Signal(Side facing, bool oneWay, SignalType type = SignalType.Path)
+        /// <summary>An old arm signal. It works like any other and only looks different.</summary>
+        public readonly bool Semaphore;
+
+        public Signal(Side facing, bool oneWay, SignalType type = SignalType.Path, bool semaphore = false)
         {
+            Semaphore = semaphore;
             Facing = facing;
             OneWay = oneWay;
             Type = type;

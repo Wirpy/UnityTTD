@@ -6,7 +6,7 @@ namespace UnityTTD.Core
         public const int HighestRating = 1000;
         public const int InitialRating = 500;
 
-        public string Name { get; }
+        public string Name { get; internal set; }
         public TileCoord Centre { get; }
         public int Houses { get; internal set; }
         /// <summary>The people living in its finished buildings.</summary>
@@ -76,6 +76,12 @@ namespace UnityTTD.Core
         internal float RebuildIn = 10f;
         /// <summary>The month each cargo was last delivered to the town.</summary>
         internal readonly System.Collections.Generic.Dictionary<string, int> Supplied = new System.Collections.Generic.Dictionary<string, int>();
+
+        /// <summary>By month: passengers made and carried off, mail made and carried off.</summary>
+        public MonthLog Figures { get; } = new MonthLog(4);
+        public const int PassengersMade = 0, PassengersCarried = 1, MailMade = 2, MailCarried = 3;
+        /// <summary>How much its finished houses travel and post, against ordinary ones. Worked out from the map.</summary>
+        internal float TravelWeight, MailWeight;
 
         public Town(string name, TileCoord centre)
         {

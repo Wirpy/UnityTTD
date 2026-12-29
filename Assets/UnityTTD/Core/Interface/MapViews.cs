@@ -28,6 +28,9 @@ namespace UnityTTD.Core
         public TileCoord To;
         public int Capacity;
         public int Vehicles;
+        /// <summary>Units carried along it of late, and the room the vehicles offered while doing so.</summary>
+        public int Carried;
+        public int Room;
     }
 
     public partial class Simulation
@@ -215,7 +218,7 @@ namespace UnityTTD.Core
                 {
                     TileCoord a = calls[i], b = calls[(i + 1) % calls.Count];
                     if (a.Equals(b)) continue;
-                    var key = a.Y < b.Y || a.Y == b.Y && a.X < b.X ? (a, b) : (b, a);
+                    var key = LinkKey(a, b);
                     if (!counted.Add(key)) continue;
                     if (!links.TryGetValue(key, out var link))
                     {
@@ -227,6 +230,7 @@ namespace UnityTTD.Core
                     link.Vehicles++;
                 }
             }
+            AddCarried(company, links, order);
             return order;
         }
 

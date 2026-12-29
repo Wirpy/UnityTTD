@@ -16,8 +16,11 @@ namespace UnityTTD.Core
         private const float Detour = 1.25f;
         /// <summary>A destination this far away draws half as much as one next door.</summary>
         private const float HalfDistance = 32f;
-        /// <summary>This many units choose their destination together.</summary>
-        private const int Party = 5;
+        /// <summary>
+        /// This many units choose their destination together: fewer the more accurate the sharing
+        /// is set to be.
+        /// </summary>
+        private int Party => Math.Max(1, 80 / Math.Max(1, Settings.destinationAccuracy));
 
         private GameRandom routingRandom;
 
@@ -93,9 +96,52 @@ namespace UnityTTD.Core
         /// <summary>A destination with next to no room still draws this much of what it would.</summary>
         private const float LeastDraw = 0.25f;
 
-        public bool HasDestinations(string cargoId) =>
-            cargoId == Delivery.Passengers ? Settings.passengerDestinations :
-            cargoId == Mail ? Settings.mailDestinations : Settings.cargoDestinations;
+        private const string Valuables = "valuables";
+
+        /// <summary>How cargo of this kind picks where to go.</summary>
+        public Distribution SharingOf(string cargoId)
+        {
+            Distribution Of(bool shared, bool symmetric) => !shared ? Distribution.Manual : symmetric ? Distribution.Symmetric : Distribution.Asymmetric;
+            if (cargoId == Delivery.Passengers) return Of(Settings.passengerDestinations, !Settings.passengerAsymmetric);
+            if (cargoId == Mail) return Of(Settings.mailDestinations, Settings.mailSymmetric);
+            if (cargoId == Valuables && Settings.valuablesSharing > 0) return (Distribution)Math.Min(2, Settings.valuablesSharing - 1);
+            return Of(Settings.cargoDestinations, Settings.cargoSymmetric);
+        }
+
+        public bool HasDestinations(string cargoId) => SharingOf(cargoId) != Distribution.Manual;
+
+        /// <summary>
+        /// How much a place sends of a cargo itself, which draws cargo back to it when sharing is
+        /// symmetric: the houses it reaches, or the output of the industries there.
+        /// </summary>
+        private float SupplyOf(string cargoId, TileCoord place)
+        {
+            if (cargoId == Delivery.Passengers)
+            {
+                float size = 1f;
+                foreach (var inReach in houseStops)
+                {
+                    if (inReach.Exists(s => PlaceOf(s).Equals(place))) size++;
+                }
+                return size;
+            }
+            var station = Cargo.StationAt(place);
+            if (station == null) return 0f;
+            float supply = 0f;
+            if ((Cargo.Content.Cargo(cargoId)?.perHouse ?? 0) > 0)
+            {
+                foreach (var tile in station.Catchment)
+                {
+                    if (Map.Contains(tile) && Map[tile] == TileType.House) supply++;
+                }
+                return supply;
+            }
+            foreach (var industry in Cargo.Near(station))
+            {
+                if (industry.Produces(cargoId)) supply += Math.Max(1, industry.Rate);
+            }
+            return supply;
+        }
 
         /// <summary>The station a bus stop or platform belongs to, named by its first part.</summary>
         private TileCoord PlaceOf(Station station)
@@ -130,7 +176,7 @@ namespace UnityTTD.Core
                     var dock = DockAt(tile);
                     return people ? PassengerPlace(dock) : dock?.Cargo.Place;
                 case Aircraft _:
-                    var airport = AirportAt(tile);
+                    var airport = LandingPlaceAt(tile);
                     return people ? PassengerPlace(airport) : airport?.Cargo.Place;
                 default:
                     return null;
@@ -209,23 +255,22 @@ namespace UnityTTD.Core
             var map = Routes(cargoId);
             var result = new List<KeyValuePair<TileCoord, float>>();
             var distances = map.From(here);
+            bool symmetric = SharingOf(cargoId) == Distribution.Symmetric;
+            float back = Math.Max(0, Math.Min(100, Settings.returnSize)) / 100f;
+            float far = Math.Max(0, Settings.distanceEffect) / 100f;
             foreach (var place in map.Places)
             {
                 if (place.Equals(here) || !distances.TryGetValue(place, out int distance)) continue;
-                float size = 1f;
-                if (cargoId == Delivery.Passengers)
-                {
-                    foreach (var inReach in houseStops)
-                    {
-                        if (inReach.Exists(s => PlaceOf(s).Equals(place))) size++;
-                    }
-                }
-                else
+                if (cargoId != Delivery.Passengers)
                 {
                     var station = Cargo.StationAt(place);
                     if (station == null || !Cargo.Accepts(station, cargoId)) continue;
                 }
-                result.Add(new KeyValuePair<TileCoord, float>(place, size / (1f + distance / HalfDistance)));
+                // Asymmetric sharing draws the same to every taker; symmetric by what it sends back.
+                float draw = 1f;
+                if (symmetric) draw += (SupplyOf(cargoId, place) - 1f) * back;
+                if (draw <= 0f) continue;
+                result.Add(new KeyValuePair<TileCoord, float>(place, draw / (1f + far * distance / HalfDistance)));
             }
             float roomiest = 0f;
             foreach (var destination in result) roomiest = Math.Max(roomiest, map.Width(here, destination.Key));
@@ -319,6 +364,7 @@ namespace UnityTTD.Core
         /// <summary>The plan for people at a stop or station, after those waiting have chosen where to go.</summary>
         internal CallPlan PassengerCall(object vehicle, OrderList orders, Station station)
         {
+            if (station != null) NoteCall(vehicle, orders);
             if (!HasDestinations(Delivery.Passengers) || station == null) return CallPlan.Plain;
             var here = PlaceOf(station);
             station.ChooseDestinations((List<CargoPacket> waiting, ref float fresh) =>
@@ -329,6 +375,7 @@ namespace UnityTTD.Core
         /// <summary>The same for one kind of cargo.</summary>
         internal CallPlan CargoCall(object vehicle, OrderList orders, CargoStation station, string cargoId)
         {
+            if (station != null) NoteCall(vehicle, orders);
             if (!HasDestinations(cargoId) || station == null) return CallPlan.Plain;
             station.ChooseDestinations(cargoId, (List<CargoPacket> waiting, ref float fresh, float seconds) =>
                 ChooseDestinations(cargoId, station.Place, station.Place, waiting, ref fresh, seconds));

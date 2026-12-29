@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace UnityTTD.Core
 {
-    public enum GameRule { TownGrowth, CouncilTolerance, Breakdowns, ServiceInterval, SubsidyMultiplier, SubsidyYears, FoundingTowns, Autorenew, Recessions, Disasters, PlaneCrashes, AirportNoise, ExclusiveRights, RoadWorks, Inflation, UnlimitedMoney, AllVehicles, Upkeep }
+    public enum GameRule { TownGrowth, CouncilTolerance, Breakdowns, ServiceInterval, SubsidyMultiplier, SubsidyYears, FoundingTowns, Autorenew, Recessions, Disasters, PlaneCrashes, AirportNoise, ExclusiveRights, RoadWorks, Inflation, UnlimitedMoney, AllVehicles, Upkeep, ReplaceKeepLength, RenewMonthsBefore, RenewMoney, PassengerSharing, MailSharing, ValuablesSharing, CargoSharing, DistanceEffect, ReturnSize, DestinationAccuracy, Rivals, RivalInterval }
 
     /// <summary>The news, the figures for the graphs, and the rules that can change during a game.</summary>
     public partial class Simulation
@@ -46,8 +46,13 @@ namespace UnityTTD.Core
             Company.QuarterDelivered += delivery.Amount;
             Company.QuarterCargo.Add(delivery.Cargo);
             FirstArrival(delivery);
-            return Subsidised(delivery, earned);
+            double paid = Subsidised(delivery, earned);
+            Paid?.Invoke(new Payment(Company.Id, delivery.To, paid * Economy.PaymentFactor));
+            return paid;
         }
+
+        /// <summary>Told of every fare, and as a sum below 0 of what each thing built or bought cost, for showing on the map.</summary>
+        public Action<Payment> Paid;
 
         private void FirstArrival(Delivery delivery)
         {
@@ -112,18 +117,32 @@ namespace UnityTTD.Core
                 case GameRule.UnlimitedMoney: return Settings.unlimitedMoney ? 1 : 0;
                 case GameRule.AllVehicles: return Settings.allVehicles ? 1 : 0;
                 case GameRule.Upkeep: return Settings.infrastructureMaintenance ? 1 : 0;
+                case GameRule.ReplaceKeepLength: return Company.ReplaceKeepLength ? 1 : 0;
+                case GameRule.RenewMonthsBefore: return Company.RenewMonthsBefore;
+                case GameRule.RenewMoney: return Company.RenewMoney;
+                case GameRule.PassengerSharing: return (int)SharingOf(Delivery.Passengers);
+                case GameRule.MailSharing: return (int)SharingOf(Mail);
+                case GameRule.ValuablesSharing: return (int)SharingOf(Valuables);
+                case GameRule.CargoSharing: return (int)SharingOf("goods");
+                case GameRule.DistanceEffect: return Settings.distanceEffect;
+                case GameRule.ReturnSize: return Settings.returnSize;
+                case GameRule.DestinationAccuracy: return Settings.destinationAccuracy;
+                case GameRule.Rivals: return Settings.rivals;
+                case GameRule.RivalInterval: return Settings.rivalStartInterval;
                 default: return Company.Autorenew ? 1 : 0;
             }
         }
 
         /// <summary>
-        /// Changes a rule of this game. Values out of range are pulled into it. Autorenew is each
-        /// company's own choice; the rest only the first company may change.
+        /// Changes a rule of this game. Values out of range are pulled into it. Autorenew and how
+        /// vehicles are replaced are each company's own choice; the rest only the first company may change.
         /// </summary>
         public CommandResult SetRule(GameRule rule, int value)
         {
             int Within(int highest) => Math.Max(0, Math.Min(highest, value));
-            if (rule != GameRule.Autorenew && acting.Id != 0) return CommandResult.Fail($"Only {companies[0].Name} can change the rules of the game.");
+            bool own = rule == GameRule.Autorenew || rule == GameRule.ReplaceKeepLength
+                || rule == GameRule.RenewMonthsBefore || rule == GameRule.RenewMoney;
+            if (!own && acting.Id != 0) return CommandResult.Fail($"Only {companies[0].Name} can change the rules of the game.");
             switch (rule)
             {
                 case GameRule.TownGrowth:
@@ -152,6 +171,44 @@ namespace UnityTTD.Core
                     Settings.sandbox |= value != 0;
                     break;
                 case GameRule.Upkeep: Settings.infrastructureMaintenance = value != 0; break;
+                case GameRule.ReplaceKeepLength: Company.ReplaceKeepLength = value != 0; break;
+                case GameRule.RenewMonthsBefore:
+                    Company.RenewMonthsBefore = Math.Max(-MostRenewMonths, Math.Min(MostRenewMonths, value));
+                    break;
+                case GameRule.RenewMoney: Company.RenewMoney = Within(MostRenewMoney); break;
+                case GameRule.PassengerSharing:
+                    Settings.passengerDestinations = Within(2) != 0;
+                    Settings.passengerAsymmetric = Within(2) == 1;
+                    ForgetDestinations();
+                    break;
+                case GameRule.MailSharing:
+                    Settings.mailDestinations = Within(2) != 0;
+                    Settings.mailSymmetric = Within(2) == 2;
+                    ForgetDestinations();
+                    break;
+                case GameRule.ValuablesSharing:
+                    Settings.valuablesSharing = Within(2) + 1;
+                    ForgetDestinations();
+                    break;
+                case GameRule.CargoSharing:
+                    // Valuables keep the sharing they have.
+                    if (Settings.valuablesSharing == 0) Settings.valuablesSharing = (int)SharingOf(Valuables) + 1;
+                    Settings.cargoDestinations = Within(2) != 0;
+                    Settings.cargoSymmetric = Within(2) == 2;
+                    ForgetDestinations();
+                    break;
+                case GameRule.DistanceEffect: Settings.distanceEffect = Within(200); break;
+                case GameRule.ReturnSize: Settings.returnSize = Within(100); break;
+                case GameRule.DestinationAccuracy: Settings.destinationAccuracy = Math.Max(1, Within(64)); break;
+                case GameRule.Rivals:
+                    Settings.rivals = Within(MostRivals);
+                    // All at once means now, not at the next look for a gap.
+                    if (Settings.rivalStartInterval == 0) nextRivalDay = 0;
+                    break;
+                case GameRule.RivalInterval:
+                    Settings.rivalStartInterval = Within(500);
+                    ScheduleRival();
+                    break;
                 default: Company.Autorenew = value != 0; break;
             }
             return CommandResult.Success;

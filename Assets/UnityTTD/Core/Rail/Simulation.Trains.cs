@@ -110,6 +110,9 @@ namespace UnityTTD.Core
                 // Monorail and maglev vehicles hold more, as in OpenTTD.
                 + (rail == RailType.Monorail ? 5 : rail == RailType.Maglev ? 7 : 0);
 
+        /// <summary>What one more wagon for this cargo would hold; no cargo is a passenger carriage.</summary>
+        public int WagonCapacity(string cargoId, RailType rail) => WagonCapacity(new Wagon(cargoId), rail);
+
         /// <summary>How many people a train has room for, in its engines and carriages.</summary>
         public int Seats(Train train) =>
             train.EngineSeats + train.PassengerCarriages * WagonCapacity(new Wagon(""), train.RailType);
@@ -341,7 +344,13 @@ namespace UnityTTD.Core
         private Func<RailLeg, bool> Arrival(TileCoord destination)
         {
             var station = RailStationAt(destination);
-            if (station == null) return leg => leg.Span == null && leg.Tile.Equals(destination);
+            if (station == null)
+            {
+                // A waypoint over several tracks is passed on any of them.
+                var tiles = RailWaypointTiles(destination);
+                if (tiles.Count == 0) tiles.Add(destination);
+                return leg => leg.Span == null && tiles.Contains(leg.Tile);
+            }
             return leg => leg.Span == null && station.Covers(leg.Tile) && !station.Covers(Track.Next(leg.Tile, leg.Out));
         }
 
@@ -423,7 +432,7 @@ namespace UnityTTD.Core
 
                 int runningCost = 0;
                 foreach (var engine in train.Engines) runningCost += engine.runningCostPerYear;
-                double cost = runningCost * Economy.PriceFactor / (Settings.daySeconds * 365.0) * StepSeconds;
+                double cost = runningCost * RunningFactor / (Settings.daySeconds * 365.0) * StepSeconds;
                 Company.SpendRunning(VehicleKind.Train, cost);
                 train.ProfitThisYear -= cost;
                 if (!train.Started)
@@ -482,7 +491,9 @@ namespace UnityTTD.Core
             var start = new RailLeg(train.Depot, Track.Opposite(door), door);
             if (!IsFree(start, train)) return;
             train.Path.Add(start);
-            if (!Extend(train, Arrival(destination.Value), out _))
+            bool found = Extend(train, Arrival(destination.Value), out bool blocked);
+            train.Upkeep.Lost = !found && blocked;
+            if (!found)
             {
                 train.Path.Clear();
                 return;
@@ -520,7 +531,9 @@ namespace UnityTTD.Core
             // Reserve further on before the front gets to the end of what it has.
             if (!atEnd && train.Path.Count - train.Head <= 1f)
             {
-                if (!Extend(train, arrived, out bool noWay))
+                bool found = Extend(train, arrived, out bool noWay);
+                train.Upkeep.Lost = !found && noWay;
+                if (!found)
                 {
                     if (train.Head >= train.Path.Count - 0.001f)
                     {
@@ -577,7 +590,11 @@ namespace UnityTTD.Core
                 {
                     train.HeadingToDepot = null;
                     // Sent by the player it stays; gone for a service it carries on.
-                    if (!train.Servicing) train.Started = false;
+                    if (!train.Servicing)
+                    {
+                        train.Started = false;
+                        train.Upkeep.NewlyParked = true;
+                    }
                     train.Servicing = false;
                 }
                 else
@@ -585,7 +602,11 @@ namespace UnityTTD.Core
                     var order = train.Orders.Current;
                     if (order != null && order.IsDepot)
                     {
-                        if (order.Depot == DepotChoice.Stop) train.Started = false;
+                        if (order.Depot == DepotChoice.Stop)
+                        {
+                            train.Started = false;
+                            train.Upkeep.NewlyParked = true;
+                        }
                         RefitWagons(train, order, null);
                     }
                     train.Orders.Arrived(Settings.daySeconds);

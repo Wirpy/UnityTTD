@@ -12,7 +12,7 @@ namespace UnityTTD.Game
     /// </summary>
     public partial class GameRunner
     {
-        private enum Subject { Vehicle, Town, Station, TruckStop, Depot, Industry, Headquarters, Tile }
+        private enum Subject { Vehicle, Town, Station, TruckStop, Depot, Industry, Headquarters, Tile, Place }
 
         // What the information window being drawn is about.
         private Subject subject => current.Subject;
@@ -29,12 +29,7 @@ namespace UnityTTD.Game
             public Action Open;
         }
 
-        private static GUIStyle SignStyle()
-        {
-            var style = new GUIStyle(GUI.skin.box) { alignment = TextAnchor.MiddleCenter };
-            style.normal.textColor = Color.white;
-            return style;
-        }
+        private static GUIStyle SignStyle() => nameStyle;
 
         /// <summary>
         /// Every name in view, those that win a click last: player signs, then towns, then stations,
@@ -51,9 +46,9 @@ namespace UnityTTD.Game
                 var point = Camera.main.WorldToScreenPoint(place + Vector3.up * (world.GroundHeight(place) + above));
                 if (point.z <= 0f) return null;
                 var size = style.CalcSize(new GUIContent(text));
-                float y = Screen.height - point.y + (below ? 6f : -size.y);
-                var area = new Rect(point.x - size.x / 2f, y, size.x, size.y);
-                if (area.Overlaps(Panel)) return null;
+                float y = (Screen.height - point.y) / uiScale + (below ? 6f : -size.y);
+                var area = new Rect(point.x / uiScale - size.x / 2f, y, size.x, size.y);
+                if (OverBars(area)) return null;
                 return new MapSign { Area = area, Text = text, Open = open };
             }
 
@@ -72,6 +67,12 @@ namespace UnityTTD.Game
             }
 
             if (!playerOptions.stationNames) yield break;
+            foreach (var tile in WaypointsAndBuoys())
+            {
+                var at = tile;
+                var shown = At(tile, 0f, true, simulation.PlaceNameAt(tile), () => OpenInfo(Subject.Place, at));
+                if (shown.HasValue) yield return shown.Value;
+            }
             var stations = new List<Station>(simulation.Stations);
             foreach (var station in stations)
             {
@@ -113,11 +114,17 @@ namespace UnityTTD.Game
                 return;
             }
 
-            var vehicle = world.VehicleAt(Camera.main, new Vector2(point.x, Screen.height - point.y));
-            if (vehicle != null) OpenInfo(Subject.Vehicle, default, IdOf(vehicle));
+            var vehicle = world.VehicleAt(Camera.main, new Vector2(point.x * uiScale, Screen.height - point.y * uiScale));
+            if (vehicle != null) ClickVehicle(vehicle);
             else
             {
                 if (!TileUnder(point, out var tile)) return;
+                if (IsWaypointOrBuoy(tile))
+                {
+                    OpenInfo(Subject.Place, tile);
+                    sounds.Play(SoundId.Click);
+                    return;
+                }
                 switch (simulation.ClickKindAt(tile))
                 {
                     case ClickKind.Station: OpenInfo(Subject.Station, tile); break;
@@ -133,18 +140,10 @@ namespace UnityTTD.Game
 
         private void OpenInfo(Subject what, TileCoord tile, int id = 0)
         {
-            Open(Window.Info, what, tile, id);
-            showFinances = false;
+            Open(what == Subject.Vehicle ? Window.Vehicle : what == Subject.Depot ? Window.Depot : Window.Info, what, tile, id);
         }
 
-        private IVehicle SubjectVehicle()
-        {
-            foreach (var vehicle in simulation.Vehicles)
-            {
-                if (IdOf(vehicle) == subjectId) return vehicle;
-            }
-            return null;
-        }
+        private IVehicle SubjectVehicle() => VehicleOf(subjectId);
 
         private Industry SubjectIndustry()
         {
@@ -171,9 +170,12 @@ namespace UnityTTD.Game
                     return stop == null ? "Truck stop" : simulation.TruckStopName(stop);
                 case Subject.Depot:
                     var kind = simulation.DepotKindAt(subjectTile);
-                    return !kind.HasValue ? "Depot" : kind == DepotKind.Hangar ? "Hangar" : $"{kind} depot";
+                    return !kind.HasValue ? "Depot" : kind == DepotKind.Hangar ? "Hangar" : simulation.PlaceNameAt(subjectTile);
                 case Subject.Industry: return SubjectIndustry()?.Type.name ?? "Industry";
                 case Subject.Tile: return "Land information";
+                case Subject.Place:
+                    var place = simulation.PlaceKindAt(subjectTile);
+                    return place == NamedPlace.Buoy ? "Buoy" : "Waypoint";
                 default: return "Headquarters";
             }
         }
@@ -182,7 +184,6 @@ namespace UnityTTD.Game
         {
             switch (subject)
             {
-                case Subject.Vehicle: DrawVehicleInfo(); break;
                 case Subject.Town: DrawTown(subjectId); break;
                 case Subject.Station:
                     var station = simulation.StationAt(subjectTile);
@@ -192,6 +193,7 @@ namespace UnityTTD.Game
                         DrawOwner(station.Owner);
                         DrawStation(station);
                         DrawReachButton(subjectTile);
+                        DrawAirportClosure(station);
                     }
                     break;
                 case Subject.TruckStop:
@@ -204,10 +206,10 @@ namespace UnityTTD.Game
                         DrawReachButton(subjectTile);
                     }
                     break;
-                case Subject.Depot: DrawDepotInfo(); break;
                 case Subject.Industry: DrawIndustryInfo(); break;
                 case Subject.Headquarters: DrawHeadquartersInfo(); break;
                 case Subject.Tile: DrawTileInfo(); break;
+                case Subject.Place: DrawPlaceInfo(); break;
             }
         }
 
@@ -217,64 +219,6 @@ namespace UnityTTD.Game
             {
                 GUILayout.Label($"Belongs to {simulation.Companies[company].Name}.");
             }
-        }
-
-        private void DrawDepotInfo()
-        {
-            var kind = simulation.DepotKindAt(subjectTile);
-            if (!kind.HasValue)
-            {
-                GUILayout.Label("That depot is gone.");
-                return;
-            }
-            int owner = simulation.DepotOwner(subjectTile);
-            if (owner != localCompany)
-            {
-                DrawOwner(owner);
-                return;
-            }
-
-            // Buying is done with the tool for that kind of vehicle.
-            var tile = subjectTile;
-            GUILayout.BeginHorizontal();
-            if (kind == DepotKind.Rail && Small("Buy a train here"))
-            {
-                BuyWith(Tool.Train);
-                depot = tile;
-            }
-            if (kind == DepotKind.Ship && Small("Buy a ship here"))
-            {
-                BuyWith(Tool.Ship);
-                depotTile = new Vector2Int(tile.X, tile.Y);
-            }
-            if (kind == DepotKind.Hangar && Small("Buy an aircraft here"))
-            {
-                BuyWith(Tool.Aircraft);
-                depotTile = new Vector2Int(tile.X, tile.Y);
-            }
-            if (kind == DepotKind.Road)
-            {
-                if (Small("Buy a bus")) BuyWith(Tool.Bus);
-                if (Small("Buy a truck")) BuyWith(Tool.Truck);
-            }
-            if (kind == DepotKind.Tram && Small("Buy a tram")) BuyWith(Tool.Tram);
-            GUILayout.EndHorizontal();
-
-            var inside = simulation.VehiclesInDepot(tile);
-            if (inside.Count == 0) GUILayout.Label("No vehicles in here.");
-            foreach (var vehicle in inside)
-            {
-                if (vehicle.Owner != localCompany) continue;
-                DrawVehicle(vehicle);
-                if (vehicle is Train train && Small(train.Started ? "Stop" : "Start")) Do(new StartStopTrainCommand(train.Id), r => Report(r, ""));
-                if (vehicle is RoadVehicle road && road.Parked && Small("Start")) Do(new StartVehicleCommand(road.Id), r => Report(r, ""));
-            }
-        }
-
-        private void BuyWith(Tool picked)
-        {
-            PickTool(picked);
-            current.Closed = true;
         }
 
         private void DrawIndustryInfo()
@@ -299,12 +243,13 @@ namespace UnityTTD.Game
             {
                 GUILayout.Label($"Makes: {makes}");
                 if (industry.Rate > 0) GUILayout.Label($"{industry.Rate} in each batch");
-                GUILayout.Label($"{industry.Transported:P0} carried away last month");
             }
+            DrawProduction(industry);
             GUILayout.Label($"{industry.Received} delivered here so far");
             if (industry.Wrecked) GUILayout.Label("Wrecked: it produces nothing for now.");
             GUILayout.BeginHorizontal();
             if (Small("Show")) Look(industry.Tile);
+            DrawHistoryButton(Subject.Industry, industry.Tile);
             if (Small("Industry chain"))
             {
                 chainPick = industry.Type.id;

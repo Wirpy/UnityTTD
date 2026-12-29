@@ -131,6 +131,30 @@ namespace UnityTTD.Core
             return count;
         }
 
+        /// <summary>The piece that runs closest to a point on a tile, both counted 0 to 1 from the south-west corner.</summary>
+        public static TrackPieces Nearest(TrackPieces pieces, float x, float y)
+        {
+            var best = TrackPieces.None;
+            float closest = float.MaxValue;
+            foreach (var piece in All)
+            {
+                if ((pieces & piece) == 0) continue;
+                Ends(piece, out var a, out var b);
+                Offset(a, out int ax, out int ay);
+                Offset(b, out int bx, out int by);
+                float fromX = 0.5f + ax * 0.5f, fromY = 0.5f + ay * 0.5f;
+                float alongX = (bx - ax) * 0.5f, alongY = (by - ay) * 0.5f;
+                float at = ((x - fromX) * alongX + (y - fromY) * alongY) / (alongX * alongX + alongY * alongY);
+                at = Math.Max(0f, Math.Min(1f, at));
+                float dx = x - fromX - alongX * at, dy = y - fromY - alongY * at;
+                float distance = dx * dx + dy * dy;
+                if (distance >= closest) continue;
+                closest = distance;
+                best = piece;
+            }
+            return best;
+        }
+
         /// <summary>Trains cannot turn 90 degrees between one tile and the next.</summary>
         public static bool IsRightAngle(RailLeg first, RailLeg second)
         {

@@ -58,6 +58,10 @@ namespace UnityTTD.Core
         internal Func<TileCoord, string, int> HouseAccepts = (tile, cargo) => -1;
         /// <summary>Set by the game: how much a house sends, against an ordinary one.</summary>
         internal Func<TileCoord, float> HouseSends = tile => 1f;
+        /// <summary>Set by the game, to count what all houses make each time they send.</summary>
+        internal Action<CargoType> HousesSent = type => { };
+        /// <summary>Set by the game, to count what a house handed to stations, in 256ths of a unit.</summary>
+        internal Action<TileCoord, CargoType, int> HouseCarried = (house, type, amount) => { };
         /// <summary>Whether the people of a house tile have moved in, and so send cargo.</summary>
         internal Func<TileCoord, bool> MovedIn = tile => true;
         public IReadOnlyList<Industry> Industries => industries;
@@ -79,6 +83,16 @@ namespace UnityTTD.Core
             var industry = new Industry(type, tile, shape);
             industry.RandomiseRate(random);
             Stand(industry);
+        }
+
+        private readonly List<Industry> closing = new List<Industry>();
+
+        /// <summary>Industries that have announced closing since this was last called.</summary>
+        internal List<Industry> TakeClosing()
+        {
+            var result = new List<Industry>(closing);
+            closing.Clear();
+            return result;
         }
 
         /// <summary>Industries that have closed since this was last called.</summary>
@@ -279,16 +293,23 @@ namespace UnityTTD.Core
                 best = Math.Max(best, station.Rating(cargoId));
                 sum += station.Rating(cargoId);
             }
-            if (sum == 0) return;
+            if (sum == 0)
+            {
+                industry.NoteLeft(cargoId, 1f);
+                return;
+            }
 
             int total = amount * (best + 1);
+            int sent = 0;
             foreach (var station in stations)
             {
                 if (!Takes(station, industry, cargoId)) continue;
                 int share = total * station.Rating(cargoId) / sum;
                 station.Supply(cargoId, share);
-                industry.Sent(share / 256);
+                industry.Sent(cargoId, share / 256);
+                sent += share;
             }
+            industry.NoteLeft(cargoId, Math.Max(0f, 1f - sent / (256f * amount)));
         }
 
         /// <summary>
@@ -300,6 +321,7 @@ namespace UnityTTD.Core
             foreach (var type in Content.cargo)
             {
                 if (type.perHouse <= 0) continue;
+                HousesSent(type);
                 var serving = stations.FindAll(s => s.IsFirst && s.Serves(type.id) && s.Rating(type.id) > 0 && MayReceive(s));
                 if (serving.Count == 0) continue;
 
@@ -335,6 +357,7 @@ namespace UnityTTD.Core
                         shares.TryGetValue(station, out int share);
                         shares[station] = share + total * station.Rating(type.id) / sum;
                     }
+                    HouseCarried(house, type, total);
                 }
                 foreach (var station in serving)
                 {
@@ -358,12 +381,19 @@ namespace UnityTTD.Core
             months++;
             foreach (var industry in industries.ToArray())
             {
+                industry.Figures.Close();
                 int before = industry.Rate;
-                if (!industry.EndMonth(random))
+                if (industry.Closing)
                 {
                     TakeAway(industry);
                     closed.Add(industry);
                     news.Add($"The {industry.Type.name.ToLowerInvariant()} has closed.");
+                }
+                else if (!industry.EndMonth(random))
+                {
+                    // As in OpenTTD, a month's warning comes before it goes.
+                    industry.AnnounceClosure();
+                    closing.Add(industry);
                 }
                 else if (industry.Rate != before)
                 {

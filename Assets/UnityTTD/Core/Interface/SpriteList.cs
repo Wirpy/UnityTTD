@@ -45,12 +45,16 @@ namespace UnityTTD.Core
             "look", "road", "remove", "bus_stop", "bus", "rail", "station", "signal", "rail_depot", "train", "truck_stop", "truck",
             "road_depot", "curve", "raise", "lower", "road_bridge", "rail_bridge", "road_tunnel", "rail_tunnel", "waypoint",
             "one_way", "convert", "orders", "tramway", "tram_depot", "tram", "canal", "lock", "dock", "ship_depot", "buoy", "ship",
-            "airport", "aircraft", "level", "trees", "buy_land", "sign", "headquarters", "query", "join", "aqueduct", "water",
+            "airport", "aircraft", "level", "trees", "buy_land", "sign", "headquarters", "query", "join", "aqueduct", "remove", "water",
             "house", "industry",
         };
 
-        /// <summary>The icon of each window button; none for the list of keys, which keeps its word.</summary>
-        public static readonly string[] WindowIcons =
-            { "vehicles", "stations", "towns", "industries", "subsidies", "graphs", "news", "map", "chain", null };
+        /// <summary>The icons of the main toolbar and the title screen.</summary>
+        public static readonly string[] ToolbarIcons =
+        {
+            "pause", "fast", "menu", "save", "map", "towns", "subsidies", "stations", "finances", "companies", "graphs",
+            "industries", "train", "road_vehicles", "ship", "aircraft", "zoom_in", "zoom_out", "build_rail", "build_road",
+            "build_tram", "build_water", "build_air", "landscaping", "music", "news", "query",
+        };
     }
 }

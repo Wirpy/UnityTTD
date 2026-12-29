@@ -86,6 +86,16 @@ namespace UnityTTD.Core
         protected internal override CommandResult Run(Simulation game) => game.RemoveAirport(Tile);
     }
 
+    /// <summary>Closes an airport to incoming aircraft, or opens it again.</summary>
+    public sealed class SetAirportClosedCommand : TileCommand
+    {
+        public bool Closed;
+
+        public SetAirportClosedCommand() { }
+        public SetAirportClosedCommand(TileCoord tile, bool closed) : base(tile) => Closed = closed;
+        protected internal override CommandResult Run(Simulation game) => game.SetAirportClosed(Tile, Closed);
+    }
+
     public sealed class BuildAirportCommand : Command
     {
         public TileCoord Corner;
@@ -181,6 +191,16 @@ namespace UnityTTD.Core
         }
 
         private protected abstract CommandResult Run(Simulation game, Craft craft);
+    }
+
+    /// <summary>Fits a ship or aircraft in its depot for another cargo, or an empty name for passengers.</summary>
+    public sealed class RefitCraftCommand : CraftCommand
+    {
+        public string Cargo;
+
+        public RefitCraftCommand() { }
+        public RefitCraftCommand(int id, string cargo) : base(id) => Cargo = cargo ?? "";
+        private protected override CommandResult Run(Simulation game, Craft craft) => game.RefitCraftInDepot(craft, Cargo);
     }
 
     public sealed class SellCraftCommand : CraftCommand

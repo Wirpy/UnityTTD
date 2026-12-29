@@ -29,7 +29,7 @@ namespace UnityTTD.Core
             if (!Map.IsFlat(tile)) return CommandResult.Fail(NeedsFlat);
             if (Map.SpanAt(tile) != null || Map.UnderBridge(tile)) return CommandResult.Fail("A bridge or tunnel is in the way.");
             if (!CargoInReach(tile)) return CommandResult.Fail("No industry or big enough group of houses is close enough.");
-            var allowed = MayChange(Map.RoadOwnerAt(tile));
+            var allowed = MayStopOn(tile);
             if (!allowed.Ok) return allowed;
             allowed = AllowsNewStation(tile);
             if (!allowed.Ok) return allowed;
@@ -205,9 +205,11 @@ namespace UnityTTD.Core
             // No new industries open during a recession.
             for (int month = Cargo.TakeMonths(); month > 0; month--)
             {
+                CloseFigures();
                 if (!Economy.InRecession) ConsiderNewIndustry();
             }
 
+            foreach (var industry in Cargo.TakeClosing()) WarnOfClosure(industry);
             foreach (var industry in Cargo.TakeClosed())
             {
                 foreach (var cell in industry.Cells) Map[cell] = industry.Type.place == "sea" ? TileType.Water : TileType.Grass;
@@ -218,7 +220,7 @@ namespace UnityTTD.Core
                 var truck = trucks[i];
                 if (truck.TileClosed == null) Watch(truck);
                 acting = companies[truck.Owner];
-                double cost = truck.Type.runningCostPerYear * Economy.PriceFactor * (StepSeconds / (Settings.daySeconds * 365.0));
+                double cost = truck.Type.runningCostPerYear * RunningFactor * (StepSeconds / (Settings.daySeconds * 365.0));
                 Company.SpendRunning(VehicleKind.Truck, cost);
                 Drive(truck, cost);
                 if (truck.WantsService(Settings)) SendForService(truck);

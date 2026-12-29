@@ -41,6 +41,8 @@ namespace UnityTTD.Game
             int at = Math.Max(0, Array.IndexOf(AutosaveMinutes, playerOptions.autosaveMinutes));
             playerOptions.autosaveMinutes = AutosaveMinutes[GUILayout.SelectionGrid(at, Translated(AutosaveNames), AutosaveNames.Length)];
 
+            playerOptions.yearEndFinances = GUILayout.Toggle(playerOptions.yearEndFinances, T("Show finances at the end of the year"));
+
             GUILayout.Label(T("News to show"));
             var kinds = (NewsKind[])Enum.GetValues(typeof(NewsKind));
             if (playerOptions.news == null || playerOptions.news.Length != kinds.Length)
@@ -61,6 +63,9 @@ namespace UnityTTD.Game
             }
             GUILayout.EndHorizontal();
         }
+
+        private static readonly float[] InterfaceSizes = { 0f, 1f, 1.5f, 2f, 3f };
+        private static readonly string[] InterfaceSizeNames = { "Automatic", "1x", "1.5x", "2x", "3x" };
 
         private static readonly float[] CameraSpeeds = { 0.5f, 1f, 2f, 4f };
 
@@ -86,6 +91,15 @@ namespace UnityTTD.Game
             options.buildEstimates = GUILayout.Toggle(options.buildEstimates, T("Show price and reach while building"));
             options.effects = GUILayout.Toggle(options.effects, T("Smoke and explosions"));
 
+            options.newspapers = GUILayout.Toggle(options.newspapers, T("Show big events as a newspaper"));
+            options.floatingSums = GUILayout.Toggle(options.floatingSums, T("Show income and costs on the map"));
+            options.pixelFont = GUILayout.Toggle(options.pixelFont, T("OpenTTD's pixel font"));
+            options.openTtdKeys = GUILayout.Toggle(options.openTtdKeys, T("OpenTTD's shortcut keys (the arrows move the view)"));
+
+            GUILayout.Label(T("Interface size"));
+            int sizeAt = Math.Max(0, Array.IndexOf(InterfaceSizes, options.interfaceScale));
+            options.interfaceScale = InterfaceSizes[GUILayout.SelectionGrid(sizeAt, Translated(InterfaceSizeNames), InterfaceSizeNames.Length)];
+
             GUILayout.Label(T("Camera speed"));
             int speedAt = Math.Max(0, Array.IndexOf(CameraSpeeds, options.cameraSpeed));
             options.cameraSpeed = CameraSpeeds[GUILayout.SelectionGrid(speedAt, new[] { "0.5x", "1x", "2x", "4x" }, 4)];
@@ -99,6 +113,7 @@ namespace UnityTTD.Game
         {
             orbit.Speed = playerOptions.cameraSpeed;
             orbit.InvertZoom = playerOptions.invertZoom;
+            orbit.Letters = !playerOptions.openTtdKeys;
         }
 
         private void DrawRules()
@@ -113,6 +128,8 @@ namespace UnityTTD.Game
             Rule("Renew old vehicles", GameRule.Autorenew, new[] { "Off", "On" }, new[] { 0, 1 });
             var onOff = new[] { "Off", "On" };
             var bits = new[] { 0, 1 };
+            Rule("Computer rivals", GameRule.Rivals, NewGameChoices.RivalNames, NewGameChoices.RivalCounts);
+            Rule("Time between rivals starting", GameRule.RivalInterval, NewGameChoices.RivalIntervalNames, NewGameChoices.RivalIntervals);
             Rule("Inflation", GameRule.Inflation, onOff, bits);
             Rule("Recessions", GameRule.Recessions, onOff, bits);
             Rule("Disasters", GameRule.Disasters, onOff, bits);
@@ -121,6 +138,17 @@ namespace UnityTTD.Game
             Rule("Exclusive transport rights", GameRule.ExclusiveRights, onOff, bits);
             Rule("Paying for road works", GameRule.RoadWorks, onOff, bits);
             Rule("Upkeep of track, road and stations", GameRule.Upkeep, onOff, bits);
+            var sharing = new[] { "Manual", "Asymmetric", "Symmetric" };
+            var modes = new[] { 0, 1, 2 };
+            GUILayout.Space(8f);
+            GUILayout.Label(T("Cargo destinations: manual follows orders, symmetric sends about as much back"));
+            Rule("Passengers", GameRule.PassengerSharing, sharing, modes);
+            Rule("Mail", GameRule.MailSharing, sharing, modes);
+            Rule("Valuables", GameRule.ValuablesSharing, sharing, modes);
+            Rule("Other cargo", GameRule.CargoSharing, sharing, modes);
+            Rule("Effect of distance", GameRule.DistanceEffect, new[] { "None", "50%", "100%", "150%", "200%" }, new[] { 0, 50, 100, 150, 200 });
+            Rule("Return cargo when symmetric", GameRule.ReturnSize, new[] { "0%", "25%", "50%", "75%", "100%" }, new[] { 0, 25, 50, 75, 100 });
+            Rule("Sharing accuracy", GameRule.DestinationAccuracy, new[] { "2", "4", "8", "16", "32", "64" }, new[] { 2, 4, 8, 16, 32, 64 });
             GUILayout.Space(8f);
             GUILayout.Label(T("Sandbox (a game that uses these keeps no high score)"));
             Rule("Unlimited money", GameRule.UnlimitedMoney, onOff, bits);

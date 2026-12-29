@@ -155,6 +155,9 @@ namespace UnityTTD.Game
             float Height(double value) => plot.yMax - (float)((value - low) / (high - low)) * plot.height;
 
             var was = GUI.color;
+            // The company colours show up against a dark ground.
+            GUI.color = new Color(0.15f, 0.15f, 0.15f, 1f);
+            GUI.DrawTexture(plot, Texture2D.whiteTexture);
             GUI.color = new Color(1f, 1f, 1f, 0.25f);
             foreach (var mark in new[] { high, 0, low }) GUI.DrawTexture(new Rect(plot.x, Height(mark), plot.width, 1f), Texture2D.whiteTexture);
             GUI.color = was;

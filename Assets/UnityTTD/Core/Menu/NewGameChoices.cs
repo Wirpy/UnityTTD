@@ -23,8 +23,15 @@ namespace UnityTTD.Core
         public static readonly string[] SmoothnessNames = { "Very smooth", "Smooth", "Rough", "Very rough" };
         public static readonly string[] VarietyNames = { "None", "Very low", "Low", "Medium", "High", "Very high" };
         public static readonly string[] RiverNames = { "None", "Few", "Many" };
-        public static readonly string[] RivalNames = { "None", "1", "2", "3", "5", "7" };
-        public static readonly int[] RivalCounts = { 0, 1, 2, 3, 5, 7 };
+        public static readonly string[] RivalNames = { "None", "1", "2", "3", "5", "7", "10", "14" };
+        public static readonly int[] RivalCounts = { 0, 1, 2, 3, 5, 7, 10, 14 };
+        public static readonly string[] RivalIntervalNames = { "All at once", "5 min", "10 min", "20 min", "40 min", "60 min" };
+        public static readonly int[] RivalIntervals = { 0, 5, 10, 20, 40, 60 };
+        /// <summary>The most the bank can be set to lend. The first loan is no larger.</summary>
+        public static readonly int[] MaxLoans = { 100000, 200000, 300000, 500000, 1000000 };
+        public static readonly int[] InterestRates = { 2, 3, 4 };
+        public static readonly string[] InterestNames = { "2%", "3%", "4%" };
+        public static readonly string[] CostNames = { "Low", "Medium", "High" };
         public static readonly string[] Climates = { "temperate", "arctic", "tropic", "toyland" };
         public static readonly string[] ClimateNames = { "Temperate", "Arctic", "Tropical", "Toyland" };
         // Custom builds up as many new ones over the years as Normal.
@@ -77,9 +84,21 @@ namespace UnityTTD.Core
         public int Seed;
         /// <summary>Index into RivalCounts.</summary>
         public int Rivals;
+        /// <summary>Index into TownNames.Languages.</summary>
+        public int TownNameLanguage;
+        /// <summary>Index into RivalIntervals.</summary>
+        public int RivalInterval;
+        /// <summary>Index into MaxLoans.</summary>
+        public int MaxLoan = 2;
+        /// <summary>Index into InterestRates.</summary>
+        public int Interest;
+        /// <summary>Index into CostNames.</summary>
+        public int BuildingCosts;
+        public int RunningCosts;
         public bool Inflation;
         public bool Recessions;
         public bool Disasters;
+        public bool LeftHandTraffic;
 
         /// <summary>The choices closest to what the settings file says.</summary>
         public static NewGameChoices From(GameSettings settings) => new NewGameChoices
@@ -112,9 +131,16 @@ namespace UnityTTD.Core
             CargoDestinations = settings.cargoDestinations,
             Climate = Math.Max(0, Array.IndexOf(Climates, settings.climate)),
             Rivals = Closest(RivalCounts, settings.rivals),
+            TownNameLanguage = Math.Max(0, Array.IndexOf(TownNames.Languages, settings.townNames)),
+            RivalInterval = Closest(RivalIntervals, settings.rivalStartInterval),
+            MaxLoan = Closest(MaxLoans, settings.maxLoan),
+            Interest = Closest(InterestRates, (int)Math.Round(settings.loanInterestPercentPerYear)),
+            BuildingCosts = Math.Max(0, Math.Min(CostNames.Length - 1, settings.buildingCosts)),
+            RunningCosts = Math.Max(0, Math.Min(CostNames.Length - 1, settings.runningCosts)),
             Inflation = settings.inflation,
             Recessions = settings.recessions,
             Disasters = settings.disasters,
+            LeftHandTraffic = settings.leftHandTraffic,
         };
 
         /// <summary>Puts the choices into the settings and content of the game about to start.</summary>
@@ -141,9 +167,18 @@ namespace UnityTTD.Core
             settings.cargoDestinations = CargoDestinations;
             settings.climate = Climates[Climate];
             settings.rivals = RivalCounts[Rivals];
+            settings.townNames = TownNames.Languages[TownNameLanguage];
+            settings.rivalStartInterval = RivalIntervals[RivalInterval];
+            settings.maxLoan = MaxLoans[MaxLoan];
+            settings.startLoan = Math.Min(settings.startLoan, settings.maxLoan);
+            settings.startMoney = Math.Min(settings.startMoney, settings.maxLoan);
+            settings.loanInterestPercentPerYear = InterestRates[Interest];
+            settings.buildingCosts = BuildingCosts;
+            settings.runningCosts = RunningCosts;
             settings.inflation = Inflation;
             settings.recessions = Recessions;
             settings.disasters = Disasters;
+            settings.leftHandTraffic = LeftHandTraffic;
 
             float amount = IndustryAmounts[Industries];
             // A bigger map gets more industries, and more open later to keep it that way.

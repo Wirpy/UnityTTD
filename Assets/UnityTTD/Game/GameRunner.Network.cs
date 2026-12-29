@@ -377,7 +377,7 @@ namespace UnityTTD.Game
             return addresses;
         }
 
-        private static Rect ChatArea => new Rect(320f, Screen.height - 190f, Mathf.Min(460f, Screen.width - 330f), 180f);
+        private static Rect ChatArea => new Rect(10f, ScreenH - StatusHeight - 190f, Mathf.Min(460f, ScreenW - 20f), 180f);
         private bool ChatShown => session != null && screen == Screens.None;
 
         /// <summary>The last few lines said, and a line to type in. Enter sends.</summary>
@@ -426,17 +426,6 @@ namespace UnityTTD.Game
             // Clicking the map lets go of the chat line.
             if (e.type == EventType.MouseDown && !ChatArea.Contains(e.mousePosition)) GUI.FocusControl(null);
             if (orbit != null) orbit.Typing = typing;
-        }
-
-        /// <summary>How each company is doing, once there is more than one.</summary>
-        private void DrawCompanies()
-        {
-            if (Watching) GUILayout.Label("You are watching.");
-            if (simulation.Companies.Count < 2) return;
-            foreach (var company in simulation.Companies)
-            {
-                GUILayout.Label($"{(company.Id == localCompany && !Watching ? "> " : "")}{company.Name}: {(company.Closed ? "closed" : Money(company.Money - company.Loan))}");
-            }
         }
 
         private void OnDestroy()

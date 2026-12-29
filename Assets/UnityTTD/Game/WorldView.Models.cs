@@ -151,23 +151,31 @@ namespace UnityTTD.Game
         /// </summary>
         private static int ShapeStep(int shape) => shape == 2 ? -192 : shape == 3 ? 192 : 0;
 
+        // The numbers the models and the pictures in the windows go by.
+        internal static int TruckNumber(string cargo, int shape) =>
+            (Trucks.TryGetValue(cargo ?? "", out var found) ? found : Trucks["goods"]) + ShapeStep(shape);
+
+        internal static int BusNumber(int shape) => BusModel + ShapeStep(shape);
+
+        internal static int WagonNumber(string cargo) => string.IsNullOrEmpty(cargo) ? Carriage
+            : Wagons.TryGetValue(cargo, out var found) ? found : Wagons["goods"];
+
         /// <summary>The model for a truck, named so that a change of cargo or truck can be seen.</summary>
         private Transform TruckModel(Truck truck, float lift)
         {
-            int number = Trucks.TryGetValue(truck.CargoId, out var found) ? found : Trucks["goods"];
-            return LoadedModel(number + ShapeStep(truck.Type.shape), truck.CargoId + truck.Type.shape, lift);
+            return LoadedModel(TruckNumber(truck.CargoId, truck.Type.shape), truck.CargoId + truck.Type.shape, lift);
         }
 
         private Transform BusModelFor(Bus bus, float lift)
         {
-            var holder = VehicleModel(BusModel + ShapeStep(bus.Type.shape), lift);
+            var holder = VehicleModel(BusNumber(bus.Type.shape), lift);
             if (holder != null) holder.name = "Bus" + bus.Type.shape;
             return holder;
         }
 
         private Transform WagonModel(string cargo, float lift) =>
             cargo.Length == 0 ? VehicleModel(Carriage, lift)
-                : LoadedModel(Wagons.TryGetValue(cargo, out var found) ? found : Wagons["goods"], cargo, lift);
+                : LoadedModel(WagonNumber(cargo), cargo, lift);
 
         private static void ShowLoad(Transform truck, bool loaded)
         {
@@ -181,7 +189,7 @@ namespace UnityTTD.Game
             ("Millennium", 2985), ("Pegasus", 2993), ("Leviathan", 3009), ("Cyclops", 3013),
         };
 
-        private static int EngineModel(string name)
+        internal static int EngineModel(string name)
         {
             foreach (var (part, number) in NewerEngines)
             {

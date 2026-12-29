@@ -34,13 +34,82 @@ namespace UnityTTD.Core
         }
 
         public bool Share;
+        /// <summary>Whether the copy is to stand in a depot of the player's choosing, and which.</summary>
+        public bool Into;
+        public TileCoord Depot;
 
         public CloneVehicleCommand(IVehicle vehicle, bool share = false) : base((IHasOrders)vehicle)
         {
             Share = share;
         }
 
-        private protected override CommandResult Run(Simulation game, IVehicle vehicle) => game.CloneVehicle(vehicle, Share);
+        public CloneVehicleCommand(IVehicle vehicle, bool share, TileCoord depot) : this(vehicle, share)
+        {
+            Into = true;
+            Depot = depot;
+        }
+
+        private protected override CommandResult Run(Simulation game, IVehicle vehicle) =>
+            game.CloneVehicle(vehicle, Share, Into ? Depot : (TileCoord?)null);
+    }
+
+    /// <summary>Buys a bus, truck or tram that waits in the depot for orders.</summary>
+    public sealed class BuyRoadVehicleCommand : Command
+    {
+        public TileCoord Depot;
+        public VehicleKind Kind;
+        /// <summary>The name of the bus or truck to buy. Left out, the newest on sale.</summary>
+        public string Model;
+        /// <summary>What a truck is to carry.</summary>
+        public string Cargo;
+
+        public BuyRoadVehicleCommand()
+        {
+        }
+
+        public BuyRoadVehicleCommand(TileCoord depot, VehicleKind kind, string model = null, string cargo = null)
+        {
+            Depot = depot;
+            Kind = kind;
+            Model = model;
+            Cargo = cargo;
+        }
+
+        protected internal override CommandResult Run(Simulation game) => game.BuyRoadVehicle(Depot, Kind, Model, Cargo);
+    }
+
+    public sealed class StartStopDepotCommand : Command
+    {
+        public TileCoord Depot;
+        public bool Start;
+
+        public StartStopDepotCommand()
+        {
+        }
+
+        public StartStopDepotCommand(TileCoord depot, bool start)
+        {
+            Depot = depot;
+            Start = start;
+        }
+
+        protected internal override CommandResult Run(Simulation game) => game.StartStopDepot(Depot, Start);
+    }
+
+    public sealed class SellDepotCommand : Command
+    {
+        public TileCoord Depot;
+
+        public SellDepotCommand()
+        {
+        }
+
+        public SellDepotCommand(TileCoord depot)
+        {
+            Depot = depot;
+        }
+
+        protected internal override CommandResult Run(Simulation game) => game.SellDepot(Depot);
     }
 
     public sealed class SellVehicleCommand : FleetCommand
@@ -201,20 +270,23 @@ namespace UnityTTD.Core
     {
         public VehicleKind Kind;
         public string Name;
+        /// <summary>The group to make it inside, or 0.</summary>
+        public int Parent;
 
         public CreateGroupCommand()
         {
         }
 
-        public CreateGroupCommand(VehicleKind kind, string name = null)
+        public CreateGroupCommand(VehicleKind kind, string name = null, int parent = 0)
         {
+            Parent = parent;
             Kind = kind;
             Name = name;
         }
 
         protected internal override CommandResult Run(Simulation game) =>
             Enum.IsDefined(typeof(VehicleKind), Kind) && (Name == null || Name.Length <= 30)
-                ? game.CreateGroup(Kind, Name) : CommandResult.Fail("That group cannot be made.");
+                ? game.CreateGroup(Kind, Name, Parent) : CommandResult.Fail("That group cannot be made.");
     }
 
     public sealed class RenameGroupCommand : Command
@@ -250,6 +322,45 @@ namespace UnityTTD.Core
         }
 
         protected internal override CommandResult Run(Simulation game) => game.DeleteGroup(Group);
+    }
+
+    /// <summary>Moves a group inside another, or with 0 to the top.</summary>
+    public sealed class SetGroupParentCommand : Command
+    {
+        public int Group;
+        public int Parent;
+
+        public SetGroupParentCommand()
+        {
+        }
+
+        public SetGroupParentCommand(int group, int parent)
+        {
+            Group = group;
+            Parent = parent;
+        }
+
+        protected internal override CommandResult Run(Simulation game) => game.SetGroupParent(Group, Parent);
+    }
+
+    public sealed class SetGroupFlagCommand : Command
+    {
+        public int Group;
+        public GroupFlag Flag;
+        public bool On;
+
+        public SetGroupFlagCommand()
+        {
+        }
+
+        public SetGroupFlagCommand(int group, GroupFlag flag, bool on)
+        {
+            Group = group;
+            Flag = flag;
+            On = on;
+        }
+
+        protected internal override CommandResult Run(Simulation game) => game.SetGroupFlag(Group, Flag, On);
     }
 
     /// <summary>Replacing an engine with itself removes the rule.</summary>

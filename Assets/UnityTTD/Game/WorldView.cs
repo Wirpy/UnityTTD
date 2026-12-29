@@ -335,7 +335,7 @@ namespace UnityTTD.Game
         {
             var ahead = Edge(signal.Facing);
             var right = Vector3.Cross(Vector3.up, ahead.normalized);
-            var post = at + right * 0.36f;
+            var post = at + right * (simulation.Settings.leftHandTraffic ? -0.36f : 0.36f);
             Shape(PrimitiveType.Cylinder, post + Vector3.up * 0.25f, new Vector3(0.06f, 0.25f, 0.06f), Color.gray);
             var lamp = post + Vector3.up * 0.55f;
             var size = new Vector3(0.16f, 0.16f, 0.16f);
@@ -436,8 +436,9 @@ namespace UnityTTD.Game
                         cars[car].position = OnGround(here) + Vector3.up * 0.22f;
                         cars[car].rotation = Quaternion.LookRotation(OnGround(here + step) - OnGround(here - step));
                     }
-                    // A far end faces backwards.
-                    if (car >= train.Cars) cars[car].rotation *= Quaternion.Euler(0f, 180f, 0f);
+                    // A far end faces backwards, and so does a vehicle turned round in the depot.
+                    bool turned = car >= train.Cars || (car == 0 ? train.LeadFlipped : train.Wagons[car - 1].Flipped);
+                    if (turned) cars[car].rotation *= Quaternion.Euler(0f, 180f, 0f);
                     // The cars of a wreck lie tipped to one side and the other.
                     if (train.State == TrainState.Crashed) cars[car].rotation *= Quaternion.Euler(0f, car % 2 == 0 ? 20f : -20f, car % 2 == 0 ? 45f : -45f);
                 }
@@ -513,6 +514,7 @@ namespace UnityTTD.Game
             RefreshCargo();
             RefreshTransport();
             TintVehicles();
+            RefreshPiles();
             RefreshEffects();
         }
 
@@ -520,6 +522,34 @@ namespace UnityTTD.Game
         {
             vehicle.GetSegment(out var from, out var to, out var fraction);
             Place(shape, from, to, fraction, 0.18f);
+            KeepToTheSide(shape);
+        }
+
+        /// <summary>How far from the middle of the road a vehicle's middle is, in tiles.</summary>
+        private const float LaneOffset = 0.12f;
+        /// <summary>How fast a vehicle moves across to its lane after turning a corner, in tiles a second.</summary>
+        private const float LaneChange = 0.6f;
+        private readonly Dictionary<Transform, Vector3> lanes = new Dictionary<Transform, Vector3>();
+
+        /// <summary>
+        /// Puts a road vehicle in its lane, on the right or the left of the way it is heading. It
+        /// eases over, so that it does not jump at a corner.
+        /// </summary>
+        private void KeepToTheSide(Transform vehicle)
+        {
+            var side = Vector3.Cross(Vector3.up, vehicle.forward).normalized;
+            var wanted = side * (simulation.Settings.leftHandTraffic ? -LaneOffset : LaneOffset);
+            if (!lanes.TryGetValue(vehicle, out var lane))
+            {
+                // A new vehicle is a good moment to forget those that are gone.
+                foreach (var gone in new List<Transform>(lanes.Keys))
+                {
+                    if (gone == null) lanes.Remove(gone);
+                }
+                lane = wanted;
+            }
+            lanes[vehicle] = lane = Vector3.MoveTowards(lane, wanted, LaneChange * Time.deltaTime);
+            vehicle.position += lane;
         }
 
         private static Vector3 Centre(TileCoord tile) => new Vector3(tile.X + 0.5f, 0f, tile.Y + 0.5f);

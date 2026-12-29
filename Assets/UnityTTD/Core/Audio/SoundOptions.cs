@@ -12,7 +12,15 @@ namespace UnityTTD.Core
         public bool vehicles = true;
         public bool levelCrossings = true;
         public bool news = true;
+        public bool disasters = true;
+        public bool ambient = true;
         public bool music = true;
+        /// <summary>Which tunes play: 0 all of them, 1 and 2 the player's own lists.</summary>
+        public int playlist;
+        public bool shuffle;
+        /// <summary>The names of the tunes in the player's own lists, in order.</summary>
+        public string[] custom1 = new string[0];
+        public string[] custom2 = new string[0];
         public float musicVolume = 0.4f;
 
         public static SoundGroup GroupOf(SoundId sound)
@@ -30,7 +38,19 @@ namespace UnityTTD.Core
                 case SoundId.News:
                 case SoundId.GoodYear:
                 case SoundId.BadYear:
+                case SoundId.Applause:
                     return SoundGroup.News;
+                case SoundId.Explosion:
+                case SoundId.TrainCrash:
+                    return SoundGroup.Disasters;
+                case SoundId.FactoryWhistle:
+                case SoundId.MineHeadgear:
+                case SoundId.PowerSpark:
+                case SoundId.Sheep:
+                case SoundId.Cow:
+                case SoundId.Horse:
+                case SoundId.Sawmill:
+                    return SoundGroup.Ambient;
                 default:
                     return SoundGroup.Vehicles;
             }
@@ -44,6 +64,8 @@ namespace UnityTTD.Core
                 case SoundGroup.ButtonsAndBuilding: return buttonsAndBuilding;
                 case SoundGroup.Vehicles: return vehicles;
                 case SoundGroup.LevelCrossings: return levelCrossings;
+                case SoundGroup.Disasters: return disasters;
+                case SoundGroup.Ambient: return ambient;
                 default: return news;
             }
         }

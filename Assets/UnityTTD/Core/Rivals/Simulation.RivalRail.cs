@@ -19,6 +19,8 @@ namespace UnityTTD.Core
         private const float FairTrainSpeed = 2f;
         private const int SignalSpacing = 5;
         private const int MostTrainsPerLine = 2;
+        /// <summary>A line with two platforms at a station has room for one train more.</summary>
+        private const int MostTrainsWithTwoPlatforms = 3;
         /// <summary>A second track costs too much on a haul longer than this.</summary>
         private const int LongestLoop = 30;
 
@@ -76,14 +78,15 @@ namespace UnityTTD.Core
             if (from.Count == 0) return false;
             var to = PlatformSites(false, atEnd, endAreas);
 
-            // The search begins past the near end of a platform and ends where one can begin,
+            // The search begins past the near end of a platform and ends before where one can begin,
             // so that a platform to unload at is entered from the end farthest from the line's own.
+            // A straight tile is kept at each, where trains can be switched to a second platform.
             var starts = new List<(TileCoord, Side)>();
             var startSite = new Dictionary<(TileCoord, Side), PlatformSite>();
             foreach (var site in from)
             {
-                var entry = (site.At(RivalPlatformLength), site.Along);
-                if (startSite.ContainsKey(entry)) continue;
+                var entry = (site.At(RivalPlatformLength + 1), site.Along);
+                if (startSite.ContainsKey(entry) || !Map.Contains(entry.Item1) || !CanRunStraight(site.At(RivalPlatformLength), site.Along)) continue;
                 startSite.Add(entry, site);
                 starts.Add(entry);
             }
@@ -91,8 +94,9 @@ namespace UnityTTD.Core
             var targets = new List<TileCoord>();
             foreach (var site in to)
             {
-                ends.Add((site.Tile, site.Along));
-                targets.Add(site.Tile);
+                if (!Map.Contains(site.At(-1)) || !CanRunStraight(site.At(-1), site.Along)) continue;
+                ends.Add((site.At(-1), site.Along));
+                targets.Add(site.At(-1));
             }
             // Nor a line too long to pay for, even if it ran straight.
             int shortest = int.MaxValue;
@@ -100,16 +104,19 @@ namespace UnityTTD.Core
             {
                 foreach (var target in targets) shortest = Math.Min(shortest, tile.ManhattanDistance(target));
             }
-            if (to.Count == 0 || Company.Money + MaxLoan - Company.Loan < Price(train + shortest * RailCost(type))) return false;
+            if (targets.Count == 0 || Company.Money + MaxLoan - Company.Loan < Price(train + shortest * RailCost(type))) return false;
 
             var way = PlanWay(false, type, engine.tilesPerSecond, starts, (t, heading) => ends.Contains((t, heading)), targets);
             if (way == null || way.Count == 0) return false;
 
             var start = startSite[(way[0].Tile, way[0].Heading)];
-            var last = way[way.Count - 1];
-            var lineEnd = last.Span == null ? last.Tile : last.Span.Other(last.Tile);
-            var end = new PlatformSite(Track.Next(lineEnd, last.Exit), last.Exit);
-            if (Overlapping(way, start, end)) return false;
+            var reached = way[way.Count - 1];
+            var lineEnd = reached.Span == null ? reached.Tile : reached.Span.Other(reached.Tile);
+            var end = new PlatformSite(Track.Next(Track.Next(lineEnd, reached.Exit), reached.Exit), reached.Exit);
+            way.Insert(0, StraightOn(start.At(RivalPlatformLength), start.Along));
+            var last = StraightOn(end.At(-1), end.Along);
+            way.Add(last);
+            if (CrossesItself(way) || Overlapping(way, start, end)) return false;
 
             int Cost(List<Stretch> line)
             {
@@ -123,8 +130,26 @@ namespace UnityTTD.Core
             int basics = train + Settings.depotCost
                 + 2 * (Settings.platformCost + RivalPlatformLength * (Settings.stationCost + RailCost(type) + Settings.clearGrassCost));
 
-            var back = way.Count > LongestLoop ? null : PlanReturn(way, start, end, type, engine.tilesPerSecond);
-            var junction = back == null ? default : FindJunction(way, back, start, end);
+            // A second platform at each end, where there is room to lead trains off to it and back.
+            var taken = new HashSet<TileCoord>();
+            // Trains cannot turn 90 degrees, so a bend beside a switch rules out one side.
+            var startSide = way.Count > LongestLoop ? null : SecondPlatform(way, start, taken, side => BendsAway(way[1].Exit, start.Along, side));
+            var endSide = way.Count > LongestLoop ? null
+                : SecondPlatform(way, end, taken, side => BendsAway(Track.Opposite(way[way.Count - 2].Heading), end.Along, side));
+            var back = way.Count > LongestLoop ? null : PlanReturn(way, start, end, type, engine.tilesPerSecond, taken);
+            if (back == null && taken.Count > 0)
+            {
+                // The way round matters more than the platforms.
+                taken.Clear();
+                startSide = endSide = null;
+                back = way.Count > LongestLoop ? null : PlanReturn(way, start, end, type, engine.tilesPerSecond, taken);
+            }
+            if (back != null)
+            {
+                if (startSide.HasValue && !BendsAway(Track.Opposite(back[back.Count - 2].Heading), start.Along, startSide.Value)) startSide = null;
+                if (endSide.HasValue && !BendsAway(back[1].Exit, end.Along, endSide.Value)) endSide = null;
+            }
+            var junction = back == null ? default : FindJunction(way, back, start, end, taken);
             if (back != null && (junction.Stretch == null
                 || !Afford(Price(basics + Cost(way) + Cost(back) + (way.Count + back.Count) / SignalSpacing * Settings.signalCost) * 1.1)))
             {
@@ -133,6 +158,20 @@ namespace UnityTTD.Core
             if (back == null && !Afford(Price(basics + Cost(way)) * 1.1)) return false;
             // A single line has its depot behind the loading platform.
             var depot = back == null ? start.At(-1) : junction.Depot;
+
+            // The second platforms only for a loop, and only if they can be paid for.
+            int second = Settings.platformCost + RivalPlatformLength * (Settings.stationCost + RailCost(type) + Settings.clearGrassCost)
+                + 4 * RailCost(type);
+            if (back == null) startSide = endSide = null;
+            else
+            {
+                double spare = Company.Money + MaxLoan - Company.Loan
+                    - Price(basics + Cost(way) + Cost(back) + (way.Count + back.Count) / SignalSpacing * Settings.signalCost) * 1.1;
+                if (startSide != null && (spare < Price(second) || !Afford(Price(basics + Cost(way) + Cost(back) + second)))) startSide = null;
+                if (startSide != null) spare -= Price(second);
+                int both = startSide == null ? second : 2 * second;
+                if (endSide != null && (spare < Price(second) || !Afford(Price(basics + Cost(way) + Cost(back) + both)))) endSide = null;
+            }
 
             var built = new List<TileCoord>();
             bool Keep(CommandResult result, TileCoord tile)
@@ -150,9 +189,34 @@ namespace UnityTTD.Core
                 return true;
             }
 
-            bool done = Keep(BuildRailStation(start.Tile, start.At(RivalPlatformLength - 1), type), start.Tile)
-                && Keep(BuildRailStation(end.Tile, end.At(RivalPlatformLength - 1), type), end.Tile)
-                && Lay(way) && (back == null || Lay(back));
+            bool Platforms(PlatformSite site, Side? side)
+            {
+                var last = site.At(RivalPlatformLength - 1);
+                if (side.HasValue) last = Track.Next(last, side.Value);
+                if (!Keep(BuildRailStation(site.Tile, last, type), site.Tile)) return false;
+                for (int i = 1; i < RivalPlatformLength; i++) built.Add(site.At(i));
+                if (side.HasValue)
+                {
+                    for (int i = 0; i < RivalPlatformLength; i++) built.Add(Track.Next(site.At(i), side.Value));
+                }
+                return true;
+            }
+            // The track that leaves the line before a platform and joins it again after.
+            bool Switches(PlatformSite site, Side? side)
+            {
+                if (!side.HasValue) return true;
+                var along = site.Along;
+                var before = site.At(-1);
+                var after = site.At(RivalPlatformLength);
+                return Keep(BuildRail(before, Track.Joining(Track.Opposite(along), side.Value), type), before)
+                    && Keep(BuildRail(Track.Next(before, side.Value), Track.Joining(Track.Opposite(side.Value), along), type), Track.Next(before, side.Value))
+                    && Keep(BuildRail(after, Track.Joining(side.Value, along), type), after)
+                    && Keep(BuildRail(Track.Next(after, side.Value), Track.Joining(Track.Opposite(along), Track.Opposite(side.Value)), type), Track.Next(after, side.Value));
+            }
+
+            bool done = Platforms(start, startSide) && Platforms(end, endSide)
+                && Lay(way) && (back == null || Lay(back))
+                && Switches(start, startSide) && Switches(end, endSide);
             if (done && back != null)
             {
                 var stretch = junction.Stretch;
@@ -191,24 +255,35 @@ namespace UnityTTD.Core
         }
 
         /// <summary>A second track from the far station round to the back of the first, or null.</summary>
-        private List<Stretch> PlanReturn(List<Stretch> way, PlatformSite start, PlatformSite end, RailType type, float speed)
+        private List<Stretch> PlanReturn(List<Stretch> way, PlatformSite start, PlatformSite end, RailType type, float speed,
+            HashSet<TileCoord> beside)
         {
-            var taken = new HashSet<TileCoord>();
+            var taken = new HashSet<TileCoord>(beside);
             Occupy(way, taken);
             for (int i = 0; i < RivalPlatformLength; i++)
             {
                 taken.Add(start.At(i));
                 taken.Add(end.At(i));
             }
-            var starts = new List<(TileCoord, Side)> { (end.At(RivalPlatformLength), end.Along) };
-            if (!Map.Contains(starts[0].Item1)) return null;
-            var back = PlanWay(false, type, speed, starts, (t, heading) => t.Equals(start.Tile) && heading == start.Along,
-                new List<TileCoord> { start.Tile }, taken);
+            var first = end.At(RivalPlatformLength);
+            var final = start.At(-1);
+            var starts = new List<(TileCoord, Side)> { (end.At(RivalPlatformLength + 1), end.Along) };
+            if (!Map.Contains(starts[0].Item1) || !Map.Contains(final) || !CanRunStraight(first, end.Along) || !CanRunStraight(final, start.Along)
+                || taken.Contains(first) || taken.Contains(final)) return null;
+            // Neither switch tile may be run over on the way.
+            taken.Add(first);
+            var back = PlanWay(false, type, speed, starts, (t, heading) => t.Equals(final) && heading == start.Along,
+                new List<TileCoord> { final }, taken);
+            taken.Remove(first);
             if (back == null || back.Count == 0) return null;
+            back.Insert(0, StraightOn(first, end.Along));
+            back.Add(StraightOn(final, start.Along));
+            if (CrossesItself(back)) return null;
             var used = new HashSet<TileCoord>();
             Occupy(back, used);
-            foreach (var stretch in back)
+            for (int i = 1; i < back.Count - 1; i++)
             {
+                var stretch = back[i];
                 if (taken.Contains(stretch.Tile) || stretch.Span != null && taken.Contains(stretch.Span.Other(stretch.Tile))) return null;
             }
             return back;
@@ -226,10 +301,49 @@ namespace UnityTTD.Core
             }
         }
 
-        /// <summary>Where a depot can branch off a two-track line.</summary>
-        private (Stretch Stretch, Side Side, TileCoord Depot) FindJunction(List<Stretch> way, List<Stretch> back, PlatformSite start, PlatformSite end)
+        private static Stretch StraightOn(TileCoord tile, Side heading) => new Stretch { Tile = tile, Heading = heading, Exit = heading };
+
+        private bool CanRunStraight(TileCoord tile, Side heading) => Map.Contains(tile) && GroundWeight(false, tile, heading, heading) >= 0;
+
+        /// <summary>
+        /// Whether a second platform to this side can be reached past the line's next tile out from
+        /// the switch, which leads off <paramref name="towards"/>.
+        /// </summary>
+        private static bool BendsAway(Side towards, Side along, Side side) =>
+            towards == along || towards == Track.Opposite(along) || towards != side;
+
+        /// <summary>
+        /// Which side of a platform another could go, with a tile at each end to switch trains over,
+        /// or null. The tiles to that side are added to <paramref name="taken"/>; the two on the line
+        /// itself belong to one track or the other already.
+        /// </summary>
+        private Side? SecondPlatform(List<Stretch> way, PlatformSite site, HashSet<TileCoord> taken, Predicate<Side> suits)
         {
-            var used = new HashSet<TileCoord>();
+            var used = new HashSet<TileCoord>(taken);
+            Occupy(way, used);
+            for (int i = 0; i < RivalPlatformLength; i++) used.Add(site.At(i));
+            var before = site.At(-1);
+            var after = site.At(RivalPlatformLength);
+            int height = Map.TileHeight(site.Tile);
+            bool Level(TileCoord t) => Map.Contains(t) && Map.IsFlat(t) && Map.TileHeight(t) == height;
+            if (!Level(before) || !Level(after)) return null;
+            foreach (var side in Track.Sides)
+            {
+                if (side == site.Along || side == Track.Opposite(site.Along) || !suits(side)) continue;
+                var tiles = new List<TileCoord>();
+                for (int i = -1; i <= RivalPlatformLength; i++) tiles.Add(Track.Next(site.At(i), side));
+                if (!tiles.TrueForAll(t => Level(t) && !used.Contains(t) && RoomForStation(t))) continue;
+                taken.UnionWith(tiles);
+                return side;
+            }
+            return null;
+        }
+
+        /// <summary>Where a depot can branch off a two-track line.</summary>
+        private (Stretch Stretch, Side Side, TileCoord Depot) FindJunction(List<Stretch> way, List<Stretch> back, PlatformSite start, PlatformSite end,
+            HashSet<TileCoord> beside)
+        {
+            var used = new HashSet<TileCoord>(beside);
             Occupy(way, used);
             Occupy(back, used);
             for (int i = 0; i < RivalPlatformLength; i++)
@@ -244,7 +358,7 @@ namespace UnityTTD.Core
                 for (int i = line.Count - 2; i >= 1; i--)
                 {
                     var stretch = line[i];
-                    if (!Plain(stretch) || !Plain(line[i - 1]) || !Plain(line[i + 1])) continue;
+                    if (!Plain(stretch) || !Plain(line[i - 1]) || !Plain(line[i + 1]) || beside.Contains(stretch.Tile)) continue;
                     if (Map[stretch.Tile] != TileType.Grass && Map[stretch.Tile] != TileType.Trees || !Map.IsFlat(stretch.Tile)) continue;
                     foreach (var side in Track.Sides)
                     {
@@ -279,7 +393,7 @@ namespace UnityTTD.Core
             {
                 if (i % SignalSpacing != 0 && i != places.Count - 1) continue;
                 if (!Pay(Settings.signalCost).Ok) return false;
-                signals[places[i].Tile] = new Signal(places[i].Exit, true);
+                signals[places[i].Tile] = new Signal(places[i].Exit, true, SignalType.Path, BuildsSemaphores);
                 Map.changedTiles.Add(places[i].Tile);
             }
             return true;
@@ -303,7 +417,8 @@ namespace UnityTTD.Core
                 {
                     if (train.Owner == acting.Id && train.Depot.Equals(first.Depot)) running++;
                 }
-                if (running >= MostTrainsPerLine || trains.Exists(t => t.State == TrainState.InDepot && t.Depot.Equals(first.Depot))) continue;
+                bool wide = station.Tiles.Count() > RivalPlatformLength || RailStationAt(first.Orders.All[1].Tile)?.Tiles.Count() > RivalPlatformLength;
+                if (running >= (wide ? MostTrainsWithTwoPlatforms : MostTrainsPerLine) || trains.Exists(t => t.State == TrainState.InDepot && t.Depot.Equals(first.Depot))) continue;
 
                 var wagon = first.Wagons[0];
                 int waiting = wagon.IsCarriage ? station.Waiting : station.Cargo.Waiting(wagon.CargoId);

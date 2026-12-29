@@ -10,6 +10,8 @@ namespace UnityTTD.Core
         private int madeThisMonth;
         private int sentThisMonth;
         private float monthsIdle;
+        /// <summary>The share of recent batches that no station took, for each of the two cargoes.</summary>
+        private float left, leftAlso;
         /// <summary>Months before a wrecked industry produces again.</summary>
         private int wreckedMonths;
 
@@ -27,6 +29,10 @@ namespace UnityTTD.Core
         /// <summary>The share of last month's output that was carried away, from 0 to 1.</summary>
         public float Transported { get; private set; }
 
+        /// <summary>By month: what it made and what was carried off, for each of its two cargoes, then what was delivered to it.</summary>
+        public MonthLog Figures { get; } = new MonthLog(5);
+        public const int Made = 0, Carried = 1, MadeAlso = 2, CarriedAlso = 3, Delivered = 4;
+
         public Industry(IndustryType type, TileCoord tile, IReadOnlyList<TileCoord> shape)
         {
             Type = type;
@@ -43,6 +49,12 @@ namespace UnityTTD.Core
         }
 
         public bool Wrecked => wreckedMonths > 0;
+        /// <summary>It has announced that it is closing, and goes at the end of the month.</summary>
+        public bool Closing { get; private set; }
+        /// <summary>Whether it makes its goods from what is brought to it.</summary>
+        internal bool LivesOnSupplies => Processes;
+
+        internal void AnnounceClosure() => Closing = true;
 
         internal void Wreck(int months) => wreckedMonths = months;
 
@@ -73,6 +85,7 @@ namespace UnityTTD.Core
             int batch = Rate + delivered;
             delivered = 0;
             madeThisMonth += batch;
+            Figures.Add(Made, batch);
             return batch;
         }
 
@@ -82,14 +95,34 @@ namespace UnityTTD.Core
             if (string.IsNullOrEmpty(Type.producesAlso) || Type.unitsPerBatch <= 0) return 0;
             int batch = Math.Max(1, Type.unitsPerBatchAlso * Rate / Type.unitsPerBatch);
             madeThisMonth += batch;
+            Figures.Add(MadeAlso, batch);
             return batch;
         }
 
-        internal void Sent(int units) => sentThisMonth += units;
+        internal void Sent(string cargoId, int units)
+        {
+            sentThisMonth += units;
+            Figures.Add(cargoId == Type.produces ? Carried : CarriedAlso, units);
+        }
+
+        /// <summary>
+        /// How much of what it recently made of a cargo was not taken away, from 0 to 1. It only
+        /// decides how large a pile is drawn there: what is left is not stored or ever paid for.
+        /// </summary>
+        public float LeftBehind(string cargoId) =>
+            cargoId == Type.produces ? left : cargoId == Type.producesAlso ? leftAlso : 0f;
+
+        /// <summary>Takes in one batch, so that the pile grows or shrinks over several.</summary>
+        internal void NoteLeft(string cargoId, float share)
+        {
+            if (cargoId == Type.produces) left += (share - left) / 4f;
+            else if (cargoId == Type.producesAlso) leftAlso += (share - leftAlso) / 4f;
+        }
 
         internal void Receive(int amount)
         {
             Received += amount;
+            Figures.Add(Delivered, amount);
             if (Processes) delivered += amount;
             monthsIdle = 0;
         }

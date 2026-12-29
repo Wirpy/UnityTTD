@@ -59,8 +59,7 @@ namespace UnityTTD.Game
         {
             if (vehicle is Craft && !order.Nearest) return CraftPlace(vehicle, order);
             if (order.Nearest) return vehicle is Aircraft ? "Nearest hangar" : "Nearest depot";
-            if (order.Kind == OrderKind.Waypoint) return $"Waypoint {order.Tile}";
-            if (order.IsDepot) return $"Depot {order.Tile}";
+            if (order.Kind == OrderKind.Waypoint || order.IsDepot) return simulation.PlaceNameAt(order.Tile) ?? "(removed)";
             if (vehicle is Train)
             {
                 var station = simulation.RailStationAt(order.Tile);
@@ -77,12 +76,12 @@ namespace UnityTTD.Game
 
         private string CraftPlace(IVehicle vehicle, Order order)
         {
-            if (order.IsDepot) return $"{(vehicle is Ship ? "Depot" : "Hangar")} {order.Tile}";
-            var station = vehicle is Ship ? (HubStation)simulation.DockAt(order.Tile) : simulation.AirportAt(order.Tile);
+            if (order.IsDepot) return vehicle is Ship ? simulation.PlaceNameAt(order.Tile) ?? "(removed)" : $"Hangar {order.Tile}";
+            var station = vehicle is Ship ? (HubStation)simulation.DockAt(order.Tile) : simulation.LandingPlaceAt(order.Tile);
             if (station != null) return simulation.StationName(station);
             foreach (var buoy in simulation.Buoys)
             {
-                if (buoy.Equals(order.Tile)) return $"Buoy {order.Tile}";
+                if (buoy.Equals(order.Tile)) return simulation.PlaceNameAt(order.Tile);
             }
             return "(removed)";
         }
@@ -184,7 +183,8 @@ namespace UnityTTD.Game
                 {
                     if (adding) placing = null;
                     else placing = tile => new AddOrderCommand(id, tile);
-                    message = adding ? "" : "Click stops, stations, depots or waypoints in order.";
+                    message = adding ? "" : vehicle is Aircraft ? "Click airports in order; a hangar to stop there. Helicopters can use oil rigs."
+                        : "Click stops, stations, depots or waypoints in order.";
                 }
             }
             if (Small(vehicle is Aircraft ? "Nearest hangar" : "Nearest depot")) act = new AddNearestDepotOrderCommand(id);

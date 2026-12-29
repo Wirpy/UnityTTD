@@ -36,7 +36,13 @@ namespace UnityTTD.Game
         {
             if (e.type != EventType.KeyDown || e.keyCode != KeyCode.Escape) return;
             e.Use();
-            if (screen == Screens.None) Show(Screens.Pause);
+            // It puts down what is in the hand first, as in OpenTTD.
+            if (screen == Screens.None && playerOptions.openTtdKeys && (tool != Tool.Look || cloning.HasValue))
+            {
+                PickTool(Tool.Look);
+                cloning = null;
+            }
+            else if (screen == Screens.None) Show(Screens.Pause);
             else if (screen == Screens.Pause) Show(Screens.None);
             else if (screen == Screens.Mods) Show(Screens.Options);
             else if (screen != Screens.Title) Back();
@@ -65,7 +71,7 @@ namespace UnityTTD.Game
             float height = screen == Screens.NewGame ? 1180f : screen == Screens.Load || screen == Screens.Save ? 520f : screen == Screens.Pause ? 620f
                 : screen == Screens.Options ? 700f : screen == Screens.Rules ? 700f : screen == Screens.Scores ? 520f : screen == Screens.Multiplayer ? 700f : screen == Screens.Mods ? 560f : 580f;
             height = Mathf.Min(height, Screen.height / scale);
-            GUILayout.BeginArea(new Rect((Screen.width / scale - MenuWidth) / 2f, Mathf.Max(0f, (Screen.height / scale - height) / 2f), MenuWidth, height), GUI.skin.box);
+            GUILayout.BeginArea(new Rect((Screen.width / scale - MenuWidth) / 2f, Mathf.Max(0f, (Screen.height / scale - height) / 2f), MenuWidth, height), panels[(int)Tint.Grey]);
             var title = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 32, fontStyle = FontStyle.Bold };
             GUILayout.Label(GameInfo.Title, title);
             GUILayout.Space(12f);
@@ -90,17 +96,17 @@ namespace UnityTTD.Game
 
         private void DrawTitle()
         {
-            if (MenuButton("New game")) OpenNewGame();
-            if (MenuButton("Load game")) OpenSaves(Screens.Load);
-            if (MenuButton("Play scenario")) OpenScenarios(edit: false);
-            if (MenuButton("Scenario editor")) OpenNewGame(editor: true);
+            if (MenuButton("New game", "landscaping")) OpenNewGame();
+            if (MenuButton("Load game", "save")) OpenSaves(Screens.Load);
+            if (MenuButton("Play scenario", "subsidies")) OpenScenarios(edit: false);
+            if (MenuButton("Scenario editor", "map")) OpenNewGame(editor: true);
             if (MenuButton("Multiplayer"))
             {
                 networkNote = "";
                 Show(Screens.Multiplayer);
             }
-            if (MenuButton("High scores")) Show(Screens.Scores);
-            if (MenuButton("Options")) Show(Screens.Options);
+            if (MenuButton("High scores", "companies")) Show(Screens.Scores);
+            if (MenuButton("Options", "menu")) Show(Screens.Options);
             if (MenuButton("Quit")) Quit();
         }
 
@@ -160,6 +166,8 @@ namespace UnityTTD.Game
             {
                 choices.TownCount = NumberField("Number of towns", choices.TownCount, 2, NewGameChoices.MostTowns);
             }
+            GUILayout.Label(T("Town names"));
+            choices.TownNameLanguage = GUILayout.SelectionGrid(choices.TownNameLanguage, Translated(TownNames.LanguageNames), 5);
             choices.Terrain = Choice("Terrain", choices.Terrain, NewGameChoices.TerrainNames);
             if (choices.Terrain == NewGameChoices.CustomTerrain)
             {
@@ -178,7 +186,13 @@ namespace UnityTTD.Game
             DrawStartYear();
             choices.TownRoads = Choice("Town roads", choices.TownRoads, NewGameChoices.TownRoadNames);
             choices.Rivals = Choice("Computer rivals", choices.Rivals, NewGameChoices.RivalNames);
+            if (choices.Rivals > 0) choices.RivalInterval = Choice("Time between rivals starting", choices.RivalInterval, NewGameChoices.RivalIntervalNames);
             choices.Breakdowns = Choice("Vehicle breakdowns", choices.Breakdowns, NewGameChoices.BreakdownNames);
+            choices.LeftHandTraffic = Choice("Traffic drives on", choices.LeftHandTraffic ? 0 : 1, new[] { "Left", "Right" }) == 0;
+            choices.MaxLoan = Choice("Largest loan", choices.MaxLoan, System.Array.ConvertAll(NewGameChoices.MaxLoans, amount => Money(amount)));
+            choices.Interest = Choice("Loan interest a year", choices.Interest, NewGameChoices.InterestNames);
+            choices.BuildingCosts = Choice("Building and vehicle prices", choices.BuildingCosts, NewGameChoices.CostNames);
+            choices.RunningCosts = Choice("Running costs", choices.RunningCosts, NewGameChoices.CostNames);
 
             GUILayout.BeginHorizontal();
             choices.Inflation = GUILayout.Toggle(choices.Inflation, T("Inflation"));
@@ -293,7 +307,9 @@ namespace UnityTTD.Game
             speed = 1f;
             pending = 0f;
             tool = Tool.Look;
-            showFinances = false;
+            bar = simulation.Editing ? Bar.Editor : Bar.None;
+            if (simulation.Editing) Open(Window.Editor);
+            else if (simulation.Settings.goals.Length > 0) Open(Window.Goals);
             Show(Screens.None);
         }
 
@@ -313,6 +329,8 @@ namespace UnityTTD.Game
             options.vehicles = GUILayout.Toggle(options.vehicles, T("Vehicles and income"));
             options.levelCrossings = GUILayout.Toggle(options.levelCrossings, T("Level crossing bells"));
             options.news = GUILayout.Toggle(options.news, T("News and end of year"));
+            options.disasters = GUILayout.Toggle(options.disasters, T("Crashes and explosions"));
+            options.ambient = GUILayout.Toggle(options.ambient, T("Industries and animals"));
             GUILayout.Space(12f);
             DrawPlayerOptions();
             GUILayout.Space(8f);
@@ -335,9 +353,16 @@ namespace UnityTTD.Game
             return GUILayout.SelectionGrid(current, Translated(names), names.Length, GUILayout.Height(28f));
         }
 
-        private bool MenuButton(string text)
+        private bool MenuButton(string text, string icon = null)
         {
-            if (!GUILayout.Button(T(text), GUILayout.Height(40f))) return false;
+            bool pressed = GUILayout.Button(T(text), GUILayout.Height(40f));
+            // As on OpenTTD's title screen, a picture stands at the left of the words.
+            if (icon != null && HasIcons && Event.current.type == EventType.Repaint)
+            {
+                var button = GUILayoutUtility.GetLastRect();
+                DrawIcon(new Rect(button.x + 8f, button.y + 8f, 24f, button.height - 16f), icon);
+            }
+            if (!pressed) return false;
             sounds.Play(SoundId.Click);
             return true;
         }

@@ -123,6 +123,8 @@ namespace UnityTTD.Core
             set
             {
                 int index = c.Y * Width + c.X;
+                if (value != TileType.House) houseYears.Remove(index);
+                else if (tiles[index] != TileType.House && BuildYear > 0) houseYears[index] = BuildYear;
                 tiles[index] = value;
                 if (value == TileType.House) houseTiles.Add(index);
                 else houseTiles.Remove(index);

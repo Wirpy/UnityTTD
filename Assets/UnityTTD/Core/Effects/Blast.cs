@@ -27,11 +27,17 @@ namespace UnityTTD.Core
 
         private readonly List<Blast> blasts = new List<Blast>();
 
+        /// <summary>How many things have blown up, and where the last one was, for whoever listens.</summary>
+        internal int BlastsMade { get; private set; }
+        internal Blast LastBlast { get; private set; }
+
         /// <summary>X and Y are in tiles, where 0.5, 0.5 is the middle of the first.</summary>
         private void Explode(float x, float y, bool large = true)
         {
             if (blasts.Count >= MostBlasts) blasts.RemoveAt(0);
-            blasts.Add(new Blast(x, y, large));
+            LastBlast = new Blast(x, y, large);
+            blasts.Add(LastBlast);
+            BlastsMade++;
         }
 
         private void Explode(TileCoord tile, bool large = true) => Explode(tile.X + 0.5f, tile.Y + 0.5f, large);

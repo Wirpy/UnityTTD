@@ -14,6 +14,7 @@ namespace UnityTTD.Game
         private const int RailWaypointModel = Own + 130, RoadWaypointModel = Own + 131, OneWayModel = Own + 132;
         private const int Rocks = 4023, MoreRocks = Own + 140, Rough = 4000, MoreRough = Own + 141;
         private const int ElectricMast = Own + 150;
+        private const int Semaphore = Own + 190;
         private const int AqueductModel = Own + 160, AqueductEnd = Own + 161, AqueductPier = Own + 162;
         private const int TramBed = Own + 170, TramArm = Own + 171, TramRailsModel = Own + 172;
         private const int Runway = 2645, Threshold = 2649, Apron = Own + 180;
@@ -55,12 +56,14 @@ namespace UnityTTD.Game
         private bool DrawSpanSignalModel(TileCoord tile, Span span, Vector3 at, Side facing)
         {
             if (!HasModel(RedSignal)) return false;
+            bool arms = simulation.IsSignalled(span, out var entrance) && simulation.IsSemaphoreSpan(entrance) && HasModel(Semaphore);
             var lamps = new SpanLamps
             {
-                Red = Put(Own + RedSignal, at, Edge(facing)).gameObject,
-                Green = Put(Own + GreenSignal, at, Edge(facing)).gameObject,
+                Red = PutSignal(arms ? Semaphore : Own + RedSignal, at, Edge(facing)).gameObject,
+                Green = PutSignal(arms ? Semaphore + 1 : Own + GreenSignal, at, Edge(facing)).gameObject,
                 Span = span,
             };
+            if (arms) PutSignal(SignalBoard, at, Edge(facing));
             lamps.Green.SetActive(false);
             spanLamps[tile] = lamps;
             return true;

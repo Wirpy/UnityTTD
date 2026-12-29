@@ -514,6 +514,38 @@ namespace UnityTTD.Core
             TrainCommand.OnTrain(game, Train, t => game.DetachVehicles(t, Index, Chain));
     }
 
+    /// <summary>Moves vehicles between trains in a depot; 0 stands for the loose ones there.</summary>
+    public sealed class TransferVehiclesCommand : Command
+    {
+        public TileCoord Depot;
+        public int From, Index, To, At;
+        public bool Chain;
+
+        public TransferVehiclesCommand()
+        {
+        }
+
+        public TransferVehiclesCommand(TileCoord depot, int from, int index, bool chain, int to, int at)
+        {
+            Depot = depot;
+            From = from;
+            Index = index;
+            Chain = chain;
+            To = to;
+            At = at;
+        }
+
+        protected internal override CommandResult Run(Simulation game)
+        {
+            if (From == 0) return Onto(game, null);
+            return TrainCommand.OnTrain(game, From, from => Onto(game, from));
+        }
+
+        private CommandResult Onto(Simulation game, Train from) => To == 0
+            ? game.TransferVehicles(Depot, from, Index, Chain, null, 0)
+            : TrainCommand.OnTrain(game, To, to => game.TransferVehicles(Depot, from, Index, Chain, to, At));
+    }
+
     public sealed class SellVehiclesOfTrainCommand : Command
     {
         public int Train, Index;

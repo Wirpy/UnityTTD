@@ -88,6 +88,99 @@ namespace UnityTTD.Core
                     return Notes(0.16f, 523f, 659f, 784f, 1047f);
                 case SoundId.BadYear:
                     return Notes(0.28f, 392f, 370f, 311f);
+                case SoundId.Applause:
+                {
+                    var claps = Noise(random, 3500f);
+                    var dice = new Random(5);
+                    // Many hands: short bursts at odd moments, swelling and dying away.
+                    var starts = new float[140];
+                    for (int i = 0; i < starts.Length; i++) starts[i] = (float)dice.NextDouble() * 1.7f;
+                    return Clip(1.9f, t =>
+                    {
+                        float loud = 0f;
+                        foreach (var start in starts) loud += Decay(t - start, 0.008f);
+                        return claps() * Math.Min(3f, loud) * 0.7f * Swell(t, 1.9f);
+                    });
+                }
+                case SoundId.Explosion:
+                {
+                    var roar = Noise(random, 350f);
+                    var crack = Noise(random, 3000f);
+                    return Clip(1.4f, t => roar() * Decay(t, 0.35f) * 3f + crack() * Decay(t, 0.05f)
+                        + Sine(55f - t * 20f, t) * Decay(t, 0.3f) * 0.4f);
+                }
+                case SoundId.TrainCrash:
+                {
+                    var grind = Noise(random, 2000f);
+                    var boom = Noise(random, 300f);
+                    // Metal tearing, then the thud and clatter of what falls.
+                    return Clip(1.8f, t => grind() * Decay(t, 0.25f) * (0.6f + 0.4f * Sine(37f, t))
+                        + boom() * Decay(t - 0.25f, 0.4f) * 2.5f
+                        + (Ring(t) + Ring(t - 0.45f) + Ring(t - 0.8f) * 0.6f) * 0.3f);
+                }
+                case SoundId.ElectricDeparture:
+                    // The motors' whine rising.
+                    return Clip(1.4f, t => (Sine(180f + t * 160f, t) * 0.2f + Saw(360f + t * 320f, t) * 0.06f) * Swell(t, 1.4f));
+                case SoundId.MonorailDeparture:
+                {
+                    var air = Noise(random, 1500f);
+                    return Clip(1.3f, t => (Sine(260f + t * 300f, t) * 0.16f + air() * 0.5f) * Swell(t, 1.3f));
+                }
+                case SoundId.MaglevDeparture:
+                    return Clip(1.5f, t => (Sine(300f + t * t * 500f, t) + Sine(303f + t * t * 505f, t)) * 0.12f * Swell(t, 1.5f));
+                case SoundId.Tunnel:
+                    // A whistle and its echo.
+                    return Clip(1.2f, t => Whistle(t) * Swell(t, 0.5f) + Whistle(t) * Swell(t - 0.55f, 0.5f) * 0.4f);
+                case SoundId.PropellerTakeoff:
+                {
+                    var wash = Noise(random, 700f);
+                    return Clip(1.9f, t => (Saw(70f + t * 25f, t) * 0.25f + wash()) * (0.7f + 0.3f * Sine(22f, t)) * Swell(t, 1.9f));
+                }
+                case SoundId.JetTakeoff:
+                {
+                    var thrust = Noise(random, 1800f);
+                    return Clip(1.9f, t => (thrust() * 1.4f + Sine(900f + t * 600f, t) * 0.07f) * Math.Min(1f, t / 1f) * Swell(t, 1.9f));
+                }
+                case SoundId.HelicopterTakeoff:
+                {
+                    var chop = Noise(random, 600f);
+                    return Clip(1.9f, t => (chop() * 2.5f + Sine(60f, t) * 0.25f) * Decay(t % 0.11f, 0.03f) * Swell(t, 1.9f));
+                }
+                case SoundId.Touchdown:
+                {
+                    var skid = Noise(random, 2600f);
+                    return Clip(0.6f, t => (Sine(1300f - t * 500f, t) * 0.18f + skid() * 0.8f) * Decay(t, 0.15f));
+                }
+                case SoundId.CargoShipHorn:
+                    return Clip(1.5f, t => (Saw(98f, t) + Saw(123f, t)) * 0.2f * Swell(t, 1.5f));
+                case SoundId.FerryHorn:
+                    return Clip(1.2f, t => (Saw(196f, t) + Saw(247f, t)) * 0.16f * (Swell(t, 0.4f) + Swell(t - 0.55f, 0.6f)));
+                case SoundId.FactoryWhistle:
+                {
+                    var steam = Noise(random, 3000f);
+                    return Clip(1.1f, t => (Sine(660f, t) * 0.18f + Sine(831f, t) * 0.14f + steam() * 0.4f) * Swell(t, 1.1f));
+                }
+                case SoundId.MineHeadgear:
+                {
+                    var creak = Noise(random, 800f);
+                    return Clip(1.2f, t => (Ring(t % 0.4f) * 0.15f + creak() * 0.7f) * Swell(t, 1.2f));
+                }
+                case SoundId.PowerSpark:
+                {
+                    var spit = Noise(random, 6000f);
+                    return Clip(0.5f, t => (spit() * 0.8f + Math.Sign(Sine(100f, t)) * 0.08f) * Decay(t % 0.09f, 0.025f) * (1f - t * 2f));
+                }
+                case SoundId.Sheep:
+                    return Clip(0.8f, t => Saw(330f, t) * 0.18f * (0.6f + 0.4f * Sine(9f, t)) * Swell(t, 0.8f));
+                case SoundId.Cow:
+                    return Clip(1.3f, t => (Saw(130f - t * 20f, t) * 0.16f + Sine(260f - t * 40f, t) * 0.14f) * Swell(t, 1.3f));
+                case SoundId.Horse:
+                    return Clip(1f, t => Saw(620f - t * 320f, t) * 0.14f * (0.5f + 0.5f * Math.Abs(Sine(7f, t))) * Swell(t, 1f));
+                case SoundId.Sawmill:
+                {
+                    var dust = Noise(random, 4000f);
+                    return Clip(1.3f, t => (Saw(420f - Swell(t - 0.3f, 0.8f) * 120f, t) * 0.14f + dust() * 0.6f) * Swell(t, 1.3f));
+                }
                 default:
                     throw new ArgumentOutOfRangeException(nameof(sound));
             }
@@ -128,6 +221,8 @@ namespace UnityTTD.Core
 
         private static float Bell(float t, float pitch, float time) =>
             t < 0f ? 0f : (Sine(pitch, t) + Sine(pitch * 2.76f, t) * 0.35f) * Decay(t, time) * Math.Min(1f, t / 0.002f);
+
+        private static float Whistle(float t) => (Sine(587f, t) + Sine(739f, t)) * 0.18f;
 
         private static float Ring(float t) => Bell(t, 1180f, 0.05f) + Bell(t, 1730f, 0.03f);
 
