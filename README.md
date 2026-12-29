@@ -140,7 +140,7 @@ Prices and effects follow OpenTTD, so funding an industry costs hundreds of thou
 
 ## Looking around
 
-- **Sign list** (in the map button's menu) finds signs by name. Signs and station names can be moved: press **Move** and click the new place.
+- **Sign list** (in the map button's menu) finds signs by name. Signs can be moved: press **Move** and click the new place. So can the name of a station, or of a rail waypoint over several tracks: press **Move name** in its window.
 - **Extra viewport** (the same menu) opens a second view in a window. Drag in it to look around, roll the wheel to zoom, or fix it to where the main view is.
 - **Whole map screenshot** (in the **Help** menu, or Ctrl+G) saves a picture of all of the map. It is drawn a piece at a time, which takes a while on a large map; Escape cancels it.
 - **Shortcut keys** (in the **Help** menu) lists every key. Click one to change it, and reset it or all of them in the same window.

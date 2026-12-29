@@ -68,6 +68,43 @@ namespace UnityTTD.Tests
         }
 
         [Test]
+        public void AWaypointOverSeveralTracksHasOneNameThatMovesAndIsSaved()
+        {
+            var game = Flat();
+            var first = Open(game, 3, 4).Offset(1, 0);
+            var second = first.Offset(0, 1);
+            var third = first.Offset(0, 2);
+            for (int y = 0; y < 3; y++)
+            {
+                var row = new List<TileCoord> { first.Offset(-1, y), first.Offset(0, y), first.Offset(1, y) };
+                Do(game, new BuildRailLineCommand(row));
+            }
+            Do(game, new BuildRailWaypointLineCommand(first, second));
+            Assert.AreEqual(first, game.WaypointNamePlace(second), "Over the part built first.");
+
+            Assert.IsFalse(game.Execute(new MoveWaypointNameCommand(first, third)).Ok, "Not off the waypoint.");
+            Do(game, new MoveWaypointNameCommand(first, second));
+            Assert.AreEqual(second, game.WaypointNamePlace(first));
+
+            Do(game, new RenamePlaceCommand(second, "Junction"));
+            Assert.AreEqual("Junction", game.PlaceNameAt(first));
+            // A track added later goes by the same name, written where it was.
+            Do(game, new BuildRailWaypointCommand(third));
+            Assert.AreEqual("Junction", game.PlaceNameAt(third));
+            Assert.AreEqual(second, game.WaypointNamePlace(third));
+
+            var loaded = SaveGame.Read(SaveGame.Write(game));
+            Assert.AreEqual(second, loaded.WaypointNamePlace(first));
+            Assert.AreEqual("Junction", loaded.PlaceNameAt(third));
+
+            // With the track it was moved to gone, the name goes back and is kept.
+            Do(game, new RemoveRailCommand(second));
+            Assert.AreEqual(third, game.WaypointNamePlace(third));
+            Assert.AreEqual("Junction", game.PlaceNameAt(first));
+            Assert.AreEqual("Junction", game.PlaceNameAt(third));
+        }
+
+        [Test]
         public void TheStationListFiltersByKindAndCargo()
         {
             var filter = new StationFilter();

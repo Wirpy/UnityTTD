@@ -66,9 +66,34 @@ namespace UnityTTD.Core
             if (!allowed.Ok) return allowed;
             name = (name ?? "").Trim();
             if (name.Length > MaxPlaceNameLength) return CommandResult.Fail($"A name has from 1 to {MaxPlaceNameLength} letters.");
-            if (name.Length == 0) placeNames.Remove(tile);
-            else placeNames[tile] = name;
+            // A rail waypoint over several tracks has one name, kept on each of them so that it
+            // stays with whatever is left when some are taken away.
+            var tiles = kind == NamedPlace.RailWaypoint ? RailWaypointTiles(tile) : new List<TileCoord> { tile };
+            foreach (var each in tiles)
+            {
+                if (name.Length == 0) placeNames.Remove(each);
+                else placeNames[each] = name;
+            }
             return CommandResult.Success;
+        }
+
+        /// <summary>Before a waypoint is split, puts its name on every track of it, so both parts keep it.</summary>
+        private void SpreadWaypointName(List<TileCoord> tiles)
+        {
+            if (tiles.Count == 0 || !placeNames.TryGetValue(NamedTile(tiles), out var given)) return;
+            foreach (var each in tiles) placeNames[each] = given;
+        }
+
+        /// <summary>The first of these tiles that has a name, or the first of them all.</summary>
+        private TileCoord NamedTile(List<TileCoord> tiles)
+        {
+            var sorted = new List<TileCoord>(tiles);
+            sorted.Sort(TileOrder.ByRow);
+            foreach (var each in sorted)
+            {
+                if (placeNames.ContainsKey(each)) return each;
+            }
+            return sorted[0];
         }
 
         /// <summary>What a depot, waypoint or buoy is called: the player's name, or its town and kind.</summary>
@@ -77,6 +102,12 @@ namespace UnityTTD.Core
             var kind = PlaceKindAt(tile);
             if (!kind.HasValue) return null;
             if (placeNames.TryGetValue(tile, out var given)) return given;
+            if (kind == NamedPlace.RailWaypoint)
+            {
+                // A track added to a named waypoint goes by its name, and all go by one town.
+                tile = NamedTile(RailWaypointTiles(tile));
+                if (placeNames.TryGetValue(tile, out given)) return given;
+            }
             string what = kind == NamedPlace.Buoy ? "buoy"
                 : kind == NamedPlace.RailWaypoint || kind == NamedPlace.RoadWaypoint ? "waypoint"
                 : kind == NamedPlace.RailDepot ? "rail depot" : kind == NamedPlace.RoadDepot ? "road depot"

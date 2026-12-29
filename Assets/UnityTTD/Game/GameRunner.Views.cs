@@ -23,6 +23,13 @@ namespace UnityTTD.Game
             message = T("Click the part of the station to write its name over.");
         }
 
+        private void MoveWaypointName(TileCoord waypoint)
+        {
+            PickTool(Tool.Look);
+            placing = tile => new MoveWaypointNameCommand(waypoint, tile);
+            message = T("Click the track of the waypoint to write its name over.");
+        }
+
         private void DrawSignList()
         {
             GUILayout.BeginHorizontal();

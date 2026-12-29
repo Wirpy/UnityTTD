@@ -81,8 +81,10 @@ namespace UnityTTD.Core
             var result = Pay(Settings.removeStationCost);
             if (!result.Ok) return result;
             var rest = RailWaypointTiles(tile);
+            SpreadWaypointName(rest);
             rest.Remove(tile);
             railWaypoints.Remove(tile);
+            waypointNameTiles.Remove(tile);
             // Orders to this part go on to what is left of the waypoint.
             if (rest.Count > 0) MoveOrders(OrderKind.Waypoint, tile, rest[0]);
             return result;
