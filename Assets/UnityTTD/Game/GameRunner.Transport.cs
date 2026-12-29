@@ -93,7 +93,7 @@ namespace UnityTTD.Game
                 // The kind picked may not be built this year.
                 if (!simulation.CanBuild(AirportType.All[airportType])) airportType = i;
                 string mark = i == airportType ? "> " : "";
-                if (GUILayout.Button($"{mark}{type.Name} {type.Width}x{type.Depth}: {Money(simulation.AirportPrice(type))}")) airportType = i;
+                if (GUILayout.Button($"{mark}{type.Name} {type.Width}x{type.Depth}: {Money(simulation.Price(simulation.AirportPrice(type)))}")) airportType = i;
             }
         }
 

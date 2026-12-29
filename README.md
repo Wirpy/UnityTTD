@@ -165,6 +165,8 @@ Upkeep of track, road, signals, stations, canals and airports is off, as in Open
 
 **Finances** shows what each year earned and cost, with fares and running costs split by trains, road vehicles, aircraft and ships, and lets you borrow or repay money. Loan interest is charged every month. Money amounts and prices follow OpenTTD's default low-cost settings.
 
+As in OpenTTD, the new game screen sets the money difficulty: the largest loan (100,000 to 1,000,000), interest of 2, 3 or 4% (which also sets how fast inflation runs), and low, medium or high prices for building and vehicles, and separately for running costs (`maxLoan`, `loanInterestPercentPerYear`, `buildingCosts` and `runningCosts` in `settings.json`).
+
 ## Trams, ships and aircraft
 
 - **Tramway**: click or drag, on roads or open ground. Click the end of a road bridge or tunnel to carry it over or through, or lay it straight across a railway for a level crossing. **Tram depot** beside it, a **Bus stop** on a straight piece, then **Tram** and click two stops. Trams carry 45 and are faster than buses.
@@ -230,7 +232,6 @@ Still different:
 - Road joins its neighbours by itself.
 - Towns lay plain square streets and build on flat ground only, and dig no tunnels of their own. All building sites look alike, and houses do not change with the years as in OpenTTD.
 - Remove takes all track on a tile.
-- Only the default low-cost price level exists.
 - The starter bus is free, so it sells for nothing.
 
 ## Towns and countryside
@@ -276,13 +277,11 @@ In `settings.json` they are `inflation`, `recessions` and `disasters`. To let an
 
 ## Computer rivals
 
-Pick 1 to 7 **Computer rivals** on the new game screen (`rivals` in `settings.json`). Each starts with the same money as you and every few weeks lays a route, or adds a truck where cargo is piling up. They pay the same prices and answer to the same councils. **Companies** on the toolbar lists everyone by what they are worth. As in OpenTTD, a company is in trouble while it owes more than the biggest loan, even after counting its cash. It is warned after 4 months, a rival is offered for sale after 7 and closes after 10. Playing alone, your own company is only warned.
+Pick up to 14 **Computer rivals** on the new game screen (`rivals` in `settings.json`), and how long between them: as in OpenTTD, one starts every 10 minutes of play unless changed (`rivalStartInterval`, in real minutes; 0 starts them all at once), and one that closes is replaced. Both can be changed during a game under **Game settings**. Each starts with the same money as you and every few weeks lays a route, or adds a truck where cargo is piling up. They pay the same prices and answer to the same councils. **Companies** on the toolbar lists everyone by what they are worth. As in OpenTTD, a company is in trouble while it owes more than the biggest loan, even after counting its cash. It is warned after 4 months, a rival is offered for sale after 7 and closes after 10. Playing alone, your own company is only warned.
 
-Where an industry's cargo has 14 tiles or more to go, and nobody else collects it yet, a rival lays a railway. On a short enough haul with room for it, that is a loop, one track out and one back, with one-way path signals, and the rival buys a second train for it when cargo piles up. Otherwise it is a single line with one train. Cargo that rail cannot reach, such as an oil rig's, goes by ship if the water allows, and the rest by truck. Road and rail climb slopes and take bridges and tunnels where those are cheaper than going round, or the only way.
+Where an industry's cargo has 14 tiles or more to go, and nobody else collects it yet, a rival lays a railway. On a short enough haul with room for it, that is a loop, one track out and one back, with one-way path signals, with a second platform at a station where there is room and money, and the rival buys more trains for it when cargo piles up. Otherwise it is a single line with one train. Cargo that rail cannot reach, such as an oil rig's, goes by ship if the water allows, digging a short canal with locks between two waters if need be, and the rest by truck. A company that is well off may fly goods or valuables to a far town. Road and rail climb slopes and take bridges and tunnels where those are cheaper than going round, or the only way.
 
-A rival with money to spare also carries people: by air between towns far apart, else by passenger train or ferry, else by bus.
-
-Not done yet: rivals build no canals, locks, helicopters, trams or cargo aircraft, do not level land for an airport, and put only one platform at a train station.
+A rival with money to spare also carries people: by aeroplane or helicopter between towns far apart, else by passenger train or ferry, else by bus or tram. Where there is no level ground for an airport, it levels some.
 
 ## Climates
 

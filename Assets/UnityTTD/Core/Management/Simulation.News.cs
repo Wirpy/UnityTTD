@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace UnityTTD.Core
 {
-    public enum GameRule { TownGrowth, CouncilTolerance, Breakdowns, ServiceInterval, SubsidyMultiplier, SubsidyYears, FoundingTowns, Autorenew, Recessions, Disasters, PlaneCrashes, AirportNoise, ExclusiveRights, RoadWorks, Inflation, UnlimitedMoney, AllVehicles, Upkeep, ReplaceKeepLength, RenewMonthsBefore, RenewMoney, PassengerSharing, MailSharing, ValuablesSharing, CargoSharing, DistanceEffect, ReturnSize, DestinationAccuracy }
+    public enum GameRule { TownGrowth, CouncilTolerance, Breakdowns, ServiceInterval, SubsidyMultiplier, SubsidyYears, FoundingTowns, Autorenew, Recessions, Disasters, PlaneCrashes, AirportNoise, ExclusiveRights, RoadWorks, Inflation, UnlimitedMoney, AllVehicles, Upkeep, ReplaceKeepLength, RenewMonthsBefore, RenewMoney, PassengerSharing, MailSharing, ValuablesSharing, CargoSharing, DistanceEffect, ReturnSize, DestinationAccuracy, Rivals, RivalInterval }
 
     /// <summary>The news, the figures for the graphs, and the rules that can change during a game.</summary>
     public partial class Simulation
@@ -127,6 +127,8 @@ namespace UnityTTD.Core
                 case GameRule.DistanceEffect: return Settings.distanceEffect;
                 case GameRule.ReturnSize: return Settings.returnSize;
                 case GameRule.DestinationAccuracy: return Settings.destinationAccuracy;
+                case GameRule.Rivals: return Settings.rivals;
+                case GameRule.RivalInterval: return Settings.rivalStartInterval;
                 default: return Company.Autorenew ? 1 : 0;
             }
         }
@@ -198,6 +200,15 @@ namespace UnityTTD.Core
                 case GameRule.DistanceEffect: Settings.distanceEffect = Within(200); break;
                 case GameRule.ReturnSize: Settings.returnSize = Within(100); break;
                 case GameRule.DestinationAccuracy: Settings.destinationAccuracy = Math.Max(1, Within(64)); break;
+                case GameRule.Rivals:
+                    Settings.rivals = Within(MostRivals);
+                    // All at once means now, not at the next look for a gap.
+                    if (Settings.rivalStartInterval == 0) nextRivalDay = 0;
+                    break;
+                case GameRule.RivalInterval:
+                    Settings.rivalStartInterval = Within(500);
+                    ScheduleRival();
+                    break;
                 default: Company.Autorenew = value != 0; break;
             }
             return CommandResult.Success;

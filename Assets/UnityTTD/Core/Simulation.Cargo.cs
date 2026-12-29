@@ -220,7 +220,7 @@ namespace UnityTTD.Core
                 var truck = trucks[i];
                 if (truck.TileClosed == null) Watch(truck);
                 acting = companies[truck.Owner];
-                double cost = truck.Type.runningCostPerYear * Economy.PriceFactor * (StepSeconds / (Settings.daySeconds * 365.0));
+                double cost = truck.Type.runningCostPerYear * RunningFactor * (StepSeconds / (Settings.daySeconds * 365.0));
                 Company.SpendRunning(VehicleKind.Truck, cost);
                 Drive(truck, cost);
                 if (truck.WantsService(Settings)) SendForService(truck);

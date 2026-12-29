@@ -73,7 +73,7 @@ namespace UnityTTD.Core
                     running = tram ? Settings.tramRunningCostPerYear : type.runningCostPerYear;
                 }
             }
-            facts.RunningCostPerYear = running * Economy.PriceFactor;
+            facts.RunningCostPerYear = running * RunningFactor;
             return facts;
         }
     }

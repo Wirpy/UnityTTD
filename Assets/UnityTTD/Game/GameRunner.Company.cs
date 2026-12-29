@@ -261,7 +261,7 @@ namespace UnityTTD.Game
             {
                 bool large = size == 1;
                 GUI.enabled = MyCompany.Money >= simulation.FoundTownCost(large);
-                if (GUILayout.Button($"{(large ? "Large" : "Small")} town: {Money(simulation.FoundTownCost(large))}"))
+                if (GUILayout.Button($"{(large ? "Large" : "Small")} town: {Money(simulation.Price(simulation.FoundTownCost(large)))}"))
                 {
                     placing = tile => new FoundTownCommand(tile, large);
                     message = "Click where the new town should be. Choose a tool to cancel.";
@@ -297,7 +297,7 @@ namespace UnityTTD.Game
             foreach (var action in ActionOrder)
             {
                 GUI.enabled = simulation.Offers(town, action, localCompany).Ok && MyCompany.Money >= Simulation.CostOf(action);
-                if (GUILayout.Button($"{ActionNames[(int)action]}: {Money(Simulation.CostOf(action))}"))
+                if (GUILayout.Button($"{ActionNames[(int)action]}: {Money(simulation.Price(Simulation.CostOf(action)))}"))
                 {
                     Do(new TownActionCommand(t, action), r => Report(r, "Done."));
                 }
@@ -343,7 +343,7 @@ namespace UnityTTD.Game
             {
                 bool prospected = Simulation.IsProspected(type);
                 GUI.enabled = MyCompany.Money >= Simulation.FundingCost(type);
-                if (GUILayout.Button($"{(prospected ? "Prospect for" : "Build")} {type.name.ToLowerInvariant()}: {Money(Simulation.FundingCost(type))}"))
+                if (GUILayout.Button($"{(prospected ? "Prospect for" : "Build")} {type.name.ToLowerInvariant()}: {Money(simulation.Price(Simulation.FundingCost(type)))}"))
                 {
                     if (prospected) Do(new FundIndustryCommand(type.id), r => Report(r, "Found one."));
                     else

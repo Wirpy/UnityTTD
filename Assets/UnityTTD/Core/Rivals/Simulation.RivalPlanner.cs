@@ -195,6 +195,28 @@ namespace UnityTTD.Core
             return null;
         }
 
+        /// <summary>
+        /// Whether road here could become the way out of a depot beside it, in place of the road it
+        /// opens onto now, which would cut its vehicles off.
+        /// </summary>
+        private bool WouldTurnADepot(TileCoord tile)
+        {
+            foreach (var next in Map.Neighbours(tile))
+            {
+                if (Map[next] == TileType.RoadDepot && RoadDepotEntrance(next, out _)) return true;
+            }
+            return false;
+        }
+
+        private bool IsDepotDoor(TileCoord tile)
+        {
+            foreach (var next in Map.Neighbours(tile))
+            {
+                if (Map[next] == TileType.RoadDepot && RoadDepotEntrance(next, out var door) && door.Equals(tile)) return true;
+            }
+            return false;
+        }
+
         private bool BesideRoad(TileCoord tile)
         {
             foreach (var next in Map.Neighbours(tile))
@@ -238,13 +260,14 @@ namespace UnityTTD.Core
                     return Map.TrackAt(tile) != TrackPieces.None && !straight ? -1 : ExistingRoadWeight + extra;
                 }
                 // New road beside a stop would leave the stop on a bend.
-                return open && Map.TrackAt(tile) == TrackPieces.None && !(BesideRoad(tile) && StopBends(added: tile)) ? NewTileWeight + extra : -1;
+                return open && Map.TrackAt(tile) == TrackPieces.None && !(BesideRoad(tile) && StopBends(added: tile))
+                    && !WouldTurnADepot(tile) ? NewTileWeight + extra : -1;
             }
 
             if (open) return Map.TrackAt(tile) == TrackPieces.None ? NewTileWeight + extra : -1;
             bool crossing = type == TileType.Road && straight && !climbs && Map.TrackAt(tile) == TrackPieces.None
                 && MayChange(Map.RoadOwnerAt(tile)).Ok && StopAt(tile) == null && TruckStopAt(tile) == null
-                && !IsRoadWaypoint(tile) && !Map.HasTram(tile)
+                && !IsRoadWaypoint(tile) && !Map.HasTram(tile) && !IsDepotDoor(tile)
                 && CanCross(tile, Track.Joining(Track.Opposite(heading), exit));
             return crossing ? NewTileWeight + CrossingWeight : -1;
         }

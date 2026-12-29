@@ -25,7 +25,17 @@ namespace UnityTTD.Core
         /// </summary>
         private bool BuildRoute(Predicate<TileCoord> atStart, Predicate<TileCoord> atEnd,
             List<SearchArea> startAreas, List<SearchArea> endAreas,
-            Func<TileCoord, TileCoord, bool> open, int stopCost, int vehicleCost)
+            Func<TileCoord, TileCoord, bool> open, int stopCost, int vehicleCost) =>
+            LayRoute(atStart, atEnd, startAreas, endAreas, stopCost * 2 + Settings.roadDepotCost + vehicleCost * 2, path => true,
+                path => BuildDepotBeside(path, BuildRoadDepotAt) && open(path[1], path[path.Count - 2]));
+
+        /// <summary>
+        /// Plans and lays the road between two places, if it <paramref name="suits"/> and can be paid
+        /// for with <paramref name="extras"/> besides, and hands its tiles to <paramref name="finish"/>.
+        /// </summary>
+        private bool LayRoute(Predicate<TileCoord> atStart, Predicate<TileCoord> atEnd,
+            List<SearchArea> startAreas, List<SearchArea> endAreas, int extras,
+            Predicate<List<TileCoord>> suits, Predicate<List<TileCoord>> finish)
         {
             var way = PlanRoad(atStart, atEnd, startAreas, endAreas);
             if (way == null) return false;
@@ -35,8 +45,7 @@ namespace UnityTTD.Core
             {
                 if (stretch.Span == null && Map[stretch.Tile] != TileType.Road) missing++;
             }
-            int cost = missing * (Settings.roadCost + Settings.clearGrassCost) + SpanCosts(way, true, RailType.Rail)
-                + stopCost * 2 + Settings.roadDepotCost + vehicleCost * 2;
+            int cost = missing * (Settings.roadCost + Settings.clearGrassCost) + SpanCosts(way, true, RailType.Rail) + extras;
             if (!Afford(Price(cost) * 1.1)) return false;
 
             var path = new List<TileCoord>();
@@ -45,7 +54,7 @@ namespace UnityTTD.Core
                 path.Add(stretch.Tile);
                 if (stretch.Span != null) path.Add(stretch.Span.Other(stretch.Tile));
             }
-            if (!RoomForDepot(path)) return false;
+            if (!RoomForDepot(path) || !suits(path)) return false;
 
             foreach (var stretch in way)
             {
@@ -55,7 +64,43 @@ namespace UnityTTD.Core
                 }
                 else if (Map[stretch.Tile] != TileType.Road && !BuildRoad(stretch.Tile).Ok) return false;
             }
-            return BuildDepotBeside(path) && open(path[1], path[path.Count - 2]);
+            return finish(path);
+        }
+
+        private bool BuildRoadDepotAt(TileCoord beside, TileCoord on) =>
+            RoadDepotEntrance(beside, out var entrance) && entrance.Equals(on) && BuildRoadDepot(beside).Ok;
+
+        private bool BuildTramDepotAt(TileCoord beside, TileCoord on) =>
+            TramDepotEntrance(beside, out var entrance) && entrance.Equals(on) && BuildTramDepot(beside).Ok;
+
+        /// <summary>A line of trams between two neighbouring towns: a road, with rails in it.</summary>
+        private bool BuildTramRoute()
+        {
+            // One tram line for each company.
+            if (Towns.Count < 2 || trams.Exists(t => t.Owner == acting.Id)) return false;
+            var (first, second) = NeighbouringTowns();
+            int length = first.Centre.ManhattanDistance(second.Centre) + 2;
+            int extras = Settings.stopCost * 2 + Settings.tramDepotCost + Settings.tramVehicleCost * 2 + length * Settings.tramCost * 2;
+
+            // Rails cannot be laid in another company's road, nor over its or our own railway here.
+            bool TakesRails(List<TileCoord> path) => path.TrueForAll(t =>
+                !Map.Contains(t) || Map.TrackAt(t) == TrackPieces.None && !Map.IsBay(t) && MayChange(Map.RoadOwnerAt(t)).Ok);
+
+            return LayRoute(t => NearCentre(first, t, 3), t => NearCentre(second, t, 3),
+                Around(first.Centre, 3), Around(second.Centre, 3), extras, TakesRails, path =>
+                {
+                    foreach (var tile in path)
+                    {
+                        if (!Map.HasTram(tile) && !BuildTram(tile).Ok) return false;
+                    }
+                    var from = path[1];
+                    var to = path[path.Count - 2];
+                    if (!BuildDepotBeside(path, BuildTramDepotAt)) return false;
+                    if (StopAt(from) == null && !BuildStop(from).Ok || StopAt(to) == null && !BuildStop(to).Ok) return false;
+                    if (!BuyTram(StopAt(from), StopAt(to)).Ok) return false;
+                    BuyTram(StopAt(from), StopAt(to));
+                    return true;
+                });
         }
 
         /// <summary>Whether there is ground beside a planned road for a depot, so as not to build one in vain.</summary>
@@ -76,7 +121,7 @@ namespace UnityTTD.Core
             return false;
         }
 
-        private bool BuildDepotBeside(List<TileCoord> path)
+        private bool BuildDepotBeside(List<TileCoord> path, Func<TileCoord, TileCoord, bool> build)
         {
             // Not beside the stops at either end, which must stay straight.
             for (int i = 2; i < path.Count - 2; i++)
@@ -84,7 +129,7 @@ namespace UnityTTD.Core
                 foreach (var beside in Map.Neighbours(path[i]))
                 {
                     if (path.Contains(beside) || Map[beside] != TileType.Grass && Map[beside] != TileType.Trees) continue;
-                    if (RoadDepotEntrance(beside, out var entrance) && entrance.Equals(path[i]) && BuildRoadDepot(beside).Ok) return true;
+                    if (build(beside, path[i])) return true;
                 }
             }
             return false;

@@ -70,7 +70,7 @@ namespace UnityTTD.Game
             {
                 var wanted = new List<string>();
                 foreach (var wagon in train.Wagons) wanted.Add(!wagon.IsEngine && wagon.CargoId == from ? refitInto : wagon.CargoId);
-                if (GUILayout.Button($"Refit {WagonName(from)} cars for {Money(simulation.TrainRefitPrice(train, wanted))}"))
+                if (GUILayout.Button($"Refit {WagonName(from)} cars for {Money(simulation.Price(simulation.TrainRefitPrice(train, wanted)))}"))
                 {
                     Do(new RefitTrainCommand(train, wanted), r => message = r.Error ?? "Refitted.");
                 }

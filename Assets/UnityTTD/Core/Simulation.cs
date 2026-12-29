@@ -157,7 +157,7 @@ namespace UnityTTD.Core
                 if (bus.TileClosed == null) Watch(bus);
                 acting = companies[bus.Owner];
                 double yearsPerStep = StepSeconds / (Settings.daySeconds * 365.0);
-                double cost = bus.Type.runningCostPerYear * Economy.PriceFactor * yearsPerStep;
+                double cost = bus.Type.runningCostPerYear * RunningFactor * yearsPerStep;
                 Company.SpendRunning(VehicleKind.Bus, cost);
                 Drive(bus, cost);
                 if (bus.WantsService(Settings)) SendForService(bus);
@@ -398,7 +398,7 @@ namespace UnityTTD.Core
             double owed = Company.Loan + Math.Max(0, -Company.Money);
             double interest = owed * Settings.loanInterestPercentPerYear / 100.0 / 12.0;
             if (interest > 0) Company.Spend(interest, FinanceCategory.LoanInterest);
-            Company.Spend(Price(Settings.companyFeePerMonth), FinanceCategory.Other);
+            Company.Spend(Inflated(Settings.companyFeePerMonth), FinanceCategory.Other);
             if (Settings.infrastructureMaintenance)
             {
                 double upkeep = InfrastructureUpkeep(Company).Total;

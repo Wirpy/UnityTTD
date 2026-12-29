@@ -93,7 +93,7 @@ namespace UnityTTD.Core
                 if (airport.Owner == id) airportUnits += AirportUpkeepUnits(airport.Type.Id);
             }
 
-            double factor = Economy.PriceFactor;
+            double factor = RunningFactor;
             int allRail = 0;
             foreach (int pieces in rail) allRail += pieces;
             double railBill = 0;

@@ -186,8 +186,13 @@ namespace UnityTTD.Game
             DrawStartYear();
             choices.TownRoads = Choice("Town roads", choices.TownRoads, NewGameChoices.TownRoadNames);
             choices.Rivals = Choice("Computer rivals", choices.Rivals, NewGameChoices.RivalNames);
+            if (choices.Rivals > 0) choices.RivalInterval = Choice("Time between rivals starting", choices.RivalInterval, NewGameChoices.RivalIntervalNames);
             choices.Breakdowns = Choice("Vehicle breakdowns", choices.Breakdowns, NewGameChoices.BreakdownNames);
             choices.LeftHandTraffic = Choice("Traffic drives on", choices.LeftHandTraffic ? 0 : 1, new[] { "Left", "Right" }) == 0;
+            choices.MaxLoan = Choice("Largest loan", choices.MaxLoan, System.Array.ConvertAll(NewGameChoices.MaxLoans, amount => Money(amount)));
+            choices.Interest = Choice("Loan interest a year", choices.Interest, NewGameChoices.InterestNames);
+            choices.BuildingCosts = Choice("Building and vehicle prices", choices.BuildingCosts, NewGameChoices.CostNames);
+            choices.RunningCosts = Choice("Running costs", choices.RunningCosts, NewGameChoices.CostNames);
 
             GUILayout.BeginHorizontal();
             choices.Inflation = GUILayout.Toggle(choices.Inflation, T("Inflation"));

@@ -432,7 +432,7 @@ namespace UnityTTD.Core
 
                 int runningCost = 0;
                 foreach (var engine in train.Engines) runningCost += engine.runningCostPerYear;
-                double cost = runningCost * Economy.PriceFactor / (Settings.daySeconds * 365.0) * StepSeconds;
+                double cost = runningCost * RunningFactor / (Settings.daySeconds * 365.0) * StepSeconds;
                 Company.SpendRunning(VehicleKind.Train, cost);
                 train.ProfitThisYear -= cost;
                 if (!train.Started)

@@ -125,6 +125,7 @@ namespace UnityTTD.Core
             node.Set("breakdownRandom", unchecked((long)breakdownRandom.State));
             ManagementToSave(node);
             node.Set("rivalRandom", unchecked((long)rivalRandom.State));
+            node.Set("nextRivalDay", nextRivalDay);
             node.SetNodes("rivalPlans", rivalPlans, plan => plan.ToSave());
             node.Set("routingRandom", unchecked((long)routingRandom.State));
             node.Set("economy", Economy.ToSave());
@@ -353,6 +354,8 @@ namespace UnityTTD.Core
             // The companies themselves were restored above.
             rivalRandom = new GameRandom(0) { State = unchecked((ulong)node.GetLong("rivalRandom")) };
             foreach (var saved in node.GetNodes("rivalPlans")) rivalPlans.Add(RivalAttempt.FromSave(saved));
+            if (node.Has("nextRivalDay")) nextRivalDay = node.GetLong("nextRivalDay");
+            else ScheduleRival();
             routingRandom = new GameRandom(unchecked(Settings.seed * 149 + 31));
             if (node.Has("routingRandom")) routingRandom.State = unchecked((ulong)node.GetLong("routingRandom"));
             var states = node.GetList("goalStates");
