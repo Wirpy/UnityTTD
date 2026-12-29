@@ -90,7 +90,9 @@ namespace UnityTTD.Game
                 newName = vehicle.Name ?? "";
             }
             int own = vehicle.ServiceIntervalDays;
-            int days = own > 0 ? own : simulation.Settings.serviceIntervalDays;
+            var rules = simulation.Settings;
+            int days = own > 0 ? own : rules.serviceIntervalDays <= 0 ? 0 : vehicle is Ship ? rules.shipServiceDays
+                : vehicle is Aircraft ? rules.aircraftServiceDays : rules.serviceIntervalDays;
             GUILayout.Label($"Service every {simulation.Duration(days)}{(own > 0 ? "" : " (as the game)")}", GUILayout.ExpandWidth(false));
             int step = 0;
             if (Small("-")) step = -30;
@@ -445,6 +447,7 @@ namespace UnityTTD.Game
             foreach (var type in simulation.Cargo.Content.industries)
             {
                 bool prospected = Simulation.IsProspected(type);
+                if (prospected && !simulation.Settings.prospecting) continue;
                 GUI.enabled = MyCompany.Money >= Simulation.FundingCost(type);
                 if (GUILayout.Button($"{(prospected ? "Prospect for" : "Build")} {type.name.ToLowerInvariant()}: {Money(simulation.Price(Simulation.FundingCost(type)))}"))
                 {

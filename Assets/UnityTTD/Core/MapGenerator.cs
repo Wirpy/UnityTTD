@@ -91,8 +91,8 @@ namespace UnityTTD.Core
                 for (int n = 0; n < count; n++)
                 {
                     // Better out of its zone than missing from the map.
-                    bool built = TryAddIndustry(map, cargo, random, type, towns, suits)
-                        || suits != null && TryAddIndustry(map, cargo, random, type, towns);
+                    bool built = TryAddIndustry(map, cargo, random, type, towns, suits, newMap: true)
+                        || suits != null && TryAddIndustry(map, cargo, random, type, towns, newMap: true);
                     // With no room for one there is none for the rest, and looking takes long.
                     if (!built && counts != null) break;
                 }
@@ -138,7 +138,7 @@ namespace UnityTTD.Core
             while (cargo.Industries.Count < total && kinds.Count > 0)
             {
                 var type = kinds[random.Next(kinds.Count)];
-                if (!TryAddIndustry(map, cargo, random, type, towns, suits) && !TryAddIndustry(map, cargo, random, type, towns))
+                if (!TryAddIndustry(map, cargo, random, type, towns, suits, newMap: true) && !TryAddIndustry(map, cargo, random, type, towns, newMap: true))
                 {
                     kinds.Remove(type);
                 }
@@ -147,7 +147,7 @@ namespace UnityTTD.Core
 
         /// <summary>Builds one industry somewhere it fits. False if no place was found.</summary>
         public static bool TryAddIndustry(GameMap map, CargoNetwork cargo, Random random, IndustryType type, IReadOnlyList<Town> towns,
-            Func<IndustryType, TileCoord, bool> suits = null)
+            Func<IndustryType, TileCoord, bool> suits = null, bool newMap = false)
         {
             for (int attempt = 0; attempt < 5000; attempt++)
             {
@@ -165,7 +165,7 @@ namespace UnityTTD.Core
                 {
                     // One of each kind to a town, as in OpenTTD.
                     var town = towns[random.Next(towns.Count)];
-                    if (HasOne(cargo, type, town, towns)) continue;
+                    if (HasOne(cargo, type, town, towns) || PeopleIn(town) < type.minTownPopulation) continue;
                     corner = town.Centre.Offset(random.Next(-4, 5), random.Next(-4, 5));
                 }
                 else corner = new TileCoord(random.Next(2, map.Width - 1 - width), random.Next(2, map.Height - 1 - depth));
@@ -173,6 +173,9 @@ namespace UnityTTD.Core
                 bool sea = type.place == "sea";
                 if (!IsOpen(map, corner, shape, sea ? TileType.Water : TileType.Grass)) continue;
                 if (NearConflicting(type, corner, cargo)) continue;
+                // One of each kind to a town, as in OpenTTD.
+                // A new map that cannot otherwise hold what was asked for may double up.
+                if (type.place != "town" && towns.Count > 0 && !(newMap && attempt >= 3000) && HasOne(cargo, type, Nearest(towns, corner), towns)) continue;
                 // On a crowded map, industries may stand closer than usual.
                 if (type.place == "town" ? !BesideRoad(map, corner, shape)
                     : !FarFrom(corner, width, depth, towns, cargo, attempt < 3000 ? 6 : 2)) continue;
@@ -204,8 +207,13 @@ namespace UnityTTD.Core
                     depth = Math.Max(depth, cell.Y + 1);
                     inside &= map.Contains(corner.Offset(cell.X, cell.Y));
                 }
-                if (!inside || !IsOpen(map, corner, shape, sea ? TileType.Water : TileType.Grass)) continue;
+                if (!inside || !IsOpen(map, corner, shape, sea ? TileType.Water : TileType.Grass, clearTrees: !sea)) continue;
                 if (NearConflicting(type, corner, cargo)) continue;
+                if (towns.Count > 0)
+                {
+                    var town = Nearest(towns, corner);
+                    if (HasOne(cargo, type, town, towns) || type.place == "town" && PeopleIn(town) < type.minTownPopulation) continue;
+                }
                 if (type.place == "town" ? !BesideRoad(map, corner, shape) : !FarFrom(corner, width, depth, towns, cargo, 6)) continue;
                 if ((sea || type.place == "edge") && !NearEdge(map, corner, width, depth)) continue;
 
@@ -230,14 +238,27 @@ namespace UnityTTD.Core
             return false;
         }
 
-        private static bool IsOpen(GameMap map, TileCoord corner, List<TileCoord> shape, TileType ground)
+        private static bool IsOpen(GameMap map, TileCoord corner, List<TileCoord> shape, TileType ground, bool clearTrees = false)
         {
             foreach (var cell in shape)
             {
                 var tile = corner.Offset(cell.X, cell.Y);
-                if (!map.Contains(tile) || map[tile] != ground || !map.IsFlat(tile) || map.UnderBridge(tile)) return false;
+                if (!map.Contains(tile) || map[tile] != ground && !(clearTrees && map[tile] == TileType.Trees) || !map.IsFlat(tile) || map.UnderBridge(tile)) return false;
             }
             return true;
+        }
+
+        /// <summary>A town's people; while a map is being made they are not counted yet, so go by its houses.</summary>
+        private static int PeopleIn(Town town) => Math.Max(town.Population, town.Houses * HouseType.UsualPopulation);
+
+        private static Town Nearest(IReadOnlyList<Town> towns, TileCoord tile)
+        {
+            var nearest = towns[0];
+            foreach (var other in towns)
+            {
+                if (other.Centre.ManhattanDistance(tile) < nearest.Centre.ManhattanDistance(tile)) nearest = other;
+            }
+            return nearest;
         }
 
         private static bool HasOne(CargoNetwork cargo, IndustryType type, Town town, IReadOnlyList<Town> towns)
@@ -245,12 +266,7 @@ namespace UnityTTD.Core
             foreach (var industry in cargo.Industries)
             {
                 if (industry.Type != type) continue;
-                var nearest = towns[0];
-                foreach (var other in towns)
-                {
-                    if (other.Centre.ManhattanDistance(industry.Tile) < nearest.Centre.ManhattanDistance(industry.Tile)) nearest = other;
-                }
-                if (nearest == town) return true;
+                if (Nearest(towns, industry.Tile) == town) return true;
             }
             return false;
         }

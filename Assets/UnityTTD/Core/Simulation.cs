@@ -541,6 +541,7 @@ namespace UnityTTD.Core
                 if (total == 0) continue;
 
                 float travelling = PassengersPerHouse * (houses[house].Population / (float)HouseType.UsualPopulation) * seconds * best / StationRating.Maximum;
+                if (Economy.InRecession) travelling /= 2f;
                 foreach (var stop in inReach)
                 {
                     if (!stop.Served || !stop.Town.MaySendTo(stop.Owner)) continue;

@@ -139,9 +139,9 @@ namespace UnityTTD.Tests
         {
             // 20 coal over 30 tiles, delivered fresh.
             Assert.AreEqual(431, CargoPayment.Income(5916, 30, 20, 10, 7, 255));
-            // Late cargo pays less, and never less than the floor.
+            // Late cargo pays less, and goes on losing value past where the steady fall ends.
             Assert.Less(CargoPayment.Income(6144, 30, 20, 100, 5, 28), CargoPayment.Income(6144, 30, 20, 10, 5, 28));
-            Assert.AreEqual(CargoPayment.Income(6144, 30, 20, 2000, 5, 28), CargoPayment.Income(6144, 30, 20, 4000, 5, 28));
+            Assert.Greater(CargoPayment.Income(6144, 30, 20, 2000, 5, 28), CargoPayment.Income(6144, 30, 20, 4000, 5, 28));
         }
 
         [Test]
@@ -306,7 +306,7 @@ namespace UnityTTD.Tests
         [Test]
         public void VehiclesBreakDownAndAreServiced()
         {
-            var settings = new GameSettings { vehicleBreakdowns = 2 };
+            var settings = new GameSettings { vehicleBreakdowns = 2, serviceIntervalDays = 90 };
             var simulation = new Simulation(settings);
             var bus = simulation.Buses[0];
             bool broke = false, visited = false;

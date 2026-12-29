@@ -23,6 +23,6 @@
         { "id": "factory", "name": "Factory", "farFrom": ["farm", "steel_mill"], "produces": "goods", "accepts": ["livestock", "grain", "steel"], "unitsPerBatch": 0, "disaster": "helicopter", "count": 1, "shapes": ["XXXX/XXXX", "XXXX/XXXX/XX.."], "colour": "#a05048", "height": 1.0 },
         { "id": "iron_mine", "name": "Iron ore mine", "farFrom": ["steel_mill"], "produces": "iron_ore", "accepts": [], "unitsPerBatch": 10, "count": 1, "shapes": ["XXXX/XXXX/XXXX", "XXXX/XXXX", "XXX/XXX/XXX"], "colour": "#8a4830", "height": 0.7 },
         { "id": "steel_mill", "name": "Steel mill", "farFrom": ["iron_mine", "factory"], "produces": "steel", "accepts": ["iron_ore"], "unitsPerBatch": 0, "count": 1, "shapes": ["XXXX/XXXX/XX..", "XXXX/XXXX"], "colour": "#606878", "height": 1.3 },
-        { "id": "bank", "name": "Bank", "farFrom": ["bank"], "produces": "valuables", "accepts": ["valuables"], "unitsPerBatch": 6, "keeps": true, "place": "town", "count": 2, "shapes": ["XX", "X/X"], "colour": "#e0d8c0", "height": 1.4 }
+        { "id": "bank", "name": "Bank", "farFrom": ["bank"], "produces": "valuables", "accepts": ["valuables"], "unitsPerBatch": 6, "keeps": true, "place": "town", "minTownPopulation": 600, "count": 2, "shapes": ["XX", "X/X"], "colour": "#e0d8c0", "height": 1.4 }
     ]
 }

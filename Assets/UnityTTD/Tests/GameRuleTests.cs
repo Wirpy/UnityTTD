@@ -189,5 +189,30 @@ namespace UnityTTD.Tests
             Assert.IsTrue(settings.timeInMinutes);
             Assert.AreEqual(0, settings.minutesPerYear);
         }
+
+        [Test]
+        public void CargoKeepsLosingValueAfterTheSteadyFall()
+        {
+            double late = CargoPayment.Income(6144, 30, 100, 400, 5, 28), later = CargoPayment.Income(6144, 30, 100, 800, 5, 28);
+            Assert.Greater(late, later);
+            Assert.Greater(later, 0);
+        }
+
+        [Test]
+        public void RawMaterialsCannotBeBoughtUnlessProspectingIsOn()
+        {
+            var game = Game(new GameSettings { startMoney = 50000000 });
+            var mine = game.Cargo.Content.industries.First(Simulation.IsProspected);
+            double money = game.Company.Money;
+            Assert.IsFalse(game.FundIndustry(mine).Ok);
+            Assert.AreEqual(money, game.Company.Money);
+        }
+
+        [Test]
+        public void ARatingGivesATitle()
+        {
+            Assert.AreEqual("Businessman", HighScore.TitleOf(0));
+            Assert.AreEqual("Tycoon of the Century", HighScore.TitleOf(1000));
+        }
     }
 }

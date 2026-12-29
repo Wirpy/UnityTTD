@@ -198,7 +198,9 @@ namespace UnityTTD.Core
                     break;
                 case GameRule.CouncilTolerance: Settings.townCouncilTolerance = Within(3); break;
                 case GameRule.Breakdowns: Settings.vehicleBreakdowns = Within(2); break;
-                case GameRule.ServiceInterval: Settings.serviceIntervalDays = Within(800); break;
+                case GameRule.ServiceInterval:
+                    Settings.serviceIntervalDays = Settings.shipServiceDays = Settings.aircraftServiceDays = Within(800);
+                    break;
                 case GameRule.SubsidyMultiplier: Settings.subsidyMultiplier = Within(3); break;
                 case GameRule.SubsidyYears: Settings.subsidyYears = Within(100); break;
                 case GameRule.FoundingTowns: Settings.foundingTowns = value != 0; break;

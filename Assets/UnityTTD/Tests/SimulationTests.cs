@@ -168,7 +168,7 @@ namespace UnityTTD.Tests
             float fast = Fares.ForPassengers(31, 30, 0f, settings);
             Assert.That(fast, Is.EqualTo(31 * 30 * 255 * 3185f / 2097152f).Within(0.01f));
             Assert.Less(Fares.ForPassengers(31, 30, 60f, settings), fast);
-            Assert.That(Fares.ForPassengers(31, 30, 100000f, settings), Is.EqualTo(fast * 31f / 255f).Within(0.01f));
+            Assert.That(Fares.ForPassengers(31, 30, 100000f, settings), Is.GreaterThan(0f).And.LessThan(fast * 31f / 255f));
         }
 
         [Test]

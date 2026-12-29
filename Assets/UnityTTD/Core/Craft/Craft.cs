@@ -133,7 +133,7 @@ namespace UnityTTD.Core
                 for (int i = 0; i < Hold.Count; i++)
                 {
                     var packet = Hold[i];
-                    var move = plan.Unloading(packet, station.Tile, choice, true);
+                    var move = plan.Unloading(packet, station.Tile, choice, plan.Accepted);
                     if (move == PacketMove.Keep) continue;
                     if (move == PacketMove.Transfer)
                     {
