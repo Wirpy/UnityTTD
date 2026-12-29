@@ -289,16 +289,23 @@ namespace UnityTTD.Core
                 best = Math.Max(best, station.Rating(cargoId));
                 sum += station.Rating(cargoId);
             }
-            if (sum == 0) return;
+            if (sum == 0)
+            {
+                industry.NoteLeft(cargoId, 1f);
+                return;
+            }
 
             int total = amount * (best + 1);
+            int sent = 0;
             foreach (var station in stations)
             {
                 if (!Takes(station, industry, cargoId)) continue;
                 int share = total * station.Rating(cargoId) / sum;
                 station.Supply(cargoId, share);
                 industry.Sent(share / 256);
+                sent += share;
             }
+            industry.NoteLeft(cargoId, Math.Max(0f, 1f - sent / (256f * amount)));
         }
 
         /// <summary>

@@ -328,7 +328,7 @@ namespace UnityTTD.Tests
             { "RailStation", "queue Town Tile Owner platformLength minX minY maxX maxY Cargo" },
             { "Queue", "Waiting SincePickup SinceRating VehicleAgeYears VehicleSpeed Rating Served Transfers Name" },
             { "CargoNetwork", "RatingBonus industries industryTiles IndustryChanges stations housesNear random untilProduction ratingSeconds untilRating monthSeconds untilMonth months news closed Content InRecession TownSupplied MayReceive MovedIn HouseAccepts HouseSends closing" },
-            { "Industry", "delivered madeThisMonth sentThisMonth monthsIdle Transported Type Tile Cells Width Depth Rate Received wreckedMonths Closing" },
+            { "Industry", "delivered madeThisMonth sentThisMonth monthsIdle Transported Type Tile Cells Width Depth Rate Received wreckedMonths Closing left leftAlso" },
             { "CargoStation", "shared Tile Reach Low High" },
             { "Shared", "Goods Parts PeriodsSinceUnload Name Accepted" },
             { "Goods", "Waiting Fraction AgeSeconds Rating Served PeriodsSincePickup VehicleAgeYears VehicleSpeed Transfers" },

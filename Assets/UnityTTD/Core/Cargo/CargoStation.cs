@@ -52,6 +52,8 @@ namespace UnityTTD.Core
         internal bool IsFirst => shared.Parts[0] == this;
         internal string Accepted { get => shared.Accepted; set => shared.Accepted = value; }
         public bool SameStationAs(CargoStation other) => shared == other.shared;
+        /// <summary>The same object for all parts of one station, to group them by.</summary>
+        public object Whole => shared;
 
         /// <summary>Makes this part, and any already joined to it, part of another station.</summary>
         internal void Join(CargoStation existing)

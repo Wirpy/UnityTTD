@@ -39,6 +39,8 @@ namespace UnityTTD.Core
 
         /// <summary>Whether this is part of the same station as another stop or platform.</summary>
         public bool SameStationAs(Station other) => queue == other.queue;
+        /// <summary>The same object for all parts of one station, to group them by.</summary>
+        public object Whole => queue;
 
         /// <summary>Makes this newly built part belong to an existing station.</summary>
         internal void Join(Station existing) => queue = existing.queue;

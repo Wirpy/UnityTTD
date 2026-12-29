@@ -877,6 +877,8 @@ namespace UnityTTD.Core
             node.Set("transported", Transported);
             node.Set("wreckedMonths", wreckedMonths);
             if (Closing) node.Set("closing", Closing);
+            node.Set("left", left);
+            node.Set("leftAlso", leftAlso);
             return node;
         }
 
@@ -899,6 +901,8 @@ namespace UnityTTD.Core
                 Transported = node.GetFloat("transported"),
                 wreckedMonths = node.GetInt("wreckedMonths"),
                 Closing = node.GetBool("closing"),
+                left = node.GetFloat("left"),
+                leftAlso = node.GetFloat("leftAlso"),
             };
         }
     }
