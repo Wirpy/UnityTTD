@@ -48,6 +48,9 @@ namespace UnityTTD.Core
         /// <summary>Tiles changed since the view last asked. It is not part of the game and is not saved.</summary>
         internal readonly HashSet<TileCoord> changedTiles = new HashSet<TileCoord>();
 
+        /// <summary>The tiles whose house has come, gone or changed, for the game to count again.</summary>
+        internal readonly HashSet<int> changedHouses = new HashSet<int>();
+
         /// <summary>
         /// Road tiles closed for reconstruction, with the days each has left. They are kept in
         /// order, so that a loaded game lists them as the one that was saved does.
@@ -127,6 +130,7 @@ namespace UnityTTD.Core
                 int index = c.Y * Width + c.X;
                 if (value != TileType.House) houseYears.Remove(index);
                 else if (tiles[index] != TileType.House && BuildYear > 0) houseYears[index] = BuildYear;
+                if (value == TileType.House || tiles[index] == TileType.House) changedHouses.Add(index);
                 tiles[index] = value;
                 if (value == TileType.House) houseTiles.Add(index);
                 else houseTiles.Remove(index);

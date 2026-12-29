@@ -49,7 +49,21 @@ namespace UnityTTD.Core
                     if (landscape.Next(FieldMonths) == 0) PlantField(farm);
                 }
             }
-            if (Settings.treeGrowth) GrowTrees();
+            if (Settings.treeGrowth && !GrowsByTheDay) GrowTrees(0, 1);
+        }
+
+        /// <summary>
+        /// Looking through every tile of a large map at once stalls the game, so there the woods
+        /// are done a few rows a day. Each row still has its turn once a month.
+        /// </summary>
+        private bool GrowsByTheDay => Map.Area > 256 * 256;
+
+        private const int ShortestMonth = 28;
+
+        private void StepLandscapeDay()
+        {
+            int turn = Calendar.EconomyDate.Day - 1;
+            if (Settings.treeGrowth && GrowsByTheDay && turn < ShortestMonth) GrowTrees(turn, ShortestMonth);
         }
 
         private TileCoord RandomTile() => new TileCoord(landscape.Next(Map.Width), landscape.Next(Map.Height));
@@ -106,13 +120,19 @@ namespace UnityTTD.Core
             foreach (var tile in open) Map.SetCover(tile, kind);
         }
 
-        /// <summary>A month in the woods: young trees grow, some spread and some die.</summary>
-        private void GrowTrees()
+        /// <summary>
+        /// A month in the woods, on every <paramref name="every"/>th row from <paramref name="first"/>:
+        /// young trees grow, some spread and some die.
+        /// </summary>
+        private void GrowTrees(int first, int every)
         {
-            foreach (var tile in Map.Saplings) Map.SetSapling(tile, Map.TreeMonthsToGrow(tile) - 1);
+            foreach (var tile in Map.Saplings)
+            {
+                if (tile.Y % every == first) Map.SetSapling(tile, Map.TreeMonthsToGrow(tile) - 1);
+            }
 
             var woods = new List<TileCoord>();
-            for (int y = 0; y < Map.Height; y++)
+            for (int y = first; y < Map.Height; y += every)
             {
                 for (int x = 0; x < Map.Width; x++)
                 {
@@ -121,7 +141,8 @@ namespace UnityTTD.Core
                 }
             }
 
-            int trees = woods.Count;
+            // How full the whole map is, judged by these rows.
+            int trees = woods.Count * every;
             foreach (var tile in woods)
             {
                 if (Map.TreeMonthsToGrow(tile) > 0) continue;

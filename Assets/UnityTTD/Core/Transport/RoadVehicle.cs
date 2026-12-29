@@ -260,6 +260,9 @@ namespace UnityTTD.Core
 
         internal bool WantsService(GameSettings settings) => CanBeCalledIn && upkeep.Due(settings);
 
+        /// <summary>The last day no road led from here to a depot, so that it looks just once a day.</summary>
+        internal long NoDepotDay;
+
         /// <summary>Drives to a depot, to carry on with its orders from there.</summary>
         internal void GoForService(List<TileCoord> toDepot, float fraction)
         {

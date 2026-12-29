@@ -50,6 +50,7 @@ namespace UnityTTD.Core
             {
                 this[tile] = TileType.House;
                 buildings[tile.Y * Width + tile.X] = building;
+                changedHouses.Add(tile.Y * Width + tile.X);
             }
         }
 
@@ -57,7 +58,11 @@ namespace UnityTTD.Core
         internal void ForgetBuilding(Building building)
         {
             buildingCorners.Remove(building.Tile.Y * Width + building.Tile.X);
-            foreach (var tile in TilesOf(building)) buildings[tile.Y * Width + tile.X] = null;
+            foreach (var tile in TilesOf(building))
+            {
+                buildings[tile.Y * Width + tile.X] = null;
+                changedHouses.Add(tile.Y * Width + tile.X);
+            }
         }
 
         /// <summary>A large building comes down whole: its other tiles are left bare.</summary>

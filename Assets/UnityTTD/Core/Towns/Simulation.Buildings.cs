@@ -120,9 +120,12 @@ namespace UnityTTD.Core
         private int CountBuildings(Town town, BuildingKind kind)
         {
             int count = 0;
-            foreach (var building in Map.Buildings)
+            foreach (int index in HousesOf(town))
             {
-                if (building.Kind == kind && NearestTown(building.Tile) == town) count++;
+                // Counted at the corner, so that a large building counts once.
+                var tile = new TileCoord(index % Map.Width, index / Map.Width);
+                var building = Map.BuildingAt(tile);
+                if (building != null && building.Kind == kind && building.Tile.Equals(tile)) count++;
             }
             return count;
         }
@@ -145,6 +148,7 @@ namespace UnityTTD.Core
             {
                 foreach (var tile in GameMap.TilesOf(building)) changedTiles.Add(tile);
                 if (!building.IsFinished) continue;
+                foreach (var tile in GameMap.TilesOf(building)) Map.changedHouses.Add(tile.Y * Map.Width + tile.X);
                 finished = true;
                 ForgetIfPlain(building);
             }
@@ -167,11 +171,12 @@ namespace UnityTTD.Core
         internal void Rebuild(Town town)
         {
             var houses = new List<TileCoord>();
-            foreach (var tile in Map.HouseTiles)
+            foreach (int index in HousesOf(town))
             {
+                var tile = new TileCoord(index % Map.Width, index / Map.Width);
                 if (!Map.IsFinishedHouse(tile)) continue;
                 var building = Map.BuildingAt(tile);
-                if ((building == null || building.Kind == BuildingKind.House) && NearestTown(tile) == town) houses.Add(tile);
+                if (building == null || building.Kind == BuildingKind.House) houses.Add(tile);
             }
             if (houses.Count == 0) return;
 

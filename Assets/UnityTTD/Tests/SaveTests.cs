@@ -293,9 +293,11 @@ namespace UnityTTD.Tests
         // there, then name it here. Classes of plain public fields are saved without help.
         private static readonly Dictionary<string, string> Accounted = new Dictionary<string, string>
         {
-            { "Simulation", "Settings Map companies acting nextVehicleId Calendar Towns Cargo stops buses houseStops roadDepots breakdownRandom railStations trains loose depots signals truckStops trucks wantedIndustries builder curves townRoads changedTiles growth signalledSpans semaphoreSpans railWaypoints roadWaypoints groups replaceRules subsidies news cargoNewsSeen NewsPosted visited management trams tramDepots docks shipDepots buoys ships airports aircraft Economy disasterRandom daysToDisaster goalStates rivalRandom rivalPlans signs routingRandom routes submarines townSquares townsIndexed steppingTowns housesChanged offers passedOver lowLand untilFlood Networked houseWeights landscape scripts blasts Paid BlastsMade LastBlast houseTowns lastCalls legs placeNames nextRivalDay" },
+            { "Simulation", "Settings Map companies acting nextVehicleId Calendar Towns Cargo stops buses roadDepots breakdownRandom railStations trains loose depots signals truckStops trucks wantedIndustries builder curves townRoads changedTiles growth signalledSpans semaphoreSpans railWaypoints roadWaypoints groups replaceRules subsidies news cargoNewsSeen NewsPosted visited management trams tramDepots docks shipDepots buoys ships airports aircraft Economy disasterRandom daysToDisaster goalStates rivalRandom rivalPlans signs routingRandom routes submarines townSquares townsIndexed houseCounts housesInReach townTotals stationSquares countedFor stationsByTown planOpen planNodes planBest steppingTowns housesChanged offers passedOver lowLand untilFlood Networked landscape scripts blasts Paid BlastsMade LastBlast lastCalls legs placeNames nextRivalDay" },
+            { "HouseCount", "Town Finished Population Mail InReach" },
+            { "TownTotals", "Population Mail Tiles" },
             { "ModelOffer", "Model Company DaysLeft Accepted Asked" },
-            { "GameMap", "houseYears BuildYear Width Height houseTiles trackTiles buildingCorners tiles track owner roadOwner changedTiles heights layers spans ends railTypes oneWay tram canal tramOwner foundations roadWorks buildings bays cover saplings freeTrack" },
+            { "GameMap", "houseYears BuildYear Width Height houseTiles trackTiles buildingCorners tiles track owner roadOwner changedTiles heights layers spans ends railTypes oneWay tram canal tramOwner foundations roadWorks buildings bays cover saplings freeTrack changedHouses" },
             { "Building", "Tile Kind Width Depth Rebuilt Age" },
             { "Submarine", "From To Progress HeadingX HeadingY DaysLeft Big" },
             { "Span", "A B Tunnel Road Water Level Bridge" },
@@ -303,9 +305,9 @@ namespace UnityTTD.Tests
             { "TrackCurve", "Legs Size Heading Left Added SBend" },
             { "Calendar", "stepsPerDay stepsToday Date EconomyDate carry" },
             { "Company", "Id Name years Money Loan TotalEarned TotalSpent MonthsInTrouble QuarterIncome QuarterRunning QuarterDelivered history Autorenew Computer Closed Colour Headquarters HeadquartersLevel FoundedAs Manager face secondColour liveries QuarterCargo RenewMonthsBefore RenewMoney ReplaceKeepLength" },
-            { "Bus", "pace pullingAway Uphill stopAt aboard untilLoad age transferred Type path phase calling leaving servicing replan blocked retry upkeep daysOwned Id Owner Value TileClosed Route IsRoadDepot Condition Position Stopped Orders Number GroupId ProfitThisYear ProfitLastYear Delivered JustServiced SpeedLimit PlanCall Halted StoppingAtDepot FeederCredit passing CallsAt FindNearestDepot OpenToPass speedNow passingLeft passingId" },
-            { "Tram", "pace pullingAway Uphill stopAt aboard untilLoad age transferred Type path phase calling leaving servicing replan blocked retry upkeep daysOwned Id Owner Value TileClosed Route IsRoadDepot Condition Position Stopped Orders Number GroupId ProfitThisYear ProfitLastYear Delivered JustServiced SpeedLimit PlanCall Halted StoppingAtDepot FeederCredit passing CallsAt FindNearestDepot OpenToPass speedNow passingLeft passingId" },
-            { "Truck", "pace pullingAway Uphill cargo aboard untilSlice ageSeconds unloading transferred daySeconds CargoId Type path phase calling leaving servicing replan blocked retry upkeep daysOwned Id Owner Value TileClosed Route IsRoadDepot Condition Position Stopped Orders Number GroupId ProfitThisYear ProfitLastYear Delivered JustServiced RefitTo SpeedLimit PlanCall Halted StoppingAtDepot FeederCredit passing CallsAt FindNearestDepot OpenToPass speedNow passingLeft passingId" },
+            { "Bus", "pace pullingAway Uphill stopAt aboard untilLoad age transferred Type path phase calling leaving servicing replan blocked retry upkeep daysOwned Id Owner Value TileClosed Route IsRoadDepot Condition Position Stopped Orders Number GroupId ProfitThisYear ProfitLastYear Delivered JustServiced SpeedLimit PlanCall Halted StoppingAtDepot FeederCredit passing CallsAt FindNearestDepot OpenToPass speedNow passingLeft passingId NoDepotDay" },
+            { "Tram", "pace pullingAway Uphill stopAt aboard untilLoad age transferred Type path phase calling leaving servicing replan blocked retry upkeep daysOwned Id Owner Value TileClosed Route IsRoadDepot Condition Position Stopped Orders Number GroupId ProfitThisYear ProfitLastYear Delivered JustServiced SpeedLimit PlanCall Halted StoppingAtDepot FeederCredit passing CallsAt FindNearestDepot OpenToPass speedNow passingLeft passingId NoDepotDay" },
+            { "Truck", "pace pullingAway Uphill cargo aboard untilSlice ageSeconds unloading transferred daySeconds CargoId Type path phase calling leaving servicing replan blocked retry upkeep daysOwned Id Owner Value TileClosed Route IsRoadDepot Condition Position Stopped Orders Number GroupId ProfitThisYear ProfitLastYear Delivered JustServiced RefitTo SpeedLimit PlanCall Halted StoppingAtDepot FeederCredit passing CallsAt FindNearestDepot OpenToPass speedNow passingLeft passingId NoDepotDay" },
             { "Upkeep", "reliability daysSinceService breakdownRisk dayTimer untilBreakdown repairTime brokenFor Name Interval best fresh Lost NewlyParked LostTold AgeStageTold OrderFaultTold" },
             { "CargoPacket", "Units Origin Seconds Bound Destination FeederShare" },
             { "Train", "Id Owner Path Head Age UntilLoad Riding Transferred Upkeep Pace Forced Reckless Servicing Wreck HeadingToDepot Engine LeadPrice wagons Orders State Started Depot Number GroupId ProfitThisYear ProfitLastYear yearSeconds EngineMail CalledAt OnTheWayCall LeadFlipped StuckSeconds BackingOff" },
@@ -364,6 +366,12 @@ namespace UnityTTD.Tests
             if (path == "game.routes") return;
             // Worked out from the towns when first asked for.
             if (path == "game.townSquares" || path == "game.townsIndexed") return;
+            // Houses the game has yet to count again, and what it looks them up by when it does.
+            // What was counted is compared: the houses in reach and each town's totals.
+            if (path.EndsWith(".changedHouses")) return;
+            if (path == "game.houseCounts" || path == "game.stationSquares" || path == "game.countedFor") return;
+            // Kept only so that the next route search need not make them afresh.
+            if (path == "game.planOpen" || path == "game.planNodes" || path == "game.planBest") return;
             // Only tells the view that industries need drawing again.
             if (path.EndsWith(".IndustryChanges")) return;
             if (a == null || b == null)

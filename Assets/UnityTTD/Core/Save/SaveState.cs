@@ -1064,6 +1064,7 @@ namespace UnityTTD.Core
             node.Set("calling", calling);
             node.Set("leaving", leaving);
             node.Set("servicing", servicing);
+            node.Set("noDepotDay", NoDepotDay);
             node.Set("halted", Halted);
             node.Set("stoppingAtDepot", StoppingAtDepot);
             node.Set("replan", replan);
@@ -1112,6 +1113,7 @@ namespace UnityTTD.Core
                 calling = node.GetBool("calling");
                 leaving = node.GetBool("leaving");
                 servicing = node.GetBool("servicing");
+                NoDepotDay = node.GetLong("noDepotDay");
                 Halted = node.GetBool("halted");
                 StoppingAtDepot = node.GetBool("stoppingAtDepot");
                 replan = node.GetBool("replan");
