@@ -20,6 +20,16 @@ namespace UnityTTD.Core
         public double Total => Rail + Signals + Road + Water + Stations + Airports;
     }
 
+    /// <summary>How much track, road and the rest a company owns.</summary>
+    public sealed class Holdings
+    {
+        /// <summary>Pieces of each kind of rail, in the order of <see cref="RailType"/>.</summary>
+        public readonly int[] Rail = new int[Enum.GetValues(typeof(RailType)).Length];
+        public int Signals, Road, Tram, Water, StationTiles, Airports;
+        /// <summary>How big its airports are together, which is what their upkeep goes by.</summary>
+        public int AirportUnits;
+    }
+
     public partial class Simulation
     {
         // Monthly prices before inflation, at OpenTTD's low setting.
@@ -31,10 +41,36 @@ namespace UnityTTD.Core
         /// </summary>
         public UpkeepBill InfrastructureUpkeep(Company company)
         {
+            var owned = HoldingsOf(company);
+            var rail = owned.Rail;
+            int road = owned.Road, tram = owned.Tram, water = owned.Water, signalCount = owned.Signals,
+                stationTiles = owned.StationTiles, airportUnits = owned.AirportUnits;
+            double factor = RunningFactor;
+            int allRail = 0;
+            foreach (int pieces in rail) allRail += pieces;
+            double railBill = 0;
+            for (int type = 0; type < rail.Length; type++)
+            {
+                int multiplier = type == (int)RailType.Rail ? 8 : type == (int)RailType.Electric ? 12 : type == (int)RailType.Monorail ? 16 : 24;
+                railBill += Math.Floor(RailUpkeep * factor * multiplier * rail[type] * (1 + Root(allRail)) / 2048);
+            }
+
+            return new UpkeepBill(
+                railBill,
+                Math.Floor(RailUpkeep * factor * 15 * signalCount * (1 + Root(signalCount)) / 256),
+                Math.Floor(RoadUpkeep * factor * 16 * road * (1 + Root(road)) / 4096)
+                    + Math.Floor(RoadUpkeep * factor * 24 * tram * (1 + Root(tram)) / 4096),
+                Math.Floor(WaterUpkeep * factor * water * (1 + Root(water)) / 64),
+                Math.Floor(StationUpkeep * factor * stationTiles * (1 + Root(stationTiles)) / 128),
+                Math.Floor(AirportUpkeep * factor * airportUnits / 8));
+        }
+
+        public Holdings HoldingsOf(Company company)
+        {
             int id = company.Id;
             // Pieces of each kind of rail, and of road and tramway.
             var rail = new int[Enum.GetValues(typeof(RailType)).Length];
-            int road = 0, tram = 0, water = 0, signalCount = 0, stationTiles = 0, airportUnits = 0;
+            int road = 0, tram = 0, water = 0, signalCount = 0, stationTiles = 0, airportUnits = 0, airportCount = 0;
 
             for (int y = 0; y < Map.Height; y++)
             {
@@ -90,27 +126,18 @@ namespace UnityTTD.Core
             foreach (var dock in docks) stationTiles += dock.Owner == id ? 2 : 0;
             foreach (var airport in airports)
             {
-                if (airport.Owner == id) airportUnits += AirportUpkeepUnits(airport.Type.Id);
+                if (airport.Owner != id) continue;
+                airportUnits += AirportUpkeepUnits(airport.Type.Id);
+                airportCount++;
             }
 
-            double factor = RunningFactor;
-            int allRail = 0;
-            foreach (int pieces in rail) allRail += pieces;
-            double railBill = 0;
-            for (int type = 0; type < rail.Length; type++)
+            var held = new Holdings
             {
-                int multiplier = type == (int)RailType.Rail ? 8 : type == (int)RailType.Electric ? 12 : type == (int)RailType.Monorail ? 16 : 24;
-                railBill += Math.Floor(RailUpkeep * factor * multiplier * rail[type] * (1 + Root(allRail)) / 2048);
-            }
-
-            return new UpkeepBill(
-                railBill,
-                Math.Floor(RailUpkeep * factor * 15 * signalCount * (1 + Root(signalCount)) / 256),
-                Math.Floor(RoadUpkeep * factor * 16 * road * (1 + Root(road)) / 4096)
-                    + Math.Floor(RoadUpkeep * factor * 24 * tram * (1 + Root(tram)) / 4096),
-                Math.Floor(WaterUpkeep * factor * water * (1 + Root(water)) / 64),
-                Math.Floor(StationUpkeep * factor * stationTiles * (1 + Root(stationTiles)) / 128),
-                Math.Floor(AirportUpkeep * factor * airportUnits / 8));
+                Signals = signalCount, Road = road, Tram = tram, Water = water, StationTiles = stationTiles,
+                Airports = airportCount, AirportUnits = airportUnits,
+            };
+            rail.CopyTo(held.Rail, 0);
+            return held;
         }
 
         private static int Root(int number) => (int)Math.Sqrt(number);

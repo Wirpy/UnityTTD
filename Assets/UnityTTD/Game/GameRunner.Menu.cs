@@ -35,9 +35,17 @@ namespace UnityTTD.Game
         private void HandleEscape(Event e)
         {
             if (e.type != EventType.KeyDown || e.keyCode != KeyCode.Escape) return;
+            // While a shortcut is being changed, Esc only gives that up.
+            if (listening != null) return;
             e.Use();
             // It puts down what is in the hand first, as in OpenTTD.
-            if (screen == Screens.None && playerOptions.openTtdKeys && (tool != Tool.Look || cloning.HasValue))
+            if (screen == Screens.None && TakingMapShot) CancelMapShot();
+            else if (screen == Screens.None && placing != null)
+            {
+                placing = null;
+                message = "";
+            }
+            else if (screen == Screens.None && playerOptions.openTtdKeys && (tool != Tool.Look || cloning.HasValue))
             {
                 PickTool(Tool.Look);
                 cloning = null;
@@ -177,6 +185,7 @@ namespace UnityTTD.Game
             if (choices.Sea == NewGameChoices.ChosenEdges) DrawWaterEdges();
             choices.Rivers = Choice("Rivers", choices.Rivers, NewGameChoices.RiverNames);
             DrawHeightmapChoice();
+            if (heightmapFile != null) choices.HeightmapTurn = Choice("Turn the heightmap", choices.HeightmapTurn, NewGameChoices.HeightmapTurnNames);
             DrawLandOptions();
             choices.Industries = Choice("Industries", choices.Industries, NewGameChoices.IndustryNames);
             if (choices.Industries == NewGameChoices.CustomIndustries)
@@ -184,6 +193,9 @@ namespace UnityTTD.Game
                 choices.IndustryCount = NumberField("Number of industries", choices.IndustryCount, 1, NewGameChoices.MostIndustries);
             }
             DrawStartYear();
+            choices.Economy = Choice("Economy", choices.Economy, NewGameChoices.EconomyNames);
+            choices.TimeInMinutes = Choice("Time told in", choices.TimeInMinutes ? 1 : 0, NewGameChoices.TimeNames) == 1;
+            if (choices.TimeInMinutes) choices.YearLength = Choice("A calendar year takes", choices.YearLength, NewGameChoices.YearLengthNames);
             choices.TownRoads = Choice("Town roads", choices.TownRoads, NewGameChoices.TownRoadNames);
             choices.Rivals = Choice("Computer rivals", choices.Rivals, NewGameChoices.RivalNames);
             if (choices.Rivals > 0) choices.RivalInterval = Choice("Time between rivals starting", choices.RivalInterval, NewGameChoices.RivalIntervalNames);

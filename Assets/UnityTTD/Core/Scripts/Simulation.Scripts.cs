@@ -232,7 +232,7 @@ namespace UnityTTD.Core
         }
 
         private static bool ScriptsMayUse(Type command) =>
-            !command.Name.StartsWith("Edit", StringComparison.Ordinal) && command != typeof(FoundCompanyCommand) && command != typeof(SetRuleCommand);
+            !command.Name.StartsWith("Edit", StringComparison.Ordinal) && !command.Name.StartsWith("Sandbox", StringComparison.Ordinal) && command != typeof(FoundCompanyCommand) && command != typeof(SetRuleCommand);
 
         /// <summary>A command's values, those of the class it builds on first.</summary>
         private static IEnumerable<FieldInfo> FieldsInOrder(Type type)
@@ -296,8 +296,8 @@ namespace UnityTTD.Core
         {
             foreach (var script in scripts)
             {
-                if (Calendar.Date.Day != 1) script.Handle("day");
-                else if (Calendar.Date.Month != 1) script.Handle("day", "month");
+                if (Calendar.EconomyDate.Day != 1) script.Handle("day");
+                else if (Calendar.EconomyDate.Month != 1) script.Handle("day", "month");
                 else script.Handle("day", "month", "year");
             }
         }

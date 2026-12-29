@@ -25,6 +25,8 @@ namespace UnityTTD.Core
             /// <summary>Cargo put off here to wait for another vehicle, on top of Waiting.</summary>
             public List<CargoPacket> Transfers = new List<CargoPacket>();
             public int VehicleSpeed;
+            /// <summary>Whether the vehicle that loaded last was a ship.</summary>
+            public bool ByShip;
             /// <summary>By month: waiting at its end, and picked up.</summary>
             public MonthLog History = new MonthLog(2);
         }
@@ -39,6 +41,7 @@ namespace UnityTTD.Core
             public readonly List<CargoStation> Parts = new List<CargoStation>();
             public int PeriodsSinceUnload = ForgetAfterPeriods;
             public string Name;
+            public TileCoord? NamePlace;
             /// <summary>The cargo it was last seen to accept, to tell of changes. Null until looked at.</summary>
             public string Accepted;
         }
@@ -50,6 +53,7 @@ namespace UnityTTD.Core
         public TileCoord Place => shared.Parts[0].Tile;
         /// <summary>The name the player gave the station, or null.</summary>
         public string CustomName { get => shared.Name; internal set => shared.Name = value; }
+        internal TileCoord? NamePlace { get => shared.NamePlace; set => shared.NamePlace = value; }
         /// <summary>Whether it is the oldest part, which acts for the whole station where it must count once.</summary>
         internal bool IsFirst => shared.Parts[0] == this;
         internal string Accepted { get => shared.Accepted; set => shared.Accepted = value; }
@@ -72,10 +76,12 @@ namespace UnityTTD.Core
                 }
                 g.Waiting = Math.Min(MostWaiting, g.Waiting + pair.Value.Waiting);
                 g.Served |= pair.Value.Served;
+                g.ByShip |= pair.Value.ByShip;
                 g.Transfers.AddRange(pair.Value.Transfers);
                 g.History.Absorb(pair.Value.History);
             }
             theirs.Name ??= mine.Name;
+            theirs.NamePlace ??= mine.NamePlace;
             theirs.PeriodsSinceUnload = Math.Min(theirs.PeriodsSinceUnload, mine.PeriodsSinceUnload);
             foreach (var part in mine.Parts)
             {
@@ -208,6 +214,7 @@ namespace UnityTTD.Core
             g.PeriodsSincePickup = 0;
             g.VehicleAgeYears = vehicleAgeYears;
             g.VehicleSpeed = vehicleSpeed;
+            g.ByShip = false;
 
             int taken = Math.Max(0, Math.Min(most, g.Waiting));
             g.Waiting -= taken;
@@ -230,6 +237,9 @@ namespace UnityTTD.Core
             CargoPacket.Add(aboard, fresh, Place, age);
             return moved + fresh;
         }
+
+        /// <summary>Call after a ship has loaded, for the longer wait this cargo then puts up with.</summary>
+        internal void CalledByShip(string cargoId) => Entry(cargoId).ByShip = true;
 
         internal IReadOnlyList<CargoPacket> Transfers(string cargoId) =>
             goods.TryGetValue(cargoId, out var g) ? g.Transfers : (IReadOnlyList<CargoPacket>)Array.Empty<CargoPacket>();
@@ -314,7 +324,7 @@ namespace UnityTTD.Core
         }
 
         /// <summary>Moves each rating a little towards what the service deserves, and loses neglected cargo.</summary>
-        internal void UpdateRatings(Random random, int bonus = 0)
+        internal void UpdateRatings(Random random, int bonus = 0, bool perfect = false)
         {
             if (shared.PeriodsSinceUnload < ForgetAfterPeriods) shared.PeriodsSinceUnload++;
             foreach (var g in goods.Values)
@@ -335,7 +345,8 @@ namespace UnityTTD.Core
                     if (packet.Bound) bound += (int)packet.Units;
                 }
                 int waiting = g.Waiting + bound;
-                g.Rating = StationRating.Next(g.Rating, g.PeriodsSincePickup, waiting, (int)g.VehicleAgeYears, g.VehicleSpeed, bonus);
+                g.Rating = perfect ? StationRating.Maximum
+                    : StationRating.Next(g.Rating, g.PeriodsSincePickup, waiting, (int)g.VehicleAgeYears, g.VehicleSpeed, bonus, g.ByShip);
 
                 int lost = 0;
                 if (g.Rating <= 64 && waiting >= 100) lost += 1 + random.Next(waiting < 200 ? 8 : 32);

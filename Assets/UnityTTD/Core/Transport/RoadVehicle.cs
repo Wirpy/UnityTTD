@@ -6,7 +6,7 @@ namespace UnityTTD.Core
     /// <summary>
     /// A vehicle on the road. It drives out of a depot and works through its orders: stops to load
     /// and unload at, depots, and waypoints to pass through. It queues behind vehicles that are
-    /// standing at a stop.
+    /// standing, and passes them or slower ones where there is room.
     /// </summary>
     public abstract partial class RoadVehicle : IHasOrders
     {
@@ -110,6 +110,7 @@ namespace UnityTTD.Core
 
         private void Halt()
         {
+            passingLeft = 0f;
             pace = 0f;
             pullingAway = true;
         }
@@ -194,6 +195,7 @@ namespace UnityTTD.Core
             if (phase != Phase.Driving || leaving || servicing || BrokenDown) return false;
             GetSegment(out var from, out var to, out var fraction);
             path = new List<TileCoord> { to, from };
+            passingLeft = 0f;
             Position = 1f - fraction;
             replan = false;
             return true;
@@ -310,6 +312,7 @@ namespace UnityTTD.Core
         internal double Tick(float seconds, GameSettings settings, IEnumerable<RoadVehicle> others, Random random)
         {
             Age(seconds);
+            speedNow = 0f;
             if (phase == Phase.InDepot || phase == Phase.Parked)
             {
                 Stopped = true;
@@ -318,6 +321,7 @@ namespace UnityTTD.Core
             Orders.Clock(seconds);
             if (Halted)
             {
+                passingLeft = 0f;
                 Stopped = true;
                 return 0;
             }
@@ -374,7 +378,12 @@ namespace UnityTTD.Core
             if (phase == Phase.Driving && !servicing && order != null && order.SpeedLimit > 0)
                 speed = Math.Min(speed, order.SpeedLimit / Simulation.KmhPerTilePerSecond);
             float step = speed * Climb(here, next, seconds, settings) * seconds;
-            float room = blocked < GiveUpSeconds ? RoomAhead(others) : step;
+            float room = step;
+            if (blocked < GiveUpSeconds)
+            {
+                ConsiderPassing(others, speed, settings);
+                room = RoomAhead(others);
+            }
             // Never give up on a closed tile: wait at its edge. A vehicle already on it drives off.
             if (TileClosed != null && fraction <= 0.5f && TileClosed(next))
                 room = Math.Min(room, (0.49f - fraction) * PathFinder.StepLength(here, next));
@@ -392,6 +401,8 @@ namespace UnityTTD.Core
                 step = Math.Max(0f, room);
             }
             else blocked = 0f;
+            if (blocked < GiveUpSeconds) step = Following(others, step, seconds);
+            speedNow = step / seconds;
 
             float end = path.Count - 1;
             var stopping = StopOnTheWay(order, step);
@@ -404,6 +415,7 @@ namespace UnityTTD.Core
                 earned += Arrive(new Order(passing.Value), settings);
             }
             else if (Position >= end) earned += Reached(settings);
+            KeepPassing(others, step);
             return earned;
         }
 
@@ -614,7 +626,8 @@ namespace UnityTTD.Core
             float room = float.MaxValue;
             foreach (var other in others)
             {
-                if (other == this || !(other.Stopped || other.pullingAway) || other.Indoors) continue;
+                if (other == this || !(other.Stopped || other.pullingAway) || other.Indoors || other.Overtaking) continue;
+                if (Overtaking && other.Id == passingId) continue;
                 other.Locate(out float otherX, out float otherY, out int otherDx, out int otherDy);
                 if (dx != otherDx || dy != otherDy) continue;
 

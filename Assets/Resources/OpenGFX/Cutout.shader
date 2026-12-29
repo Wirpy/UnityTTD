@@ -5,6 +5,7 @@ Shader "UnityTTD/Cutout"
     Properties
     {
         _MainTex ("Texture", 2D) = "white" {}
+        _Fade ("See-through", Float) = 0
     }
     SubShader
     {
@@ -19,6 +20,8 @@ Shader "UnityTTD/Cutout"
             #include "UnityCG.cginc"
 
             sampler2D _MainTex;
+            // Set for single renderers, to see through them.
+            half _Fade;
 
             struct v2f
             {
@@ -36,6 +39,12 @@ Shader "UnityTTD/Cutout"
 
             fixed4 frag(v2f i) : SV_Target
             {
+                if (_Fade > 0.5)
+                {
+                    // Keeps one screen pixel in four. The position here is in screen pixels.
+                    float2 spot = floor(i.pos.xy);
+                    clip(fmod(spot.x, 2) + fmod(spot.y, 2) < 0.5 ? 1 : -1);
+                }
                 fixed4 colour = tex2D(_MainTex, i.uv);
                 clip(colour.a - 0.5);
                 return colour;

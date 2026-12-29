@@ -30,7 +30,15 @@ namespace UnityTTD.Game
             public int Sort;
             public bool Descending;
             public bool Closed;
-            /// <summary>The camera of a vehicle's window.</summary>
+            /// <summary>What an extra view of the map looks at, and from how far and which way.</summary>
+            public Vector3 Target;
+            public float Distance;
+            public Quaternion Angle;
+            public bool MatchCase;
+            /// <summary>Which stations the station list shows, and whether its cargoes are spread out.</summary>
+            public StationFilter Stations;
+            public bool Cargoes;
+            /// <summary>The camera of a vehicle's window or an extra view.</summary>
             public VehicleView View;
             /// <summary>Rolled up, so that only its title shows.</summary>
             public bool Rolled;
@@ -95,7 +103,10 @@ namespace UnityTTD.Game
             {
                 case Window.Chain: return new Vector2(720f, 520f);
                 case Window.Info: return new Vector2(420f, 460f);
-                case Window.Keys: return new Vector2(320f, 520f);
+                case Window.Keys: return new Vector2(380f, 560f);
+                case Window.SeeThrough: return new Vector2(380f, 330f);
+                case Window.Signs: return new Vector2(380f, 360f);
+                case Window.ExtraView: return new Vector2(360f, 300f);
                 case Window.Finances: return new Vector2(380f, 560f);
                 case Window.Goals: return new Vector2(360f, 200f);
                 case Window.Music: return new Vector2(380f, 420f);
@@ -123,6 +134,7 @@ namespace UnityTTD.Game
                 case Window.Depot: return new Vector2(330f, 180f);
                 case Window.Buy: return new Vector2(280f, 340f);
                 case Window.Vehicles: return new Vector2(320f, 200f);
+                case Window.ExtraView: return new Vector2(300f, 180f);
                 default: return new Vector2(220f, 120f);
             }
         }
@@ -193,7 +205,7 @@ namespace UnityTTD.Game
             placing = null;
             // These hold ids and tiles, which mean something else in another game.
             CloseWindows(w => w.Kind == Window.Info || w.Kind == Window.Orders || w.Kind == Window.Vehicle || w.Kind == Window.Details
-                || w.Kind == Window.Refit || w.Kind == Window.Depot || w.Kind == Window.Buy || w.Kind == Window.CargoHistory);
+                || w.Kind == Window.Refit || w.Kind == Window.Depot || w.Kind == Window.Buy || w.Kind == Window.CargoHistory || w.Kind == Window.ExtraView);
             carried = null;
             cloning = null;
             ResetPapers();
@@ -238,7 +250,7 @@ namespace UnityTTD.Game
         }
 
         private static bool OwnLayout(Window kind) => kind == Window.Build || kind == Window.Vehicle || kind == Window.Depot
-            || kind == Window.Buy || kind == Window.Vehicles;
+            || kind == Window.Buy || kind == Window.Vehicles || kind == Window.ExtraView;
 
         /// <summary>The part of the screen a window covers.</summary>
         private static Rect Covers(GameWindow open) =>
@@ -333,6 +345,7 @@ namespace UnityTTD.Game
                 return open.Kind == Window.Vehicle ? Titled(about) : $"{Titled(about)} ({T(open.Kind.ToString())})";
             }
             if (open.Kind == Window.Vehicles) return T(ListName(open.ListKind));
+            if (open.Kind == Window.ExtraView) return $"{T("Viewport")} {open.Id}";
             if (open.Kind == Window.Replace) return $"{T("Replace")}: {T(ListName(open.ListKind))}";
             if (open.Kind == Window.Buy) return T(open.Shop != null && open.Shop.Depot.HasValue ? "New vehicles" : "Available vehicles");
             if (open.Kind == Window.Build) return T(BarName(bar));
@@ -346,7 +359,7 @@ namespace UnityTTD.Game
         }
 
         private static string TitleWords(Window kind) =>
-            kind == Window.Chain ? "Industry chain" : kind == Window.Keys ? "Shortcut keys" : kind == Window.Editor ? "Scenario editor" : kind.ToString();
+            kind == Window.Chain ? "Industry chain" : kind == Window.SeeThrough ? "See-through options" : kind == Window.Signs ? "Sign list" : kind == Window.Keys ? "Shortcut keys" : kind == Window.Editor ? "Scenario editor" : kind.ToString();
 
         private void DrawContents(GameWindow shown)
         {
@@ -363,6 +376,7 @@ namespace UnityTTD.Game
             else if (shown.Kind == Window.Depot) DrawDepotWindow();
             else if (shown.Kind == Window.Buy) DrawShop();
             else if (shown.Kind == Window.Vehicles) DrawVehicles();
+            else if (shown.Kind == Window.ExtraView) DrawExtraView();
             else
             {
                 shown.Scroll = GUILayout.BeginScrollView(shown.Scroll);
@@ -382,6 +396,8 @@ namespace UnityTTD.Game
                     case Window.CargoHistory: DrawCargoHistory(); break;
                     case Window.Chain: DrawChain(); break;
                     case Window.Keys: DrawKeys(); break;
+                    case Window.SeeThrough: DrawSeeOptions(); break;
+                    case Window.Signs: DrawSignList(); break;
                     case Window.Finances:
                         if (simulation.Economy.InRecession) GUILayout.Label(T("Recession: industries send out half as much."));
                         FinancePanel.Draw(simulation, MyCompany, command => Do(command, r => message = r.Error ?? (command is BorrowCommand ? "Money borrowed." : "Loan repaid.")), Money, T);

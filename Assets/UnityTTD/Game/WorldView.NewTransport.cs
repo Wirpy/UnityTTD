@@ -41,6 +41,7 @@ namespace UnityTTD.Game
             // Rails on the end of a bridge or tunnel are drawn with it, at its height.
             if (map.HasTram(tile) && map.SpanAt(tile) == null) DrawTramway(tile, at, type == TileType.Tramway);
 
+            int before = parent.childCount;
             if (type == TileType.TramDepot)
             {
                 var facing = simulation.TramDepotEntrance(tile, out var rails) ? Toward(tile, rails) : Vector3.back;
@@ -69,6 +70,7 @@ namespace UnityTTD.Game
                 }
             }
             else if (type == TileType.Airport) DrawAirportTile(tile, at);
+            if (type == TileType.TramDepot || type == TileType.Dock || type == TileType.ShipDepot) Mark(parent, before, SeeKind.Buildings);
 
             foreach (var buoy in simulation.Buoys)
             {
@@ -163,6 +165,14 @@ namespace UnityTTD.Game
             }
             // The buildings stand in a row with the hangar.
             if (cell.Y != hangar.Y) return;
+            int before = parent.childCount;
+            DrawAirportBuilding(airport, cell, at);
+            Mark(parent, before, SeeKind.Buildings);
+        }
+
+        private void DrawAirportBuilding(Airport airport, TileCoord cell, Vector3 at)
+        {
+            var hangar = airport.HangarCell;
             if (cell.X == hangar.X)
             {
                 if (!Scenery(HangarModel, at, Vector3.back))

@@ -85,6 +85,10 @@ namespace UnityTTD.Core
         internal bool Forced;
         /// <summary>Set while it may be on track that another train has too.</summary>
         internal bool Reckless;
+        /// <summary>How long it has stood waiting for the way ahead.</summary>
+        internal float StuckSeconds;
+        /// <summary>Set from turning back out of a jam until it finds its way again.</summary>
+        internal bool BackingOff;
         /// <summary>Set while off to a depot only to be serviced.</summary>
         internal bool Servicing;
         /// <summary>How much longer a wreck stays.</summary>

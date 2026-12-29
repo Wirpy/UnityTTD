@@ -12,8 +12,10 @@ namespace UnityTTD.Core
         public const int Maximum = 255;
         private const int LargestChange = 2;
 
-        public static int Next(int current, int periodsSincePickup, int waiting, int vehicleAgeYears, int vehicleSpeed = 0, int bonus = 0)
+        public static int Next(int current, int periodsSincePickup, int waiting, int vehicleAgeYears, int vehicleSpeed = 0, int bonus = 0, bool byShip = false)
         {
+            // As in OpenTTD, a station last served by ship is forgiven four times as long a wait.
+            if (byShip) periodsSincePickup /= 4;
             int target = PickupScore(periodsSincePickup) + QueueScore(waiting) + AgeScore(vehicleAgeYears) + SpeedScore(vehicleSpeed) - 90 + bonus;
             target = Math.Max(0, Math.Min(Maximum, target));
             return current + Math.Max(-LargestChange, Math.Min(LargestChange, target - current));

@@ -9,7 +9,7 @@ namespace UnityTTD.Game
     /// <summary>The windows for running a big company: vehicles, stations, towns, industries, subsidies and news.</summary>
     public partial class GameRunner
     {
-        private enum Window { None, Vehicles, Stations, Towns, Industries, Subsidies, Graphs, News, Orders, Info, Chain, Keys, Finances, Companies, Goals, Map, Editor, Build, Options, Vehicle, Details, Refit, Replace, Depot, Buy, Music, CargoHistory }
+        private enum Window { None, Vehicles, Stations, Towns, Industries, Subsidies, Graphs, News, Orders, Info, Chain, Keys, Finances, Companies, Goals, Map, Editor, Build, Options, Vehicle, Details, Refit, Replace, Depot, Buy, Music, CargoHistory, SeeThrough, Signs, ExtraView }
 
         private VehicleKind listKind { get => current.ListKind; set => current.ListKind = value; }
         /// <summary>The group whose vehicles are listed, or 0 for all.</summary>
@@ -88,7 +88,7 @@ namespace UnityTTD.Game
             }
             int own = vehicle.ServiceIntervalDays;
             int days = own > 0 ? own : simulation.Settings.serviceIntervalDays;
-            GUILayout.Label($"Service every {days} days{(own > 0 ? "" : " (as the game)")}", GUILayout.ExpandWidth(false));
+            GUILayout.Label($"Service every {simulation.Duration(days)}{(own > 0 ? "" : " (as the game)")}", GUILayout.ExpandWidth(false));
             int step = 0;
             if (Small("-")) step = -30;
             if (Small("+")) step = 30;
@@ -161,6 +161,18 @@ namespace UnityTTD.Game
                 listed.Add((simulation.TruckStopName(truckStop), waiting, count > 0 ? rating / count : 0, null, truckStop));
             }
 
+            DrawStationFilter();
+            var filter = current.Stations;
+            // Looking at every part of every station is only needed once something is left out.
+            if (filter.Facilities != Facilities.All || filter.Without.Count > 0 || !filter.Unrated)
+            {
+                listed.RemoveAll(e =>
+                {
+                    var (has, rated) = simulation.StationOffers(e.station != null ? e.station.Tile : e.stop.Tile);
+                    return !filter.Matches(has, rated);
+                });
+            }
+
             DrawSortAndFilter("Name", "Waiting", "Rating");
             int sort = current.Sort;
             foreach (var entry in Listing.Apply(listed, e => e.name, current.Filter,
@@ -168,6 +180,59 @@ namespace UnityTTD.Game
             {
                 if (entry.station != null) DrawStation(entry.station);
                 else DrawTruckStop(entry.stop);
+            }
+        }
+
+        private static readonly (Facilities Kind, string Name)[] FacilityNames =
+            { (Facilities.Train, "Train"), (Facilities.TruckStop, "Truck"), (Facilities.BusStop, "Bus"), (Facilities.Airport, "Air"), (Facilities.Dock, "Ship") };
+
+        /// <summary>The buttons for each kind of station, and the cargoes to tick, as in OpenTTD.</summary>
+        private void DrawStationFilter()
+        {
+            var filter = current.Stations ?? (current.Stations = new StationFilter());
+            GUILayout.BeginHorizontal();
+            foreach (var (kind, name) in FacilityNames)
+            {
+                bool on = (filter.Facilities & kind) != 0;
+                if (GUILayout.Toggle(on, T(name), GUI.skin.button) == on) continue;
+                // As in OpenTTD, a click picks that one alone, and with Ctrl adds it or takes it away.
+                bool more = Event.current.control || Event.current.command;
+                filter.Facilities = more ? filter.Facilities ^ kind : kind;
+            }
+            if (Small("All")) filter.Facilities = Facilities.All;
+            GUILayout.EndHorizontal();
+
+            var content = simulation.Cargo.Content.cargo;
+            bool all = filter.Without.Count == 0 && filter.Unrated;
+            if (GUILayout.Button($"{T("Cargo")}: {T(all ? "all" : "some")}")) current.Cargoes = !current.Cargoes;
+            if (!current.Cargoes) return;
+
+            var ids = new List<(string id, string name)> { (StationFilter.People, "People") };
+            foreach (var type in content) ids.Add((type.id, type.name));
+            GUILayout.BeginHorizontal();
+            if (Small("Select all"))
+            {
+                filter.Without.Clear();
+                filter.Unrated = true;
+            }
+            if (Small("Select none"))
+            {
+                foreach (var (id, _) in ids) filter.Without.Add(id);
+                filter.Unrated = false;
+            }
+            GUILayout.EndHorizontal();
+            filter.Unrated = GUILayout.Toggle(filter.Unrated, T("No cargo rating yet"));
+            for (int i = 0; i < ids.Count; i++)
+            {
+                if (i % 3 == 0) GUILayout.BeginHorizontal();
+                var (id, name) = ids[i];
+                bool wanted = !filter.Without.Contains(id);
+                if (GUILayout.Toggle(wanted, T(name), GUILayout.Width(120f)) != wanted)
+                {
+                    if (wanted) filter.Without.Add(id);
+                    else filter.Without.Remove(id);
+                }
+                if (i % 3 == 2 || i == ids.Count - 1) GUILayout.EndHorizontal();
             }
         }
 

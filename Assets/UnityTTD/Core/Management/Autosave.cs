@@ -36,6 +36,10 @@ namespace UnityTTD.Core
         public bool floatingSums = true;
         /// <summary>OpenTTD's shortcut keys, with the arrows moving the view, rather than the first set.</summary>
         public bool openTtdKeys = true;
+        /// <summary>Shortcut keys that have been changed, as <see cref="KeyBindings"/> writes them.</summary>
+        public string[] keys = new string[0];
+        /// <summary>What is seen through or hidden, as <see cref="SeeOptions"/> writes it.</summary>
+        public string see = "";
         /// <summary>Windows that have been given another size, as "kind width height".</summary>
         public string[] windowSizes = new string[0];
         /// <summary>Models left out of the lists to buy from.</summary>

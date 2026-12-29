@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityTTD.Core;
 
@@ -11,25 +12,35 @@ namespace UnityTTD.Game
         private readonly struct Shortcut
         {
             public readonly KeyCode Key;
-            public readonly bool Shift;
+            public readonly bool Shift, Ctrl;
             public readonly string Name;
             public readonly Action Run;
 
-            public Shortcut(KeyCode key, string name, Action run, bool shift = false)
+            public Shortcut(KeyCode key, string name, Action run, bool shift = false, bool ctrl = false)
             {
                 Key = key;
                 Shift = shift;
+                Ctrl = ctrl;
                 Name = name;
                 Run = run;
             }
-
-            public string Keys => (Shift ? "Shift+" : "") + KeyName(Key);
         }
 
         private static string KeyName(KeyCode key)
         {
             if (key >= KeyCode.Alpha0 && key <= KeyCode.Alpha9) return ((int)key - (int)KeyCode.Alpha0).ToString();
             return key == KeyCode.Equals ? "+" : key == KeyCode.Minus ? "-" : key.ToString();
+        }
+
+        /// <summary>A key with what is held with it, as it is kept: "Ctrl+Shift+S".</summary>
+        private static string Chord(KeyCode key, bool shift, bool ctrl) => (ctrl ? "Ctrl+" : "") + (shift ? "Shift+" : "") + key;
+
+        /// <summary>The same as it is shown.</summary>
+        private static string ChordName(string chord)
+        {
+            if (string.IsNullOrEmpty(chord)) return "-";
+            int plus = chord.LastIndexOf('+');
+            return Enum.TryParse(chord.Substring(plus + 1), out KeyCode key) ? chord.Substring(0, plus + 1) + KeyName(key) : chord;
         }
 
         /// <summary>The game's own set, with a letter for nearly every tool.</summary>
@@ -84,11 +95,6 @@ namespace UnityTTD.Game
                 default: return new (KeyCode, Tool)[0];
             }
         }
-
-        private Shortcut[] openTtdKeys, ownKeys;
-
-        /// <summary>The keys for windows and the rest of the toolbar, in the set the player chose.</summary>
-        private Shortcut[] WindowKeys => playerOptions.openTtdKeys ? openTtdKeys ?? (openTtdKeys = OpenTtdKeys()) : ownKeys ?? (ownKeys = OwnKeys());
 
         private void TogglePause()
         {
@@ -153,15 +159,123 @@ namespace UnityTTD.Game
             new Shortcut(KeyCode.Space, "Pause", TogglePause),
         };
 
+        /// <summary>The keys that are for neither windows nor tools, in both sets.</summary>
+        private IEnumerable<Shortcut> OtherKeys()
+        {
+            yield return new Shortcut(KeyCode.X, "See through things, or stop", ToggleSeeThroughAll);
+            yield return new Shortcut(KeyCode.X, "See-through options", () => Toggle(Window.SeeThrough), ctrl: true);
+            for (int i = 0; i < SeeOptions.Count; i++)
+            {
+                var kind = (SeeKind)i;
+                var key = KeyCode.Alpha1 + i;
+                yield return new Shortcut(key, "See through: " + SeeOptions.Names[i], () => CycleSee(kind, SeeMode.SeeThrough), ctrl: true);
+                if (SeeOptions.CanHide(kind)) yield return new Shortcut(key, "Hide: " + SeeOptions.Names[i], () => CycleSee(kind, SeeMode.Hidden), true, true);
+            }
+            yield return new Shortcut(KeyCode.Delete, "Close all windows", () => CloseAll(false));
+            yield return new Shortcut(KeyCode.Backspace, "Close all windows", () => CloseAll(false));
+            yield return new Shortcut(KeyCode.Delete, "Close pinned windows too", () => CloseAll(true), true);
+            yield return new Shortcut(KeyCode.Backspace, "Close pinned windows too", () => CloseAll(true), true);
+            yield return new Shortcut(KeyCode.Pause, "Pause", TogglePause);
+            yield return new Shortcut(KeyCode.Tab, "Fast forward", () => { if (!Joined) speed = speed > 1f ? 1f : 4f; });
+            yield return new Shortcut(KeyCode.S, "Screenshot", () => TakeScreenshot(withPanels: true), ctrl: true);
+            yield return new Shortcut(KeyCode.S, "Screenshot without panels", () => TakeScreenshot(withPanels: false), true, true);
+            yield return new Shortcut(KeyCode.G, "Whole map screenshot", TakeMapScreenshot, ctrl: true);
+        }
+
+        private void CloseAll(bool pinnedToo)
+        {
+            CloseWindows(w => pinnedToo || !w.Pinned);
+            papers.Clear();
+            if (Find(Window.Build) == null) bar = Bar.None;
+            PickTool(Tool.Look);
+        }
+
+        /// <summary>One thing a key can be given to.</summary>
+        private sealed class Bindable
+        {
+            public KeyBindings.Entry Entry;
+            public string Name;
+            public Action Run;
+            public bool InEditor;
+        }
+
+        private readonly KeyBindings bindings = new KeyBindings();
+        private List<Bindable> bound;
+        private bool boundOpenTtd;
+        /// <summary>What the next key pressed is for, while one is being changed.</summary>
+        private Bindable listening;
+
+        /// <summary>Everything a key can do in the set the player chose, in the order a key press is offered to it.</summary>
+        private List<Bindable> Bound
+        {
+            get
+            {
+                if (bound != null && boundOpenTtd == playerOptions.openTtdKeys) return bound;
+                bool usual = boundOpenTtd = playerOptions.openTtdKeys;
+                string set = usual ? "openttd " : "own ";
+                var list = new List<Bindable>();
+                var taken = new HashSet<string>();
+                void Add(string context, string name, KeyCode key, bool shift, bool ctrl, Action run, bool inEditor)
+                {
+                    string chord = Chord(key, shift, ctrl);
+                    // Some things have two keys, so the usual key is part of what names each.
+                    if (!taken.Add(context + "/" + name + " " + chord)) return;
+                    list.Add(new Bindable { Entry = new KeyBindings.Entry(set + context, name + " " + chord, chord), Name = name, Run = run, InEditor = inEditor });
+                }
+                void Tools(string context, (KeyCode key, Tool tool)[] keys)
+                {
+                    foreach (var (key, picked) in keys)
+                    {
+                        var which = picked;
+                        // The editor has only some of the tools.
+                        Add(context, ToolNames[(int)which], key, false, false,
+                            () => PickTool(playerOptions.openTtdKeys && which == tool ? Tool.Look : which), Array.IndexOf(EditorTools, which) >= 0);
+                    }
+                }
+
+                if (usual)
+                {
+                    foreach (var (which, _) in BuildBarButtons) Tools("bar " + which, KeysOn(which));
+                    Tools("tools", AnywhereKeys);
+                }
+                else Tools("tools", LetterKeys);
+                foreach (var shortcut in usual ? OpenTtdKeys() : OwnKeys())
+                {
+                    // The editor has only a few of the windows: zooming, the map, options and saving.
+                    bool editor = usual && (shortcut.Name == "Zoom in" || shortcut.Name == "Zoom out" || shortcut.Name == "Game options"
+                        || shortcut.Name == "Save game" || (shortcut.Name == "Map" && !shortcut.Shift));
+                    Add("windows", shortcut.Name, shortcut.Key, shortcut.Shift, shortcut.Ctrl, shortcut.Run, editor);
+                }
+                foreach (var shortcut in OtherKeys())
+                {
+                    Add("windows", shortcut.Name, shortcut.Key, shortcut.Shift, shortcut.Ctrl, shortcut.Run, shortcut.Name.StartsWith("Screenshot"));
+                }
+                return bound = list;
+            }
+        }
+
+        private void LoadKeys() => bindings.Read(playerOptions.keys);
+
+        private void KeepKeys()
+        {
+            playerOptions.keys = bindings.Write();
+            SavePlayerOptions();
+        }
+
         /// <summary>True while a text box has the keyboard, so that letters only type.</summary>
         internal static bool Typing { get; private set; }
         /// <summary>The text box last given the keyboard.</summary>
         private static int textControl;
 
-        private bool seeThrough;
-
         private void HandleShortcuts(Event e)
         {
+            if (listening != null && Find(Window.Keys) == null) listening = null;
+            if (listening != null)
+            {
+                Typing = true;
+                TakeNewKey(e);
+                return;
+            }
             Typing = signTile.HasValue || (textControl != 0 && GUIUtility.keyboardControl == textControl);
             // A click on the map takes the keyboard back from a text box.
             if (e.type == EventType.MouseDown && !OverUi(e.mousePosition) && Typing && !signTile.HasValue)
@@ -169,79 +283,49 @@ namespace UnityTTD.Game
                 textControl = 0;
                 GUIUtility.keyboardControl = 0;
             }
-            if (e.type != EventType.KeyDown || Typing) return;
+            if (e.type != EventType.KeyDown || Typing || e.keyCode == KeyCode.None) return;
 
-            if (e.control || e.command)
+            var key = Plain(e.keyCode);
+            bool ctrl = e.control || e.command;
+            string chord = Chord(key, e.shift, ctrl);
+            // A plus sign takes the Shift key on many keyboards.
+            string also = key == KeyCode.Equals && e.shift ? Chord(key, false, ctrl) : null;
+            foreach (var one in Bound)
             {
-                if (e.keyCode == KeyCode.S)
-                {
-                    TakeScreenshot(withPanels: !e.shift);
-                    e.Use();
-                }
-                return;
-            }
-
-            if (playerOptions.openTtdKeys)
-            {
-                // The open toolbar has the first say in what a key does.
-                if (!e.shift && (PickByKey(KeysOn(bar), e) || PickByKey(AnywhereKeys, e))) return;
-            }
-            else if (PickByKey(LetterKeys, e)) return;
-
-            var pressed = e.keyCode == KeyCode.KeypadPlus || e.keyCode == KeyCode.Plus ? KeyCode.Equals : e.keyCode == KeyCode.KeypadMinus ? KeyCode.Minus : e.keyCode;
-            foreach (var shortcut in WindowKeys)
-            {
-                // A plus sign takes the Shift key on many keyboards.
-                if (shortcut.Key != pressed || (shortcut.Shift != e.shift && pressed != KeyCode.Equals)) continue;
-                if (simulation.Editing && !WorksInEditor(pressed, e.shift)) return;
-                shortcut.Run();
+                // Only the open toolbar's keys are heard among those of the toolbars.
+                int at = one.Entry.Context.IndexOf(' ') + 1;
+                if (string.CompareOrdinal(one.Entry.Context, at, "bar ", 0, 4) == 0 && one.Entry.Context.Substring(at + 4) != bar.ToString()) continue;
+                string its = bindings.KeyOf(one.Entry);
+                if (its != chord && (also == null || its != also)) continue;
+                if (simulation.Editing && !one.InEditor) continue;
+                one.Run();
                 e.Use();
                 return;
             }
-            if (simulation.Editing) return;
-            switch (e.keyCode)
-            {
-                case KeyCode.X: SetSeeThrough(!seeThrough); break;
-                case KeyCode.Delete:
-                case KeyCode.Backspace:
-                    CloseWindows(w => e.shift || !w.Pinned);
-                    papers.Clear();
-                    if (Find(Window.Build) == null) bar = Bar.None;
-                    PickTool(Tool.Look);
-                    break;
-                case KeyCode.Pause: TogglePause(); break;
-                case KeyCode.Tab: if (!Joined) speed = speed > 1f ? 1f : 4f; break;
-                default: return;
-            }
+        }
+
+        private static KeyCode Plain(KeyCode key) => key == KeyCode.KeypadPlus || key == KeyCode.Plus ? KeyCode.Equals : key == KeyCode.KeypadMinus ? KeyCode.Minus : key;
+
+        private void TakeNewKey(Event e)
+        {
+            if (e.type != EventType.KeyDown) return;
+            // Keys also arrive a second time as the letter they type, and Shift and the like come alone first.
+            var key = Plain(e.keyCode);
             e.Use();
-        }
-
-        /// <summary>The editor has only a few of the windows: here zooming, the map, options and saving.</summary>
-        private bool WorksInEditor(KeyCode key, bool shift) => playerOptions.openTtdKeys
-            && (key == KeyCode.Equals || key == KeyCode.Minus || key == KeyCode.M || (!shift && (key == KeyCode.F2 || key == KeyCode.F3 || key == KeyCode.F4))
-                || (shift && (key == KeyCode.F5 || key == KeyCode.F6)));
-
-        private bool PickByKey((KeyCode key, Tool tool)[] keys, Event e)
-        {
-            foreach (var (key, picked) in keys)
+            if (key == KeyCode.None || (key >= KeyCode.RightShift && key <= KeyCode.LeftWindows) || key == KeyCode.AltGr) return;
+            var target = listening;
+            listening = null;
+            if (key == KeyCode.Escape) return;
+            var chord = Chord(key, e.shift, e.control || e.command);
+            var all = Bound.ConvertAll(b => b.Entry);
+            var lost = bindings.Assign(all, target.Entry, chord);
+            KeepKeys();
+            if (lost.Count > 0) message = $"{ChordName(chord)}: {T("taken from")} {T(Bound.Find(b => b.Entry.Context == lost[0].Context && b.Entry.Id == lost[0].Id).Name)}";
+            else
             {
-                if (e.keyCode != key) continue;
-                // The editor has only some of the tools.
-                if (!simulation.Editing || Array.IndexOf(EditorTools, picked) >= 0)
-                {
-                    // Pressed again it puts the tool down, as its button does.
-                    PickTool(playerOptions.openTtdKeys && picked == tool ? Tool.Look : picked);
-                }
-                e.Use();
-                return true;
+                var other = Bound.Find(b => b != target && bindings.KeyOf(b.Entry) == chord);
+                if (other != null) message = $"{ChordName(chord)}: {T("also used by")} {T(other.Name)}";
             }
-            return false;
-        }
-
-        private void SetSeeThrough(bool on)
-        {
-            seeThrough = on;
-            world.SeeThrough = on;
         }
 
         private void DrawKeys()
@@ -250,28 +334,39 @@ namespace UnityTTD.Game
             string arrows = T("Arrow keys");
             GUILayout.Label($"{(usual ? arrows : "W A S D, " + arrows)}: {T("move")}");
             GUILayout.Label($"Esc: {T("Menu")}");
-            foreach (var shortcut in WindowKeys) GUILayout.Label($"{shortcut.Keys}: {T(shortcut.Name)}");
-            ListTools(usual ? AnywhereKeys : LetterKeys);
-            if (usual)
+            GUILayout.Label(T("Click a key to change it, then press the new one. Esc leaves it as it was."));
+            if (Small("Reset all"))
             {
-                foreach (var (which, _) in BuildBarButtons)
-                {
-                    GUILayout.Label($"{T("While this is open")}: {T(BarName(which))}");
-                    ListTools(KeysOn(which));
-                }
-                GUILayout.Label("");
+                bindings.Reset();
+                KeepKeys();
             }
-            GUILayout.Label($"X: {T("See-through buildings")}");
-            GUILayout.Label($"Delete, Backspace: {T("Close all windows")}");
-            GUILayout.Label($"Shift+Delete: {T("Close pinned windows too")}");
-            GUILayout.Label($"Tab: {T("Fast forward")}");
-            GUILayout.Label($"Ctrl+S: {T("Screenshot")}");
-            GUILayout.Label($"Ctrl+Shift+S: {T("Screenshot without panels")}");
-        }
-
-        private static void ListTools((KeyCode key, Tool tool)[] keys)
-        {
-            foreach (var (key, picked) in keys) GUILayout.Label($"{KeyName(key)}: {T(ToolNames[(int)picked])}");
+            string shown = null;
+            foreach (var one in Bound)
+            {
+                var context = one.Entry.Context.Substring(one.Entry.Context.IndexOf(' ') + 1);
+                if (context != shown)
+                {
+                    shown = context;
+                    GUILayout.Space(6f);
+                    if (context == "tools") GUILayout.Label(T("Tools"));
+                    else if (context == "windows") GUILayout.Label(T("Windows and the view"));
+                    else if (Enum.TryParse(context.Substring(4), out Bar which)) GUILayout.Label($"{T("While this is open")}: {T(BarName(which))}");
+                }
+                GUILayout.BeginHorizontal();
+                GUILayout.Label(T(one.Name));
+                GUILayout.FlexibleSpace();
+                string label = listening == one ? T("Press a key") : ChordName(bindings.KeyOf(one.Entry));
+                if (GUILayout.Button(label, GUILayout.Width(110f))) listening = listening == one ? null : one;
+                // Always there, so that the rows keep their shape.
+                GUI.enabled = bindings.KeyOf(one.Entry) != "";
+                if (GUILayout.Button("x", GUILayout.ExpandWidth(false)))
+                {
+                    bindings.Assign(new KeyBindings.Entry[0], one.Entry, "");
+                    KeepKeys();
+                }
+                GUI.enabled = true;
+                GUILayout.EndHorizontal();
+            }
         }
     }
 }

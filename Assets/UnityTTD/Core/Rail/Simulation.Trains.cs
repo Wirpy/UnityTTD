@@ -144,6 +144,8 @@ namespace UnityTTD.Core
             int pieces = 0;
             foreach (var like in wanted) pieces += Pieces(like);
             if (pieces > MaxVehicles) return TooLong();
+            var room = RoomFor(VehicleKind.Train);
+            if (!room.Ok) return room;
             var vehicles = new List<Wagon>();
             int basePrice = 0;
             foreach (var like in wanted)
@@ -384,6 +386,8 @@ namespace UnityTTD.Core
             // A train told to pass a signal goes as far as the next one without looking.
             train.Reckless = train.Forced;
             train.Forced = false;
+            train.StuckSeconds = 0f;
+            train.BackingOff = false;
             train.Path.AddRange(route.GetRange(0, count));
             return true;
         }
@@ -537,11 +541,16 @@ namespace UnityTTD.Core
                 {
                     if (train.Head >= train.Path.Count - 0.001f)
                     {
-                        // Only turn round at the end of a line, never at a signal.
-                        if (noWay && CanTurn(train)) TurnIfThatHelps(train, arrived);
-                        train.State = TrainState.Waiting;
-                        train.Pace = 0f;
-                        return;
+                        // With no way on, turn round at the end of a line, never at a signal. One that
+                        // has backed off from a jam keeps going until it gets somewhere.
+                        bool turned = noWay && CanTurn(train) && TurnIfThatHelps(train, arrived);
+                        if (turned || !noWay || !train.BackingOff || !BackOff(train))
+                        {
+                            train.State = TrainState.Waiting;
+                            train.Pace = 0f;
+                            if (!noWay) WaitStuck(train);
+                            return;
+                        }
                     }
                 }
                 atEnd = arrived(train.Path[train.Path.Count - 1]);
@@ -570,10 +579,12 @@ namespace UnityTTD.Core
             using (var next = Following(last, train.RailType).GetEnumerator()) return !next.MoveNext() || (last.Span == null && RailStationAt(last.Tile) != null);
         }
 
-        private void TurnIfThatHelps(Train train, Func<RailLeg, bool> arrived)
+        private bool TurnIfThatHelps(Train train, Func<RailLeg, bool> arrived)
         {
             var rear = train.Path[0];
-            if (RailPathFinder.Find(new RailLeg(rear.Tile, rear.Out, rear.In), FollowingFor(train), arrived) != null) train.Reverse();
+            if (RailPathFinder.Find(new RailLeg(rear.Tile, rear.Out, rear.In), FollowingFor(train), arrived) == null) return false;
+            train.Reverse();
+            return true;
         }
 
         private void Arrive(Train train, TileCoord destination)
@@ -859,7 +870,7 @@ namespace UnityTTD.Core
                 {
                     train.ProfitThisYear += packet.Transfer(CargoPayment.Income(type.basePayment,
                         packet.Origin.ManhattanDistance(station.Tile), (int)packet.Units, (int)(packet.Seconds / Settings.daySeconds),
-                        type.fastPeriods, type.slowPeriods), Settings) * Economy.PaymentFactor;
+                        type.fastPeriods, type.slowPeriods, Settings.cargoAgeing), Settings) * Economy.PaymentFactor;
                     station.Cargo.Receive(wagon.CargoId, packet);
                     wagon.Transferred = true;
                     continue;
@@ -867,7 +878,7 @@ namespace UnityTTD.Core
                 int delivered = Cargo.Deliver(station.Cargo, wagon.CargoId, (int)packet.Units);
                 TrainDelivers(train, new Delivery(wagon.CargoId, packet.Origin, station.Tile, delivered,
                     CargoPayment.Income(type.basePayment, packet.Origin.ManhattanDistance(station.Tile), delivered,
-                        (int)(packet.Seconds / Settings.daySeconds), type.fastPeriods, type.slowPeriods)));
+                        (int)(packet.Seconds / Settings.daySeconds), type.fastPeriods, type.slowPeriods, Settings.cargoAgeing)));
                 if (packet.Units >= 1f) train.ProfitThisYear -= packet.FeederShare * delivered / (int)packet.Units * Economy.PaymentFactor;
             }
         }

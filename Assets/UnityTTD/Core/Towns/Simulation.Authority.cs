@@ -11,7 +11,7 @@ namespace UnityTTD.Core
         private const int StationRefusedAt = -200;
         private const int Permissive = 3;
 
-        private bool CouncilsObject => !Editing && Settings.townCouncilTolerance < Permissive;
+        private bool CouncilsObject => !Editing && !Settings.magicBulldozer && Settings.townCouncilTolerance < Permissive;
 
         /// <summary>The nearest town, if the tile is close enough for its council to care.</summary>
         private Town AuthorityAt(TileCoord tile)
@@ -35,6 +35,12 @@ namespace UnityTTD.Core
 
         private int RatingNeededForRoad =>
             Settings.townCouncilTolerance <= 0 ? 16 : Settings.townCouncilTolerance == 1 ? 64 : 112;
+
+        /// <summary>A town guards its bridges far more jealously than its streets, as in OpenTTD.</summary>
+        private const int BridgeRemovalRating = 250;
+
+        private int RatingNeededForBridge =>
+            Settings.townCouncilTolerance <= 0 ? 144 : Settings.townCouncilTolerance == 1 ? 208 : 400;
 
         /// <summary>Pulls down a house, if its town's council thinks well enough of the company.</summary>
         public CommandResult DemolishHouse(TileCoord tile)

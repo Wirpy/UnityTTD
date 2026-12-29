@@ -16,9 +16,9 @@ namespace UnityTTD.Core
         /// <param name="daysInTransit">Days since the cargo was produced.</param>
         /// <param name="fastPeriods">Periods of 2.5 days before the pay starts to drop.</param>
         /// <param name="slowPeriods">Further periods before it drops twice as fast.</param>
-        public static double Income(int basePayment, int distance, int units, int daysInTransit, int fastPeriods, int slowPeriods)
+        public static double Income(int basePayment, int distance, int units, int daysInTransit, int fastPeriods, int slowPeriods, int ageing = 100)
         {
-            int periods = daysInTransit * 2 / 5;
+            int periods = daysInTransit * 2 / 5 * ageing / 100;
             int late = Math.Max(0, periods - fastPeriods);
             int veryLate = Math.Max(0, late - slowPeriods);
             int factor = Math.Max(WorstFactor, FreshFactor - late - veryLate);

@@ -21,7 +21,7 @@ namespace UnityTTD.Core
         /// <summary>Land this close to water stays green.</summary>
         private const int DesertFromWater = 4;
 
-        private int MonthNumber => Calendar.Date.Year * 12 + Calendar.Date.Month;
+        private int MonthNumber => Calendar.EconomyDate.Year * 12 + Calendar.EconomyDate.Month;
 
         /// <summary>The snow comes no higher up than on alpine land, so that a custom height still has some.</summary>
         private const int TallestPreset = 24;

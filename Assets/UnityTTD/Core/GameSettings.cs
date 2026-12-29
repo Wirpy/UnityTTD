@@ -28,8 +28,42 @@ namespace UnityTTD.Core
         public int smoothness = 1;
         /// <summary>From 0, hills all over, to 5, a new map with both plains and mountains.</summary>
         public int variety = 0;
-        /// <summary>Rivers on a new map: 0 none, 1 few, 2 many.</summary>
+        /// <summary>Rivers on a new map: 0 none, 1 few, 2 many, 3 a medium number.</summary>
         public int rivers = 0;
+        /// <summary>Quarter turns clockwise that a heightmap's picture is given, 0 to 3.</summary>
+        public int heightmapTurn;
+        /// <summary>
+        /// How industries change, as OpenTTD's economy types: 0 smooth (small changes, often),
+        /// 1 original (output doubles or halves, rarely), 2 frozen (no changes and no closures).
+        /// </summary>
+        public int economyType;
+        /// <summary>What the cargo in a freight wagon weighs against its usual weight, 1 to 255.</summary>
+        public int freightWeight = 1;
+        /// <summary>The most vehicles of a kind a company may have. 0 allows none.</summary>
+        public int maxTrains = 500;
+        /// <summary>Buses, trucks and trams together.</summary>
+        public int maxRoadVehicles = 500;
+        public int maxShips = 300;
+        public int maxAircraft = 200;
+        /// <summary>What towns send, in percent of the usual, 15 to 300.</summary>
+        public int townCargoScale = 100;
+        /// <summary>What industries make, in percent of the usual, 15 to 300.</summary>
+        public int industryCargoScale = 100;
+        /// <summary>How fast cargo on the way loses value, in percent, 0 to 250. 0 never does.</summary>
+        public int cargoAgeing = 100;
+        /// <summary>
+        /// As OpenTTD's wallclock timekeeping: the economy keeps its own pace, times are told in
+        /// minutes and seconds, and minutesPerYear decides how fast the date moves.
+        /// </summary>
+        public bool timeInMinutes;
+        /// <summary>Minutes of play a calendar year takes when timeInMinutes is set. 0 stops the date.</summary>
+        public int minutesPerYear = 12;
+        /// <summary>Sandbox: Remove also takes down industries, and councils do not object to anything.</summary>
+        public bool magicBulldozer;
+        /// <summary>Sandbox: every station rating is held at its highest.</summary>
+        public bool perfectRatings;
+        /// <summary>Sandbox: the output of an industry that makes its own goods can be set.</summary>
+        public bool setProduction;
         /// <summary>Prices and payments creep up from 1920 to 2090.</summary>
         /// <summary>Whether people, mail and other cargo travel to chosen destinations.</summary>
         public bool passengerDestinations;
@@ -79,7 +113,7 @@ namespace UnityTTD.Core
         public int terraformCost = 187;
         /// <summary>What a bridge's price factor applies to, for each tile.</summary>
         public int bridgeBasePrice = 206;
-        public int tunnelCostPerTile = 450;
+        public int tunnelCostPerTile = 337;
         public int maxBridgeLength = 64;
         public int maxTunnelLength = 64;
         public int seed = 1;
@@ -175,8 +209,8 @@ namespace UnityTTD.Core
         public int removeStopCost = 100;
         /// <summary>Tiles from one signal to the next when a line of them is dragged.</summary>
         public int dragSignalSpacing = 4;
-        public int aqueductTileCost = 900;
-        public int removeAqueductTileCost = 180;
+        public int aqueductTileCost = 7500;
+        public int removeAqueductTileCost = 1500;
         /// <summary>Seconds for the sea to take each further ring of lowered land.</summary>
         public float floodSeconds = 3f;
         public int truckStopCost = 150;
@@ -214,6 +248,12 @@ namespace UnityTTD.Core
         public int semaphoreBuildBefore = 1950;
         /// <summary>Road vehicles keep to the left, and signals stand on that side of the track.</summary>
         public bool leftHandTraffic = false;
+
+        /// <summary>A train that cannot get on turns round after a while. OpenTTD ships with this off.</summary>
+        public bool reverseAtSignals = true;
+        /// <summary>Days a train waits before turning round: at a one-way block signal, at a two-way
+        /// one, and for a path to come free.</summary>
+        public int waitOneWaySignalDays = 15, waitTwoWaySignalDays = 41, waitForPathDays = 30;
         /// <summary>Whether drive-through stops may go on another company's road.</summary>
         public bool roadStopOnCompetitorRoad = true;
         /// <summary>Whether road and track of different companies may cross.</summary>
@@ -247,15 +287,16 @@ namespace UnityTTD.Core
         public int tramRunningCostPerYear = 600;
         public int tramCapacity = 45;
         public float tramTilesPerSecond = 1.2f;
-        public int canalCost = 450;
-        public int removeCanalCost = 300;
-        public int lockCost = 560;
-        public int removeLockCost = 225;
-        public int dockCost = 560;
-        public int removeDockCost = 225;
-        public int shipDepotCost = 560;
-        public int removeShipDepotCost = 225;
-        public int buoyCost = 100;
+        public int canalCost = 3750;
+        public int removeCanalCost = 3750;
+        public int lockCost = 5625;
+        public int removeLockCost = 1500;
+        public int dockCost = 262;
+        public int removeDockCost = 41;
+        public int shipDepotCost = 525;
+        public int removeShipDepotCost = 67;
+        public int buoyCost = 262;
+        public int removeBuoyCost = 37;
         public int dockCatchmentTiles = 5;
         /// <summary>For each tile an airport covers.</summary>
         public int airportTileCost = 420;

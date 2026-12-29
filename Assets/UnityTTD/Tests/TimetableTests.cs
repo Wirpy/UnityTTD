@@ -143,6 +143,24 @@ namespace UnityTTD.Tests
         }
 
         [Test]
+        public void ExpectedTimesAreAlsoGivenInDaysFromNow()
+        {
+            var simulation = Rich();
+            var bus = simulation.Buses[0];
+            Assert.IsTrue(simulation.AutofillTimetable(bus, true).Ok);
+            Run(simulation, 300f);
+            var next = simulation.TimetableDates(bus, true)[bus.Orders.Index];
+            double? days = next.ArrivesIn ?? next.LeavesIn;
+            var date = next.Arrives ?? next.Leaves;
+            Assert.IsNotNull(days);
+            Assert.AreEqual(days.Value, (date.Value - simulation.Calendar.Date).TotalDays, 1.0);
+            simulation.Settings.timeInMinutes = true;
+            simulation.Settings.daySeconds = 2f;
+            Assert.AreEqual("in 1 min", simulation.FromNow(30));
+            Assert.AreEqual("8 s ago", simulation.FromNow(-4));
+        }
+
+        [Test]
         public void ATrainWaitsForItsTimetableAndFollowsConditions()
         {
             var simulation = Rich();

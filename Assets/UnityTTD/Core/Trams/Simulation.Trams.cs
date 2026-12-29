@@ -214,6 +214,8 @@ namespace UnityTTD.Core
             if (route == null) return CommandResult.Fail("No tramway connects those stops.");
             var lead = PathFromTramDepot(from.Tile);
             if (lead == null) return CommandResult.Fail("No tram depot is connected to the first stop.");
+            var room = RoomFor(VehicleKind.Tram);
+            if (!room.Ok) return room;
             var result = Pay(Settings.tramVehicleCost, FinanceCategory.Vehicles);
             if (result.Ok)
             {

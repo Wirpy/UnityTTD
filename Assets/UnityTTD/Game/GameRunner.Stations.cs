@@ -43,6 +43,7 @@ namespace UnityTTD.Game
 
         private void DrawRenameButton(TileCoord tile, string name)
         {
+            if (Small("Move name")) MoveStationName(tile);
             if (!Small("Rename")) return;
             renamingStation = tile;
             stationName = name;

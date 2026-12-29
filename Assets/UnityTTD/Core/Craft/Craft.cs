@@ -148,6 +148,7 @@ namespace UnityTTD.Core
                 int space = Math.Min(UnitsPerSlice, Capacity - Load);
                 int boarded = station.Board(Hold, space, years,
                     (int)Math.Min(255f, Type.tilesPerSecond * settings.speedPerTilePerSecond), transfersToo, plan.Boards);
+                if (this is Ship) station.CalledByShip();
                 if (Load >= Capacity) return true;
                 return !waitForFull && (station.Waiting == 0 || (plan.Routed && boarded < space));
             }
@@ -163,14 +164,14 @@ namespace UnityTTD.Core
                 if (plan.Unloading(packet, station.Cargo.Place, choice, accepted) == PacketMove.Transfer)
                 {
                     FeederCredit += packet.Transfer(CargoPayment.Income(type.basePayment, packet.Origin.ManhattanDistance(station.Tile),
-                        (int)packet.Units, (int)(packet.Seconds / settings.daySeconds), type.fastPeriods, type.slowPeriods), settings);
+                        (int)packet.Units, (int)(packet.Seconds / settings.daySeconds), type.fastPeriods, type.slowPeriods, settings.cargoAgeing), settings);
                     station.Cargo.Receive(CargoId, packet);
                     transferred = true;
                     continue;
                 }
                 int delivered = cargo.Deliver(station.Cargo, CargoId, (int)packet.Units);
                 double paid = CargoPayment.Income(type.basePayment, packet.Origin.ManhattanDistance(station.Tile), delivered,
-                    (int)(packet.Seconds / settings.daySeconds), type.fastPeriods, type.slowPeriods);
+                    (int)(packet.Seconds / settings.daySeconds), type.fastPeriods, type.slowPeriods, settings.cargoAgeing);
                 if (delivered > 0) Delivered.Add(new Delivery(CargoId, packet.Origin, station.Tile, delivered, paid));
                 earned += paid;
                 if (packet.Units >= 1f) FeederCredit -= packet.FeederShare * delivered / (int)packet.Units;
@@ -181,6 +182,7 @@ namespace UnityTTD.Core
 
             int wanted = Math.Min(UnitsPerSlice, Capacity - Load);
             int got = station.Cargo.Load(CargoId, Hold, wanted, years, transfersToo, boards: plan.Boards);
+            if (this is Ship) station.Cargo.CalledByShip(CargoId);
             if (Load >= Capacity) return true;
             return !waitForFull && got < UnitsPerSlice;
         }
@@ -205,7 +207,7 @@ namespace UnityTTD.Core
                 }
                 int delivered = cargo.Deliver(station.Cargo, type.id, (int)packet.Units);
                 double paid = CargoPayment.Income(type.basePayment, packet.Origin.ManhattanDistance(station.Tile), delivered,
-                    (int)(packet.Seconds / settings.daySeconds), type.fastPeriods, type.slowPeriods);
+                    (int)(packet.Seconds / settings.daySeconds), type.fastPeriods, type.slowPeriods, settings.cargoAgeing);
                 if (delivered > 0) Delivered.Add(new Delivery(type.id, packet.Origin, station.Tile, delivered, paid));
                 earned += paid;
             }
@@ -213,6 +215,7 @@ namespace UnityTTD.Core
             if (!loads || MailLoad >= MailCapacity) return false;
             station.Cargo.Load(type.id, MailHold, Math.Min(UnitsPerSlice, MailCapacity - MailLoad), years,
                 plan.Routed ? choice != UnloadChoice.Transfer : !mailTransferred, boards: plan.Boards);
+            if (this is Ship) station.Cargo.CalledByShip(type.id);
             return false;
         }
 

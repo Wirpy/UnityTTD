@@ -54,7 +54,7 @@ namespace UnityTTD.Core
             }
             else
             {
-                heightmap.Shape(Map, settings.hillHeight);
+                heightmap.Shape(Map, settings.hillHeight, settings.heightmapTurn);
                 westCentre = MapGenerator.LevelTownSite(Map, westCentre);
                 eastCentre = MapGenerator.LevelTownSite(Map, eastCentre, westCentre);
             }
@@ -124,15 +124,16 @@ namespace UnityTTD.Core
             if (Editing) return;
             routes.Clear();
             TopUpSandbox();
-            if (Calendar.Step())
+            var shown = Calendar.Date;
+            if (Calendar.Step(Settings.timeInMinutes ? Settings.minutesPerYear : -1))
             {
                 foreach (var vehicle in RoadVehicles) vehicle.AgeOneDay();
                 foreach (var ship in ships) ship.AgeOneDay();
                 foreach (var plane in aircraft) plane.AgeOneDay();
                 foreach (var vehicle in Vehicles) ((IHasOrders)vehicle).Orders.DayPassed();
-                if (Calendar.Date.Day == 1)
+                if (Calendar.Date != shown) Map.BuildYear = Calendar.Date.Year;
+                if (Calendar.EconomyDate.Day == 1)
                 {
-                    Map.BuildYear = Calendar.Date.Year;
                     StartMonth();
                     MonthlyManagement();
                 }
@@ -149,6 +150,7 @@ namespace UnityTTD.Core
             StepRivalPlans();
             StepSubmarines();
             GeneratePassengers(StepSeconds);
+            GenerateHeadquartersPassengers(StepSeconds);
             TickStations();
 
             for (int i = 0; i < buses.Count; i++)
@@ -250,11 +252,11 @@ namespace UnityTTD.Core
             {
                 // A town's bridge is guarded like its streets.
                 townRoads.TryGetValue(tile, out var builder);
-                if (builder != null && CouncilsObject && builder.RatingOf(acting.Id) < RatingNeededForRoad) return Refused(builder);
+                if (builder != null && CouncilsObject && builder.RatingOf(acting.Id) < RatingNeededForBridge) return Refused(builder);
                 var taken = RemoveSpan(span);
                 if (taken.Ok && builder != null)
                 {
-                    builder.ChangeRating(acting.Id, -50, -100);
+                    builder.ChangeRating(acting.Id, -BridgeRemovalRating, 0);
                     townRoads.Remove(span.A);
                     townRoads.Remove(span.B);
                 }
@@ -322,6 +324,8 @@ namespace UnityTTD.Core
             if (route == null) return CommandResult.Fail("No road connects those stops.");
             var lead = PathFromDepot(from.Tile);
             if (lead == null) return CommandResult.Fail("No road depot is connected to the first stop.");
+            var room = RoomFor(VehicleKind.Bus);
+            if (!room.Ok) return room;
             if (type == null) type = NewestRoadType();
             if (type == null) return NoneOnSale("");
             if (!type.IsBus || !CanBuy(type)) return CommandResult.Fail($"The {type.name} is not on sale.");
@@ -387,9 +391,9 @@ namespace UnityTTD.Core
             CheckGoals();
             CheckCompaniesInTrouble();
             // Last, so that a year's income still counts towards a goal.
-            if (Calendar.Date.Month == 1)
+            if (Calendar.EconomyDate.Month == 1)
             {
-                foreach (var company in companies) company.StartYear(Calendar.Date.Year);
+                foreach (var company in companies) company.StartYear(Calendar.EconomyDate.Year);
             }
         }
 
@@ -551,6 +555,8 @@ namespace UnityTTD.Core
             }
         }
 
+        private float PassengersPerHouse => Settings.passengersPerHousePerSecond * (Settings.townCargoScale / 100f);
+
         /// <summary>
         /// As in OpenTTD, the best rated stop in reach decides how many of a house's people travel,
         /// and the stops share them by rating.
@@ -559,7 +565,7 @@ namespace UnityTTD.Core
         {
             foreach (var town in Towns)
             {
-                town.Figures.Add(Town.PassengersMade, Settings.passengersPerHousePerSecond * town.TravelWeight * seconds);
+                town.Figures.Add(Town.PassengersMade, PassengersPerHouse * town.TravelWeight * seconds);
             }
             for (int house = 0; house < houseStops.Count; house++)
             {
@@ -573,7 +579,7 @@ namespace UnityTTD.Core
                 }
                 if (total == 0) continue;
 
-                float travelling = Settings.passengersPerHousePerSecond * houseWeights[house] * seconds * best / StationRating.Maximum;
+                float travelling = PassengersPerHouse * houseWeights[house] * seconds * best / StationRating.Maximum;
                 foreach (var stop in inReach)
                 {
                     if (!stop.Served || !stop.Town.MaySendTo(stop.Owner)) continue;

@@ -20,7 +20,7 @@ namespace UnityTTD.Core
 
         private void DailyWarnings()
         {
-            int day = (int)(Calendar.Date - DateTime.MinValue).TotalDays;
+            int day = (int)(Calendar.EconomyDate - DateTime.MinValue).TotalDays;
             foreach (var vehicle in Vehicles)
             {
                 if (companies[vehicle.Owner].Computer) continue;

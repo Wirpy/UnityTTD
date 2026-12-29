@@ -145,6 +145,7 @@ namespace UnityTTD.Core
             var allowed = MayChange(airport.Owner);
             if (!allowed.Ok) return allowed;
             var check = CanFit(type, cargoId);
+            if (check.Ok) check = RoomFor(VehicleKind.Aircraft);
             if (!check.Ok) return check;
             var result = Pay(type.price, FinanceCategory.Vehicles);
             if (!result.Ok) return result;

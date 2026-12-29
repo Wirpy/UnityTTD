@@ -25,6 +25,8 @@ Shader "UnityTTD/Painted"
         sampler2D _MainTex, _Averages;
         // Set by the game, for all materials.
         fixed4 _CompanyColour;
+        // The trim: what faces the sky.
+        fixed4 _CompanyColour2;
         float _Cells, _Size;
         half _Fill;
         // Set for single renderers, to see through them.
@@ -35,6 +37,7 @@ Shader "UnityTTD/Painted"
             float2 place;
             float2 cell;
             float4 screenPos;
+            float3 worldNormal;
         };
 
         void vert(inout appdata_full v, out Input o)
@@ -46,11 +49,11 @@ Shader "UnityTTD/Painted"
 
         // Texture pixels with an alpha of about 0.75 are livery: they take the company's colour
         // and keep how light or dark they are painted.
-        fixed4 Livery(fixed4 colour)
+        fixed4 Livery(fixed4 colour, fixed4 company)
         {
-            if (colour.a < 0.6 || colour.a > 0.9 || _CompanyColour.a < 0.5) return colour;
+            if (colour.a < 0.6 || colour.a > 0.9 || company.a < 0.5) return colour;
             fixed light = dot(colour.rgb, fixed3(0.3, 0.59, 0.11));
-            return fixed4(saturate(_CompanyColour.rgb * (light / 0.36)), 1);
+            return fixed4(saturate(company.rgb * (light / 0.36)), 1);
         }
 
         void surf(Input i, inout SurfaceOutput o)
@@ -64,8 +67,9 @@ Shader "UnityTTD/Painted"
             float2 cell = floor(i.cell + 0.5);
             // The middle of a pixel, so that neighbours on the sheet never show at the edges.
             float2 pixel = floor(frac(i.place) * _Size) + 0.5;
-            fixed4 near = Livery(tex2D(_MainTex, (cell + pixel / _Size) / _Cells));
-            fixed4 far = Livery(tex2D(_Averages, (cell + 0.5) / _Cells));
+            fixed4 company = i.worldNormal.y > 0.75 && _CompanyColour2.a > 0.5 ? _CompanyColour2 : _CompanyColour;
+            fixed4 near = Livery(tex2D(_MainTex, (cell + pixel / _Size) / _Cells), company);
+            fixed4 far = Livery(tex2D(_Averages, (cell + 0.5) / _Cells), company);
 
             // Far away many texture pixels share one on the screen and would shimmer.
             float2 step = fwidth(i.place) * _Size;
