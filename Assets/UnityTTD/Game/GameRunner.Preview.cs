@@ -48,7 +48,9 @@ namespace UnityTTD.Game
                 case Tool.Buoy: return new BuildBuoyCommand(to);
                 case Tool.Airport: return new BuildAirportCommand(to, AirportType.All[airportType].Id);
                 case Tool.Headquarters: return new BuildHeadquartersCommand(to);
-                case Tool.RoadTunnel: return new BuildTunnelCommand(to, true, railType);
+                case Tool.RoadTunnel:
+                    if (shaped) return drag.Count > 0 ? new BuildFreeRoadCommand(tiles, Climb) : null;
+                    return new BuildTunnelCommand(to, true, railType);
                 case Tool.RailTunnel:
                     if (shaped) return drag.Count > 0 ? new BuildFreeTrackCommand(tiles, Climb, railType) : null;
                     return new BuildTunnelCommand(to, false, railType);
@@ -56,7 +58,9 @@ namespace UnityTTD.Game
                 case Tool.Curve: return new BuildCurveByDragCommand(tiles, railType);
                 case Tool.Station: return new BuildRailStationCommand(from, to, railType);
                 case Tool.Convert: return new ConvertRailCommand(from, to, railType);
-                case Tool.RoadBridge: return new BuildBridgeCommand(from, to, true, bridgeKind, railType);
+                case Tool.RoadBridge:
+                    if (shaped) return new BuildFreeRoadCommand(tiles, Climb);
+                    return new BuildBridgeCommand(from, to, true, bridgeKind, railType);
                 case Tool.RailBridge:
                     if (shaped) return new BuildFreeTrackCommand(tiles, Climb, railType);
                     return new BuildBridgeCommand(from, to, false, bridgeKind, railType);
@@ -95,7 +99,7 @@ namespace UnityTTD.Game
             var mouse = Event.current.mousePosition;
             // What is dragged out has no price until the drag begins.
             bool waiting = drag.Count == 0 && (tool == Tool.Rail || tool == Tool.Curve || tool == Tool.RoadBridge
-                || tool == Tool.RailBridge || tool == Tool.RailTunnel && shaped || tool == Tool.Convert) || tool == Tool.Level && !areaStart.HasValue;
+                || tool == Tool.RailBridge || IsTunnelTool(tool) && shaped || tool == Tool.Convert) || tool == Tool.Level && !areaStart.HasValue;
             if (!playerOptions.buildEstimates || !Builds || waiting || OverUi(mouse) || !TileUnder(mouse, out var hovered))
             {
                 previewKey = "";

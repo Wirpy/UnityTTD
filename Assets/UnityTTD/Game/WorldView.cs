@@ -125,6 +125,7 @@ namespace UnityTTD.Game
             if (span != null && !span.Tunnel) DrawSpanEnd(tile, span);
             DrawSpansOver(tile);
             DrawFreeTrack(tile);
+            DrawFreeRoad(tile);
             Mark(holder, before, SeeKind.Bridges);
             if (span != null && span.Tunnel) DrawSpanEnd(tile, span);
             DrawSpanSignal(tile);
@@ -300,6 +301,18 @@ namespace UnityTTD.Game
             }
         }
 
+        /// <summary>The tiles a road tile has an arm towards: where it leads, and where it goes up or down.</summary>
+        private IEnumerable<TileCoord> RoadArms(TileCoord tile)
+        {
+            var found = new List<TileCoord>(simulation.Map.RoadLinks(tile));
+            foreach (var side in simulation.Map.FreeRoadSides(tile))
+            {
+                var next = Track.Next(tile, side);
+                if (!found.Contains(next)) found.Add(next);
+            }
+            return found;
+        }
+
         /// <summary>A middle piece and an arm towards each tile the road leads to.</summary>
         private void DrawRoad(TileCoord tile, Vector3 at)
         {
@@ -307,7 +320,7 @@ namespace UnityTTD.Game
             const float width = 0.6f;
             bool onlyDiagonal = true, linked = false;
 
-            foreach (var next in simulation.Map.RoadLinks(tile))
+            foreach (var next in RoadArms(tile))
             {
                 linked = true;
                 if (next.X == tile.X || next.Y == tile.Y) onlyDiagonal = false;
@@ -540,8 +553,11 @@ namespace UnityTTD.Game
 
         private void Place(Transform shape, RoadVehicle vehicle)
         {
-            vehicle.GetSegment(out var from, out var to, out var fraction);
-            Place(shape, from, to, fraction, 0.18f);
+            if (!PlaceOver(shape, vehicle))
+            {
+                vehicle.GetSegment(out var from, out var to, out var fraction);
+                Place(shape, from, to, fraction, 0.18f);
+            }
             KeepToTheSide(shape, vehicle.Overtaking);
         }
 

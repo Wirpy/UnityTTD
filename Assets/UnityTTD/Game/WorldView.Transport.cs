@@ -90,7 +90,7 @@ namespace UnityTTD.Game
 
             var ways = new List<Vector3>();
             bool diagonal = false;
-            foreach (var next in simulation.Map.RoadLinks(tile))
+            foreach (var next in RoadArms(tile))
             {
                 ways.Add(Centre(next) - at);
                 diagonal |= next.X != tile.X && next.Y != tile.Y;
@@ -118,7 +118,7 @@ namespace UnityTTD.Game
             along = Vector3.forward;
             int count = 0;
             var sum = Vector3.zero;
-            foreach (var next in simulation.Map.RoadLinks(tile))
+            foreach (var next in RoadArms(tile))
             {
                 var way = Centre(next) - Centre(tile);
                 if (way.x != 0f && way.z != 0f) return false;

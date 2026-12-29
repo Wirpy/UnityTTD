@@ -430,3 +430,4 @@ Climbs=Steigt
 Goes down=Führt hinab
 Stays level=Bleibt eben
 Drag from where the track starts. Ctrl+click lifts a piece.=Vom Anfang des Gleises ziehen. Strg+Klick entfernt ein Stück.
+Drag from where the road starts. Ctrl+click lifts a piece.=Vom Anfang der Straße ziehen. Strg+Klick entfernt ein Stück.

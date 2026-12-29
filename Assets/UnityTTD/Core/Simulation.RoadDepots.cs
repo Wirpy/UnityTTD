@@ -156,7 +156,7 @@ namespace UnityTTD.Core
                 var path = PathFinder.FindRoad(Map, entrance, to);
                 if (path == null) continue;
                 float length = 0f;
-                for (int i = 1; i < path.Count; i++) length += PathFinder.StepLength(path[i - 1], path[i]);
+                for (int i = 1; i < path.Count; i++) length += PathFinder.StepLength(Map, path[i - 1], path[i], false);
                 if (length >= shortest) continue;
                 shortest = length;
                 path.Insert(0, depot);
@@ -201,7 +201,7 @@ namespace UnityTTD.Core
         /// </summary>
         private List<TileCoord> WayToDepot(RoadVehicle vehicle, out float fraction)
         {
-            vehicle.GetSegment(out var from, out var to, out fraction);
+            vehicle.PathSegment(out var from, out var to, out fraction);
             var way = vehicle is Tram ? PathFromTramDepot(to) : PathFromDepot(to);
             if (Map[from] == TileType.RoadDepot || Map[from] == TileType.TramDepot)
             {
