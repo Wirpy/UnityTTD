@@ -55,6 +55,24 @@ namespace UnityTTD.Tests
         }
 
         [Test]
+        public void ARigIsNotWarnedOfAsAnInvalidStop()
+        {
+            var (simulation, rig) = Rig();
+            var type = AirportType.Get("helistation");
+            var corner = TransportTests.Open(simulation, type.Width, type.Depth);
+            Ok(simulation.BuildAirport(corner, type));
+            Ok(simulation.BuyAircraft(corner, simulation.Settings.planes[Planes(simulation, "Tricario Helicopter")]));
+            var helicopter = simulation.Aircraft[0];
+            Ok(simulation.AddAircraftOrder(helicopter, corner.Offset(2, 0)));
+            Ok(simulation.Execute(new AddCraftOrderCommand(helicopter.Id, rig)));
+            Ok(simulation.StartStopAircraft(helicopter));
+
+            // Orders are looked over every 20 days.
+            for (int i = 0; i < (int)(62f / Simulation.StepSeconds); i++) simulation.Step();
+            Assert.IsFalse(simulation.News.Any(item => item.Text.Contains("invalid stop")));
+        }
+
+        [Test]
         public void OnlyHelicoptersMayBeSentToARig()
         {
             var (simulation, rig) = Rig();
