@@ -69,7 +69,7 @@ namespace UnityTTD.Tests
         [Test]
         public void ServedTownsKeepGrowing()
         {
-            var served = new Simulation(new GameSettings());
+            var served = new Simulation(new GameSettings { townRoadLayout = 1 });
             var town = served.Towns[0];
             // About five months between houses with nothing served, in OpenTTD's numbers.
             Assert.AreEqual(304.6f, served.SecondsPerGrowth(town), 0.1f);
@@ -113,17 +113,20 @@ namespace UnityTTD.Tests
         {
             var s = new Simulation(new GameSettings { townGrowthRate = 0 });
             var town = s.Towns[0];
-            int allowed = 0;
+            int allowed = 0, rating = Town.InitialRating, expected = 0;
             CommandResult result;
             do
             {
                 var house = Find(s, t => s.Map[t] == TileType.House && t.ManhattanDistance(town.Centre) < 10);
+                // A bigger house upsets the council more.
+                int cost = 80 * s.HouseOn(house).RemovalRating / 100;
+                if (rating >= 80) { rating -= cost; expected++; }
                 result = s.DemolishHouse(house);
                 if (result.Ok) allowed++;
             }
             while (result.Ok);
 
-            Assert.AreEqual(Town.InitialRating / 80, allowed);
+            Assert.AreEqual(expected, allowed);
             Assert.AreEqual(24 - allowed, town.Houses);
             StringAssert.Contains(town.Name, result.Error);
 

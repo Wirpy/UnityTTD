@@ -74,11 +74,17 @@ namespace UnityTTD.Core
             }
         }
 
+        /// <summary>No town with fewer people than this is offered a subsidy, as in OpenTTD.</summary>
+        private const int SubsidyMinPopulation = 400;
+
         private Subsidy FindPassengerSubsidy()
         {
             var from = new SubsidyPlace(management.Next(Towns.Count));
             var to = new SubsidyPlace(management.Next(Towns.Count));
-            return from.Town == to.Town ? null : Checked(Delivery.Passengers, from, to);
+            if (from.Town == to.Town || Towns[from.Town].Population < SubsidyMinPopulation || Towns[to.Town].Population < SubsidyMinPopulation) return null;
+            // Mail from town to town is offered too, as in OpenTTD.
+            var cargo = Cargo.Content.Cargo("mail") != null && management.Next(3) == 0 ? "mail" : Delivery.Passengers;
+            return Checked(cargo, from, to);
         }
 
         private Subsidy FindCargoSubsidy()

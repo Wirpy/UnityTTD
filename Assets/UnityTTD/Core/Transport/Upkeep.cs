@@ -47,9 +47,10 @@ namespace UnityTTD.Core
         public int ReliabilityPercent => reliability * 100 / FullReliability;
 
         /// <summary>Whether the vehicle should go and be serviced.</summary>
-        internal bool Due(GameSettings settings)
+        /// <param name="usual">The days for this kind of vehicle, where not those of trains and road vehicles.</param>
+        internal bool Due(GameSettings settings, int? usual = null)
         {
-            int days = Interval > 0 ? Interval : settings.serviceIntervalDays;
+            int days = Interval > 0 ? Interval : settings.serviceIntervalDays > 0 ? usual ?? settings.serviceIntervalDays : 0;
             return days > 0 && daysSinceService > days;
         }
 
@@ -71,6 +72,16 @@ namespace UnityTTD.Core
             breakdownRisk = settings.vehicleBreakdowns == 1 ? 0 : breakdownRisk / 4;
         }
 
+        /// <summary>
+        /// How many times faster than new a vehicle wears out: as in OpenTTD, twice as fast again
+        /// at the end of its life and on each of the four birthdays after.
+        /// </summary>
+        internal static int DeclineAt(int ageDays, int lifeYears)
+        {
+            int past = ageDays - lifeYears * 365;
+            return past < 0 ? 1 : 2 << Math.Min(4, past / 365);
+        }
+
         /// <summary>Ends a breakdown at once.</summary>
         internal void Repair() => brokenFor = 0f;
 
@@ -81,7 +92,8 @@ namespace UnityTTD.Core
         /// Ages the vehicle. <paramref name="held"/> means it is busy at a stop, where it cannot
         /// fail. Vehicle breakdowns: 0 off, 1 reduced, 2 normal.
         /// </summary>
-        internal void Wear(float seconds, GameSettings settings, Random random, bool held, bool stopped)
+        internal void Wear(float seconds, GameSettings settings, Random random, bool held, bool stopped,
+            int decline = 1, bool sturdy = false)
         {
             if (untilBreakdown > 0f && !held)
             {
@@ -95,11 +107,11 @@ namespace UnityTTD.Core
             daysSinceService++;
 
             bool reduced = settings.vehicleBreakdowns == 1;
-            if (!(reduced && held)) reliability = Math.Max(0, reliability - ReliabilityLostPerDay);
+            if (!(reduced && held)) reliability = Math.Max(0, reliability - ReliabilityLostPerDay * decline);
             if (settings.vehicleBreakdowns == 0 || stopped || BrokenDown || untilBreakdown > 0f) return;
 
             breakdownRisk = Math.Min(255, breakdownRisk + (random.Next(25) == 0 ? 26 : 1));
-            int effective = Math.Min(FullReliability, reliability + (reduced ? ReducedBonus : 0));
+            int effective = Math.Min(FullReliability, reliability + (reduced ? ReducedBonus : 0) + (sturdy ? ReducedBonus : 0));
             if (RiskNeeded(effective) > breakdownRisk) return;
 
             breakdownRisk = 0;

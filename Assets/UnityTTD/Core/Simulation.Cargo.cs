@@ -28,7 +28,6 @@ namespace UnityTTD.Core
             if (!Map.IsStraightRoad(tile)) return CommandResult.Fail("A stop cannot go on a corner or junction.");
             if (!Map.IsFlat(tile)) return CommandResult.Fail(NeedsFlat);
             if (Map.SpanAt(tile) != null || Map.UnderBridge(tile)) return CommandResult.Fail("A bridge or tunnel is in the way.");
-            if (!CargoInReach(tile)) return CommandResult.Fail("No industry or big enough group of houses is close enough.");
             var allowed = MayStopOn(tile);
             if (!allowed.Ok) return allowed;
             allowed = AllowsNewStation(tile);

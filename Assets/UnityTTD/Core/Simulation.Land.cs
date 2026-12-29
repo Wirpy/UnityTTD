@@ -73,7 +73,7 @@ namespace UnityTTD.Core
                 var result = Pay(Settings.plantTreesCost);
                 if (!result.Ok) return planted ? CommandResult.Success : result;
                 PutTrees(tile);
-                AuthorityAt(tile)?.ChangeRating(acting.Id, 7, 0);
+                AuthorityAt(tile)?.ChangeRating(acting.Id, 7, 220);
                 planted = true;
             }
             return planted ? CommandResult.Success : problem;

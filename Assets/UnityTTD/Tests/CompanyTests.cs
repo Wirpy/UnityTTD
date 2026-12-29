@@ -36,6 +36,9 @@ namespace UnityTTD.Tests
             var (a, b, depot) = TransportTests.Canal(simulation);
             Ok(simulation.BuildDock(a.Tile.Offset(6, 0)));
             var c = simulation.Docks[2];
+            foreach (int x in new[] { 6, 7 }) simulation.Map[a.Tile.Offset(x, 2)] = TileType.House;
+            // Nobody new turns up where the first ship starts, so that everyone it hands on can arrive.
+            foreach (int x in new[] { 0, 1 }) simulation.Map[a.Tile.Offset(x, 2)] = TileType.Grass;
 
             var feeder = TransportTests.Sail(simulation, depot, null, a.Tile, b.Tile);
             feeder.Orders.All[0].FullLoad = false;

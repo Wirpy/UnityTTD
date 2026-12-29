@@ -13,7 +13,8 @@ namespace UnityTTD.Core
         public const int MonthsUntilWarning = 4;
         public const int MonthsUntilForSale = 7;
         public const int MonthsUntilClosed = 10;
-        private const int StationWorth = 100;
+        /// <summary>What each facility of a station counts for, as in OpenTTD.</summary>
+        private const int StationWorth = 2500;
 
         /// <summary>Whether others can join this game, set by the host and by those who join.</summary>
         public bool Networked { get; internal set; }
@@ -23,19 +24,28 @@ namespace UnityTTD.Core
 
         public bool IsForSale(Company company) => CanGoBankrupt(company) && company.MonthsInTrouble >= MonthsUntilForSale;
 
-        /// <summary>Cash after the loan, plus its vehicles and stations.</summary>
+        /// <summary>
+        /// As in OpenTTD: cash after the loan, each kind of facility of each station, and one and a
+        /// half times what the vehicles are worth. Never below 1.
+        /// </summary>
         public double CompanyValue(Company company)
         {
             double value = company.Money - company.Loan;
-            foreach (var vehicle in Vehicles) value += vehicle.Owner == company.Id ? vehicle.Value : 0;
+            double vehicles = 0;
+            foreach (var vehicle in Vehicles) vehicles += vehicle.Owner == company.Id ? vehicle.Value : 0;
             foreach (var pair in loose)
             {
                 if (Map.OwnerAt(pair.Key) != company.Id) continue;
-                foreach (var wagon in pair.Value) value += LooseValue(wagon);
+                foreach (var wagon in pair.Value) vehicles += LooseValue(wagon);
             }
-            foreach (var station in Stations) value += station.Owner == company.Id ? Inflated(StationWorth) : 0;
+            var facilities = new HashSet<(object, System.Type)>();
+            foreach (var station in Parts())
+            {
+                if (station.Owner == company.Id) facilities.Add((station.Whole, station.GetType()));
+            }
             foreach (var stop in truckStops) value += stop.Owner == company.Id ? Inflated(StationWorth) : 0;
-            return value;
+            value += facilities.Count * Inflated(StationWorth) + vehicles * 1.5;
+            return System.Math.Max(1, value);
         }
 
         /// <summary>The companies still trading, the most valuable first.</summary>

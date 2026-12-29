@@ -96,6 +96,37 @@ namespace UnityTTD.Core
             }
         }
 
+        /// <summary>
+        /// As in OpenTTD, a bus or truck that finds its stop taken makes for another stop of the
+        /// same station that nothing is using or making for. Null to carry on as it was.
+        /// </summary>
+        private TileCoord? FreeStopBeside(RoadVehicle vehicle, TileCoord tile)
+        {
+            bool truck = vehicle is Truck;
+            bool Taken(TileCoord at) => truck ? trucks.Exists(t => t != vehicle && t.AtStop && at.Equals(t.HeadedFor))
+                : buses.Exists(b => b != vehicle && b.AtStop && at.Equals(b.HeadedFor));
+            if (!Taken(tile)) return null;
+            if (truck)
+            {
+                var named = TruckStopAt(tile);
+                if (named == null) return null;
+                foreach (var other in truckStops)
+                {
+                    if (other != named && other.Owner == vehicle.Owner && other.Cargo.SameStationAs(named.Cargo) && !Taken(other.Tile)) return other.Tile;
+                }
+            }
+            else
+            {
+                var named = StopAt(tile);
+                if (named == null) return null;
+                foreach (var other in stops)
+                {
+                    if (other != named && other.Owner == vehicle.Owner && other.SameStationAs(named) && !Taken(other.Tile)) return other.Tile;
+                }
+            }
+            return null;
+        }
+
         /// <summary>Tells a vehicle how to ask the game about the road.</summary>
         private void Connect(RoadVehicle vehicle)
         {
@@ -103,6 +134,7 @@ namespace UnityTTD.Core
             if (vehicle is Truck truck) vehicle.PlanCall = o => CargoCall(truck, truck.Orders, Cargo.StationAt(o.Tile), truck.CargoId);
             else vehicle.PlanCall = o => PassengerCall(vehicle, vehicle.Orders, StopAt(o.Tile));
             vehicle.Condition = o => Holds(o, vehicle);
+            if (!(vehicle is Tram)) vehicle.FreeStop = tile => FreeStopBeside(vehicle, tile);
             vehicle.Route = (from, to) => WayFor(vehicle, from, to);
             var depot = vehicle is Tram ? TileType.TramDepot : TileType.RoadDepot;
             vehicle.IsRoadDepot = t => Map[t] == depot;
@@ -117,6 +149,8 @@ namespace UnityTTD.Core
 
         private List<TileCoord> RoadWay(TileCoord from, TileCoord to)
         {
+            // As in OpenTTD, a way round is taken before one through other stops.
+            Map.StopPenalty = tile => StopAt(tile) != null || TruckStopAt(tile) != null ? 8f : 0f;
             var start = from;
             var end = to;
             if (Map[from] == TileType.RoadDepot && !RoadDepotEntrance(from, out start)) return null;

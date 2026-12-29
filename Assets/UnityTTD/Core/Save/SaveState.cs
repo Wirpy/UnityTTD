@@ -1094,6 +1094,7 @@ namespace UnityTTD.Core
             node.SetTiles("path", path);
             node.Set("orders", Orders.ToSave());
             if (passing.HasValue) node.Set("passing", passing.Value);
+            if (bay.HasValue) { node.Set("bay", bay.Value); node.Set("bayFor", bayFor); }
             node.Set("phase", phase.ToString());
             node.Set("position", Position);
             node.Set("stopped", Stopped);
@@ -1156,6 +1157,8 @@ namespace UnityTTD.Core
                 replan = node.GetBool("replan");
                 retry = node.GetFloat("retry");
                 passing = node.Has("passing") ? node.GetTile("passing") : (TileCoord?)null;
+                bay = node.Has("bay") ? node.GetTile("bay") : (TileCoord?)null;
+                bayFor = bay.HasValue ? node.GetTile("bayFor") : default;
             }
             else RestoreWithoutOrders(node);
             RestoreMore(node);

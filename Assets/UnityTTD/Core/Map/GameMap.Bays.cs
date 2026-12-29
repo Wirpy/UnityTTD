@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace UnityTTD.Core
@@ -9,6 +10,9 @@ namespace UnityTTD.Core
 
         /// <summary>Bay stop tiles, and the side each opens onto.</summary>
         public IReadOnlyDictionary<TileCoord, Side> Bays => bays;
+
+        /// <summary>Set by the game: what driving through a stop on this tile adds to a way, in tiles.</summary>
+        internal Func<TileCoord, float> StopPenalty;
 
         public bool IsBay(TileCoord c) => bays.ContainsKey(c);
 

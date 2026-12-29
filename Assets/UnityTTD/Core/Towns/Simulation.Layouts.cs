@@ -134,6 +134,25 @@ namespace UnityTTD.Core
             return true;
         }
 
+        /// <summary>Carries a street that runs into a hill through it, where it comes out on open ground.</summary>
+        private bool TryTownTunnel(Town town, TileCoord at, int dx, int dy)
+        {
+            var from = at.Offset(dx, dy);
+            if (!IsOpenGround(from) || Map.IsFlat(from)) return false;
+            if (!CheckTunnel(from, true, out var tunnel).Ok || tunnel.Length > LongestTownTunnel) return false;
+            if (tunnel.B.X - from.X != dx * (tunnel.Length + 1) || tunnel.B.Y - from.Y != dy * (tunnel.Length + 1)) return false;
+            if (!IsOpenGround(tunnel.B)) return false;
+            Map.AddSpan(tunnel);
+            foreach (var end in new[] { tunnel.A, tunnel.B })
+            {
+                AddTownRoad(town, end);
+                changedTiles.Add(end);
+            }
+            return true;
+        }
+
+        private const int LongestTownTunnel = 8;
+
         private bool IsAcross(TileCoord tile) =>
             Map.Contains(tile) && (Map[tile] == TileType.Water || Map[tile] == TileType.Rail);
     }

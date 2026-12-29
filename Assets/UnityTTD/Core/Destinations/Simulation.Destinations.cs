@@ -365,12 +365,47 @@ namespace UnityTTD.Core
         internal CallPlan PassengerCall(object vehicle, OrderList orders, Station station)
         {
             if (station != null) NoteCall(vehicle, orders);
-            if (!HasDestinations(Delivery.Passengers) || station == null) return CallPlan.Plain;
+            bool takes = station == null || TakesPeople(station);
+            if (!HasDestinations(Delivery.Passengers) || station == null) return takes ? CallPlan.Plain : CallPlan.NobodyNear;
             var here = PlaceOf(station);
             station.ChooseDestinations((List<CargoPacket> waiting, ref float fresh) =>
                 ChooseDestinations(Delivery.Passengers, here, station.Tile, waiting, ref fresh, 0f));
-            return Plan(vehicle, orders, here, Delivery.Passengers);
+            var plan = Plan(vehicle, orders, here, Delivery.Passengers);
+            plan.Accepted = takes;
+            return plan;
         }
+
+        /// <summary>
+        /// As in OpenTTD, a station takes passengers only with enough people living in its reach:
+        /// two small houses will do, or one tall building. An airport has its own terminal, and an
+        /// oil rig its own crew.
+        /// </summary>
+        private bool TakesPeople(Station station)
+        {
+            if (station is Airport || station.Owner == Nobody) return true;
+            var seen = new HashSet<TileCoord>();
+            int acceptance = 0;
+            foreach (var part in Parts())
+            {
+                if (part.Whole != station.Whole) continue;
+                if (part is Airport) return true;
+                part.Catchment(Settings, out int lowX, out int lowY, out int highX, out int highY);
+                for (int y = lowY; y <= highY; y++)
+                {
+                    for (int x = lowX; x <= highX; x++)
+                    {
+                        var tile = new TileCoord(x, y);
+                        if (!Map.Contains(tile) || !seen.Add(tile)) continue;
+                        if (Map[tile] == TileType.Headquarters) return true;
+                        if (Map.IsFinishedHouse(tile)) acceptance += HouseOn(tile).AcceptsMail;
+                        if (acceptance >= PeopleAcceptanceNeeded) return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        private const int PeopleAcceptanceNeeded = 4;
 
         /// <summary>The same for one kind of cargo.</summary>
         internal CallPlan CargoCall(object vehicle, OrderList orders, CargoStation station, string cargoId)

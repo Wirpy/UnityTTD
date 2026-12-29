@@ -203,6 +203,9 @@ namespace UnityTTD.Core
             }
         }
 
+        /// <summary>False while another company holds the town's transport rights.</summary>
+        internal Func<bool> MayLoad = () => true;
+
         /// <summary>
         /// A vehicle collects up to this many units. Returns how many it got, and how old they are.
         /// Call it even when nothing is waiting, so the station counts as visited.
@@ -215,6 +218,7 @@ namespace UnityTTD.Core
             g.VehicleAgeYears = vehicleAgeYears;
             g.VehicleSpeed = vehicleSpeed;
             g.ByShip = false;
+            if (!MayLoad()) { ageSeconds = 0f; return 0; }
 
             int taken = Math.Max(0, Math.Min(most, g.Waiting));
             g.Waiting -= taken;
@@ -231,7 +235,7 @@ namespace UnityTTD.Core
             Func<CargoPacket, bool> boards = null)
         {
             var g = Entry(cargoId);
-            int moved = transfersToo ? (int)CargoPacket.Move(g.Transfers, aboard, Math.Max(0, most), boards) : 0;
+            int moved = transfersToo && MayLoad() ? (int)CargoPacket.Move(g.Transfers, aboard, Math.Max(0, most), boards) : 0;
             g.History.Add(1, moved);
             int fresh = Load(cargoId, most - moved, vehicleAgeYears, out float age, vehicleSpeed);
             CargoPacket.Add(aboard, fresh, Place, age);

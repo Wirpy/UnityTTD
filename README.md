@@ -42,7 +42,7 @@ Pick a tool, then click the map:
 - **Convert rail**: pick a kind of rail, then drag over your track. Electric rail, monorail and maglev appear when their first engines do.
 - **Orders**: click a bus or truck to see its orders. Press **Add orders** and click stops, road depots or road waypoints.
 - **Train**: with **Look**, click a depot, press **New vehicles** and buy an engine, then carriages and wagons, which join it. A train stopped in a depot can be changed at any time (below). Press **Add orders** and click stations, depots or waypoints, then **Start**. Trains cannot turn 90 degrees. Without signals a whole line between stations takes one train at a time.
-- **Truck stop**: click a road within 3 tiles of an industry or houses.
+- **Truck stop**: click a road, best within 3 tiles of an industry or houses. People are only paid for where enough of them live: two small houses or one tall building in reach, or an airport.
 - **Truck**: click the stop to load at, then the stop to deliver to. If there is more than one cargo or truck to choose from, pick one in the window under the toolbar.
 - **Newer buses and trucks**: as in OpenTTD's temperate climate, there are four buses over the years and three trucks for each cargo, each faster and roomier. Trucks start in 1935. To upgrade the ones you have, use **Replace** at the bottom of the bus or truck list; they change at a depot.
 - **Road depot**: click open ground next to a road. Buying a bus or truck needs a depot connected by road; one is there from the start.
@@ -104,7 +104,7 @@ The toolbar opens the **Vehicles**, **Stations**, **Towns**, **Industries**, **S
 - **Vehicles**: lists with each vehicle's profit, clone and sell, your own groups, and start, stop or send home every train, ship or aircraft in a group. Buses, trucks, trains, trams, ships and aircraft are all listed. Trains can have an engine replaced, and ships and aircraft their type, for all of them or one group; they call at a depot or hangar and carry on. Old vehicles can be renewed automatically. A truck can be refitted to any cargo; those its stops can handle are listed first. It pays for the change at the depot.
 - **Orders** (on any vehicle in that list): orders can be moved up and down or inserted; a train can wait until all its cargoes are full or any one of them; a place order can refit, go to the nearest depot, call at every stop or station passed on the way, and say where along a platform a train stops; a timetable can cap the speed on a leg and start on a later date; what to load and unload at each place; conditional orders that jump to another order by load, reliability, best reliability, top speed, age, life left or service; a timetable, typed in or timed from one round; and orders shared between vehicles or copied from one.
 - **Towns**: advertise, put up a statue, fund new buildings or bribe the council, and found new towns. **Road reconstruction** digs up streets near the centre for six months; vehicles go round, or wait if there is no other way. **Exclusive transport rights** last a year, during which only your stations are sent the town's passengers and cargo, unless a rival bribes the council. `fundRoads` and `exclusiveRights` in `settings.json` turn these two off.
-- **Industries**: pay for a new one. One that only produces is prospected for and turns up somewhere.
+- **Industries**: pay for a new one. Mines, farms and wells cannot be bought, as in OpenTTD, unless `prospecting` is `true` in `settings.json`. Founding towns is off by default too (`foundingTowns`).
 - **Subsidies**: the first to carry what is offered is paid extra for a while.
 - **Graphs**: income, profit, deliveries, company value and what each cargo pays.
 - **Map**: a small map; click it to move there. Its views are terrain, vehicles, industries, routes, owners, vegetation and cargo flow. Cargo flow draws a line between stations your vehicles run between: thicker the more was carried last month and this one, green with room to spare, red when full, grey before anything has run. **Show on the main map** draws it over the game too.
@@ -135,7 +135,7 @@ Holding the mouse still with a building tool shows what it would cost, or why it
 
 German, French and Swedish cover the menus, tools, buttons and window names; longer messages, news and some window text are still in English. A language is one file in `Assets/Resources/Lang`.
 
-**High scores** lists the best company values from this computer. A game is entered when you leave it, and at the end of 2050.
+**High scores** lists the best performance ratings from this computer, each with a title. A game is entered when you leave it, and at the end of 2050.
 
 Prices and effects follow OpenTTD, so funding an industry costs hundreds of thousands and founding a town millions; `foundTownCost` in `settings.json` changes the latter.
 
@@ -180,7 +180,7 @@ It works the way OpenTTD does, in our own code:
 - Vehicles queue behind one that is loading or unloading at a stop.
 
 - As in OpenTTD, related industries, such as a coal mine and a power station, are built more than 14 tiles apart. New industries open over time, mostly to replace closed ones on a map this small.
-- Vehicles lose reliability and can break down. About every 90 days each one visits a depot to be serviced. In `settings.json`, `vehicleBreakdowns` is 0 (off), 1 (reduced) or 2 (normal).
+- Vehicles lose reliability and can break down. Each visits a depot to be serviced now and then: every 150 days for trains and road vehicles, 100 for aircraft and 360 for ships. They wear out faster once past their life, and ships break down much less. In `settings.json`, `vehicleBreakdowns` is 0 (off), 1 (reduced) or 2 (normal).
 
 **Companies** has the league table, each company's performance rating (nine measures adding up to 1000, as in OpenTTD) and, under **Your company**, its name, its manager's name and a colour for each kind of vehicle. **Graphs** compares companies' income, profit, deliveries, value and rating, and shows what each cargo pays.
 
@@ -269,7 +269,7 @@ Still different:
 ## Hills
 
 - The **Raise land** and **Lower land** tools move the nearest tile corner one level. As in OpenTTD, the ground beside or under a building, road or station can move while the thing itself stays level at the same height, on a foundation. Land dug down to sea level beside the sea floods, a ring at a time; anything built on it stays dry.
-- Road and track climb only straight up or down a slope. Bus and truck stops need flat ground.
+- Road and track climb only straight up or down a slope. Bus and truck stops need flat ground. Town houses can stand on slopes.
 - `hillHeight` in `settings.json` sets how high the hills get; 0 gives a flat map. Land can be up to 255 levels high, and **Alpine** terrain on the new game screen goes to 24.
 - **Road bridge** and **Rail bridge**: pick a type, then drag from one end to the other. Types appear over the years, and differ in price, speed limit and how far they can go. Each end needs flat ground, or a slope going down under the bridge, at the same height.
 - **Road tunnel** and **Rail tunnel**: click a slope going into a hill. The tunnel comes out on the first slope facing the other way at the same height.
@@ -291,7 +291,7 @@ Still to come: OpenTTD can also turn a heightmap to fit the map.
 Three switches on the new game screen, all off unless you turn them on, as in OpenTTD:
 
 - **Inflation**: prices and payments rise from 1920 to 2090, prices a little faster.
-- **Recessions**: every few decades, about a year when industries send out half as much and none open.
+- **Recessions**: every few decades, about a year when industries and towns send out half as much and no industries open.
 - **Disasters**: every two to three years, one that suits the date. A zeppelin crashes on a small airfield or city airport and blocks its runway for half a year (1930-1954), a small UFO wrecks a road vehicle (1940-1969), submarines cruise the sea and do no harm (1940-1964 and 1975-2009), the ground under a coal mine gives way, taking track and houses (1950-1984), jets and helicopters bomb industries (1960-1999; no industry in the list can be bombed yet), and a large UFO lands by one of your trains, breaking down vehicles around it before the air force blows it up along with the track and houses there (2000-2099). Apart from the zeppelin wreck and the submarines, drawn as plain shapes, they happen at once with a news message.
 
 In `settings.json` they are `inflation`, `recessions` and `disasters`. Fighter jets (1960-1989) bomb oil refineries and helicopter gunships (1970-1999) attack factories. To let an industry be struck, give it `"disaster": "subsidence"`, `"airplane"` or `"helicopter"` in `content.json`.

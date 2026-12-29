@@ -219,7 +219,7 @@ namespace UnityTTD.Tests
         [Test]
         public void ATownCanBeFoundedAwayFromTheOthers()
         {
-            var simulation = Rich(s => s.mapSize = 64);
+            var simulation = Rich(s => { s.mapSize = 64; s.foundingTowns = true; });
             Assert.IsFalse(simulation.FoundTown(simulation.Towns[0].Centre.Offset(5, 5)).Ok);
             var founded = false;
             for (int y = 6; y < 58 && !founded; y++)
@@ -241,6 +241,7 @@ namespace UnityTTD.Tests
             int count = simulation.Cargo.Industries.Count;
             double money = simulation.Company.Money;
             Assert.IsTrue(Simulation.IsProspected(types[0]));
+            simulation.Settings.prospecting = true;
             Assert.IsTrue(simulation.FundIndustry(types[0]).Ok);
             Assert.AreEqual(count + 1, simulation.Cargo.Industries.Count);
             Assert.AreEqual(money - Simulation.FundingCost(types[0]), simulation.Company.Money, 0.01);
@@ -307,7 +308,7 @@ namespace UnityTTD.Tests
         [Test]
         public void ManagementCommandsTravelAsTextAndRespectOwnership()
         {
-            var simulation = Rich();
+            var simulation = Rich(s => s.autorenew = false);
             Assert.IsTrue(simulation.Execute(new FoundCompanyCommand("Rival")).Ok);
             CommandResult As(int company, Command command)
             {

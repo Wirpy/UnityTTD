@@ -118,6 +118,7 @@ namespace UnityTTD.Core
         public CargoStation AddStation(TileCoord tile, int reach)
         {
             var station = new CargoStation(tile, reach);
+            station.MayLoad = () => MayReceive(station);
             stations.Add(station);
             return station;
         }
@@ -365,6 +366,7 @@ namespace UnityTTD.Core
                         sum += station.Rating(type.id);
                     }
                     int total = (int)(type.perHouse * HouseSends(house) * (settings.townCargoScale / 100f) * (best + 1) / 256);
+                    if (InRecession()) total = (total + 1) / 2;
                     foreach (var station in reaching[house])
                     {
                         shares.TryGetValue(station, out int share);

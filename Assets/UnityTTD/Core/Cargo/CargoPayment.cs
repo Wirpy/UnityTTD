@@ -12,6 +12,18 @@ namespace UnityTTD.Core
         private const int WorstFactor = 31;
         private const double Divisor = 1 << 21;
 
+        /// <summary>
+        /// As in OpenTTD, cargo so late that the steady fall has reached its worst goes on losing
+        /// value, ever more slowly, towards next to nothing.
+        /// </summary>
+        /// <param name="steady">What the steady fall gives, which may be below the worst.</param>
+        internal static double TimeFactor(int steady)
+        {
+            if (steady >= WorstFactor) return steady;
+            const double HalvedAfter = 32;
+            return Math.Max(1.0 / 16, WorstFactor * HalvedAfter / (WorstFactor - steady + HalvedAfter));
+        }
+
         /// <param name="basePayment">The cargo's price figure.</param>
         /// <param name="daysInTransit">Days since the cargo was produced.</param>
         /// <param name="fastPeriods">Periods of 2.5 days before the pay starts to drop.</param>
@@ -21,7 +33,7 @@ namespace UnityTTD.Core
             int periods = daysInTransit * 2 / 5 * ageing / 100;
             int late = Math.Max(0, periods - fastPeriods);
             int veryLate = Math.Max(0, late - slowPeriods);
-            int factor = Math.Max(WorstFactor, FreshFactor - late - veryLate);
+            double factor = TimeFactor(FreshFactor - late - veryLate);
             return Math.Floor((double)basePayment * distance * units * factor / Divisor);
         }
     }

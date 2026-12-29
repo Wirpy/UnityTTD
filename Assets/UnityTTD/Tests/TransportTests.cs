@@ -304,6 +304,8 @@ namespace UnityTTD.Tests
             Ok(simulation.BuildDock(corner.Offset(length - 1, 0)));
             var depot = corner.Offset(length / 2, 1);
             Ok(simulation.BuildShipDepot(depot));
+            // Two cottages by each dock, so that people can get off there.
+            foreach (int x in new[] { 0, 1, length - 2, length - 1 }) simulation.Map[corner.Offset(x, 2)] = TileType.House;
             return (simulation.Docks[0], simulation.Docks[1], depot);
         }
 
@@ -346,7 +348,7 @@ namespace UnityTTD.Tests
             var ship = Sail(simulation, depot, null, a.Tile, b.Tile);
             ship.Orders.All[0].FullLoad = false;
             Run(simulation, 30f);
-            // There are no houses by these docks, so people are put there by hand.
+            // Too few live by these docks to wait for, so people are put there by hand.
             a.Generate(80, 100);
             double before = simulation.Company.ThisYear[FinanceCategory.TransportIncome];
             Run(simulation, 120f);
