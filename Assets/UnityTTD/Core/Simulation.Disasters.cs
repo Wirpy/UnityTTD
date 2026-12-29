@@ -179,7 +179,7 @@ namespace UnityTTD.Core
             {
                 if (companies[train.Owner].Computer || train.State == TrainState.InDepot || train.Path.Count == 0) continue;
                 var leg = train.Path[Math.Max(0, Math.Min(train.Path.Count - 1, (int)train.Head))];
-                if (leg.Span == null && Map[leg.Tile] == TileType.Rail && !IsDepot(leg.Tile)) targets.Add(leg.Tile);
+                if (leg.OnGround && Map[leg.Tile] == TileType.Rail && !IsDepot(leg.Tile)) targets.Add(leg.Tile);
             }
             if (targets.Count == 0) return;
             var landing = targets[disasterRandom.Next(targets.Count)];

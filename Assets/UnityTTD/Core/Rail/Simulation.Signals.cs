@@ -135,7 +135,7 @@ namespace UnityTTD.Core
                 if (other == train || other.State == TrainState.InDepot) continue;
                 foreach (var held in other.Path)
                 {
-                    if (block.Contains((held.Tile, held.Span))) return false;
+                    if (block.Contains((held.Tile, held.Span, held.Free))) return false;
                 }
             }
             if (type != SignalType.Entry && type != SignalType.Combo) return true;
@@ -151,27 +151,49 @@ namespace UnityTTD.Core
         /// The tiles of the block that a signal guards, and the exit and combo signals that lead
         /// out of it. Signals are where blocks meet.
         /// </summary>
-        private HashSet<(TileCoord, Span)> Block(TileCoord start, Side leaving, List<(TileCoord, Side, SignalType)> exits)
+        private HashSet<(TileCoord, Span, FreeTrack)> Block(TileCoord start, Side leaving, List<(TileCoord, Side, SignalType)> exits)
         {
-            var block = new HashSet<(TileCoord, Span)> { (start, null) };
-            var open = new Stack<(TileCoord tile, Side side)>();
-            open.Push((start, leaving));
-            var crossed = new HashSet<(TileCoord, Side)>();
+            var block = new HashSet<(TileCoord, Span, FreeTrack)> { (start, null, null) };
+            var open = new Stack<(TileCoord tile, Side side, FreeTrack free)>();
+            open.Push((start, leaving, null));
+            var crossed = new HashSet<(TileCoord, Side, FreeTrack)>();
 
             while (open.Count > 0)
             {
-                var (tile, side) = open.Pop();
-                if (!crossed.Add((tile, side))) continue;
+                var (tile, side, free) = open.Pop();
+                if (!crossed.Add((tile, side, free))) continue;
 
-                var span = Map.SpanAt(tile);
+                // On along raised and sunken track, from either sort of track.
+                if (Map.HasFreeTrack)
+                {
+                    var ahead = Track.Next(tile, side);
+                    var into = Track.Opposite(side);
+                    int twice = free != null ? 2 * free.HeightAt(side) : EdgeHeight2(tile, side);
+                    foreach (var reached in Map.FreeTrackAt(ahead))
+                    {
+                        if (!reached.Has(into) || 2 * reached.HeightAt(into) != twice || reached.Owner != (free?.Owner ?? Map.OwnerAt(tile))) continue;
+                        // With it go the pieces that cross or join it at that level.
+                        foreach (var piece in Map.FreeTrackAt(ahead))
+                        {
+                            if (!piece.Layer.Overlaps(reached.Layer)) continue;
+                            block.Add((ahead, null, piece));
+                            open.Push((ahead, piece.A, piece));
+                            open.Push((ahead, piece.B, piece));
+                        }
+                    }
+                    // Ground track carries on only from a piece that comes down to it.
+                    if (free != null && (!Map.Contains(ahead) || EdgeHeight2(ahead, into) != twice)) continue;
+                }
+
+                var span = free == null ? Map.SpanAt(tile) : null;
                 if (span != null && !span.Road && !span.Water && span.Inward(tile) == side)
                 {
                     // Signals along a span are where this block ends.
                     if (IsSignalled(span, out _)) continue;
-                    foreach (var between in span.Between()) block.Add((between, span));
+                    foreach (var between in span.Between()) block.Add((between, span, null));
                     var far = span.Other(tile);
-                    block.Add((far, null));
-                    open.Push((far, span.Inward(tile) == Track.Toward(tile, far) ? Track.Opposite(span.Inward(far)) : side));
+                    block.Add((far, null, null));
+                    open.Push((far, span.Inward(tile) == Track.Toward(tile, far) ? Track.Opposite(span.Inward(far)) : side, null));
                     continue;
                 }
 
@@ -180,11 +202,11 @@ namespace UnityTTD.Core
                 var entry = Track.Opposite(side);
                 if (depots.TryGetValue(next, out var door))
                 {
-                    if (door == entry) block.Add((next, null));
+                    if (door == entry) block.Add((next, null, null));
                     continue;
                 }
                 // Another company's track is not joined on.
-                if (Map.OwnerAt(next) != Map.OwnerAt(tile)) continue;
+                if (Map.OwnerAt(next) != (free?.Owner ?? Map.OwnerAt(tile))) continue;
                 var pieces = Map.TrackAt(next);
                 if (!Track.Touches(pieces, entry)) continue;
                 if (Map.SpanAt(next)?.Inward(next) == entry) continue;
@@ -196,14 +218,14 @@ namespace UnityTTD.Core
                     bool isExit = signal.Type == SignalType.Exit || signal.Type == SignalType.Combo;
                     if (isExit && signal.Applies(other)) exits.Add((next, other, signal.Type));
                     // Facing on the way we are going, the tile belongs to the next block.
-                    if (signal.Facing != other) block.Add((next, null));
+                    if (signal.Facing != other) block.Add((next, null, null));
                     continue;
                 }
 
-                block.Add((next, null));
+                block.Add((next, null, null));
                 foreach (var exit in Track.Sides)
                 {
-                    if (exit != entry && (pieces & Track.Joining(entry, exit)) != 0) open.Push((next, exit));
+                    if (exit != entry && (pieces & Track.Joining(entry, exit)) != 0) open.Push((next, exit, null));
                 }
                 // Other pieces on the tile that meet these, such as the other arm of a junction.
                 foreach (var from in Track.Sides)
@@ -214,7 +236,7 @@ namespace UnityTTD.Core
                     {
                         if (to != entry && to != from && (pieces & Track.Joining(from, to)) != 0 && (pieces & Track.Joining(entry, to)) != 0) meets = true;
                     }
-                    if (meets) open.Push((next, from));
+                    if (meets) open.Push((next, from, null));
                 }
             }
             return block;

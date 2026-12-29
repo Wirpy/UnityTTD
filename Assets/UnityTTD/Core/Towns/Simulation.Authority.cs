@@ -72,19 +72,60 @@ namespace UnityTTD.Core
         /// </summary>
         private IEnumerable<bool> StationsNear(Town town, int company = Nobody)
         {
+            var index = stationsByTown ?? IndexStations();
+            if (!index.TryGetValue(town, out var list)) yield break;
+            foreach (var near in list)
+            {
+                if (company != Nobody && near.Owner != company) continue;
+                if (near.Station == null) yield return near.TruckStop.Cargo.UsedWithin(ActivePeriods);
+                // A train station counts as used when only cargo trains call there, too.
+                else yield return near.Station.UsedWithin(ActivePeriods * Settings.periodSeconds)
+                    || near.Platforms != null && near.Platforms.Exists(r => r.Cargo.UsedWithin(ActivePeriods));
+            }
+        }
+
+        private struct NearStation
+        {
+            public int Owner;
+            public Station Station;
+            /// <summary>The train platforms of the same station, or null.</summary>
+            public List<RailStation> Platforms;
+            /// <summary>Set instead of <see cref="Station"/> for a truck stop.</summary>
+            public TruckStop TruckStop;
+        }
+
+        /// <summary>
+        /// The stations of each town, kept while every town is looked at in turn and nothing is
+        /// built. Otherwise a map with many towns and stations searches them all for each town.
+        /// </summary>
+        private Dictionary<Town, List<NearStation>> stationsByTown;
+
+        private Dictionary<Town, List<NearStation>> IndexStations()
+        {
+            var index = new Dictionary<Town, List<NearStation>>();
+            void Add(Town town, NearStation near)
+            {
+                if (!index.TryGetValue(town, out var list)) index.Add(town, list = new List<NearStation>());
+                list.Add(near);
+            }
+            var platforms = new Dictionary<object, List<RailStation>>();
+            foreach (var station in railStations)
+            {
+                if (!platforms.TryGetValue(station.Whole, out var list)) platforms.Add(station.Whole, list = new List<RailStation>());
+                list.Add(station);
+            }
             foreach (var station in Stations)
             {
-                if ((company == Nobody || station.Owner == company) && station.Town == town && AuthorityAt(station.Tile) == town)
-                {
-                    // A train station counts as used when only cargo trains call there, too.
-                    yield return station.UsedWithin(ActivePeriods * Settings.periodSeconds)
-                        || railStations.Exists(r => r.SameStationAs(station) && r.Cargo.UsedWithin(ActivePeriods));
-                }
+                if (AuthorityAt(station.Tile) != station.Town) continue;
+                platforms.TryGetValue(station.Whole, out var rail);
+                Add(station.Town, new NearStation { Owner = station.Owner, Station = station, Platforms = rail });
             }
             foreach (var stop in truckStops)
             {
-                if ((company == Nobody || stop.Owner == company) && AuthorityAt(stop.Tile) == town) yield return stop.Cargo.UsedWithin(ActivePeriods);
+                var town = AuthorityAt(stop.Tile);
+                if (town != null) Add(town, new NearStation { Owner = stop.Owner, TruckStop = stop });
             }
+            return index;
         }
     }
 }

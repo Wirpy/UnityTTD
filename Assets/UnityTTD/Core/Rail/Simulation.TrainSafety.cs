@@ -54,7 +54,7 @@ namespace UnityTTD.Core
         private int PowerAtFront(Train train)
         {
             var front = train.Path[Math.Max(0, Math.Min(train.Path.Count - 1, (int)train.Head))];
-            return train.PowerOn(Map.RailTypeAt(front.Span != null ? front.Span.A : front.Tile));
+            return train.PowerOn(front.Free != null ? front.Free.RailType : Map.RailTypeAt(front.Span != null ? front.Span.A : front.Tile));
         }
 
         /// <summary>Tonnes of the whole train with what is aboard.</summary>
@@ -79,7 +79,8 @@ namespace UnityTTD.Core
             int climbing = 0;
             for (int car = 0; car < train.Units; car++)
             {
-                if (train.GetCar(car, out var leg, out _) && leg.Span == null && Map.SpanAt(leg.Tile) == null && Rise(leg.Tile, leg.Out) == 1) climbing++;
+                if (!train.GetCar(car, out var leg, out _) || leg.Span != null || leg.Free == null && Map.SpanAt(leg.Tile) != null) continue;
+                if (LegHeight(leg, 1f) > LegHeight(leg, 0f)) climbing++;
             }
             if (climbing == 0) return float.MaxValue;
             int power = PowerAtFront(train);
@@ -106,6 +107,10 @@ namespace UnityTTD.Core
             span = train.Path[index].Span;
         }
 
+        /// <summary>Whether two legs are near enough in height for what is on them to collide.</summary>
+        private bool LevelWith(RailLeg first, float at, RailLeg second, float other) =>
+            first.Span == second.Span && (first.Free == null && second.Free == null || Math.Abs(LegHeight(first, at) - LegHeight(second, other)) < 0.75f);
+
         private static void PointOn(RailLeg leg, float fraction, out float x, out float y)
         {
             Track.Offset(leg.In, out int inX, out int inY);
@@ -121,12 +126,13 @@ namespace UnityTTD.Core
             {
                 if (train.State == TrainState.InDepot || train.State == TrainState.Crashed || train.Path.Count == 0) continue;
                 Front(train, out float x, out float y, out var span);
-                if (train.State == TrainState.Running) RunOver(x, y, span);
+                var leading = train.Path[Math.Max(0, Math.Min(train.Path.Count - 1, (int)train.Head))];
+                if (train.State == TrainState.Running && leading.Free == null) RunOver(x, y, span);
                 if (!train.Reckless) continue;
 
                 foreach (var other in trains)
                 {
-                    if (other == train || other.State == TrainState.InDepot || other.Path.Count == 0 || !Hits(x, y, span, other)) continue;
+                    if (other == train || other.State == TrainState.InDepot || other.Path.Count == 0 || !Hits(x, y, leading, train.Head - (int)train.Head, other)) continue;
                     int dead = Crash(train) + Crash(other);
                     Cargo.Announce($"Train crash! {dead} die in the collision.");
                     PunishStations(new TileCoord((int)Math.Round(x), (int)Math.Round(y)));
@@ -135,7 +141,7 @@ namespace UnityTTD.Core
             }
         }
 
-        private bool Hits(float x, float y, Span span, Train other)
+        private bool Hits(float x, float y, RailLeg leg, float fraction, Train other)
         {
             // Along the whole of the other train.
             float length = Math.Min(other.Head, other.Length);
@@ -143,7 +149,7 @@ namespace UnityTTD.Core
             {
                 float at = other.Head - back;
                 int index = Math.Max(0, Math.Min(other.Path.Count - 1, (int)at));
-                if (other.Path[index].Span != span) continue;
+                if (!LevelWith(leg, fraction, other.Path[index], at - index)) continue;
                 PointOn(other.Path[index], at - index, out float ox, out float oy);
                 if ((ox - x) * (ox - x) + (oy - y) * (oy - y) < Touching * Touching) return true;
             }

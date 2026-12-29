@@ -124,10 +124,16 @@ namespace UnityTTD.Game
             before = holder.childCount;
             if (span != null && !span.Tunnel) DrawSpanEnd(tile, span);
             DrawSpansOver(tile);
+            DrawFreeTrack(tile);
             Mark(holder, before, SeeKind.Bridges);
             if (span != null && span.Tunnel) DrawSpanEnd(tile, span);
             DrawSpanSignal(tile);
             DrawLand(tile);
+            if (Underground)
+            {
+                Ghost(holder);
+                DrawTunnels(tile, holder);
+            }
         }
 
         /// <summary>A heap of earth behind two striped barriers.</summary>
@@ -224,12 +230,10 @@ namespace UnityTTD.Game
                 DrawRun(KindOf(curve), t =>
                 {
                     drawn.Point(t, out float x, out float y, out _, out _);
-                    return new Vector3(x + 0.5f, 0f, y + 0.5f);
+                    // A curve may climb a hillside, so each point is put on the ground.
+                    return OnGround(new Vector3(x + 0.5f, 0f, y + 0.5f));
                 }, curve.Legs.Count * 3);
-                // Drawn at sea level, then lifted as a whole: curves lie on level ground. Moving the
-                // holder first would not do, as Shape places things in the world.
-                var centre = Centre(curve.Legs[0].Tile);
-                holder.position = OnGround(centre) - centre;
+                if (Underground) Ghost(holder);
             }
         }
 
@@ -436,7 +440,8 @@ namespace UnityTTD.Game
                     if (!visible) continue;
                     if (car > 0 && car < train.Cars && !train.Wagons[car - 1].IsCarriage && !train.Wagons[car - 1].IsEngine) ShowLoad(cars[car], train.Wagons[car - 1].Load > 0);
                     train.GetCar(car, out var leg, out var fraction);
-                    if (leg.Span != null || simulation.Map.SpanAt(leg.Tile) != null)
+                    if (leg.Free != null) PlaceOnFreeTrack(cars[car], leg, fraction);
+                    else if (leg.Span != null || simulation.Map.SpanAt(leg.Tile) != null)
                     {
                         // On, into or out of a bridge or tunnel the car runs straight and may change height.
                         var start = RailPoint(leg, leg.In);

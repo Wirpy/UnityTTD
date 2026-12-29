@@ -98,7 +98,15 @@ namespace UnityTTD.Core
             return south * (1 - fy) + north * fy;
         }
 
-        public IReadOnlyList<TileLayer> LayersAt(TileCoord c) => layers.TryGetValue(c, out var list) ? list : NoLayers;
+        public IReadOnlyList<TileLayer> LayersAt(TileCoord c)
+        {
+            var list = layers.TryGetValue(c, out var spanLayers) ? spanLayers : NoLayers;
+            var free = FreeTrackAt(c);
+            if (free.Count == 0) return list;
+            var all = new List<TileLayer>(list);
+            foreach (var piece in free) all.Add(piece.Layer);
+            return all;
+        }
 
         /// <summary>Adds a layer unless it would share a level with one already there.</summary>
         internal bool TryAddLayer(TileCoord c, TileLayer layer)

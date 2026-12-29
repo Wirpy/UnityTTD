@@ -50,6 +50,27 @@ namespace UnityTTD.Tests
         }
 
         [Test]
+        public void RivalsThatStartLaterAreAlsoPlayedByTheirScripts()
+        {
+            var settings = new GameSettings { startMoney = 1000000, rivals = 2, rivalStartInterval = 1 };
+            settings.aiScripts = new[]
+            {
+                "on start news(\"first \" + me()) command(\"BuildStop\", 0, 0) end on month news(error()) end",
+                "on start news(\"second \" + me()) end",
+            };
+            var game = new Simulation(settings, CargoTests.TestContent());
+            Assert.AreEqual(1, game.Companies.Count);
+            Days(game, 90);
+            Assert.AreEqual(3, game.Companies.Count);
+            Assert.IsTrue(Said(game, "first 2"));
+            Assert.IsTrue(Said(game, "second 3"));
+            var loaded = SaveGame.Read(SaveGame.Write(game));
+            Days(game, 40);
+            Days(loaded, 40);
+            Assert.AreEqual(StateHash.Of(game), StateHash.Of(loaded));
+        }
+
+        [Test]
         public void ScriptsCarryOnFromASave()
         {
             var game = New(@"

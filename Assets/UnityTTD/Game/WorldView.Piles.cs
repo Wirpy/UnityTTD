@@ -217,6 +217,7 @@ namespace UnityTTD.Game
                 else
                     Shape(PrimitiveType.Cube, item.At + Vector3.up * 0.05f, Vector3.one * (0.1f * item.Size), Color.HSVToRGB((item.Model - Pile) * 0.097f % 1f, 0.6f, 0.7f));
             }
+            if (Underground) Ghost(drawn.Holder);
         }
 
         private static Item Place(Vector3 middle, Vector3 facing, float x, float y, float height, float size = 1f)

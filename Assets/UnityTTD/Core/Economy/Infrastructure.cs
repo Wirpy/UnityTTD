@@ -95,6 +95,12 @@ namespace UnityTTD.Core
                 }
             }
 
+            // Raised and sunken track is dearer to keep up, as bridges and tunnels are.
+            foreach (var free in Map.FreeTracks)
+            {
+                if (free.Owner == id) rail[(int)free.RailType] += 4;
+            }
+
             foreach (var span in Map.Spans)
             {
                 int length = 2;

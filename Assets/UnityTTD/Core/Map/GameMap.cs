@@ -31,6 +31,8 @@ namespace UnityTTD.Core
         /// <summary>Lighthouses and transmitters stand where the map was made with them, for good.</summary>
         Lighthouse,
         Transmitter,
+        /// <summary>A ramp, cutting or tunnel mouth of raised or sunken track, which takes the ground.</summary>
+        TrackRamp,
     }
 
     /// <summary>Owns what is on every tile.</summary>
@@ -45,6 +47,9 @@ namespace UnityTTD.Core
 
         /// <summary>Tiles changed since the view last asked. It is not part of the game and is not saved.</summary>
         internal readonly HashSet<TileCoord> changedTiles = new HashSet<TileCoord>();
+
+        /// <summary>The tiles whose house has come, gone or changed, for the game to count again.</summary>
+        internal readonly HashSet<int> changedHouses = new HashSet<int>();
 
         /// <summary>
         /// Road tiles closed for reconstruction, with the days each has left. They are kept in
@@ -125,6 +130,7 @@ namespace UnityTTD.Core
                 int index = c.Y * Width + c.X;
                 if (value != TileType.House) houseYears.Remove(index);
                 else if (tiles[index] != TileType.House && BuildYear > 0) houseYears[index] = BuildYear;
+                if (value == TileType.House || tiles[index] == TileType.House) changedHouses.Add(index);
                 tiles[index] = value;
                 if (value == TileType.House) houseTiles.Add(index);
                 else houseTiles.Remove(index);

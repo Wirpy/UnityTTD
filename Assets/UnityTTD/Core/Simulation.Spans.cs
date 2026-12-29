@@ -24,7 +24,8 @@ namespace UnityTTD.Core
         }
 
         /// <summary>Whether a bridge may be built there now, and if so what it would be.</summary>
-        private CommandResult CheckBridge(TileCoord from, TileCoord to, bool road, BridgeKind kind, out Span span, TileCoord? fromRoad = null)
+        private CommandResult CheckBridge(TileCoord from, TileCoord to, bool road, BridgeKind kind, out Span span, TileCoord? fromRoad = null,
+            bool betweenChecked = false)
         {
             span = null;
             if (!Map.Contains(from) || !Map.Contains(to)) return CommandResult.Fail("That is outside the map.");
@@ -33,7 +34,8 @@ namespace UnityTTD.Core
             if (length < 2) return CommandResult.Fail("Drag from one end of the bridge to the other.");
             if (length > Settings.maxBridgeLength) return CommandResult.Fail($"A bridge can be {Settings.maxBridgeLength} tiles long at most.");
 
-            if (!Enum.IsDefined(typeof(BridgeKind), kind)) return CommandResult.Fail("There is no such bridge.");
+            // Not Enum.IsDefined, which is slow and computer companies ask this thousands of times at once.
+            if ((uint)kind >= (uint)BridgeType.All.Length) return CommandResult.Fail("There is no such bridge.");
             var type = BridgeType.Of(kind);
             if (!CanBuild(type)) return CommandResult.Fail($"{type.Name} bridges appear in {type.Year}.");
             if (length - 1 < type.Shortest) return CommandResult.Fail($"A {type.Name.ToLowerInvariant()} bridge has to cross at least {type.Shortest} tiles.");
@@ -50,6 +52,7 @@ namespace UnityTTD.Core
             if (Map.TileHeight(to) + 1 != deck) return CommandResult.Fail("Both ends of a bridge have to be at the same height.");
 
             span = new Span(from, to, false, road, deck, kind);
+            if (betweenChecked) return CommandResult.Success;
             foreach (var tile in span.Between())
             {
                 if (Map.SpanAt(tile) != null || !FitsUnderBridge(tile)) return CommandResult.Fail("Something there is too tall to bridge.");

@@ -17,12 +17,6 @@ namespace UnityTTD.Core
 
         private readonly List<BusStop> stops = new List<BusStop>();
         private readonly List<Bus> buses = new List<Bus>();
-        /// <summary>For each house, the stops and stations within reach of it.</summary>
-        private readonly List<List<Station>> houseStops = new List<List<Station>>();
-        private readonly List<Town> houseTowns = new List<Town>();
-        /// <summary>For each of those houses, how many travel against an ordinary house.</summary>
-        private readonly List<float> houseWeights = new List<float>();
-
         /// <summary>
         /// A new game. From a heightmap, the land follows the picture and there is no starting road
         /// or bus; otherwise the map is made from the settings' map number.
@@ -139,6 +133,7 @@ namespace UnityTTD.Core
                 }
                 StepDisasterDay();
                 StepRoadWorksDay();
+                StepLandscapeDay();
                 StepRivalDay();
                 StepScriptDay();
                 StepDestinationDay();
@@ -380,11 +375,13 @@ namespace UnityTTD.Core
             }
             acting = companies[0];
 
+            stationsByTown = IndexStations();
             foreach (var town in Towns)
             {
                 foreach (var company in companies) UpdateTownRating(town, company.Id);
                 DecideGrowth(town);
             }
+            stationsByTown = null;
 
             StepLandscapeMonth();
             EndEconomyMonth();
@@ -416,10 +413,15 @@ namespace UnityTTD.Core
         }
 
         /// <summary>Whether adding or removing this road tile would put any bus or truck stop on a bend.</summary>
-        private bool StopBends(TileCoord? added = null, TileCoord? removed = null) =>
-            stops.Exists(s => Map[s.Tile] == TileType.Road && !Map.IsStraightRoad(s.Tile, added, removed)) ||
-            truckStops.Exists(s => !Map.IsStraightRoad(s.Tile, added, removed)) ||
-            roadWaypoints.Exists(t => !t.Equals(removed) && !Map.IsStraightRoad(t, added, removed));
+        private bool StopBends(TileCoord? added = null, TileCoord? removed = null)
+        {
+            // Stops stand on straight road already, and only a change right beside one can bend it.
+            bool Beside(TileCoord t) => added.HasValue && t.ManhattanDistance(added.Value) <= 1
+                || removed.HasValue && t.ManhattanDistance(removed.Value) <= 1;
+            return stops.Exists(s => Beside(s.Tile) && Map[s.Tile] == TileType.Road && !Map.IsStraightRoad(s.Tile, added, removed)) ||
+                truckStops.Exists(s => Beside(s.Tile) && !Map.IsStraightRoad(s.Tile, added, removed)) ||
+                roadWaypoints.Exists(t => Beside(t) && !t.Equals(removed) && !Map.IsStraightRoad(t, added, removed));
+        }
 
         /// <summary>Charges a price given before inflation.</summary>
         private CommandResult Pay(int basePrice, FinanceCategory category = FinanceCategory.Construction)
@@ -445,12 +447,10 @@ namespace UnityTTD.Core
         {
             get
             {
-                var seen = new List<Station>();
+                var seen = new HashSet<object>();
                 foreach (var part in Parts())
                 {
-                    if (seen.Exists(part.SameStationAs)) continue;
-                    seen.Add(part);
-                    yield return part;
+                    if (seen.Add(part.Whole)) yield return part;
                 }
             }
         }
@@ -509,52 +509,6 @@ namespace UnityTTD.Core
 
         private const int HouseSquare = 16;
 
-        private void UpdateHousesInReach()
-        {
-            houseStops.Clear();
-            houseWeights.Clear();
-            houseTowns.Clear();
-            foreach (var town in Towns)
-            {
-                town.Population = 0;
-                town.TravelWeight = town.MailWeight = 0f;
-            }
-            // Which stations could reach each square of the map, so that a house need not be checked
-            // against every station there is. Each list keeps the stations' order.
-            var nearby = new Dictionary<int, List<Station>>();
-            foreach (var part in Parts())
-            {
-                part.Catchment(Settings, out int lowX, out int lowY, out int highX, out int highY);
-                for (int y = Math.Max(0, lowY) / HouseSquare; y <= Math.Min(Map.Height - 1, highY) / HouseSquare; y++)
-                {
-                    for (int x = Math.Max(0, lowX) / HouseSquare; x <= Math.Min(Map.Width - 1, highX) / HouseSquare; x++)
-                    {
-                        if (!nearby.TryGetValue(y * Map.Width + x, out var list)) nearby.Add(y * Map.Width + x, list = new List<Station>());
-                        list.Add(part);
-                    }
-                }
-            }
-            foreach (var house in Map.HouseTiles)
-            {
-                if (!Map.IsFinishedHouse(house)) continue;
-                var type = HouseOn(house);
-                var town = NearestTown(house);
-                town.Population += type.Population;
-                town.TravelWeight += type.Population / (float)HouseType.UsualPopulation;
-                town.MailWeight += type.Mail;
-                if (!nearby.TryGetValue(house.Y / HouseSquare * Map.Width + house.X / HouseSquare, out var parts)) continue;
-                var inReach = new List<Station>();
-                foreach (var part in parts)
-                {
-                    if (part.Reaches(house, Settings) && !inReach.Exists(part.SameStationAs)) inReach.Add(part);
-                }
-                if (inReach.Count == 0) continue;
-                houseStops.Add(inReach);
-                houseWeights.Add(type.Population / (float)HouseType.UsualPopulation);
-                houseTowns.Add(town);
-            }
-        }
-
         private float PassengersPerHouse => Settings.passengersPerHousePerSecond * (Settings.townCargoScale / 100f);
 
         /// <summary>
@@ -567,9 +521,10 @@ namespace UnityTTD.Core
             {
                 town.Figures.Add(Town.PassengersMade, PassengersPerHouse * town.TravelWeight * seconds);
             }
-            for (int house = 0; house < houseStops.Count; house++)
+            var houses = housesInReach.Values;
+            for (int house = 0; house < houses.Count; house++)
             {
-                var inReach = houseStops[house];
+                var inReach = houses[house].InReach;
                 int best = 0, total = 0;
                 foreach (var stop in inReach)
                 {
@@ -579,11 +534,11 @@ namespace UnityTTD.Core
                 }
                 if (total == 0) continue;
 
-                float travelling = PassengersPerHouse * houseWeights[house] * seconds * best / StationRating.Maximum;
+                float travelling = PassengersPerHouse * (houses[house].Population / (float)HouseType.UsualPopulation) * seconds * best / StationRating.Maximum;
                 foreach (var stop in inReach)
                 {
                     if (!stop.Served || !stop.Town.MaySendTo(stop.Owner)) continue;
-                    houseTowns[house].Figures.Add(Town.PassengersCarried, stop.Generate(travelling * stop.Rating / total, Settings.maxWaitingPassengers));
+                    houses[house].Town.Figures.Add(Town.PassengersCarried, stop.Generate(travelling * stop.Rating / total, Settings.maxWaitingPassengers));
                 }
             }
         }

@@ -171,6 +171,30 @@ namespace UnityTTD.Core
         protected internal override CommandResult Run(Simulation game) => game.BuildCurve(Start, Heading, Left, Size, Rail);
     }
 
+    public sealed class BuildSBendCommand : Command
+    {
+        public TileCoord Start;
+        public Side Heading;
+        public bool Left;
+        public int Length;
+        public RailType Rail;
+
+        public BuildSBendCommand()
+        {
+        }
+
+        public BuildSBendCommand(TileCoord start, Side heading, bool left, int length, RailType rail = RailType.Rail)
+        {
+            Start = start;
+            Heading = heading;
+            Left = left;
+            Length = length;
+            Rail = rail;
+        }
+
+        protected internal override CommandResult Run(Simulation game) => game.BuildSBend(Start, Heading, Left, Length, Rail);
+    }
+
     public sealed class BuildCurveByDragCommand : Command
     {
         public List<TileCoord> Tiles;
@@ -187,6 +211,48 @@ namespace UnityTTD.Core
         }
 
         protected internal override CommandResult Run(Simulation game) => game.TilesOk(Tiles) ? game.BuildCurveByDrag(Tiles, Rail) : CommandResult.Fail("Drag from tile to tile.");
+    }
+
+    public sealed class BuildFreeTrackCommand : Command
+    {
+        public List<TileCoord> Tiles;
+        public int Climb;
+        public RailType Rail;
+
+        public BuildFreeTrackCommand()
+        {
+        }
+
+        public BuildFreeTrackCommand(List<TileCoord> tiles, int climb, RailType rail = RailType.Rail)
+        {
+            Tiles = tiles;
+            Climb = climb;
+            Rail = rail;
+        }
+
+        protected internal override CommandResult Run(Simulation game) => game.TilesOk(Tiles) ? game.BuildFreeTrack(Tiles, Climb, Rail) : CommandResult.Fail("Drag from tile to tile.");
+    }
+
+    public sealed class RemoveFreeTrackCommand : Command
+    {
+        public TileCoord Tile;
+        public TrackPieces Piece;
+        public int HeightA;
+        public int HeightB;
+
+        public RemoveFreeTrackCommand()
+        {
+        }
+
+        public RemoveFreeTrackCommand(TileCoord tile, TrackPieces piece, int heightA, int heightB)
+        {
+            Tile = tile;
+            Piece = piece;
+            HeightA = heightA;
+            HeightB = heightB;
+        }
+
+        protected internal override CommandResult Run(Simulation game) => game.RemoveFreeTrack(Tile, Piece, HeightA, HeightB);
     }
 
     public sealed class BuildRailStationCommand : Command

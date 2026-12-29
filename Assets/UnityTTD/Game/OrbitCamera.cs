@@ -72,6 +72,8 @@ namespace UnityTTD.Game
         /// <summary>Stays on something that moves, until the player moves the view.</summary>
         public void Follow(Func<Vector3?> where) => following = where;
 
+        public bool IsFollowing => following != null;
+
         private void OnGUI()
         {
             var e = Event.current;

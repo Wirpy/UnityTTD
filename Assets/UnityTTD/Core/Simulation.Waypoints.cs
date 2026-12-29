@@ -225,7 +225,15 @@ namespace UnityTTD.Core
             {
                 for (int x = Math.Min(from.X, to.X); x <= Math.Max(from.X, to.X); x++) Take(new TileCoord(x, y));
             }
-            if (tiles.Count == 0) return someoneElse != Nobody ? NotYours(someoneElse) : CommandResult.Fail("There is no other rail there.");
+            var raised = new List<FreeTrack>();
+            foreach (var free in Map.FreeTracks)
+            {
+                if (free.Tile.X < Math.Min(from.X, to.X) || free.Tile.X > Math.Max(from.X, to.X)
+                    || free.Tile.Y < Math.Min(from.Y, to.Y) || free.Tile.Y > Math.Max(from.Y, to.Y) || free.RailType == type) continue;
+                if (MayChange(free.Owner).Ok) raised.Add(free);
+                else someoneElse = free.Owner;
+            }
+            if (tiles.Count == 0 && raised.Count == 0) return someoneElse != Nobody ? NotYours(someoneElse) : CommandResult.Fail("There is no other rail there.");
 
             foreach (var train in trains)
             {
@@ -233,6 +241,7 @@ namespace UnityTTD.Core
                 if (RailTypes.Runs(train.RailType, type)) continue;
                 bool there = train.State == TrainState.InDepot ? tiles.Contains(train.Depot)
                     : tiles.Exists(t => train.Uses(t)) || train.Path.Exists(leg => leg.Span != null && tiles.Contains(leg.Span.A));
+                there |= train.State != TrainState.InDepot && train.Path.Exists(leg => leg.Free != null && raised.Contains(leg.Free));
                 if (there) return CommandResult.Fail("A train is there that could not run on that rail.");
             }
 
@@ -244,9 +253,19 @@ namespace UnityTTD.Core
                 int pieces = Math.Max(1, Track.Count(Map.TrackAt(tile)));
                 cost += pieces * (shared ? Math.Max(0, RailCost(type) - RailCost(old)) : RailCost(type));
             }
+            foreach (var free in raised)
+            {
+                bool shared = free.RailType <= RailType.Electric && type <= RailType.Electric;
+                cost += shared ? Math.Max(0, RailCost(type) - RailCost(free.RailType)) : RailCost(type);
+            }
             var result = Pay(cost);
             if (!result.Ok) return result;
             foreach (var tile in tiles) Map.SetRailType(tile, type);
+            foreach (var free in raised)
+            {
+                free.RailType = type;
+                Map.Redraw(free.Tile);
+            }
             return result;
         }
     }

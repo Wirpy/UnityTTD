@@ -99,7 +99,8 @@ namespace UnityTTD.Game
                 case Tool.Airport:
                 case Tool.Headquarters: return new Vector2(340f, 320f);
                 case Tool.RoadBridge: return new Vector2(380f, 430f);
-                case Tool.RailBridge: return new Vector2(380f, 480f);
+                case Tool.RailBridge: return new Vector2(380f, shaped ? 190f : 510f);
+                case Tool.RailTunnel: return new Vector2(380f, shaped ? 190f : 130f);
                 case Tool.Bus:
                 case Tool.Truck: return new Vector2(360f, 240f);
                 case Tool.Industry: return new Vector2(320f, 260f);
@@ -108,6 +109,30 @@ namespace UnityTTD.Game
                 default: return new Vector2(340f, 100f);
             }
         }
+
+        /// <summary>Whether the rail bridge and tunnel tools lay track piece by piece along a drag.</summary>
+        private bool shaped;
+        private int bridgeClimb = 1, tunnelClimb;
+
+        /// <summary>How many levels a shaped drag climbs, or falls if below zero.</summary>
+        private int Climb => tool == Tool.RailTunnel ? tunnelClimb : bridgeClimb;
+
+        private void DrawShapedChoice()
+        {
+            shaped = GUILayout.Toggle(shaped, T("Drag any shape: bend, climb and branch"));
+            if (!shaped) return;
+            GUILayout.BeginHorizontal();
+            GUILayout.Label(T(Climb > 0 ? "Climbs" : Climb < 0 ? "Goes down" : "Stays level") + (Climb == 0 ? "" : ": " + Mathf.Abs(Climb)));
+            int change = 0;
+            if (GUILayout.Button("-", GUILayout.Width(40f))) change = -1;
+            if (GUILayout.Button("+", GUILayout.Width(40f))) change = 1;
+            GUILayout.EndHorizontal();
+            if (tool == Tool.RailTunnel) tunnelClimb = Mathf.Clamp(tunnelClimb + change, -MostClimb, MostClimb);
+            else bridgeClimb = Mathf.Clamp(bridgeClimb + change, -MostClimb, MostClimb);
+            GUILayout.Label(T("Drag from where the track starts. Ctrl+click lifts a piece."));
+        }
+
+        private const int MostClimb = 4;
 
         private string OptionsTitle() => T(signTile.HasValue ? "Sign" : ToolNames[(int)tool]);
 
@@ -185,7 +210,11 @@ namespace UnityTTD.Game
             switch (tool)
             {
                 case Tool.RoadBridge:
-                case Tool.RailBridge: DrawBridgeKinds(); break;
+                case Tool.RailBridge:
+                    DrawShapedChoice();
+                    if (!shaped) DrawBridgeKinds();
+                    break;
+                case Tool.RailTunnel: DrawShapedChoice(); break;
                 case Tool.Headquarters: DrawCompany(); break;
                 case Tool.Orders: DrawOrdersPanel(); break;
                 case Tool.Airport: DrawAirportChoice(); break;

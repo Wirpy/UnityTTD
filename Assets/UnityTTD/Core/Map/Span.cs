@@ -71,6 +71,10 @@ namespace UnityTTD.Core
         /// <summary>Whether a bridge passes over this tile.</summary>
         public bool UnderBridge(TileCoord c)
         {
+            foreach (var free in FreeTrackAt(c))
+            {
+                if (IsRaised(free)) return true;
+            }
             foreach (var span in spans)
             {
                 if (span.Tunnel) continue;
