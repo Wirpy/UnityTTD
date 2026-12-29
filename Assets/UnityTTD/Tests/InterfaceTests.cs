@@ -90,6 +90,10 @@ namespace UnityTTD.Tests
             foreach (GameRule rule in System.Enum.GetValues(typeof(GameRule)))
             {
                 int wanted = game.RuleValue(rule) == 1 ? 0 : 1;
+                // Some rules do not go that low.
+                if (rule == GameRule.MinutesPerYear) wanted = 24;
+                if (rule == GameRule.FreightWeight) wanted = 2;
+                if (rule == GameRule.TownCargoScale || rule == GameRule.IndustryCargoScale) wanted = 50;
                 Assert.IsTrue(game.Execute(new SetRuleCommand(rule, wanted)).Ok);
                 Assert.AreEqual(wanted, game.RuleValue(rule), rule.ToString());
             }

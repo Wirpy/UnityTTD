@@ -41,7 +41,7 @@ namespace UnityTTD.Core
             this.simulation = simulation;
             this.company = company;
             year = simulation.Companies[company].ThisYear.Year;
-            day = simulation.Calendar.Date;
+            day = simulation.Calendar.EconomyDate;
             blasts = simulation.BlastsMade;
             news = simulation.NewsPosted;
             Look(new List<SoundId>());
@@ -151,8 +151,8 @@ namespace UnityTTD.Core
         /// <summary>Now and then an industry in view is heard at work, or a farm's animals.</summary>
         private void WatchIndustries(List<SoundId> heard)
         {
-            if (simulation.Calendar.Date == day) return;
-            day = simulation.Calendar.Date;
+            if (simulation.Calendar.EconomyDate == day) return;
+            day = simulation.Calendar.EconomyDate;
             foreach (var industry in simulation.Cargo.Industries)
             {
                 SoundId sound;

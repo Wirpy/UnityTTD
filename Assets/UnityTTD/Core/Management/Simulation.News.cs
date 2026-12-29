@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace UnityTTD.Core
 {
-    public enum GameRule { TownGrowth, CouncilTolerance, Breakdowns, ServiceInterval, SubsidyMultiplier, SubsidyYears, FoundingTowns, Autorenew, Recessions, Disasters, PlaneCrashes, AirportNoise, ExclusiveRights, RoadWorks, Inflation, UnlimitedMoney, AllVehicles, Upkeep, ReplaceKeepLength, RenewMonthsBefore, RenewMoney, PassengerSharing, MailSharing, ValuablesSharing, CargoSharing, DistanceEffect, ReturnSize, DestinationAccuracy, Rivals, RivalInterval }
+    public enum GameRule { TownGrowth, CouncilTolerance, Breakdowns, ServiceInterval, SubsidyMultiplier, SubsidyYears, FoundingTowns, Autorenew, Recessions, Disasters, PlaneCrashes, AirportNoise, ExclusiveRights, RoadWorks, Inflation, UnlimitedMoney, AllVehicles, Upkeep, ReplaceKeepLength, RenewMonthsBefore, RenewMoney, PassengerSharing, MailSharing, ValuablesSharing, CargoSharing, DistanceEffect, ReturnSize, DestinationAccuracy, Rivals, RivalInterval, EconomyType, MinutesPerYear, FreightWeight, MaxTrains, MaxRoadVehicles, MaxShips, MaxAircraft, TownCargoScale, IndustryCargoScale, CargoAgeing, MagicBulldozer, PerfectRatings, SetProduction }
 
     /// <summary>The news, the figures for the graphs, and the rules that can change during a game.</summary>
     public partial class Simulation
@@ -69,20 +69,20 @@ namespace UnityTTD.Core
             MonthlyTownActions();
             MonthlySubsidies();
             CallInForReplacement();
-            if ((Calendar.Date.Month - 1) % 3 == 0)
+            if ((Calendar.EconomyDate.Month - 1) % 3 == 0)
             {
                 foreach (var company in companies) RecordQuarter(company);
             }
             MonthlyModels();
-            if (Calendar.Date.Month == 1) StartFleetYear();
+            if (Calendar.EconomyDate.Month == 1) StartFleetYear();
         }
 
         private void RecordQuarter(Company company)
         {
-            int quarter = (Calendar.Date.Month - 1) / 3;
+            int quarter = (Calendar.EconomyDate.Month - 1) / 3;
             company.Record(new QuarterStats
             {
-                Year = quarter == 0 ? Calendar.Date.Year - 1 : Calendar.Date.Year,
+                Year = quarter == 0 ? Calendar.EconomyDate.Year - 1 : Calendar.EconomyDate.Year,
                 Quarter = quarter == 0 ? 4 : quarter,
                 Income = company.QuarterIncome,
                 OperatingProfit = company.QuarterIncome - company.QuarterRunning,
@@ -129,6 +129,19 @@ namespace UnityTTD.Core
                 case GameRule.DestinationAccuracy: return Settings.destinationAccuracy;
                 case GameRule.Rivals: return Settings.rivals;
                 case GameRule.RivalInterval: return Settings.rivalStartInterval;
+                case GameRule.EconomyType: return Settings.economyType;
+                case GameRule.MinutesPerYear: return Settings.minutesPerYear;
+                case GameRule.FreightWeight: return Settings.freightWeight;
+                case GameRule.MaxTrains: return Settings.maxTrains;
+                case GameRule.MaxRoadVehicles: return Settings.maxRoadVehicles;
+                case GameRule.MaxShips: return Settings.maxShips;
+                case GameRule.MaxAircraft: return Settings.maxAircraft;
+                case GameRule.TownCargoScale: return Settings.townCargoScale;
+                case GameRule.IndustryCargoScale: return Settings.industryCargoScale;
+                case GameRule.CargoAgeing: return Settings.cargoAgeing;
+                case GameRule.MagicBulldozer: return Settings.magicBulldozer ? 1 : 0;
+                case GameRule.PerfectRatings: return Settings.perfectRatings ? 1 : 0;
+                case GameRule.SetProduction: return Settings.setProduction ? 1 : 0;
                 default: return Company.Autorenew ? 1 : 0;
             }
         }
@@ -208,6 +221,31 @@ namespace UnityTTD.Core
                 case GameRule.RivalInterval:
                     Settings.rivalStartInterval = Within(500);
                     ScheduleRival();
+                    break;
+                case GameRule.EconomyType: Settings.economyType = Within(2); break;
+                case GameRule.MinutesPerYear:
+                    // Never faster than the economy, which takes about 12.
+                    Settings.minutesPerYear = value <= 0 ? 0 : Math.Max(12, Within(10080));
+                    break;
+                case GameRule.FreightWeight: Settings.freightWeight = Math.Max(1, Within(255)); break;
+                case GameRule.MaxTrains: Settings.maxTrains = Within(10000); break;
+                case GameRule.MaxRoadVehicles: Settings.maxRoadVehicles = Within(10000); break;
+                case GameRule.MaxShips: Settings.maxShips = Within(10000); break;
+                case GameRule.MaxAircraft: Settings.maxAircraft = Within(10000); break;
+                case GameRule.TownCargoScale: Settings.townCargoScale = Math.Max(15, Within(300)); break;
+                case GameRule.IndustryCargoScale: Settings.industryCargoScale = Math.Max(15, Within(300)); break;
+                case GameRule.CargoAgeing: Settings.cargoAgeing = Within(250); break;
+                case GameRule.MagicBulldozer:
+                    Settings.magicBulldozer = value != 0;
+                    Settings.sandbox |= value != 0;
+                    break;
+                case GameRule.PerfectRatings:
+                    Settings.perfectRatings = value != 0;
+                    Settings.sandbox |= value != 0;
+                    break;
+                case GameRule.SetProduction:
+                    Settings.setProduction = value != 0;
+                    Settings.sandbox |= value != 0;
                     break;
                 default: Company.Autorenew = value != 0; break;
             }

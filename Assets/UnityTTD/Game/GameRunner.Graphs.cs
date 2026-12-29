@@ -76,7 +76,7 @@ namespace UnityTTD.Game
                     }
                     lines.Add(line);
                 }
-                Chart(lines, $"Q{first % 4 + 1} {first / 4}", $"Q{last % 4 + 1} {last / 4}", Figure);
+                Chart(lines, $"Q{first % 4 + 1} {simulation.YearLabel(first / 4)}", $"Q{last % 4 + 1} {simulation.YearLabel(last / 4)}", Figure);
             }
 
             // The key: click a company to hide or show it.
@@ -108,13 +108,13 @@ namespace UnityTTD.Game
                     else
                     {
                         var type = cargo[kind - 1];
-                        pay = CargoPayment.Income(type.basePayment, 20, 10, (int)(periods * daysPerPeriod), type.fastPeriods, type.slowPeriods);
+                        pay = CargoPayment.Income(type.basePayment, 20, 10, (int)(periods * daysPerPeriod), type.fastPeriods, type.slowPeriods, simulation.Settings.cargoAgeing);
                     }
                     values[periods / Step] = pay * simulation.Economy.PaymentFactor;
                 }
                 lines.Add(new GraphLine { Colour = CargoColour(kind), Values = values });
             }
-            Chart(lines, "0 days", $"{Last * daysPerPeriod:N0} days", Money);
+            Chart(lines, simulation.Duration(0), simulation.Duration(Last * daysPerPeriod), Money);
 
             for (int kind = 0; kind <= cargo.Length; kind++)
             {

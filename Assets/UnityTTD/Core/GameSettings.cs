@@ -28,8 +28,42 @@ namespace UnityTTD.Core
         public int smoothness = 1;
         /// <summary>From 0, hills all over, to 5, a new map with both plains and mountains.</summary>
         public int variety = 0;
-        /// <summary>Rivers on a new map: 0 none, 1 few, 2 many.</summary>
+        /// <summary>Rivers on a new map: 0 none, 1 few, 2 many, 3 a medium number.</summary>
         public int rivers = 0;
+        /// <summary>Quarter turns clockwise that a heightmap's picture is given, 0 to 3.</summary>
+        public int heightmapTurn;
+        /// <summary>
+        /// How industries change, as OpenTTD's economy types: 0 smooth (small changes, often),
+        /// 1 original (output doubles or halves, rarely), 2 frozen (no changes and no closures).
+        /// </summary>
+        public int economyType;
+        /// <summary>What the cargo in a freight wagon weighs against its usual weight, 1 to 255.</summary>
+        public int freightWeight = 1;
+        /// <summary>The most vehicles of a kind a company may have. 0 allows none.</summary>
+        public int maxTrains = 500;
+        /// <summary>Buses, trucks and trams together.</summary>
+        public int maxRoadVehicles = 500;
+        public int maxShips = 300;
+        public int maxAircraft = 200;
+        /// <summary>What towns send, in percent of the usual, 15 to 300.</summary>
+        public int townCargoScale = 100;
+        /// <summary>What industries make, in percent of the usual, 15 to 300.</summary>
+        public int industryCargoScale = 100;
+        /// <summary>How fast cargo on the way loses value, in percent, 0 to 250. 0 never does.</summary>
+        public int cargoAgeing = 100;
+        /// <summary>
+        /// As OpenTTD's wallclock timekeeping: the economy keeps its own pace, times are told in
+        /// minutes and seconds, and minutesPerYear decides how fast the date moves.
+        /// </summary>
+        public bool timeInMinutes;
+        /// <summary>Minutes of play a calendar year takes when timeInMinutes is set. 0 stops the date.</summary>
+        public int minutesPerYear = 12;
+        /// <summary>Sandbox: Remove also takes down industries, and councils do not object to anything.</summary>
+        public bool magicBulldozer;
+        /// <summary>Sandbox: every station rating is held at its highest.</summary>
+        public bool perfectRatings;
+        /// <summary>Sandbox: the output of an industry that makes its own goods can be set.</summary>
+        public bool setProduction;
         /// <summary>Prices and payments creep up from 1920 to 2090.</summary>
         /// <summary>Whether people, mail and other cargo travel to chosen destinations.</summary>
         public bool passengerDestinations;

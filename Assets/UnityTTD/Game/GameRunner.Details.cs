@@ -44,7 +44,7 @@ namespace UnityTTD.Game
             else
             {
                 float days = simulation.SecondsPerGrowth(town) / simulation.Settings.daySeconds;
-                GUILayout.Label($"The town grows about every {Mathf.Max(1f, days):N0} days{(town.FundedMonths > 0 ? " (funded)" : "")}.");
+                GUILayout.Label($"The town grows about every {simulation.Duration(Mathf.Max(1f, days))}{(town.FundedMonths > 0 ? " (funded)" : "")}.");
             }
             GUILayout.Label($"Stations in use here: {simulation.StationsInUse(town)}. With one the town grows every month, and faster with up to five. With none it grows about one month in twelve.");
 

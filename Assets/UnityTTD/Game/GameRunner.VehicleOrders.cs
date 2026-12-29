@@ -132,7 +132,7 @@ namespace UnityTTD.Game
             if (orders.LateSeconds != 0f)
             {
                 float days = orders.LateSeconds / simulation.Settings.daySeconds;
-                GUILayout.Label($"{Mathf.Abs(days):0} days {(days > 0f ? "late" : "early")}");
+                GUILayout.Label($"{simulation.Duration(days)} {(days > 0f ? "late" : "early")}");
             }
 
             // Sent after the list is drawn, so that it does not change under the loop.
@@ -205,7 +205,7 @@ namespace UnityTTD.Game
             {
                 int starts = orders.StartsInDays ?? 0;
                 GUILayout.BeginHorizontal();
-                GUILayout.Label(starts > 0 ? $"Starts in {starts} d" : "No start date", GUILayout.ExpandWidth(false));
+                GUILayout.Label(starts > 0 ? $"Starts in {simulation.Duration(starts)}" : "No start date", GUILayout.ExpandWidth(false));
                 if (starts > 0 && Small("-")) act = new SetTimetableStartCommand(id, starts - 10);
                 if (Small("+")) act = new SetTimetableStartCommand(id, starts + 10);
                 GUILayout.EndHorizontal();
@@ -319,12 +319,12 @@ namespace UnityTTD.Game
         {
             int wait = order.WaitDays, travel = order.TravelDays;
             GUILayout.BeginHorizontal();
-            GUILayout.Label($"Travel {travel} d", GUILayout.ExpandWidth(false));
+            GUILayout.Label($"Travel {simulation.Duration(travel)}", GUILayout.ExpandWidth(false));
             if (Small("-")) travel--;
             if (Small("+")) travel++;
             if (order.Kind == OrderKind.Station)
             {
-                GUILayout.Label($"Stay {wait} d", GUILayout.ExpandWidth(false));
+                GUILayout.Label($"Stay {simulation.Duration(wait)}", GUILayout.ExpandWidth(false));
                 if (Small("-")) wait--;
                 if (Small("+")) wait++;
             }

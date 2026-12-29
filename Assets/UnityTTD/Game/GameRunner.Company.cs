@@ -88,7 +88,7 @@ namespace UnityTTD.Game
             }
             int own = vehicle.ServiceIntervalDays;
             int days = own > 0 ? own : simulation.Settings.serviceIntervalDays;
-            GUILayout.Label($"Service every {days} days{(own > 0 ? "" : " (as the game)")}", GUILayout.ExpandWidth(false));
+            GUILayout.Label($"Service every {simulation.Duration(days)}{(own > 0 ? "" : " (as the game)")}", GUILayout.ExpandWidth(false));
             int step = 0;
             if (Small("-")) step = -30;
             if (Small("+")) step = 30;

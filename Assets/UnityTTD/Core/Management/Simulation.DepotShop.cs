@@ -57,6 +57,8 @@ namespace UnityTTD.Core
                 if (type == null) return string.IsNullOrEmpty(model) ? NoneOnSale(cargoId) : CommandResult.Fail("There is no such vehicle.");
                 if (!RoadTypesOnSale(cargoId).Contains(type)) return CommandResult.Fail($"The {type.name} is not on sale.");
             }
+            var room = RoomFor(kind);
+            if (!room.Ok) return room;
             var way = WayInto(depot, kind);
             if (way == null) return CommandResult.Fail("That depot opens onto no road.");
             int price = type?.price ?? Settings.tramVehicleCost;

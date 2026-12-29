@@ -159,7 +159,7 @@ namespace UnityTTD.Core
             var random = new Random(unchecked(seed * 89 + 17));
             // Past 256 by 256, rivers thin out to about as many as OpenTTD digs.
             int area = map.Area <= 65536 ? map.Area : 65536 + (map.Area - 65536) / 16;
-            int wanted = Math.Max(1, area / 2304) * (amount == 1 ? 2 : 5);
+            int wanted = Math.Max(1, area / 2304) * (amount == 1 ? 2 : amount == 3 ? 3 : 5);
             int shortest = Math.Max(6, Math.Min(map.ShorterSide, LargestCoastSide) / 8);
             var mainRivers = new List<List<TileCoord>>();
             bool large = Math.Max(map.Width, map.Height) > 256;

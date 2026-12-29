@@ -106,7 +106,8 @@ namespace UnityTTD.Core
             queue.SinceRating += seconds;
             if (queue.SinceRating < settings.periodSeconds) return;
             queue.SinceRating -= settings.periodSeconds;
-            queue.Rating = StationRating.Next(queue.Rating, (int)(queue.SincePickup / settings.periodSeconds), Waiting,
+            queue.Rating = settings.perfectRatings ? StationRating.Maximum
+                : StationRating.Next(queue.Rating, (int)(queue.SincePickup / settings.periodSeconds), Waiting,
                 queue.VehicleAgeYears, queue.VehicleSpeed, bonus);
             float leaving = StationRating.GivingUp(queue.Rating, Waiting);
             leaving -= Math.Min(leaving, queue.Waiting);

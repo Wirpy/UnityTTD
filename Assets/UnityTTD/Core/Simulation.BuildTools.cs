@@ -100,7 +100,7 @@ namespace UnityTTD.Core
             if (Map.HasTram(tile)) return RemoveTram(tile);
             switch (type)
             {
-                case TileType.Industry when Editing: return EditRemoveIndustry(tile);
+                case TileType.Industry when Editing || Settings.magicBulldozer: return RemoveIndustry(tile);
                 case TileType.House: return DemolishHouse(tile);
                 case TileType.OwnedLand: return SellLand(tile);
                 case TileType.Headquarters: return CommandResult.Fail("A headquarters can only be moved.");

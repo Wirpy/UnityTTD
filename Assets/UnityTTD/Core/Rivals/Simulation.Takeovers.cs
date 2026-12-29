@@ -76,7 +76,7 @@ namespace UnityTTD.Core
         {
             var old = acting;
             if (!old.Closed || old.Computer) return CommandResult.Fail("Your company is still trading.");
-            var company = new Company(Settings.startMoney, Settings.startLoan, Calendar.Date.Year)
+            var company = new Company(Settings.startMoney, Settings.startLoan, Calendar.EconomyDate.Year)
             {
                 Id = old.Id, Name = old.Name, FoundedAs = old.FoundedAs, Manager = old.Manager, Colour = old.Colour,
                 Autorenew = Settings.autorenew, RenewMonthsBefore = Settings.autorenewMonthsBefore, RenewMoney = Settings.autorenewMoney,

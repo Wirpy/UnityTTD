@@ -26,6 +26,34 @@ namespace UnityTTD.Core
             }
         }
 
+        /// <summary>The most vehicles of this kind's sort a company may have.</summary>
+        public int MostVehicles(VehicleKind kind)
+        {
+            switch (kind)
+            {
+                case VehicleKind.Train: return Settings.maxTrains;
+                case VehicleKind.Ship: return Settings.maxShips;
+                case VehicleKind.Aircraft: return Settings.maxAircraft;
+                default: return Settings.maxRoadVehicles;
+            }
+        }
+
+        /// <summary>Fails if the company acting has all the vehicles of this sort that it may.</summary>
+        private CommandResult RoomFor(VehicleKind kind)
+        {
+            bool road = kind == VehicleKind.Bus || kind == VehicleKind.Truck || kind == VehicleKind.Tram;
+            int count = 0;
+            foreach (var vehicle in Vehicles)
+            {
+                if (vehicle.Owner != acting.Id) continue;
+                bool same = road ? vehicle.Kind == VehicleKind.Bus || vehicle.Kind == VehicleKind.Truck || vehicle.Kind == VehicleKind.Tram : vehicle.Kind == kind;
+                if (same) count++;
+            }
+            if (count < MostVehicles(kind)) return CommandResult.Success;
+            string sort = road ? "road vehicles" : kind == VehicleKind.Train ? "trains" : kind == VehicleKind.Ship ? "ships" : "aircraft";
+            return CommandResult.Fail($"A company may have {MostVehicles(kind)} {sort} at most.");
+        }
+
         private int NextNumber(VehicleKind kind) => NextNumberFor(kind, acting.Id);
 
         private int NextNumberFor(VehicleKind kind, int company)
@@ -158,6 +186,8 @@ namespace UnityTTD.Core
                 var type = vehicle is Truck source1 ? (source1.RefitTo == null ? source1.Type : SameShape(source1.RefitTo, source1.Type.shape))
                     : vehicle is Bus source2 && !(vehicle is Tram) ? source2.Type : null;
                 if (type != null && !CanBuy(type)) return CommandResult.Fail($"The {type.name} is no longer sold.");
+                var room = RoomFor(vehicle.Kind);
+                if (!room.Ok) return room;
                 int price = type?.price ?? Settings.tramVehicleCost;
                 int now = Price(price);
                 var result = Pay(price, FinanceCategory.Vehicles);

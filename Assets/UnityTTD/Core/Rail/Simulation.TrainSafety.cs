@@ -46,7 +46,7 @@ namespace UnityTTD.Core
         {
             int power = PowerAtFront(train);
             if (power <= 0) return QuickestStart;
-            float pull = Pull * power / Weight(train) / Math.Max(0.5f, train.Pace);
+            float pull = Pull * power / Weight(train, Settings.freightWeight) / Math.Max(0.5f, train.Pace);
             return Math.Max(SlowestStart, Math.Min(QuickestStart, pull));
         }
 
@@ -58,10 +58,15 @@ namespace UnityTTD.Core
         }
 
         /// <summary>Tonnes of the whole train with what is aboard.</summary>
-        internal static float Weight(Train train)
+        internal static float Weight(Train train, int freight = 1)
         {
             float weight = train.Engine.weight + train.Passengers * PassengerTonnes + train.EngineMailLoad * CargoTonnes;
-            foreach (var wagon in train.Wagons) weight += wagon.IsEngine ? wagon.Engine.weight : CarTonnes + wagon.Load * CargoTonnes;
+            foreach (var wagon in train.Wagons)
+            {
+                // As in OpenTTD, everything but people and mail counts as freight.
+                bool heavy = !wagon.IsEngine && !wagon.IsCarriage && wagon.CargoId != Mail;
+                weight += wagon.IsEngine ? wagon.Engine.weight : CarTonnes + wagon.Load * CargoTonnes * (heavy ? Math.Max(1, freight) : 1);
+            }
             return Math.Max(1f, weight);
         }
 
@@ -80,7 +85,7 @@ namespace UnityTTD.Core
             int power = PowerAtFront(train);
             if (power <= 0) return float.MaxValue;
 
-            float holding = Weight(train) * 1000f * 9.81f * (Rolling + Climbing * climbing / train.Units);
+            float holding = Weight(train, Settings.freightWeight) * 1000f * 9.81f * (Rolling + Climbing * climbing / train.Units);
             float speed = power * 746f / holding / MetresPerTile;
             return Math.Max(SlowestClimb, speed);
         }

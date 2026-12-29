@@ -121,7 +121,9 @@ namespace UnityTTD.Game
             Rule("Town growth", GameRule.TownGrowth, new[] { "None", "Slow", "Normal", "Fast", "Very fast" }, new[] { 0, 1, 2, 3, 4 });
             Rule("Town councils", GameRule.CouncilTolerance, new[] { "Lenient", "Neutral", "Hostile", "Allow all" }, new[] { 0, 1, 2, 3 });
             Rule("Vehicle breakdowns", GameRule.Breakdowns, NewGameChoices.BreakdownNames, new[] { 0, 1, 2 });
-            Rule("Days between services", GameRule.ServiceInterval, new[] { "Never", "30", "90", "150" }, new[] { 0, 30, 90, 150 });
+            var intervals = new[] { 0, 30, 90, 150 };
+            Rule(simulation.Settings.timeInMinutes ? "Time between services" : "Days between services", GameRule.ServiceInterval,
+                Array.ConvertAll(intervals, days => days == 0 ? "Never" : simulation.Settings.timeInMinutes ? simulation.Duration(days) : days.ToString()), intervals);
             Rule("Subsidy pays", GameRule.SubsidyMultiplier, new[] { "1.5x", "2x", "3x", "4x" }, new[] { 0, 1, 2, 3 });
             Rule("Subsidy lasts", GameRule.SubsidyYears, new[] { "Off", "1 year", "2 years", "5 years" }, new[] { 0, 1, 2, 5 });
             Rule("Founding towns", GameRule.FoundingTowns, new[] { "Off", "On" }, new[] { 0, 1 });
@@ -138,6 +140,21 @@ namespace UnityTTD.Game
             Rule("Exclusive transport rights", GameRule.ExclusiveRights, onOff, bits);
             Rule("Paying for road works", GameRule.RoadWorks, onOff, bits);
             Rule("Upkeep of track, road and stations", GameRule.Upkeep, onOff, bits);
+            GUILayout.Space(8f);
+            Rule("Economy", GameRule.EconomyType, NewGameChoices.EconomyNames, NewGameChoices.EconomyTypes);
+            if (simulation.Settings.timeInMinutes) Rule("A calendar year takes", GameRule.MinutesPerYear, NewGameChoices.YearLengthNames, NewGameChoices.YearLengths);
+            var scales = new[] { 15, 50, 100, 150, 200, 300 };
+            var scaleNames = new[] { "15%", "50%", "100%", "150%", "200%", "300%" };
+            Rule("Town cargo", GameRule.TownCargoScale, scaleNames, scales);
+            Rule("Industry cargo", GameRule.IndustryCargoScale, scaleNames, scales);
+            Rule("Cargo ageing speed", GameRule.CargoAgeing, new[] { "0%", "50%", "100%", "150%", "250%" }, new[] { 0, 50, 100, 150, 250 });
+            Rule("Weight of freight", GameRule.FreightWeight, new[] { "1x", "2x", "3x", "5x", "10x" }, new[] { 1, 2, 3, 5, 10 });
+            var limits = new[] { 0, 50, 100, 200, 300, 500, 5000 };
+            var limitNames = Array.ConvertAll(limits, limit => limit.ToString());
+            Rule("Most trains a company", GameRule.MaxTrains, limitNames, limits);
+            Rule("Most road vehicles a company", GameRule.MaxRoadVehicles, limitNames, limits);
+            Rule("Most ships a company", GameRule.MaxShips, limitNames, limits);
+            Rule("Most aircraft a company", GameRule.MaxAircraft, limitNames, limits);
             var sharing = new[] { "Manual", "Asymmetric", "Symmetric" };
             var modes = new[] { 0, 1, 2 };
             GUILayout.Space(8f);
@@ -153,6 +170,11 @@ namespace UnityTTD.Game
             GUILayout.Label(T("Sandbox (a game that uses these keeps no high score)"));
             Rule("Unlimited money", GameRule.UnlimitedMoney, onOff, bits);
             Rule("All vehicles, bridges and airports", GameRule.AllVehicles, onOff, bits);
+            Rule("Remove industries, councils never object", GameRule.MagicBulldozer, onOff, bits);
+            Rule("Station ratings always full", GameRule.PerfectRatings, onOff, bits);
+            Rule("Set what industries make", GameRule.SetProduction, onOff, bits);
+            DrawYearJump();
+            DrawCompanySwitch();
             GUILayout.Space(8f);
             if (MenuButton("Back")) Show(Screens.Pause);
         }
@@ -161,7 +183,62 @@ namespace UnityTTD.Game
         {
             int current = Array.IndexOf(values, rule == GameRule.Autorenew ? (MyCompany.Autorenew ? 1 : 0) : simulation.RuleValue(rule));
             int picked = Choice(label, current, names);
-            if (picked != current && picked >= 0) Do(new SetRuleCommand(rule, values[picked]), r => message = r.Error ?? "");
+            if (picked == current || picked < 0) return;
+            var command = new SetRuleCommand(rule, values[picked]);
+            if (rule == GameRule.Autorenew) Do(command, r => message = r.Error ?? "");
+            else DoAsHost(command);
+        }
+
+        /// <summary>
+        /// Sends what only the first company may do. On one computer the player is that company's
+        /// owner whichever company they have gone over to.
+        /// </summary>
+        private void DoAsHost(Command command)
+        {
+            if (session != null)
+            {
+                Do(command, r => message = r.Error ?? "");
+                return;
+            }
+            command.Company = 0;
+            message = simulation.Execute(command).Error ?? "";
+        }
+
+        private void DrawYearJump()
+        {
+            int year = simulation.Calendar.Date.Year, to = year;
+            GUILayout.Label($"{T("Year")}: {year}");
+            GUILayout.BeginHorizontal();
+            foreach (int step in new[] { -10, -1, 1, 10 })
+            {
+                if (GUILayout.Button(step > 0 ? $"+{step}" : step.ToString(), GUILayout.Height(28f))) to = year + step;
+            }
+            GUILayout.EndHorizontal();
+            if (to != year) DoAsHost(new SandboxSetYearCommand(Math.Max(Simulation.EarliestYear, Math.Min(Simulation.LatestYear, to))));
+        }
+
+        /// <summary>Over the network each player keeps the company they joined, so only one computer offers this.</summary>
+        private void DrawCompanySwitch()
+        {
+            if (session != null) return;
+            var open = new System.Collections.Generic.List<Company>();
+            foreach (var company in simulation.Companies)
+            {
+                if (!company.Closed) open.Add(company);
+            }
+            if (open.Count < 2) return;
+            GUILayout.Label(T("Play as"));
+            int current = open.IndexOf(MyCompany);
+            int picked = GUILayout.SelectionGrid(current, open.ConvertAll(c => c.Name).ToArray(), 3);
+            if (picked == current || picked < 0) return;
+            var result = simulation.Execute(new SandboxSwitchCompanyCommand(open[picked].Id));
+            if (!result.Ok)
+            {
+                message = result.Error;
+                return;
+            }
+            localCompany = open[picked].Id;
+            message = $"You now run {open[picked].Name}.";
         }
     }
 }
