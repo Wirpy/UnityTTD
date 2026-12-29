@@ -90,6 +90,7 @@ Goal=Ziel
 Pause=Pause
 New trucks wait for a full load=Neue Lkw warten auf volle Ladung
 See-through buildings=Gebäude durchsichtig
+Underground view=Untergrundansicht
 Sell newest tram (via depot)=Neueste Straßenbahn verkaufen (über Depot)
 Finances=Finanzen
 Hide finances=Finanzen ausblenden

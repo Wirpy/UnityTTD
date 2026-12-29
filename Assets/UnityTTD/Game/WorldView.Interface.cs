@@ -66,7 +66,7 @@ namespace UnityTTD.Game
                 renderer.enabled = mode != SeeMode.Hidden;
                 var block = new MaterialPropertyBlock();
                 renderer.GetPropertyBlock(block);
-                block.SetFloat(Fade, mode == SeeMode.SeeThrough ? 1f : 0f);
+                block.SetFloat(Fade, mode == SeeMode.SeeThrough || Underground ? 1f : 0f);
                 renderer.SetPropertyBlock(block);
             }
         }

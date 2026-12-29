@@ -162,19 +162,21 @@ namespace UnityTTD.Game
                 Bar(middle + across * side, along, new Vector3(0.1f, 0.12f, along.magnitude), Stone);
         }
 
+        private void Deck(Vector3 start, Vector3 end, Span span) =>
+            Deck(start, end, span.Road, span.Road ? RailType.Rail : simulation.Map.RailTypeAt(span.A));
+
         /// <summary>A slab carrying road or rails from one point to another.</summary>
-        private void Deck(Vector3 start, Vector3 end, Span span)
+        private void Deck(Vector3 start, Vector3 end, bool road, RailType kind)
         {
             var along = end - start;
             var middle = Vector3.Lerp(start, end, 0.5f);
             var across = Vector3.Cross(Vector3.up, along.normalized);
             Bar(middle + Vector3.down * 0.04f, along, new Vector3(0.75f, 0.08f, along.magnitude), Stone);
-            if (span.Road)
+            if (road)
             {
                 Bar(middle + Vector3.up * 0.01f, along, new Vector3(0.6f, 0.02f, along.magnitude), Tarmac);
                 return;
             }
-            var kind = simulation.Map.RailTypeAt(span.A);
             if (kind == RailType.Monorail)
             {
                 Bar(middle + Vector3.up * 0.035f, along, new Vector3(0.12f, 0.08f, along.magnitude), Concrete);

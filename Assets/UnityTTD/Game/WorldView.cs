@@ -129,6 +129,11 @@ namespace UnityTTD.Game
             if (span != null && span.Tunnel) DrawSpanEnd(tile, span);
             DrawSpanSignal(tile);
             DrawLand(tile);
+            if (Underground)
+            {
+                Ghost(holder);
+                DrawTunnels(tile, holder);
+            }
         }
 
         /// <summary>A heap of earth behind two striped barriers.</summary>
@@ -228,6 +233,7 @@ namespace UnityTTD.Game
                     // A curve may climb a hillside, so each point is put on the ground.
                     return OnGround(new Vector3(x + 0.5f, 0f, y + 0.5f));
                 }, curve.Legs.Count * 3);
+                if (Underground) Ghost(holder);
             }
         }
 

@@ -171,6 +171,7 @@ namespace UnityTTD.Game
                 yield return new Shortcut(key, "See through: " + SeeOptions.Names[i], () => CycleSee(kind, SeeMode.SeeThrough), ctrl: true);
                 if (SeeOptions.CanHide(kind)) yield return new Shortcut(key, "Hide: " + SeeOptions.Names[i], () => CycleSee(kind, SeeMode.Hidden), true, true);
             }
+            yield return new Shortcut(KeyCode.U, "Underground view", ToggleUnderground, ctrl: true);
             yield return new Shortcut(KeyCode.Delete, "Close all windows", () => CloseAll(false));
             yield return new Shortcut(KeyCode.Backspace, "Close all windows", () => CloseAll(false));
             yield return new Shortcut(KeyCode.Delete, "Close pinned windows too", () => CloseAll(true), true);

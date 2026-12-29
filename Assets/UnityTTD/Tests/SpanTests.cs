@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using NUnit.Framework;
 using UnityTTD.Core;
 
@@ -77,6 +78,27 @@ namespace UnityTTD.Tests
             Assert.AreEqual(new TileCoord(12, 4), span.B);
             // Road can be laid on the hill above it.
             Assert.IsTrue(simulation.BuildRoad(new TileCoord(10, 4)).Ok);
+        }
+
+        [Test]
+        public void EveryTileOfATunnelHasItsPiece()
+        {
+            var simulation = NewGame();
+            Ridge(simulation);
+            Assert.IsTrue(simulation.BuildTunnel(new TileCoord(8, 4), false).Ok);
+            var pieces = new List<TunnelPiece>();
+            for (int x = 7; x <= 13; x++) simulation.Map.TunnelPiecesAt(new TileCoord(x, 4), pieces);
+            simulation.Map.TunnelPiecesAt(new TileCoord(10, 5), pieces);
+
+            Assert.AreEqual(5, pieces.Count);
+            for (int i = 0; i < pieces.Count; i++)
+            {
+                Assert.AreEqual(new TileCoord(8 + i, 4), pieces[i].Tile);
+                Assert.AreEqual(Side.West, pieces[i].From);
+                Assert.AreEqual(Side.East, pieces[i].To);
+                Assert.AreEqual(0f, pieces[i].FromLevel);
+                Assert.IsFalse(pieces[i].Road);
+            }
         }
 
         [Test]

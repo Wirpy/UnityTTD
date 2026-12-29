@@ -162,6 +162,31 @@ namespace UnityTTD.Tests
         }
     
         [Test]
+        public void TrackBelowTheGroundIsShownAsTunnelWithItsMouths()
+        {
+            var simulation = Rich();
+            var at = OpenBlock(simulation, 10, 3);
+            for (int x = at.X + 4; x <= at.X + 6; x++)
+            {
+                for (int y = at.Y; y <= at.Y + 1; y++) Assert.IsTrue(simulation.ChangeHeight(x, y, 1).Ok);
+            }
+            Assert.IsTrue(simulation.BuildFreeTrack(East(at, 10), 0).Ok);
+
+            var pieces = new List<TunnelPiece>();
+            foreach (var tile in East(at, 10)) simulation.Map.TunnelPiecesAt(tile, pieces);
+
+            // The two slopes and what lies between them.
+            Assert.AreEqual(4, pieces.Count);
+            for (int i = 0; i < pieces.Count; i++)
+            {
+                Assert.AreEqual(at.Offset(3 + i, 0), pieces[i].Tile);
+                Assert.AreEqual(0f, pieces[i].FromLevel);
+                Assert.AreEqual(0f, pieces[i].ToLevel);
+                Assert.IsFalse(pieces[i].Road);
+            }
+        }
+
+        [Test]
         public void TrackGoesStraightIntoAHillAndOutTheOtherSide()
         {
             var simulation = Rich();

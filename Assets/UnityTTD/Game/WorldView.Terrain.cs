@@ -65,7 +65,7 @@ namespace UnityTTD.Game
             mesh.RecalculateNormals();
             groundMeshes[tile] = mesh;
 
-            var ground = new GameObject("Ground");
+            var ground = new GameObject(GroundName);
             ground.AddComponent<MeshFilter>().sharedMesh = mesh;
             var plain = GroundMaterial(colour);
             // Snow, sand and toy ground are plain colour; the grass picture would hide them.
@@ -95,7 +95,7 @@ namespace UnityTTD.Game
                 vertices.Add(new Vector3(bx, map.CornerHeight(bx, by) * LevelHeight, by));
                 vertices.Add(new Vector3(bx, top, by));
                 vertices.Add(new Vector3(ax, top, ay));
-                for (int i = 0; i < 4; i++) uv.Add(Vector2.zero);
+                for (int i = 0; i < 4; i++) uv.Add(new Vector2(0.5f, 0.5f)); // Not an edge, so no wall in the underground view.
                 triangles.AddRange(new[] { first, first + 1, first + 2, first, first + 2, first + 3 });
             }
             var ground = mesh.triangles;

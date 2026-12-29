@@ -23,6 +23,7 @@ namespace UnityTTD.Game
             if (DrawIndustryModels(industry))
             {
                 Mark(holder, 0, SeeKind.Industries);
+                if (Underground) Ghost(holder);
                 return;
             }
 
@@ -32,6 +33,7 @@ namespace UnityTTD.Game
             }
             Shape(PrimitiveType.Cylinder, OnGround(Centre(industry.Cells[0])) + Vector3.up * (height + 0.3f), new Vector3(0.3f, 0.3f, 0.3f), Color.grey);
             Mark(holder, 0, SeeKind.Industries);
+            if (Underground) Ghost(holder);
         }
 
         /// <summary>Set when what is drawn of the map has changed.</summary>
