@@ -47,6 +47,8 @@ namespace UnityTTD.Core
         public bool newspapers = true;
         /// <summary>What is earned and paid rising from where it happened.</summary>
         public bool floatingSums = true;
+        /// <summary>A percentage over each vehicle while it loads.</summary>
+        public bool loadingPercent = true;
         /// <summary>OpenTTD's shortcut keys, with the arrows moving the view, rather than the first set.</summary>
         public bool openTtdKeys = true;
         /// <summary>Shortcut keys that have been changed, as <see cref="KeyBindings"/> writes them.</summary>

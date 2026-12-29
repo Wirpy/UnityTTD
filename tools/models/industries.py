@@ -16,6 +16,7 @@ BROWN_BARK = paint('bark', '#784810', '#8c5814', '#6c4010', '#9c6820')
 CUT = paint('speckle', '#d89420', '#c88418', '#e0a438')
 SAWN = paint('planks', '#d8c078', '#c8b068', '#e0cc8c', '#b89c50')
 GLASS = paint('glass', '#282c54', '#303454', '#3c4064', '#505074')
+FIRE = paint('glow', '#f08820', '#f8b030', '#e85818', '#f8d048')
 IRON, STEEL, DARK, SAND = '#484848', '#747474', '#1c1410', '#c8b078'
 
 
@@ -72,13 +73,24 @@ def winding_tower():
         beam(m, (x, .97 * TILE, 0), (x, y + 1, top - 1), .7, IRON)          # the long raking leg
         for z in (28, 35):
             beam(m, (x, y - 3, up(z)), (x, y + 3, up(z + 4)), .3, IRON)
-        m.tube('x', (y, top + 1.5), x - .5, x + .5, 5, IRON, 14, cap='#606060')
-        m.tube('x', (y, top + 1.5), x - .7, x + .7, 1.2, STEEL, 8)
     for z in (30, 40, 46):
         for dy in (-1.8, 1.8):
             beam(m, (.16 * TILE, y + dy, up(z)), (.4 * TILE, y + dy, up(z)), .35, STEEL)
     for k in (.45, .75):
         beam(m, (.16 * TILE, y + (.97 * TILE - y) * k, top * (1 - k)), (.4 * TILE, y + (.97 * TILE - y) * k, top * (1 - k)), .4, IRON)
+    return m
+
+
+def winding_wheels():
+    """The two spoked wheels at the top of 2013's headframe."""
+    m, y, z = Model(), .2 * TILE, up(46) + 1.5
+    for x in (.16 * TILE, .4 * TILE):
+        rim = [(y + 5 * math.cos(i * math.pi / 7), z + 5 * math.sin(i * math.pi / 7)) for i in range(14)]
+        for (ya, za), (yb, zb) in zip(rim, rim[1:] + rim[:1]):
+            beam(m, (x, ya, za), (x, yb, zb), .55, IRON)
+        for (ya, za), (yb, zb) in zip(rim[:4], rim[7:11]):
+            beam(m, (x, ya, za), (x, yb, zb), .25, '#a8a8a8')
+        m.tube('x', (y, z), x - .7, x + .7, 1.2, STEEL, 8)
     return m
 
 
@@ -276,14 +288,20 @@ def pump_jack():
     for y in (18, 27):
         beam(m, (15, y, 2), (21, 22.5, up(21)), .8, RED_IRON)
         beam(m, (28, y, 2), (21, 22.5, up(21)), .8, RED_IRON)
-    beam(m, (8, 22.5, up(17)), (34, 22.5, up(24)), 1.2, RED_IRON)          # the walking beam
-    m.box(5, 10, 20.5, 24.5, up(11), up(21), STEEL, PALE_TANK)             # its head
-    beam(m, (7.5, 22.5, up(11)), (7.5, 22.5, 1), .25, IRON)
+    beam(m, (7.5, 22.5, up(14)), (7.5, 22.5, 1), .25, IRON)
     m.box(29, 39, 17, 28, 2, up(11), BRICK, IRON)
     m.box(31, 36, 19, 25, up(11), up(16), '#505050')
     for y in (17.5, 27.5):
         m.tube('y', (30, up(9)), y - .6, y + .6, 4, IRON, 12)
-    beam(m, (30, 22.5, up(9)), (34, 22.5, up(24)), .5, STEEL)
+    return m
+
+
+def walking_beam():
+    """The part of 2174 that nods."""
+    m = Model()
+    beam(m, (8, 22.5, up(17)), (34, 22.5, up(24)), 1.2, RED_IRON)
+    m.box(5, 10, 20.5, 24.5, up(11), up(21), STEEL, PALE_TANK)             # its head
+    beam(m, (30, 22.5, up(14)), (34, 22.5, up(24)), .5, STEEL)
     return m
 
 
@@ -296,7 +314,7 @@ def flare_tower():
         r = 4.8 - z / 24
         m.box(MID_X - r, MID_X + r, MID_Y - r, MID_Y + r, up(z), up(z + 1.2), PALE_TANK, base=IRON)
     turned(m, (MID_X, MID_Y), [(up(52), 1.2), (up(62), 1.2)], STEEL, 8)
-    turned(m, (MID_X, MID_Y), [(up(62), 1), (up(66), 3), (up(72), 1.6), (up(78), .1)], ORANGE_IRON, 8)
+    turned(m, (MID_X, MID_Y), [(up(62), 1), (up(66), 3), (up(72), 1.6), (up(78), .1)], FIRE, 8)
     return m
 
 
@@ -380,7 +398,7 @@ def oil_rig():
             beam(m, (*a, up(z)), (*b, up(z)), .4, RED_IRON)
     m.box(13, 18, 30, 35, up(58), up(61), RED_IRON)
     beam(m, (6, 8, up(19)), (-6, -4, up(44)), .7, RED_IRON)                 # flare boom
-    turned(m, (-6, -4), [(up(44), 1), (up(48), 2.4), (up(54), .1)], ORANGE_IRON, 8)
+    turned(m, (-6, -4), [(up(44), 1), (up(48), 2.4), (up(54), .1)], FIRE, 8)
     beam(m, (38, 36, up(19)), (43, 43, up(30)), 1, ORANGE_IRON)
     turned(m, (43, 43), [(up(30), 9), (up(32), 9), (up(32), .1)], PALE_TANK, 16)
     turned(m, (43, 43), [(up(32), 7), (up(32.3), 7), (up(32.3), .1)], YELLOW, 16)
@@ -538,7 +556,7 @@ def mill_frame():
         beam(m, (x, 8, up(24)), (x, 37, up(24)), .9, RED_IRON)
     for y in (8, 22, 37):
         beam(m, (18, y, up(22)), (40, y, up(24)), .7, RED_IRON)
-    turned(m, (31, 16), [(.4, 4), (up(8), 5.5)], IRON, 12, '#f08820', 3)
+    turned(m, (31, 16), [(.4, 4), (up(8), 5.5)], IRON, 12, FIRE, 3)
     return m
 
 
@@ -569,7 +587,7 @@ def furnace():
     m = tile(CONCRETE)
     house = House(m, (.12, .82), (.15, .85), 34, BRICK, SAND)
     house.panel('left', 6, house.length('left') - 6, 0, 17, IRON, .12)
-    house.panel('left', 11, house.length('left') - 11, 0, 8, '#f08820', .2)
+    house.panel('left', 11, house.length('left') - 11, 0, 8, FIRE, .2)
     house.band(20, 4, .3, BLUE_TANK)
     house.gable(10, 'x', paint('ribs', '#7c3020', '#8c3c28'))
     beam(m, (41, 8, .4), (33, 10, up(34)), 2, IRON)
@@ -668,7 +686,7 @@ def bank(number):
     return build
 
 
-MODELS = {2174: pump_jack, 2086: flare_tower, 2089: cracker, 2092: columns, 2083: tall_tank, 2080: round_tank,
+MODELS = {602013: winding_wheels, 602174: walking_beam, 2174: pump_jack, 2086: flare_tower, 2089: cracker, 2092: columns, 2083: tall_tank, 2080: round_tank,
           2095: refinery_office, 2098: oil_rig, 2108: lambda: farm_house(True), 2109: lambda: farm_house(False),
           2113: farm_barn, 2115: silos, 2111: animal_sheds, 2117: pen, 2150: factory_chimneys, 2151: factory_tower,
           2152: factory_hall, 2149: factory_yard, 2119: mill_sheds, 2121: mill_frame, 2123: mill_chimney,

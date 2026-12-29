@@ -143,6 +143,7 @@ namespace UnityTTD.Game
 
             options.newspapers = GUILayout.Toggle(options.newspapers, T("Show big events as a newspaper"));
             options.floatingSums = GUILayout.Toggle(options.floatingSums, T("Show income and costs on the map"));
+            options.loadingPercent = GUILayout.Toggle(options.loadingPercent, T("Show how full loading vehicles are"));
             options.pixelFont = GUILayout.Toggle(options.pixelFont, T("OpenTTD's pixel font"));
             options.openTtdKeys = GUILayout.Toggle(options.openTtdKeys, T("OpenTTD's shortcut keys (the arrows move the view)"));
 

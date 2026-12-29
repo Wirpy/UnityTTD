@@ -278,26 +278,26 @@ def shed(m, a, b, height, wall, trim, opening, top):
     return house
 
 
-def rail_depot():
+def rail_depot(wall=RED, trim='#6c2c1c', roof=SLATE):
     """1066: a brick engine shed with arched windows and a raised strip along its slate roof."""
     m = Model()
-    house = shed(m, (-.45, .45), (-.33, .33), 14, RED, '#6c2c1c', 9.5, 12.5)
+    house = shed(m, (-.45, .45), (-.33, .33), 14, wall, trim, 9.5, 12.5)
     for side in ('right', 'back left'):
         for i in range(3):
             u = house.length(side) * (i + .5) / 3
-            house.slab(side, u - 2.6, u + 2.6, 2.6, 11, .25, '#6c2c1c')
+            house.slab(side, u - 2.6, u + 2.6, 2.6, 11, .25, trim)
             house.panel(side, u - 1.7, u + 1.7, 3.4, 9.2, '#141414', .35)
             house.panel(side, u - 1, u + 1, 9.2, 10.3, '#141414', .35)
         for i in range(4):
             u = min(max(house.length(side) * i / 3, .8), house.length(side) - .8)
-            house.slab(side, u - .8, u + .8, 0, 13.6, .6, RED)
-    house.gable(7, 'x', SLATE, 1.4)
+            house.slab(side, u - .8, u + .8, 0, 13.6, .6, wall)
+    house.gable(7, 'x', roof, 1.4)
     z = house.ridge
-    m.box(-16, 16, -2.6, 2.6, z - 2, z + 1.4, RED)
+    m.box(-16, 16, -2.6, 2.6, z - 2, z + 1.4, wall)
     for s in (1, -1):
-        m.face([(-17, s * 3.6, z + 1.2), (17, s * 3.6, z + 1.2), (17, 0, z + 3), (-17, 0, z + 3)], SLATE, (0, s * .4, 1))
+        m.face([(-17, s * 3.6, z + 1.2), (17, s * 3.6, z + 1.2), (17, 0, z + 3), (-17, 0, z + 3)], roof, (0, s * .4, 1))
     for x, s in ((-16, -1), (16, 1)):
-        m.face([(x, -2.6, z + 1.4), (x, 2.6, z + 1.4), (x, 0, z + 2.9)], RED, (s, 0, 0))
+        m.face([(x, -2.6, z + 1.4), (x, 2.6, z + 1.4), (x, 0, z + 2.9)], wall, (s, 0, 0))
     return m
 
 
@@ -449,6 +449,7 @@ MODELS = {
     1069: open_platforms, 1073: station_house, 1075: arches,
     2700: bus_stop, 2716: truck_stop, 2704: lambda: sign_only(BLUE), 2720: lambda: sign_only('#1c7c8c'),
     1066: rail_depot, 1411: road_depot,
+    401066: lambda: rail_depot('#b8b8b0', '#70706c', '#787c88'), 501066: lambda: rail_depot('#e0e4ec', '#3878bc', '#3c5c90'),
     1275: lambda: signal(False, False), 1276: lambda: signal(True, False),
     OWN + 1275: lambda: signal(False, True), OWN + 1276: lambda: signal(True, True),
     2437: lambda: deck(RAIL_DECK, False), 2445: lambda: deck(ROAD_DECK, False), 2553: lambda: deck(RAIL_DECK, True), 2555: lambda: deck(ROAD_DECK, True),

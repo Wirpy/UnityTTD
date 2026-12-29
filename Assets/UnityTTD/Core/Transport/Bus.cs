@@ -79,8 +79,8 @@ namespace UnityTTD.Core
                 stop.Visit(Years(settings), Speed(settings));
                 if (move == PacketMove.Transfer)
                 {
-                    FeederCredit += packet.Transfer(Fares.ForPassengers((int)packet.Units,
-                        packet.Origin.ManhattanDistance(stop.Tile), packet.Seconds, settings), settings);
+                    FeederCredit += HandedOn(packet.Transfer(Fares.ForPassengers((int)packet.Units,
+                        packet.Origin.ManhattanDistance(stop.Tile), packet.Seconds, settings), settings));
                     stop.Receive(packet);
                     transferred = true;
                 }

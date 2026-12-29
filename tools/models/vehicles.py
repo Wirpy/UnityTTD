@@ -295,27 +295,47 @@ def bogies(m, half, ends=(-6.6, 6.6)):
             m.box(middle - 2.7, middle + 2.7, s * 2.9, s * 3.2, .9, 1.7, IRON)
 
 
+def skirt(m, kind, ends=10):
+    """In place of wheels: a monorail car straddles its beam, a maglev one wraps a wide, low guideway."""
+    if kind == 'monorail':
+        for s in (1, -1):
+            m.box(-ends, ends, s * 2.9, s * 3.8, .4, 2.4, '#484c58')
+            m.box(-ends, ends, s * 3.8, s * 3.95, 1.3, 1.9, '#d8a020')
+    else:
+        for s in (1, -1):
+            m.face([(-ends, s * 4.8, .3), (ends, s * 4.8, .3), (ends, s * 3.5, 2.6), (-ends, s * 3.5, 2.6)], '#e0e4ec', (0, s, .5))
+            m.face([(-ends, s * 4.4, .3), (ends, s * 4.4, .3), (ends, s * 3.1, 2.6), (-ends, s * 3.1, 2.6)], '#585c68', (0, -s, -.5))
+            m.box(-ends, ends, s * 4.3, s * 4.85, .2, .6, '#3878bc')
+
+
 def buffers(m, front, back, z=2.4):
     for s, x in ((1, front), (-1, back)):
         for y in (-2.3, 2.3):
             m.tube('x', (y, z), *sorted((x, x + s * .8)), .45, STEEL, 8)
 
 
-def wagon(cargo):
+def wagon(cargo, kind=None):
     m = Model()
     m.box(-9.9, 9.9, -2, 2, 1.5, 2.3, IRON)
-    bogies(m, 3.6)
+    if kind:
+        skirt(m, kind)
+    else:
+        bogies(m, 3.6)
     bed(m, cargo, -10, 10, 3.7)
-    buffers(m, 10, -10, 2.6)
+    if not kind:
+        buffers(m, 10, -10, 2.6)
     return m
 
 
-def carriage():
+def carriage(kind=None):
     """2733: blue with light lines above and below a row of windows, under a dark arched roof."""
     m = Model()
     e, half = 10.2, 3.6
     m.box(-e, e, -half + .3, half - .3, 1.6, 2.2, IRON)
-    bogies(m, half)
+    if kind:
+        skirt(m, kind, e)
+    else:
+        bogies(m, half)
     m.box(-e, e, -half, half, 2.2, 7.4, LOW)
     roof = [(-3.85, 7.3), (-3.2, 8.4), (-1.6, 9.1), (0, 9.3), (1.6, 9.1), (3.2, 8.4), (3.85, 7.3)]
     dark = paint('speckle', '#303030', '#303030', '#383838', '#404040', '#282828')
@@ -335,7 +355,8 @@ def carriage():
         m.box(s * e, s * (e + .45), -1.5, 1.5, 2.2, 7.2, IRON)
     for x in (-6, -2, 2, 6):
         m.box(x - .5, x + .5, -.4, .4, 9.1, 9.7, STEEL)
-    buffers(m, e, -e)
+    if not kind:
+        buffers(m, e, -e)
     return m
 
 
@@ -606,3 +627,10 @@ for _truck, _wagon, _cargo in ((3292, 2737, 'coal'), (3348, 2765, 'wood'), (3300
     MODELS[_wagon] = lambda c=_cargo: wagon(c)
     if _cargo not in CLOSED:
         MODELS[LOAD + _wagon] = lambda c=_cargo: load(c, *WAGON_BED)
+
+# Monorail and maglev cars: the same bodies, without wheels.
+for _base, _kind in ((400000, 'monorail'), (500000, 'maglev')):
+    MODELS[_base + 2733] = lambda k=_kind: carriage(k)
+    for _wagon, _cargo in ((2737, 'coal'), (2765, 'wood'), (2741, 'mail'), (2745, 'oil'), (2749, 'livestock'),
+                           (2753, 'goods'), (2761, 'grain'), (2773, 'iron_ore'), (2769, 'steel'), (2777, 'valuables')):
+        MODELS[_base + _wagon] = lambda c=_cargo, k=_kind: wagon(c, k)

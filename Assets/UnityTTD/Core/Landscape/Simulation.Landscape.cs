@@ -16,6 +16,10 @@ namespace UnityTTD.Core
         private const int FieldMonths = 8;
         private const int FieldsAtStart = 12;
         private const int FieldReach = 8;
+        /// <summary>A farm's fields move on to their next look about one month in this many.</summary>
+        private const int FieldChangeMonths = 3;
+        /// <summary>Further than this from every farm, a field belongs to nobody.</summary>
+        private const int FieldKept = FieldReach + 5;
         private const int LighthousesApart = 16;
         private const int TransmittersApart = 9;
 
@@ -47,7 +51,9 @@ namespace UnityTTD.Core
                 foreach (var farm in Farms())
                 {
                     if (landscape.Next(FieldMonths) == 0) PlantField(farm);
+                    if (landscape.Next(FieldChangeMonths) == 0) ChangeFields(farm);
                 }
+                ClearAbandonedFields();
             }
             if (Settings.treeGrowth && !GrowsByTheDay) GrowTrees(0, 1);
         }
@@ -120,6 +126,34 @@ namespace UnityTTD.Core
             foreach (var tile in open) Map.SetCover(tile, kind);
         }
 
+        /// <summary>Ploughed, sown, growing and ripe in turn.</summary>
+        private void ChangeFields(Industry farm)
+        {
+            var reach = new TileCoord(FieldReach, FieldReach);
+            foreach (var tile in Area(farm.Tile.Offset(-reach.X, -reach.Y), farm.Tile.Offset(reach.X, reach.Y)))
+            {
+                if (!Map.Contains(tile) || !Map.IsField(tile)) continue;
+                var cover = Map.CoverAt(tile);
+                Map.SetCover(tile, cover == GroundCover.FieldFour ? GroundCover.Field : cover + 1);
+            }
+        }
+
+        /// <summary>Fields whose farm has closed or been cleared go back to grass.</summary>
+        private void ClearAbandonedFields()
+        {
+            var farms = Farms();
+            for (int y = 0; y < Map.Height; y++)
+            {
+                for (int x = 0; x < Map.Width; x++)
+                {
+                    var tile = new TileCoord(x, y);
+                    if (Map[tile] != TileType.Grass || !Map.IsField(tile)) continue;
+                    if (!farms.Exists(f => Math.Abs(f.Tile.X - x) <= FieldKept && Math.Abs(f.Tile.Y - y) <= FieldKept))
+                        Map.SetCover(tile, GroundCover.None);
+                }
+            }
+        }
+
         /// <summary>
         /// A month in the woods, on every <paramref name="every"/>th row from <paramref name="first"/>:
         /// young trees grow, some spread and some die.
@@ -159,6 +193,7 @@ namespace UnityTTD.Core
                 else if (fate < 7)
                 {
                     Map[tile] = TileType.Grass;
+                    Saw(SightKind.Withered, tile);
                     trees--;
                 }
             }

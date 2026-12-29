@@ -171,6 +171,9 @@ namespace UnityTTD.Game
             return material;
         }
 
+        /// <summary>Null until some water has been drawn.</summary>
+        public Material Water => grounds.TryGetValue("water", out var found) ? found : null;
+
         public bool Has(int number) => models.ContainsKey(number);
 
         /// <summary>Puts a copy of a model under <paramref name="parent"/>, at a place measured from it.</summary>

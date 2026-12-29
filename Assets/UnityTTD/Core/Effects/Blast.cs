@@ -20,8 +20,37 @@ namespace UnityTTD.Core
         }
     }
 
+    /// <summary>Something that happened in a step which the view may act out.</summary>
+    public enum SightKind { Wreck, Withered, Jet, Gunship, SmallUfo, LargeUfo, Zeppelin }
+
+    /// <summary>Like <see cref="Blast"/>, only for show: not saved, and nothing in the game reads it.</summary>
+    public struct Sight
+    {
+        public SightKind Kind;
+        public float X;
+        public float Y;
+    }
+
     public partial class Simulation
     {
+        private const int MostSights = 64;
+        private readonly List<Sight> sights = new List<Sight>();
+
+        private void Saw(SightKind kind, float x, float y)
+        {
+            if (sights.Count >= MostSights) sights.RemoveAt(0);
+            sights.Add(new Sight { Kind = kind, X = x, Y = y });
+        }
+
+        private void Saw(SightKind kind, TileCoord tile) => Saw(kind, tile.X + 0.5f, tile.Y + 0.5f);
+
+        /// <summary>Hands over what there has been to see since the last call.</summary>
+        public void TakeSights(List<Sight> into)
+        {
+            into.AddRange(sights);
+            sights.Clear();
+        }
+
         /// <summary>Blasts that nobody has taken are forgotten past this many.</summary>
         private const int MostBlasts = 64;
 

@@ -12,6 +12,8 @@ COARSE = {'leaf': 0.95, 'needles': 0.95}
 # show them in the colour of the company that owns the thing.
 COMPANY = {'#0c2468', '#14347c', '#1c448c', '#285ca4', '#3878bc', '#4898d8'}
 MARK = 192
+# Flames and lamps, painted paint('glow', ...): the game makes pixels with this alpha flicker.
+GLOW = 240
 
 
 def spread(what):
@@ -69,6 +71,8 @@ def draw(what):
                 c = colours[(x // 2 + rnd.randint(0, 1)) % len(colours)]
             elif pattern == 'ribs':                         # ridged concrete or metal, upright
                 c = shade(rnd.choice(colours), (1.12, 1, .8, .92)[x % 4])
+            elif pattern == 'glow':
+                a = GLOW
             # 'speckle': any colour anywhere
             row.append(rgb(c) + (MARK if a and c in owned else a,))
         rows.append(row)

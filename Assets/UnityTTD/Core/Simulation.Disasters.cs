@@ -78,6 +78,7 @@ namespace UnityTTD.Core
             bool bus = pick < buses.Count;
             var wrecked = bus ? (RoadVehicle)buses[pick] : trucks[pick - buses.Count];
             wrecked.GetSegment(out var at, out _, out _);
+            Saw(SightKind.SmallUfo, at);
             Explode(wrecked);
             if (bus) buses.RemoveAt(pick);
             else trucks.RemoveAt(pick - buses.Count);
@@ -99,6 +100,7 @@ namespace UnityTTD.Core
             var target = PickIndustry(kind);
             if (target == null) return;
             target.Wreck(RebuildingMonths);
+            Saw(kind == "airplane" ? SightKind.Jet : SightKind.Gunship, target.Tile);
             int cell = 0;
             foreach (var tile in target.Cells)
             {
@@ -155,7 +157,12 @@ namespace UnityTTD.Core
         internal void ZeppelinCrash()
         {
             var airport = airports.Find(x => x.Type.Id == "small" || x.Type.Id == "city");
-            if (airport == null) return;
+            if (airport == null)
+            {
+                Saw(SightKind.Zeppelin, Map.Width / 2f, Map.Height / 2f);
+                return;
+            }
+            Saw(SightKind.Zeppelin, airport.Corner.X + 1.5f, airport.Corner.Y + 0.5f);
             airport.ClosedDays = ZeppelinDays;
             Explode(airport.Corner.X + 1.2f, airport.Corner.Y + 0.5f);
             Explode(airport.Corner.X + 2.1f, airport.Corner.Y + 0.6f, large: false);
@@ -200,6 +207,7 @@ namespace UnityTTD.Core
                 if (leg.Tile.ManhattanDistance(landing) <= BigUfoReach) train.Upkeep.Break(seconds);
             }
 
+            Saw(SightKind.LargeUfo, landing);
             Explode(landing);
             Explode(landing.X - 1.5f, landing.Y - 1.5f, large: false);
             Explode(landing.X + 2.5f, landing.Y + 1.5f, large: false);
