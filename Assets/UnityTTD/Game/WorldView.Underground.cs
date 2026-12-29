@@ -87,6 +87,8 @@ namespace UnityTTD.Game
                 var start = at + Edge(piece.From) + Vector3.up * (piece.FromLevel * LevelHeight);
                 var end = at + Edge(piece.To) + Vector3.up * (piece.ToLevel * LevelHeight);
                 Deck(start, end, piece.Road, piece.Rail);
+                // Where tunnels meet, their walls would stand across each other's way.
+                if (Meets(piece)) continue;
                 var along = end - start;
                 var across = Vector3.Cross(Vector3.up, along.normalized);
                 var middle = Vector3.Lerp(start, end, 0.5f);
@@ -99,6 +101,18 @@ namespace UnityTTD.Game
                 Bar(middle + Vector3.up * 0.34f, along, new Vector3(0.84f, 0.04f, 0.05f), Stone);
             }
             parent = was;
+        }
+
+        /// <summary>Whether another of the tile's pieces shares a level with this one, as at a branch.</summary>
+        private bool Meets(TunnelPiece piece)
+        {
+            int sharing = 0;
+            foreach (var other in pieces)
+            {
+                if (Mathf.Min(other.FromLevel, other.ToLevel) <= Mathf.Max(piece.FromLevel, piece.ToLevel)
+                    && Mathf.Min(piece.FromLevel, piece.ToLevel) <= Mathf.Max(other.FromLevel, other.ToLevel)) sharing++;
+            }
+            return sharing > 1;
         }
     }
 }

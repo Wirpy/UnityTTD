@@ -32,18 +32,49 @@ namespace UnityTTD.Core
         {
             if (!Available(railType)) return NotYet();
             if (Array.IndexOf(TrackCurve.Sizes, size) < 0) return CommandResult.Fail("There is no curve of that size.");
-            var curve = TrackCurve.Plan(start, heading, left, size);
+            return Lay(TrackCurve.Plan(start, heading, left, size), railType);
+        }
+
+        /// <summary>
+        /// Lays an S-bend that starts on a tile, heading one way, and carries the line one tile to
+        /// the left or right. All of it is built, or none.
+        /// </summary>
+        public CommandResult BuildSBend(TileCoord start, Side heading, bool left, int length, RailType railType = RailType.Rail)
+        {
+            if (!Available(railType)) return NotYet();
+            if (Array.IndexOf(TrackCurve.SBendLengths, length) < 0) return CommandResult.Fail("There is no S-bend of that length.");
+            return Lay(TrackCurve.PlanSBend(start, heading, left, length), railType);
+        }
+
+        /// <summary>Whether a curve's track lies on the ground without a break, climbing or falling with it.</summary>
+        private bool FollowsGround(TrackCurve curve)
+        {
+            for (int i = 0; i < curve.Legs.Count; i++)
+            {
+                var leg = curve.Legs[i];
+                if (!Map.IsFlat(leg.Tile) && (Map.SlopeAt(leg.Tile) == Slope.Other
+                    || (leg.Piece == TrackPieces.WestEast && Map.SlopeAt(leg.Tile) != Slope.AlongX)
+                    || (leg.Piece == TrackPieces.SouthNorth && Map.SlopeAt(leg.Tile) != Slope.AlongY))) return false;
+                if (i > 0 && EdgeHeight2(curve.Legs[i - 1].Tile, curve.Legs[i - 1].Out) != EdgeHeight2(leg.Tile, leg.In)) return false;
+            }
+            return true;
+        }
+
+        private CommandResult Lay(TrackCurve curve, RailType railType)
+        {
+            foreach (var leg in curve.Legs)
+            {
+                if (!Map.Contains(leg.Tile)) return CommandResult.Fail("The curve would leave the map.");
+            }
 
             int cost = 0, fresh = 0;
             foreach (var leg in curve.Legs)
             {
-                if (!Map.Contains(leg.Tile)) return CommandResult.Fail("The curve would leave the map.");
                 var type = Map[leg.Tile];
                 if (!OpenForCompany(leg.Tile) && type != TileType.Rail)
                 {
                     return CommandResult.Fail("A curve needs open ground all the way round.");
                 }
-                if (!Map.IsFlat(leg.Tile) || Map.TileHeight(leg.Tile) != Map.TileHeight(start)) return CommandResult.Fail(NeedsFlat);
                 if (Map.SpanAt(leg.Tile) != null) return CommandResult.Fail("A bridge or tunnel ends there.");
                 var allowed = MayChange(Map.OwnerAt(leg.Tile));
                 if (!allowed.Ok) return allowed;
@@ -62,6 +93,7 @@ namespace UnityTTD.Core
                 if (type == TileType.Trees) cost += Settings.clearTreesCost;
                 else if (OpenForCompany(leg.Tile)) cost += GrassCost(leg.Tile);
             }
+            if (!FollowsGround(curve)) return CommandResult.Fail("A curve cannot follow the ground there.");
             if (fresh == 0) return CommandResult.Fail("There is already track there.");
 
             var result = Pay(cost);
@@ -101,6 +133,8 @@ namespace UnityTTD.Core
             int ahead = dx * ux + dy * uy;
             int aside = dy * ux - dx * uy;
             if (ahead <= 0 || aside == 0) return CommandResult.Fail("Drag ahead and to one side to make a curve.");
+            // Ending just one tile to the side, well ahead, asks for an S-bend.
+            if (Math.Abs(aside) == 1 && ahead >= 2) return BuildSBend(start, heading, aside > 0, ahead >= 4 ? 5 : 3, railType);
 
             int reach = Math.Max(ahead, Math.Abs(aside)) + 1;
             int size = reach <= 2 ? 2 : reach <= 3 ? 3 : 5;
@@ -156,7 +190,7 @@ namespace UnityTTD.Core
         {
             var leg = path[index];
             // Bridges and tunnels are straight and only pass over or under curves.
-            var onSpan = leg.Span != null;
+            var onSpan = !leg.OnGround;
             foreach (var candidate in onSpan ? new List<TrackCurve>() : curves)
             {
                 var legs = candidate.Legs;
@@ -176,7 +210,7 @@ namespace UnityTTD.Core
                         other = i - (inward - i);
                     }
                     if (beside >= 0 && beside < path.Count && other >= 0 && other < legs.Count
-                        && (path[beside].Span != null || !path[beside].Tile.Equals(legs[other].Tile) || path[beside].Piece != legs[other].Piece)) continue;
+                        && (!path[beside].OnGround || !path[beside].Tile.Equals(legs[other].Tile) || path[beside].Piece != legs[other].Piece)) continue;
 
                     curve = candidate;
                     step = i;
@@ -269,9 +303,9 @@ namespace UnityTTD.Core
         public void TrackPoint(RailLeg leg, float t, out float x, out float y, out float alongX, out float alongY)
         {
             Heading(leg.In, leg.Out, out float dx, out float dy);
-            Tangent(leg.Tile, leg.In, dx, dy, out float ax, out float ay);
+            Tangent(leg, leg.In, dx, dy, out float ax, out float ay);
             // Seen from the far end the track runs the other way.
-            Tangent(leg.Tile, leg.Out, -dx, -dy, out float bx, out float by);
+            Tangent(leg, leg.Out, -dx, -dy, out float bx, out float by);
             bx = -bx;
             by = -by;
 
@@ -307,12 +341,20 @@ namespace UnityTTD.Core
         /// The way track should point where it crosses a side of a tile: halfway between the two
         /// pieces that meet there. At a junction each piece keeps its own direction.
         /// </summary>
-        private void Tangent(TileCoord tile, Side side, float inwardX, float inwardY, out float x, out float y)
+        private void Tangent(RailLeg leg, Side side, float inwardX, float inwardY, out float x, out float y)
         {
             x = inwardX;
             y = inwardY;
+            var tile = leg.Tile;
             var next = Track.Next(tile, side);
-            if (!Map.Contains(next) || !Only(tile, side, out _) || !Only(next, Track.Opposite(side), out var far)) return;
+            if (!Map.Contains(next)) return;
+            Side far;
+            if (leg.Free != null)
+            {
+                int height = leg.Free.HeightAt(side);
+                if (!OnlyAt(tile, side, height, out _) || !OnlyAt(next, Track.Opposite(side), height, out far)) return;
+            }
+            else if (!Only(tile, side, out _) || !Only(next, Track.Opposite(side), out far)) return;
 
             // The neighbour's track, followed towards this tile.
             Heading(far, Track.Opposite(side), out float nx, out float ny);
@@ -321,6 +363,28 @@ namespace UnityTTD.Core
             float length = (float)Math.Sqrt(sx * sx + sy * sy);
             x = sx / length;
             y = sy / length;
+        }
+
+        /// <summary>The same for track at one height, on the ground or off it.</summary>
+        private bool OnlyAt(TileCoord tile, Side side, int height, out Side other)
+        {
+            int found = 0;
+            other = side;
+            foreach (var free in Map.FreeTrackAt(tile))
+            {
+                if (!free.Has(side) || free.HeightAt(side) != height) continue;
+                found++;
+                other = free.Other(side);
+            }
+            if (EdgeHeight2(tile, side) == 2 * height)
+            {
+                foreach (var exit in Track.Exits(Map.TrackAt(tile), side))
+                {
+                    found++;
+                    other = exit;
+                }
+            }
+            return found == 1;
         }
 
         /// <summary>Whether just one piece on a tile reaches a side, and where that piece leads.</summary>

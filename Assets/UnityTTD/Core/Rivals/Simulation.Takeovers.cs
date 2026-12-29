@@ -110,6 +110,12 @@ namespace UnityTTD.Core
                     if (Map.TramOwnerAt(tile) == from) Map.SetTramOwner(tile, to);
                 }
             }
+            foreach (var free in new List<FreeTrack>(Map.FreeTracks))
+            {
+                if (free.Owner != from) continue;
+                free.Owner = to;
+                Map.Redraw(free.Tile);
+            }
             foreach (var stop in stops) stop.Owner = stop.Owner == from ? to : stop.Owner;
             foreach (var station in railStations) station.Owner = station.Owner == from ? to : station.Owner;
             foreach (var stop in truckStops) stop.Owner = stop.Owner == from ? to : stop.Owner;

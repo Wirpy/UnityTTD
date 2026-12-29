@@ -32,9 +32,23 @@ namespace UnityTTD.Core
 
     public partial class GameMap
     {
+        /// <summary>Whether the land at one side of a tile stands above a height.</summary>
+        private bool UnderGround(TileCoord c, Side side, int level)
+        {
+            Track.Offset(side, out int x, out int y);
+            // A hair inside the edge, where the ground is still this tile's.
+            return SurfaceHeight(c.X + 0.5f + 0.49f * x, c.Y + 0.5f + 0.49f * y) > level + 0.1f;
+        }
+
         /// <summary>Adds the pieces of every tunnel that runs through a tile, ends included.</summary>
         public void TunnelPiecesAt(TileCoord c, List<TunnelPiece> into)
         {
+            // Track laid piece by piece: what is below the ground, and the mouths that lead there.
+            foreach (var free in FreeTrackAt(c))
+            {
+                if (!UnderGround(c, free.A, free.HeightA) && !UnderGround(c, free.B, free.HeightB)) continue;
+                into.Add(new TunnelPiece(c, free.A, free.B, free.HeightA, free.HeightB, false, free.RailType));
+            }
             foreach (var span in spans)
             {
                 if (!span.Tunnel) continue;

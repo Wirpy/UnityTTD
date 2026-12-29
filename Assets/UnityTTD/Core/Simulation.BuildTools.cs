@@ -61,7 +61,7 @@ namespace UnityTTD.Core
             if (IsDepot(tile) || Track.Count(Map.TrackAt(tile)) == 1) return RemoveRail(tile);
             var allowed = MayChange(Map.OwnerAt(tile));
             if (!allowed.Ok) return allowed;
-            if (trains.Exists(t => t.Path.Exists(leg => leg.Span == null && leg.Tile.Equals(tile) && leg.Piece == piece)))
+            if (trains.Exists(t => t.Path.Exists(leg => leg.OnGround && leg.Tile.Equals(tile) && leg.Piece == piece)))
             {
                 return CommandResult.Fail("A train uses that track.");
             }
@@ -87,6 +87,12 @@ namespace UnityTTD.Core
             if (StopAt(tile) != null || TruckStopAt(tile) != null) return RemoveStop(tile);
             if (RailStationAt(tile) != null) return RemoveStationTile(tile);
             if (DockAt(tile) != null || buoys.Contains(tile)) return RemoveWaterWork(tile);
+            // A bridge built piece by piece over open ground is all there is to take.
+            var overhead = TopFreeTrack(tile);
+            if (overhead != null && (type == TileType.Grass || type == TileType.OwnedLand) && Map.IsRaised(overhead))
+            {
+                return RemoveFreeTrack(tile, overhead.Piece, overhead.HeightA, overhead.HeightB);
+            }
             switch (type)
             {
                 case TileType.Airport: return RemoveAirport(tile);
