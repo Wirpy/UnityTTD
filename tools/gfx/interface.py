@@ -28,7 +28,8 @@ BY_HAND = {'lock': ('sprites/png/gui/gui04.png', (594, 952, 20, 20), (0, 0))}
 # A number is OpenTTD's sprite; ('gui', n) is the n-th of the sprites OpenTTD adds to the base set.
 PASSENGERS, GOODS, BRIDGE, ROAD, RAIL = 4297, 4302, 2594, ('gui', 82), ('gui', 53)
 ICONS = {
-    'look': 683, 'query': 723, 'road': ROAD, 'remove': 703, 'bus_stop': 749, 'truck_stop': 750,
+    'look': 683, 'query': 723, 'road': ROAD, 'remove': 714, 'demolish': 703,
+    'rail_ns': 1251, 'rail_ne': 1252, 'rail_ew': 1253, 'rail_nw': 1254, 'road_x': 1310, 'road_y': 1309, 'bus_stop': 749, 'truck_stop': 750,
     'bus': (732, PASSENGERS), 'truck': (732, GOODS), 'train': 731, 'tram': (('gui', 179), PASSENGERS),
     'ship': 733, 'aircraft': 734, 'rail': RAIL, 'station': 1298, 'signal': 1291, 'rail_depot': 1294,
     'road_depot': 1295, 'tram_depot': (1295, ('gui', 179)), 'curve': 1252, 'raise': 694, 'lower': 695,

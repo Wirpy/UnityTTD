@@ -194,7 +194,11 @@ namespace UnityTTD.Game
         private void DrawInterface()
         {
             // A picture of the map alone has nothing drawn over it.
-            if (hidePanels) return;
+            if (hidePanels)
+            {
+                HidePlan();
+                return;
+            }
             if (server != null) return;
             UseSkin();
             var shown = screen;
@@ -204,6 +208,7 @@ namespace UnityTTD.Game
             if (screen != shown) return;
             if (screen != Screens.None)
             {
+                HidePlan();
                 DrawMenu();
                 return;
             }
@@ -227,6 +232,7 @@ namespace UnityTTD.Game
             }
             DrawToolbar();
             DrawStatusBar();
+            DrawPlan();
             if (!simulation.Editing)
             {
                 DrawPreview();
@@ -259,6 +265,10 @@ namespace UnityTTD.Game
 
         private void PickTool(Tool picked)
         {
+            railLock = roadLock = DragLock.None;
+            if (picked != tool) removeOn = false;
+            // A newly loaded game may be from before the chosen kind of rail.
+            if (!simulation.Available(railType)) railType = RailType.Rail;
             if (picked != tool)
             {
                 tool = picked;
@@ -308,7 +318,8 @@ namespace UnityTTD.Game
                 return;
             }
             if (placing == null && (tool == Tool.Rail || tool == Tool.Station || tool == Tool.Curve || tool == Tool.RoadBridge || tool == Tool.RailBridge || tool == Tool.Convert
-                || tool == Tool.Signal || tool == Tool.Aqueduct || tool == Tool.Waypoint || IsTunnelTool(tool) && shaped))
+                || tool == Tool.Signal || tool == Tool.Aqueduct || tool == Tool.Waypoint || IsTunnelTool(tool) && shaped
+                || tool == Tool.Road || tool == Tool.Tramway))
             {
                 HandleDrag(e);
                 return;
@@ -323,7 +334,7 @@ namespace UnityTTD.Game
             bool down = e.type == EventType.MouseDown;
             bool dragged = e.type == EventType.MouseDrag;
             if ((!down && !dragged) || tool == Tool.Look || OverUi(e.mousePosition)) return;
-            if (dragged && tool != Tool.Road && tool != Tool.Remove && tool != Tool.Tramway && tool != Tool.Canal && tool != Tool.Water && tool != Tool.House) return;
+            if (dragged && tool != Tool.Remove && tool != Tool.Canal && tool != Tool.Water && tool != Tool.House) return;
             if (!TileUnder(e.mousePosition, out var tile, out var fromCentre) || (dragged && tile.Equals(lastTile))) return;
             // While dragging, ignore the edges of tiles, so a diagonal drag does not catch the corners.
             if (dragged && fromCentre > 0.4f) return;
@@ -345,7 +356,7 @@ namespace UnityTTD.Game
                 return;
             }
             lastTile = tile;
-            if (tool == Tool.Road || tool == Tool.Remove || tool == Tool.Tramway || tool == Tool.Canal) paintFrom = paintTo = tile;
+            if (tool == Tool.Remove || tool == Tool.Canal) paintFrom = paintTo = tile;
 
             Apply(tile);
         }
@@ -375,12 +386,12 @@ namespace UnityTTD.Game
                 return;
             }
 
-            if (ApplyTransport(tile)) return;
+            if (!Removing && ApplyTransport(tile)) return;
 
             Command command;
             var changed = new List<TileCoord> { tile };
-            // As in OpenTTD, Ctrl turns the road tool into its remove tool.
-            bool removing = tool == Tool.Remove || tool == Tool.Road && CtrlHeld;
+            // As in OpenTTD, the Remove button, or Ctrl with the road tool, takes away instead.
+            bool removing = tool == Tool.Remove || Removing || tool == Tool.Road && CtrlHeld;
             if (removing)
             {
                 changed.AddRange(TilesRemovedWith(tile));
@@ -403,7 +414,7 @@ namespace UnityTTD.Game
                 PickTruckStop(tile);
                 return;
             }
-            else if (tool == Tool.Depot) command = new BuildRailDepotCommand(tile, railType);
+            else if (tool == Tool.Depot) command = new BuildRailDepotCommand(tile, railType, depotDoor < 0 ? (Side?)null : (Side)depotDoor);
             else if (tool == Tool.OneWay) command = new ToggleOneWayCommand(tile);
             else if (tool == Tool.Orders)
             {
@@ -432,8 +443,8 @@ namespace UnityTTD.Game
             }
 
             // Dragging over what is already built is not worth a complaint.
-            bool clicked = Event.current.type == EventType.MouseDown;
-            var done = BuildSound();
+            bool clicked = Event.current.type == EventType.MouseDown || Event.current.type == EventType.MouseUp;
+            var done = removing ? SoundId.Demolish : BuildSound();
             bool clearing = removing;
             // With Ctrl, a new stop is then joined to a station that need not touch it.
             bool joinLater = CtrlHeld && (tool == Tool.Stop || tool == Tool.TruckStop);
@@ -494,11 +505,20 @@ namespace UnityTTD.Game
             if (e.type == EventType.MouseDown)
             {
                 drag.Clear();
-                if (!OverUi(e.mousePosition) && TileUnder(e.mousePosition, out var start)) drag.Add(start);
+                if (!OverUi(e.mousePosition) && TileUnder(e.mousePosition, out var start))
+                {
+                    drag.Add(start);
+                    dragFrom = Fraction(start);
+                }
             }
             else if (e.type == EventType.MouseDrag && drag.Count > 0)
             {
-                if (TileUnder(e.mousePosition, out var tile)) ExtendDrag(tile);
+                if (tool == Tool.Road || tool == Tool.Tramway)
+                {
+                    // Roads may run diagonally; the edges of tiles are ignored so corners are not caught.
+                    if (TileUnder(e.mousePosition, out var on, out var fromCentre) && fromCentre <= 0.4f) ExtendRoadDrag(on);
+                }
+                else if (TileUnder(e.mousePosition, out var tile)) ExtendDrag(tile);
             }
             else if (e.type == EventType.MouseUp && drag.Count > 0)
             {
@@ -506,20 +526,44 @@ namespace UnityTTD.Game
                 var tiles = new List<TileCoord>(drag);
                 var used = tool;
                 TileCoord first = tiles[0], last = tiles[tiles.Count - 1];
-                if (e.control || e.command)
+                drag.Clear();
+                bool takes = Removing || (e.control || e.command) && (used == Tool.Rail || used == Tool.Signal || used == Tool.Road || used == Tool.Tramway);
+                if (takes)
                 {
-                    if (used == Tool.Rail || used == Tool.Signal)
+                    RemoveDrag(tiles, used);
+                    return;
+                }
+                if (used == Tool.Road || used == Tool.Tramway)
+                {
+                    BuildRoadDrag(RoadTiles(tiles), used == Tool.Tramway);
+                    return;
+                }
+                if (used == Tool.Rail && (railLock != DragLock.None || tiles.Count == 1))
+                {
+                    var run = RailPieces(tiles, dragFrom);
+                    var laid = BuildSound();
+                    Do(new BuildRailRunCommand(run, railType), result =>
                     {
-                        RemoveAlong(tiles, used == Tool.Signal);
-                        drag.Clear();
-                        return;
-                    }
+                        message = result.Error ?? "";
+                        PlayResult(result, laid);
+                        foreach (var piece in run) world.DrawAround(piece.Tile);
+                    });
+                    return;
+                }
+                if (used == Tool.Station)
+                {
+                    var (from, to, _) = StationCorners(first, last);
+                    tiles = new List<TileCoord>(Between(from, to));
                 }
                 bool joinLater = used == Tool.Station && (e.control || e.command);
                 Command command;
                 if (used == Tool.Rail) command = new BuildRailLineCommand(tiles, railType);
                 else if (used == Tool.Curve) command = new BuildCurveByDragCommand(tiles, railType);
-                else if (used == Tool.Station) command = new BuildRailStationCommand(first, last, railType, underground);
+                else if (used == Tool.Station)
+                {
+                    var (from, to, axis) = StationCorners(first, last);
+                    command = new BuildRailStationCommand(from, to, railType, underground, axis);
+                }
                 else if (used == Tool.Convert) command = new ConvertRailCommand(first, last, railType);
                 else if (used == Tool.Signal) command = tiles.Count > 1 ? (Command)new BuildSignalLineCommand(tiles, signalType, signalLook, signalSpacing)
                     : new BuildSignalCommand(first, signalType, SideClicked(first), signalLook);
@@ -561,7 +605,75 @@ namespace UnityTTD.Game
                     }
                     if (result.Ok && joinLater) JoinDistant(first);
                 });
-                drag.Clear();
+            }
+        }
+
+        /// <summary>Takes away what the chosen tool would have built along a drag.</summary>
+        private void RemoveDrag(List<TileCoord> tiles, Tool used)
+        {
+            if (used == Tool.Rail && railLock != DragLock.None)
+            {
+                foreach (var piece in RailPieces(tiles, dragFrom))
+                {
+                    if (!simulation.Map.Contains(piece.Tile) || (simulation.Map.TrackAt(piece.Tile) & piece.Piece) == 0) continue;
+                    TakeAway(piece.Tile, new RemoveRailPieceCommand(piece.Tile, piece.Piece));
+                }
+                return;
+            }
+            if (used == Tool.Rail || used == Tool.Signal)
+            {
+                RemoveAlong(tiles, used == Tool.Signal);
+                return;
+            }
+            if (used == Tool.Station) tiles = new List<TileCoord>(Between(tiles[0], tiles[tiles.Count - 1]));
+            else if (used == Tool.Road || used == Tool.Tramway) tiles = RoadTiles(tiles);
+            foreach (var tile in tiles) TakeAway(tile, RemovalAt(tile));
+        }
+
+        private void TakeAway(TileCoord tile, Command command)
+        {
+            var changed = new List<TileCoord>(TilesRemovedWith(tile)) { tile };
+            Do(command, result =>
+            {
+                message = result.Error ?? "";
+                PlayResult(result, SoundId.Demolish);
+                if (result.Ok)
+                {
+                    world.ClearedAway(tile);
+                    world.Refresh();
+                }
+                foreach (var t in changed) world.DrawAround(t);
+            });
+        }
+
+        private void BuildRoadDrag(List<TileCoord> tiles, bool tram)
+        {
+            // One tile is a click, with all that goes with one.
+            if (tiles.Count == 1)
+            {
+                Apply(tiles[0]);
+                return;
+            }
+            var sound = BuildSound();
+            Do(new BuildRoadLineCommand(tiles, tram), result =>
+            {
+                message = result.Error ?? "";
+                PlayResult(result, sound);
+                if (result.Ok) world.Refresh();
+                foreach (var tile in tiles) world.DrawAround(tile);
+            });
+        }
+
+        /// <summary>Like <see cref="ExtendDrag"/>, but stepping diagonally where that is shorter.</summary>
+        private void ExtendRoadDrag(TileCoord tile)
+        {
+            var at = drag[drag.Count - 1];
+            while (!at.Equals(tile))
+            {
+                at = at.Offset(Math.Sign(tile.X - at.X), Math.Sign(tile.Y - at.Y));
+                // Going back over the drag shortens it.
+                if (drag.Count > 1 && drag[drag.Count - 2].Equals(at)) drag.RemoveAt(drag.Count - 1);
+                else drag.Add(at);
             }
         }
 

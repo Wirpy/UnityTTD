@@ -32,6 +32,8 @@ namespace UnityTTD.Core
         public bool cargoLabels;
         /// <summary>The price and reach shown beside the mouse while building.</summary>
         public bool buildEstimates = true;
+        /// <summary>Outline what a station would reach while it is being placed.</summary>
+        public bool coverageHighlight = true;
         /// <summary>Smoke, sparks and explosions.</summary>
         public bool effects = true;
         /// <summary>Open the finances window when a year ends.</summary>
