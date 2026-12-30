@@ -19,6 +19,8 @@ namespace UnityTTD.Core
         /// <summary>Heights in feet rather than metres.</summary>
         public bool heightInFeet;
         public string currency = "GBP";
+        /// <summary>The size the settings screens were pulled to, or 0 for the usual one.</summary>
+        public float settingsWidth, settingsHeight;
         public SpeedUnit speedUnit = SpeedUnit.Kmh;
         /// <summary>Names written on the map.</summary>
         public bool townNames = true;

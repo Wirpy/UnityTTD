@@ -167,8 +167,71 @@ namespace UnityTTD.Game
             orbit.Letters = !playerOptions.openTtdKeys;
         }
 
+        /// <summary>What is typed to find a setting, and what the screen is showing for it.</summary>
+        private string ruleFilter = "", ruleFilterShown = "";
+        private int rulesShown;
+        private bool resizingSettings;
+
+        private static Rect Corner(Rect area) => new Rect(area.xMax - 20f, area.yMax - 20f, 20f, 20f);
+
+        private void SizeSettings(float widest, float tallest, ref float width, ref float height)
+        {
+            // Wide enough to begin with that the longest row of choices fits.
+            width = playerOptions.settingsWidth > 0f ? playerOptions.settingsWidth : 580f;
+            if (playerOptions.settingsHeight > 0f) height = playerOptions.settingsHeight;
+            width = Mathf.Clamp(width, Mathf.Min(MenuWidth, widest), widest);
+            height = Mathf.Clamp(height, Mathf.Min(360f, tallest), tallest);
+        }
+
+        private void ResizeSettings(Rect area)
+        {
+            var e = Event.current;
+            if (e.type == EventType.MouseDown && e.button == 0 && Corner(area).Contains(e.mousePosition))
+            {
+                resizingSettings = true;
+                e.Use();
+            }
+            else if (resizingSettings && e.type == EventType.MouseDrag)
+            {
+                // The screen stays in the middle, so it grows both ways.
+                playerOptions.settingsWidth = Mathf.Max(MenuWidth, (e.mousePosition.x - area.center.x) * 2f);
+                playerOptions.settingsHeight = Mathf.Max(360f, (e.mousePosition.y - area.center.y) * 2f);
+                e.Use();
+            }
+            else if (resizingSettings && e.rawType == EventType.MouseUp)
+            {
+                resizingSettings = false;
+                SavePlayerOptions();
+            }
+        }
+
+        private void DrawRuleFilter()
+        {
+            // Changed only between events, so that every control keeps its place.
+            if (Event.current.type == EventType.Layout) ruleFilterShown = ruleFilter.Trim();
+            GUILayout.BeginHorizontal();
+            GUILayout.Label(T("Filter"), GUILayout.ExpandWidth(false));
+            ruleFilter = GUILayout.TextField(ruleFilter, 40, GUILayout.Height(28f));
+            if (GUILayout.Button("X", GUILayout.Width(28f), GUILayout.Height(28f))) ruleFilter = "";
+            GUILayout.EndHorizontal();
+        }
+
+        /// <summary>Whether a setting of this name is asked for. It is found in English or as shown.</summary>
+        private bool Sought(string label) => ruleFilterShown.Length == 0
+            || label.IndexOf(ruleFilterShown, StringComparison.OrdinalIgnoreCase) >= 0
+            || T(label).IndexOf(ruleFilterShown, StringComparison.CurrentCultureIgnoreCase) >= 0;
+
+        /// <summary>A heading over a group of settings, left out while a few are picked out.</summary>
+        private void Heading(string words)
+        {
+            if (ruleFilterShown.Length > 0) return;
+            GUILayout.Space(8f);
+            GUILayout.Label(T(words));
+        }
+
         private void DrawRules()
         {
+            rulesShown = 0;
             Rule("Town growth", GameRule.TownGrowth, new[] { "None", "Slow", "Normal", "Fast", "Very fast" }, new[] { 0, 1, 2, 3, 4 });
             Rule("Town councils", GameRule.CouncilTolerance, new[] { "Lenient", "Neutral", "Hostile", "Allow all" }, new[] { 0, 1, 2, 3 });
             Rule("Vehicle breakdowns", GameRule.Breakdowns, NewGameChoices.BreakdownNames, new[] { 0, 1, 2 });
@@ -198,7 +261,7 @@ namespace UnityTTD.Game
             Rule("Stops on other companies' roads", GameRule.StopsOnRivalRoads, onOff, bits);
             Rule("Crossing other companies' track", GameRule.CrossRivalTrack, onOff, bits);
             Rule("Semaphores before", GameRule.SemaphoresBefore, new[] { "Never", "1950", "1975", "2000", "Always" }, new[] { 0, 1950, 1975, 2000, 5000 });
-            GUILayout.Space(8f);
+            if (ruleFilterShown.Length == 0) GUILayout.Space(8f);
             Rule("Economy", GameRule.EconomyType, NewGameChoices.EconomyNames, NewGameChoices.EconomyTypes);
             if (simulation.Settings.timeInMinutes) Rule("A calendar year takes", GameRule.MinutesPerYear, NewGameChoices.YearLengthNames, NewGameChoices.YearLengths);
             var scales = new[] { 15, 50, 100, 150, 200, 300 };
@@ -215,8 +278,7 @@ namespace UnityTTD.Game
             Rule("Most aircraft a company", GameRule.MaxAircraft, limitNames, limits);
             var sharing = new[] { "Manual", "Asymmetric", "Symmetric" };
             var modes = new[] { 0, 1, 2 };
-            GUILayout.Space(8f);
-            GUILayout.Label(T("Cargo destinations: manual follows orders, symmetric sends about as much back"));
+            Heading("Cargo destinations: manual follows orders, symmetric sends about as much back");
             Rule("Passengers", GameRule.PassengerSharing, sharing, modes);
             Rule("Mail", GameRule.MailSharing, sharing, modes);
             Rule("Valuables", GameRule.ValuablesSharing, sharing, modes);
@@ -224,21 +286,21 @@ namespace UnityTTD.Game
             Rule("Effect of distance", GameRule.DistanceEffect, new[] { "None", "50%", "100%", "150%", "200%" }, new[] { 0, 50, 100, 150, 200 });
             Rule("Return cargo when symmetric", GameRule.ReturnSize, new[] { "0%", "25%", "50%", "75%", "100%" }, new[] { 0, 25, 50, 75, 100 });
             Rule("Sharing accuracy", GameRule.DestinationAccuracy, new[] { "2", "4", "8", "16", "32", "64" }, new[] { 2, 4, 8, 16, 32, 64 });
-            GUILayout.Space(8f);
-            GUILayout.Label(T("Sandbox (a game that uses these keeps no high score)"));
+            Heading("Sandbox (a game that uses these keeps no high score)");
             Rule("Unlimited money", GameRule.UnlimitedMoney, onOff, bits);
             Rule("All vehicles, bridges and airports", GameRule.AllVehicles, onOff, bits);
             Rule("Remove industries, councils never object", GameRule.MagicBulldozer, onOff, bits);
             Rule("Station ratings always full", GameRule.PerfectRatings, onOff, bits);
             Rule("Set what industries make", GameRule.SetProduction, onOff, bits);
-            DrawYearJump();
-            DrawCompanySwitch();
-            GUILayout.Space(8f);
-            if (MenuButton("Back")) Show(Screens.Pause);
+            if (Sought("Year")) DrawYearJump();
+            if (Sought("Play as")) DrawCompanySwitch();
+            if (rulesShown == 0 && !Sought("Year") && !Sought("Play as")) GUILayout.Label(T("No setting matches."));
         }
 
         private void Rule(string label, GameRule rule, string[] names, int[] values)
         {
+            if (!Sought(label)) return;
+            rulesShown++;
             int current = Array.IndexOf(values, rule == GameRule.Autorenew ? (MyCompany.Autorenew ? 1 : 0) : simulation.RuleValue(rule));
             int picked = Choice(label, current, names);
             if (picked == current || picked < 0) return;

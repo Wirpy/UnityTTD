@@ -27,7 +27,11 @@ namespace UnityTTD.Game
         private void Show(Screens next)
         {
             sure = 0;
-            if (next != screen) menuScroll = Vector2.zero;
+            if (next != screen)
+            {
+                menuScroll = Vector2.zero;
+                ruleFilter = "";
+            }
             screen = next;
             drag.Clear();
             var view = Camera.main;
@@ -96,12 +100,18 @@ namespace UnityTTD.Game
             // Pausing has the most buttons.
             float height = screen == Screens.NewGame ? (twoColumns ? TwoColumnHeight : Screen.height / scale) : screen == Screens.Load || screen == Screens.Save ? 520f : screen == Screens.Pause ? 620f
                 : screen == Screens.Options ? 700f : screen == Screens.Rules ? 700f : screen == Screens.Scores ? 520f : screen == Screens.Multiplayer ? 700f : screen == Screens.Mods ? 560f : 580f;
+            // The two settings screens can be pulled to any size by their corner.
+            bool resizable = screen == Screens.Rules || screen == Screens.Options;
+            if (resizable) SizeSettings(Screen.width / scale, Screen.height / scale, ref width, ref height);
             height = Mathf.Min(height, Screen.height / scale);
-            GUILayout.BeginArea(new Rect((Screen.width / scale - width) / 2f, Mathf.Max(0f, (Screen.height / scale - height) / 2f), width, height), panels[(int)Tint.Grey]);
+            var area = new Rect((Screen.width / scale - width) / 2f, Mathf.Max(0f, (Screen.height / scale - height) / 2f), width, height);
+            if (resizable) ResizeSettings(area);
+            GUILayout.BeginArea(area, panels[(int)Tint.Grey]);
             var title = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 32, fontStyle = FontStyle.Bold };
             GUILayout.Label(GameInfo.Title, title);
             GUILayout.Space(12f);
 
+            if (screen == Screens.Rules) DrawRuleFilter();
             // What does not fit on the screen scrolls.
             // The new game screen only ever scrolls downwards.
             menuScroll = screen == Screens.NewGame
@@ -120,8 +130,10 @@ namespace UnityTTD.Game
             GUILayout.EndScrollView();
             // Start and Back stay in sight, however far the choices are scrolled.
             if (screen == Screens.NewGame) DrawNewGameButtons();
+            else if (screen == Screens.Rules && MenuButton("Back")) Show(Screens.Pause);
 
             GUILayout.EndArea();
+            if (resizable) GUI.Label(Corner(area), "◢", new GUIStyle(GUI.skin.label) { alignment = TextAnchor.LowerRight });
             GUI.matrix = matrix;
         }
 
