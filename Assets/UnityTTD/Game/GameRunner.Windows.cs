@@ -243,10 +243,38 @@ namespace UnityTTD.Game
             DropClosedWindows();
         }
 
+        /// <summary>The size of the screen that the windows were last placed on.</summary>
+        private Vector2 placedOn;
+
+        /// <summary>
+        /// When the screen changes size, a window on the right half keeps its distance from the
+        /// right edge, and every window is brought back inside.
+        /// </summary>
+        private void KeepWindowsOnScreen()
+        {
+            var screenNow = new Vector2(ScreenW, ScreenH);
+            if (screenNow == placedOn) return;
+            var was = placedOn;
+            placedOn = screenNow;
+            if (was == Vector2.zero) return;
+            foreach (var open in windows)
+            {
+                var area = open.Area;
+                if (area.center.x > was.x / 2f) area.x += screenNow.x - was.x;
+                area.x = Mathf.Clamp(area.x, 0f, Mathf.Max(0f, screenNow.x - area.width));
+                area.y = Mathf.Clamp(area.y, toolbarBottom, Mathf.Max(toolbarBottom, screenNow.y - StatusHeight - area.height));
+                open.Area = area;
+            }
+        }
+
         private void DrawWindows()
         {
             // Only between events, so that every control keeps its place.
-            if (Event.current.type == EventType.Layout) DropClosedWindows();
+            if (Event.current.type == EventType.Layout)
+            {
+                DropClosedWindows();
+                KeepWindowsOnScreen();
+            }
             // Adding orders ends when their window is left.
             if (placing != null && placing(default) is AddOrderCommand && !windows.Exists(w => w.Kind == Window.Orders && !w.Closed)) placing = null;
 
