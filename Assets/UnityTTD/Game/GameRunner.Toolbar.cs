@@ -163,6 +163,8 @@ namespace UnityTTD.Game
             buttons.Add(Button("query", "Help", at => Drop("help", at,
                 Item("Land information", () => PickTool(Tool.Query), tool == Tool.Query),
                 Item("Shortcut keys", () => Toggle(Window.Keys)),
+                Item("Frame rate", () => Toggle(Window.Performance), Find(Window.Performance) != null),
+                Item("Frame rate counter", ToggleFrameCounter, playerOptions.frameCounter),
                 Item("Screenshot", () => TakeScreenshot(withPanels: false)),
                 Item("Whole map screenshot", TakeMapScreenshot),
                 Item("Screenshot with panels", () => TakeScreenshot(withPanels: true)))));

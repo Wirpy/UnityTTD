@@ -184,6 +184,14 @@ namespace UnityTTD.Game
             yield return new Shortcut(KeyCode.S, "Screenshot", () => TakeScreenshot(withPanels: true), ctrl: true);
             yield return new Shortcut(KeyCode.S, "Screenshot without panels", () => TakeScreenshot(withPanels: false), true, true);
             yield return new Shortcut(KeyCode.G, "Whole map screenshot", TakeMapScreenshot, ctrl: true);
+            yield return new Shortcut(KeyCode.F, "Frame rate", () => Toggle(Window.Performance), ctrl: true);
+            yield return new Shortcut(KeyCode.F, "Frame rate counter", ToggleFrameCounter, true, true);
+        }
+
+        private void ToggleFrameCounter()
+        {
+            playerOptions.frameCounter = !playerOptions.frameCounter;
+            SavePlayerOptions();
         }
 
         private void CloseAll(bool pinnedToo)
