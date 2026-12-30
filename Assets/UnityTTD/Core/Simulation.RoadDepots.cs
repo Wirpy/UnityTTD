@@ -11,6 +11,8 @@ namespace UnityTTD.Core
 
         public IReadOnlyList<TileCoord> RoadDepots => roadDepots;
 
+        private readonly RoadVehicle.Traffic traffic = new RoadVehicle.Traffic();
+
         private IEnumerable<RoadVehicle> RoadVehicles
         {
             get

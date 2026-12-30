@@ -220,6 +220,8 @@ namespace UnityTTD.Core
                 foreach (var cell in industry.Cells) Map[cell] = industry.Type.place == "sea" ? TileType.Water : TileType.Grass;
             }
 
+            // Trains, ships and the rest have moved since the buses and trams did.
+            traffic.Fill(RoadVehicles);
             for (int i = 0; i < trucks.Count; i++)
             {
                 var truck = trucks[i];
@@ -228,7 +230,11 @@ namespace UnityTTD.Core
                 double cost = truck.Type.runningCostPerYear * RunningFactor * (StepSeconds / (Settings.daySeconds * 365.0));
                 Company.SpendRunning(VehicleKind.Truck, cost);
                 Drive(truck, cost);
-                if (truck.WantsService(Settings)) SendForService(truck);
+                if (truck.WantsService(Settings))
+                {
+                    SendForService(truck);
+                    traffic.Place(truck);
+                }
                 if (!truck.InDepot) continue;
                 trucks.RemoveAt(i--);
                 Company.Earn(truck.Value, FinanceCategory.Vehicles);
