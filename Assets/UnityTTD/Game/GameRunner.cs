@@ -583,6 +583,7 @@ namespace UnityTTD.Game
                     BuildRoadDrag(RoadTiles(tiles), used == Tool.Tramway);
                     return;
                 }
+                if (used == Tool.Rail && !LevelFirst(tiles, RailHeld)) return;
                 if (used == Tool.Rail && (RailHeld != DragLock.None || tiles.Count == 1))
                 {
                     var run = RailPieces(tiles, dragFrom);

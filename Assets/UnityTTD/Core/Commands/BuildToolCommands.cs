@@ -146,7 +146,7 @@ namespace UnityTTD.Core
                 // As with any dragged line, one may start or end on a depot.
                 if ((i == 0 || i == Tiles.Count - 1) && Tiles.Count > 1 && game.IsDepot(Tiles[i])) continue;
                 var result = game.BuildRail(Tiles[i], Pieces[i], Rail);
-                if (!result.Ok) return result;
+                if (!result.Ok) return result.Where(Tiles[i]);
                 built++;
             }
             return built > 0 ? CommandResult.Success : CommandResult.Fail("There is already track there.");

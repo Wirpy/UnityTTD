@@ -139,6 +139,7 @@ namespace UnityTTD.Game
             options.cargoLabels = GUILayout.Toggle(options.cargoLabels, T("Waiting cargo and loads"));
             GUILayout.EndHorizontal();
             options.buildEstimates = GUILayout.Toggle(options.buildEstimates, T("Show price and reach while building"));
+            options.levelForTrack = GUILayout.Toggle(options.levelForTrack, T("Level the ground for track that needs it"));
             options.effects = GUILayout.Toggle(options.effects, T("Smoke and explosions"));
 
             options.newspapers = GUILayout.Toggle(options.newspapers, T("Show big events as a newspaper"));

@@ -20,8 +20,12 @@ namespace UnityTTD.Game
         private bool priced;
         private Estimate estimate;
         /// <summary>The price being worked out on another thread, and what it is the price of.</summary>
-        private Task<(Estimate, GameMap)> pricing;
+        private Task<(Estimate, GroundFix, GameMap)> pricing;
         private string pricingKey;
+        /// <summary>The levelling shown for a refused drag, and the drag it was worked out for.</summary>
+        private GroundFix groundFix;
+        private List<TileCoord> fixTiles, pricingTiles;
+        private DragLock fixHeld, pricingHeld;
         /// <summary>The map of the last copy, for the next to be written over.</summary>
         private GameMap spareMap;
         private StationReach previewReach;
@@ -114,6 +118,7 @@ namespace UnityTTD.Game
             {
                 previewKey = "";
                 previewReach = null;
+                ForgetGroundFix();
                 ShowReach();
                 return;
             }
@@ -128,6 +133,7 @@ namespace UnityTTD.Game
                 previewSince = Time.unscaledTime;
                 previewDone = false;
                 priced = false;
+                ForgetGroundFix();
                 previewReach = ReachFor(from, to);
             }
             ShowReach();
@@ -144,13 +150,30 @@ namespace UnityTTD.Game
                 spareMap = null;
                 int company = localCompany;
                 pricingKey = key;
+                bool level = playerOptions.levelForTrack && tool == Tool.Rail && drag.Count > 0;
+                pricingTiles = new List<TileCoord>(tiles);
+                pricingHeld = RailHeld;
                 pricing = Task.Run(() =>
                 {
                     var copy = snapshot();
-                    return (Estimate.Try(copy, command, company), copy.Map);
+                    if (!level) return (Estimate.Try(copy, command, company), null, copy.Map);
+                    var found = Estimate.Try(copy.Copy(), command, company);
+                    var fix = found.At.HasValue ? GroundFix.Find(copy, command, company) : null;
+                    return (found, fix, copy.Map);
                 });
             }
             if (!priced) return;
+            ShowBlocked();
+
+            if (groundFix != null && groundFix.Ok)
+            {
+                var levelled = $"{T("Will level tiles")}: {groundFix.Levels.Count}\n{T("Cost")}: {Money(groundFix.Cost)}";
+                if (groundFix.Cost > MyCompany.Money) levelled += $" ({T("not enough money")})";
+                var fixStyle = new GUIStyle(GUI.skin.box) { alignment = TextAnchor.UpperLeft, wordWrap = true };
+                float tall = fixStyle.CalcHeight(new GUIContent(levelled), 260f);
+                GUI.Box(new Rect(Mathf.Min(mouse.x + 18f, ScreenW - 260f), Mathf.Min(mouse.y + 18f, ScreenH - tall), 260f, tall), levelled, fixStyle);
+                return;
+            }
 
             var text = estimate.Ok ? $"{T("Cost")}: {Money(estimate.Cost)}" : Units.Sums(estimate.Error, currency);
             if (estimate.Ok && estimate.Cost > MyCompany.Money) text += $" ({T("not enough money")})";
@@ -165,6 +188,49 @@ namespace UnityTTD.Game
             GUI.Box(new Rect(Mathf.Min(mouse.x + 18f, ScreenW - width), Mathf.Min(mouse.y + 18f, ScreenH - height), width, height), text, style);
         }
 
+        private void ForgetGroundFix()
+        {
+            groundFix = null;
+            if (world != null) world.HideGroundMarks();
+        }
+
+        /// <summary>Marks the ground that would be levelled, or else the tile in the way.</summary>
+        private void ShowBlocked()
+        {
+            if (groundFix != null && groundFix.Ok) world.ShowGroundMarks(groundFix.Levels.ConvertAll(l => l.tile), false);
+            else if (!estimate.Ok && estimate.At is TileCoord at) world.ShowGroundMarks(new List<TileCoord> { at }, true);
+            else world.HideGroundMarks();
+        }
+
+        /// <summary>
+        /// Levels the ground ahead of a drag of track, if that was shown for this very drag.
+        /// False if it could not be afforded, and nothing was done.
+        /// </summary>
+        private bool LevelFirst(List<TileCoord> tiles, DragLock held)
+        {
+            var fix = groundFix;
+            ForgetGroundFix();
+            if (fix == null || !fix.Ok || held != fixHeld || tiles.Count != fixTiles.Count) return true;
+            for (int i = 0; i < tiles.Count; i++)
+            {
+                if (!tiles[i].Equals(fixTiles[i])) return true;
+            }
+            if (fix.Cost > MyCompany.Money)
+            {
+                message = T("not enough money");
+                return false;
+            }
+            foreach (var (tile, height) in fix.Levels)
+            {
+                Do(new LevelLandCommand(tile, tile, height), result =>
+                {
+                    if (result.Ok) world.Refresh();
+                    world.DrawAround(tile);
+                });
+            }
+            return true;
+        }
+
         /// <summary>Picks up a price that has been worked out, if the mouse still asks for it.</summary>
         private void TakePrice()
         {
@@ -172,10 +238,13 @@ namespace UnityTTD.Game
             if (pricing.IsFaulted) Debug.LogException(pricing.Exception);
             else
             {
-                var (found, map) = pricing.Result;
+                var (found, fix, map) = pricing.Result;
                 spareMap = map;
                 if (pricingKey == previewKey)
                 {
+                    groundFix = fix;
+                    fixTiles = pricingTiles;
+                    fixHeld = pricingHeld;
                     estimate = found;
                     priced = true;
                 }

@@ -54,6 +54,46 @@ namespace UnityTTD.Game
             parent = was;
         }
 
+        private Transform groundMarks;
+        private string groundMarked = "";
+
+        /// <summary>Outlines tiles: yellow for ground that will be levelled, red for what is in the way.</summary>
+        public void ShowGroundMarks(List<TileCoord> tiles, bool blocked)
+        {
+            var key = $"{blocked} {string.Join(" ", tiles)}";
+            if (groundMarks != null && key == groundMarked) return;
+            HideGroundMarks();
+            groundMarked = key;
+            groundMarks = new GameObject("Ground marks").transform;
+            groundMarks.SetParent(transform, false);
+            var was = parent;
+            parent = groundMarks;
+            var colour = blocked ? PlanRed : new Color(1f, 0.85f, 0.1f);
+            foreach (var tile in tiles)
+            {
+                var corners = new[] { new Vector2(0.1f, 0.1f), new Vector2(0.9f, 0.1f), new Vector2(0.9f, 0.9f), new Vector2(0.1f, 0.9f) };
+                for (int i = 0; i < 4; i++)
+                {
+                    Vector2 a = corners[i], b = corners[(i + 1) % 4];
+                    var start = new Vector3(tile.X + a.x, 0f, tile.Y + a.y);
+                    var end = new Vector3(tile.X + b.x, 0f, tile.Y + b.y);
+                    start.y = GroundHeight(start) + 0.12f;
+                    end.y = GroundHeight(end) + 0.12f;
+                    var strip = Shape(PrimitiveType.Cube, (start + end) / 2f, new Vector3(0.08f, 0.03f, Vector3.Distance(start, end) + 0.06f), colour);
+                    strip.rotation = Quaternion.LookRotation(end - start);
+                    strip.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                }
+            }
+            parent = was;
+        }
+
+        public void HideGroundMarks()
+        {
+            if (groundMarks == null) return;
+            Destroy(groundMarks.gameObject);
+            groundMarks = null;
+        }
+
         public void HidePlan()
         {
             if (planShown != null) Destroy(planShown.gameObject);

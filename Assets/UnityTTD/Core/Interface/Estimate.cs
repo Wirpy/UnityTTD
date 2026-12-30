@@ -7,8 +7,12 @@ namespace UnityTTD.Core
         public double Cost { get; }
         public bool Ok => Error == null;
 
-        public Estimate(string error, double cost)
+        /// <summary>The tile in the way, if the refusal names one.</summary>
+        public TileCoord? At { get; }
+
+        public Estimate(string error, double cost, TileCoord? at = null)
         {
+            At = at;
             Error = error;
             Cost = cost;
         }
@@ -28,7 +32,7 @@ namespace UnityTTD.Core
             double before = payer.Money;
             command.Company = company;
             var result = copy.Execute(command);
-            return new Estimate(result.Error, before - payer.Money);
+            return new Estimate(result.Error, before - payer.Money, result.At);
         }
     }
 }

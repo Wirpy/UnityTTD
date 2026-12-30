@@ -21,6 +21,8 @@ namespace UnityTTD.Core
         public string currency = "GBP";
         /// <summary>The size the settings screens were pulled to, or 0 for the usual one.</summary>
         public float settingsWidth, settingsHeight;
+        /// <summary>Whether track that the lie of the land refuses may be built by levelling it first.</summary>
+        public bool levelForTrack = true;
         public SpeedUnit speedUnit = SpeedUnit.Kmh;
         /// <summary>Names written on the map.</summary>
         public bool townNames = true;
