@@ -436,7 +436,7 @@ namespace UnityTTD.Game
             foreach (var industry in listed)
             {
                 GUILayout.BeginHorizontal();
-                GUILayout.Label(industry.Rate > 0 ? $"{industry.Type.name}: makes {industry.Rate}, {industry.Transported:P0} carried" : industry.Type.name);
+                GUILayout.Label(industry.Rate > 0 ? $"{IndustryName(industry)}: makes {industry.Rate}, {industry.Transported:P0} carried" : IndustryName(industry));
                 if (Small("Show")) Look(industry.Tile);
                 if (Small("Open")) OpenInfo(Subject.Industry, industry.Tile);
                 GUILayout.EndHorizontal();

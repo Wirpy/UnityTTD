@@ -42,6 +42,7 @@ namespace UnityTTD.Game
         private GUISkin skin;
         private GUIStyle[] windowStyles, barButtons, panels;
         private static GUIStyle mapText, nameStyle;
+        private GUIStyle townNear, townNearShadow, townFar, townFarShadow;
         private GUIStyle closeBox, shopRow, oneLine, paper, paperDate, headline;
 
         private Font pixelFont;
@@ -225,6 +226,12 @@ namespace UnityTTD.Game
 
             mapText = new GUIStyle(skin.label) { alignment = TextAnchor.LowerCenter };
             Words(mapText, Color.white);
+
+            townNear = new GUIStyle(mapText) { alignment = TextAnchor.MiddleCenter, wordWrap = false, padding = new RectOffset(2, 3, 1, 2) };
+            townNearShadow = new GUIStyle(townNear);
+            Words(townNearShadow, Color.black);
+            townFar = new GUIStyle(townNear) { fontSize = 10 };
+            townFarShadow = new GUIStyle(townNearShadow) { fontSize = 10 };
         }
     }
 }

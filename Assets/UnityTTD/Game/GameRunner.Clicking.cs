@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using UnityEngine;
 using UnityTTD.Core;
 
@@ -29,6 +30,8 @@ namespace UnityTTD.Game
             public Action Open;
             /// <summary>The owner's colour for the board of a station.</summary>
             public Color? Board;
+            /// <summary>For words written straight on the map, over a shadow, with no board.</summary>
+            public GUIStyle Plain, Shadow;
         }
 
         private static GUIStyle SignStyle() => nameStyle;
@@ -43,12 +46,17 @@ namespace UnityTTD.Game
             if (see[SeeKind.Signs] == SeeMode.Hidden) yield break;
 
             // Built at the point on screen over or under a place on the map.
-            MapSign? At(TileCoord tile, float above, bool below, string text, Action open)
+            Vector3 Seen(TileCoord tile, float above)
             {
                 var place = new Vector3(tile.X + 0.5f, 0f, tile.Y + 0.5f);
-                var point = Camera.main.WorldToScreenPoint(place + Vector3.up * (world.GroundHeight(place) + above));
+                return Camera.main.WorldToScreenPoint(place + Vector3.up * (world.GroundHeight(place) + above));
+            }
+
+            MapSign? At(TileCoord tile, float above, bool below, string text, Action open, GUIStyle written = null)
+            {
+                var point = Seen(tile, above);
                 if (point.z <= 0f) return null;
-                var size = style.CalcSize(new GUIContent(text));
+                var size = (written ?? style).CalcSize(new GUIContent(text));
                 float y = (Screen.height - point.y) / uiScale + (below ? 6f : -size.y);
                 var area = new Rect(point.x / uiScale - size.x / 2f, y, size.x, size.y);
                 if (OverBars(area)) return null;
@@ -64,12 +72,41 @@ namespace UnityTTD.Game
                 var shown = At(tile, 0.3f, false, sign.Text, () => ClickWithSignTool(tile));
                 if (shown.HasValue) yield return shown.Value;
             }
-            for (int i = 0; playerOptions.townNames && i < simulation.Towns.Count; i++)
+            if (playerOptions.townNames)
             {
-                var town = simulation.Towns[i];
-                int index = i;
-                var shown = At(town.Centre, 1.6f, false, $"{town.Name} ({town.Population})", () => OpenInfo(Subject.Town, default, index));
-                if (shown.HasValue) yield return shown.Value;
+                foreach (var name in TownSigns()) yield return name;
+            }
+
+            // Names near enough to be read. Far ones are smaller, then left out, and where two
+            // would lie on top of each other only the nearer is written.
+            List<MapSign> TownSigns()
+            {
+                var orbit = Orbit();
+                float looking = Mathf.Max(40f, orbit != null ? orbit.Distance : 0f);
+                float small = looking * 1.6f, gone = Mathf.Max(120f, looking * 2.5f);
+                var inView = new List<(float Depth, int Index)>();
+                for (int i = 0; i < simulation.Towns.Count; i++)
+                {
+                    float depth = Seen(simulation.Towns[i].Centre, 1.6f).z;
+                    if (depth > 0f && depth < gone) inView.Add((depth, i));
+                }
+                inView.Sort((a, b) => a.Depth.CompareTo(b.Depth));
+                var kept = new List<MapSign>();
+                foreach (var (depth, index) in inView)
+                {
+                    var town = simulation.Towns[index];
+                    var written = depth > small ? townFar : townNear;
+                    var text = $"{town.Name} ({town.Population.ToString("N0", CultureInfo.InvariantCulture)})";
+                    var shown = At(town.Centre, 1.6f, false, text, () => OpenInfo(Subject.Town, default, index), written);
+                    if (!shown.HasValue || kept.Exists(k => k.Area.Overlaps(shown.Value.Area))) continue;
+                    var sign = shown.Value;
+                    sign.Plain = written;
+                    sign.Shadow = written == townFar ? townFarShadow : townNearShadow;
+                    kept.Add(sign);
+                }
+                // The nearest last, so that it wins a click.
+                kept.Reverse();
+                return kept;
             }
 
             foreach (var tile in WaypointsAndBuoys())
@@ -122,7 +159,14 @@ namespace UnityTTD.Game
             // Boxes take no clicks, so that building tools work through them.
             foreach (var sign in MapSigns())
             {
-                if (style == mapText) GUI.Label(sign.Area, sign.Text, style);
+                if (sign.Plain != null)
+                {
+                    var under = sign.Area;
+                    under.position += Vector2.one;
+                    GUI.Label(under, sign.Text, sign.Shadow);
+                    GUI.Label(sign.Area, sign.Text, sign.Plain);
+                }
+                else if (style == mapText) GUI.Label(sign.Area, sign.Text, style);
                 else
                 {
                     var was = GUI.backgroundColor;
@@ -206,7 +250,9 @@ namespace UnityTTD.Game
                 case Subject.Depot:
                     var kind = simulation.DepotKindAt(subjectTile);
                     return !kind.HasValue ? "Depot" : kind == DepotKind.Hangar ? "Hangar" : simulation.PlaceNameAt(subjectTile);
-                case Subject.Industry: return SubjectIndustry()?.Type.name ?? "Industry";
+                case Subject.Industry:
+                    var named = SubjectIndustry();
+                    return named == null ? "Industry" : IndustryName(named);
                 case Subject.Tile: return "Land information";
                 case Subject.Place:
                     var place = simulation.PlaceKindAt(subjectTile);
@@ -259,6 +305,15 @@ namespace UnityTTD.Game
             }
         }
 
+        /// <summary>As in OpenTTD, an industry goes by the nearest town and what it is.</summary>
+        private string IndustryName(Industry industry)
+        {
+            var type = T(industry.Type.name);
+            // English names are written as a title; a translation is left as it is.
+            if (type == industry.Type.name) type = CultureInfo.InvariantCulture.TextInfo.ToTitleCase(type);
+            return simulation.Towns.Count == 0 ? type : $"{TownNear(industry.Tile)} {type}";
+        }
+
         private void DrawIndustryInfo()
         {
             var industry = SubjectIndustry();
@@ -267,22 +322,28 @@ namespace UnityTTD.Game
                 GUILayout.Label("That industry has closed.");
                 return;
             }
-            string Names(IEnumerable<string> ids)
-            {
-                var names = new List<string>();
-                foreach (var id in ids) names.Add(simulation.Cargo.Content.Cargo(id).name.ToLowerInvariant());
-                return string.Join(", ", names);
-            }
+            var accepts = new List<string>();
+            foreach (var id in industry.Type.accepts ?? new string[0]) accepts.Add(simulation.Cargo.Content.Cargo(id).name);
+            if (accepts.Count > 0) GUILayout.Label($"Requires: {string.Join(", ", accepts)}");
 
-            var accepts = Names(industry.Type.accepts ?? new string[0]);
-            if (accepts != "") GUILayout.Label($"Takes: {accepts}");
-            var makes = Names(industry.Type.Outputs);
-            if (makes != "")
+            var figures = industry.Figures;
+            if (!string.IsNullOrEmpty(string.Join("", industry.Type.Outputs)))
             {
-                GUILayout.Label($"Makes: {makes}");
-                if (industry.Rate > 0) GUILayout.Label($"{industry.Rate} in each batch");
+                GUILayout.Label("Production last month:");
+                if (figures.Months == 0) GUILayout.Label("Figures come at the end of the month.");
+                else
+                {
+                    int column = Industry.Made;
+                    foreach (var id in industry.Type.Outputs)
+                    {
+                        int made = figures.Last(column), carried = figures.Last(column + 1);
+                        GUILayout.Label($"{made:N0} {CargoWord(id)} ({Mathf.Min(100, made == 0 ? 0 : carried * 100 / made)}% transported)");
+                        column = Industry.MadeAlso;
+                    }
+                }
                 if (simulation.Settings.setProduction && industry.Extracts)
                 {
+                    GUILayout.Label($"{industry.Rate} in each batch");
                     int rate = industry.Rate;
                     GUILayout.BeginHorizontal();
                     if (Small("Half")) rate = Math.Max(1, industry.Rate / 2);
@@ -293,17 +354,19 @@ namespace UnityTTD.Game
                     if (rate != industry.Rate) DoAsHost(new SandboxSetProductionCommand(industry.Tile, rate));
                 }
             }
-            DrawProduction(industry);
-            GUILayout.Label($"{industry.Received} delivered here so far");
+            if (accepts.Count > 0 && figures.Months > 0) GUILayout.Label($"Delivered here last month: {figures.Last(Industry.Delivered):N0}");
             if (industry.Wrecked) GUILayout.Label("Wrecked: it produces nothing for now.");
+
+            // Across the bottom, as in OpenTTD.
+            GUILayout.FlexibleSpace();
             GUILayout.BeginHorizontal();
-            if (Small("Show")) Look(industry.Tile);
-            DrawHistoryButton(Subject.Industry, industry.Tile);
-            if (Small("Industry chain"))
+            if (GUILayout.Button(T("Industry chain"), GUILayout.Height(24f), GUILayout.ExpandWidth(true)))
             {
                 chainPick = industry.Type.id;
                 Open(Window.Chain);
             }
+            if (GUILayout.Button(T("Cargo graph"), GUILayout.Height(24f), GUILayout.ExpandWidth(true)))
+                Open(Window.CargoHistory, Subject.Industry, industry.Tile);
             GUILayout.EndHorizontal();
         }
 

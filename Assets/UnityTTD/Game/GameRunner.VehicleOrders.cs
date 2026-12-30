@@ -36,6 +36,7 @@ namespace UnityTTD.Game
 
         private string TownNear(TileCoord tile)
         {
+            if (simulation.Towns.Count == 0) return "";
             var nearest = simulation.Towns[0];
             foreach (var town in simulation.Towns)
             {

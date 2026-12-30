@@ -35,6 +35,8 @@ namespace UnityTTD.Game
             /// <summary>Whether a station's or order window also lists vehicles.</summary>
             public bool Callers;
             public bool Closed;
+            /// <summary>Higher for the window that was opened or clicked more lately.</summary>
+            public int Touched;
             /// <summary>What an extra view of the map looks at, and from how far and which way.</summary>
             public Vector3 Target;
             public float Distance;
@@ -92,7 +94,24 @@ namespace UnityTTD.Game
             else if (kind == Window.Options) area = new Rect(ScreenW - size.x - 2f, top + CaptionHeight + ToolButton + 9f, size.x, size.y);
             else if (kind == Window.Editor) area = new Rect(10f, top + 8f, size.x, area.height);
             else if (kind == Window.Map) area = new Rect(ScreenW - size.x - 2f, Mathf.Max(top, ScreenH - size.y - StatusHeight), size.x, size.y);
-            windows.Add(new GameWindow { Serial = windowSerial++, Kind = kind, Subject = about, Tile = tile, Id = id, Area = area });
+            // An industry has little to say.
+            if (kind == Window.Info && about == Subject.Industry) area.height = Mathf.Min(area.height, 340f);
+            windows.Add(new GameWindow { Touched = ++touches, Serial = windowSerial++, Kind = kind, Subject = about, Tile = tile, Id = id, Area = area });
+        }
+
+        private int touches;
+
+        /// <summary>Shuts the window last opened or clicked, leaving pinned ones. False if there is none.</summary>
+        private bool CloseFrontWindow()
+        {
+            GameWindow front = null;
+            foreach (var open in windows)
+            {
+                if (!open.Closed && !open.Pinned && (front == null || open.Touched > front.Touched)) front = open;
+            }
+            if (front == null) return false;
+            Shut(front);
+            return true;
         }
 
         private void Toggle(Window kind)
@@ -346,6 +365,8 @@ namespace UnityTTD.Game
             var pin = new Rect(shown.Area.width - box - 2f, 2f, box, box);
             if (IconButtonAt(pin, shown.Pinned ? "pin_down" : "pin_up", T("Keep this window when closing all"), shown.Pinned, closeBox)) shown.Pinned = !shown.Pinned;
             var roll = new Rect(pin.x - box, 2f, box, box);
+            var place = PlacePictured(shown);
+            if (place.HasValue && IconButtonAt(new Rect(roll.x - box, 2f, box, box), "locate", T("Show"), false, closeBox)) Look(place.Value);
             if (!IconButtonAt(roll, shown.Rolled ? "unshade" : "shade", T("Roll the window up or down"), shown.Rolled, closeBox)) return;
             shown.Rolled = !shown.Rolled;
         }
@@ -402,6 +423,16 @@ namespace UnityTTD.Game
             GUI.changed = false;
             // What it was when this event began, so that rolling it up does not change what is drawn halfway.
             bool rolled = shown.Rolled;
+            if (Event.current.type == EventType.MouseDown)
+            {
+                shown.Touched = ++touches;
+                // A right click shuts it, unless it is pinned.
+                if (Event.current.button == 1 && !shown.Pinned)
+                {
+                    Shut(shown);
+                    Event.current.Use();
+                }
+            }
             if (!rolled && Resizes(shown.Kind)) HandleGrip(shown);
             DrawCaptionBoxes(shown);
             if (rolled) { }
