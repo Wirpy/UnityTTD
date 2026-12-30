@@ -225,6 +225,10 @@ def ground_textures(by_id, pages):
                 px = min(w - 1, max(0, int((b - a) * 32 - ox)))
                 py = min(h - 1, max(0, int((a + b) * 16 - oy)))
                 square.putpixel((col, line), picture.getpixel((px, py)))
+        if name == 'rough':
+            # Seen from straight above and tiled in 3D, the full sprite reads as dark smudges, so
+            # it is mixed half and half with the grass beside it.
+            square = Image.blend(Image.open(os.path.join(OUT, 'grass.png')).convert('RGBA'), square, 0.5)
         square.save(os.path.join(OUT, name + '.png'))
 
 
