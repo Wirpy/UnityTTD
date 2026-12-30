@@ -119,7 +119,7 @@ namespace UnityTTD.Core
                 var piece = LinePiece(path, i);
                 if (piece == TrackPieces.None || (Map.TrackAt(path[i]) & piece) != 0) continue;
                 var result = BuildRail(path[i], piece, railType);
-                if (!result.Ok) return result;
+                if (!result.Ok) return result.Where(path[i]);
             }
             return CommandResult.Success;
         }

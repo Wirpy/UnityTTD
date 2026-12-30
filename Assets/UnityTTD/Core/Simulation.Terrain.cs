@@ -9,6 +9,9 @@ namespace UnityTTD.Core
         private const string NeedsFlat = "The ground has to be flat there.";
         private const string WrongSlope = "Road and track can only climb straight up or down a slope.";
 
+        /// <summary>Whether a refusal is one that levelling the land might get round.</summary>
+        internal static bool GroundRefuses(string error) => error == WrongSlope || error == Cliff;
+
         /// <summary>
         /// Raises (+1) or lowers (-1) one corner of the ground, taking the corners around it along
         /// so that no step is higher than one level. Refused if anything built or water would move.

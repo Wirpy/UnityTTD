@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using UnityEngine;
 using UnityTTD.Core;
 
@@ -18,9 +19,16 @@ namespace UnityTTD.Game
         private bool previewDone;
         private bool priced;
         private Estimate estimate;
+        /// <summary>The price being worked out on another thread, and what it is the price of.</summary>
+        private Task<(Estimate, GroundFix, GameMap)> pricing;
+        private string pricingKey;
+        /// <summary>The levelling shown for a refused drag, and the drag it was worked out for.</summary>
+        private GroundFix groundFix;
+        private List<TileCoord> fixTiles, pricingTiles;
+        private DragLock fixHeld, pricingHeld;
+        /// <summary>The map of the last copy, for the next to be written over.</summary>
+        private GameMap spareMap;
         private StationReach previewReach;
-        private byte[] previewSave;
-        private float previewSaved;
         /// <summary>The station whose window asked for its reach to be shown.</summary>
         private TileCoord? shownReach;
 
@@ -55,7 +63,7 @@ namespace UnityTTD.Game
                     if (shaped) return drag.Count > 0 ? new BuildFreeTrackCommand(tiles, Climb, railType) : null;
                     return new BuildTunnelCommand(to, false, railType);
                 case Tool.Rail:
-                    if (railLock == DragLock.None && tiles.Count > 1) return new BuildRailLineCommand(tiles, railType);
+                    if (RailHeld == DragLock.None && tiles.Count > 1) return new BuildRailLineCommand(tiles, railType);
                     return new BuildRailRunCommand(RailPieces(tiles, dragFrom), railType);
                 case Tool.Curve: return new BuildCurveByDragCommand(tiles, railType);
                 case Tool.Station:
@@ -104,44 +112,73 @@ namespace UnityTTD.Game
             if (Event.current.type != EventType.Repaint) return;
             var mouse = Event.current.mousePosition;
             // What is dragged out has no price until the drag begins.
-            bool waiting = drag.Count == 0 && (tool == Tool.Rail || tool == Tool.Curve || tool == Tool.RoadBridge
+            bool routed = ByPoints && points.Count > 1 && movingPoint < 0;
+            bool waiting = ByPoints ? !routed : drag.Count == 0 && (tool == Tool.Rail || tool == Tool.Curve || tool == Tool.RoadBridge
                 || tool == Tool.RailBridge || IsTunnelTool(tool) && shaped || tool == Tool.Convert) || tool == Tool.Level && !areaStart.HasValue;
             if (!playerOptions.buildEstimates || !Builds || waiting || OverUi(mouse) || !TileUnder(mouse, out var hovered))
             {
                 previewKey = "";
                 previewReach = null;
+                ForgetGroundFix();
                 ShowReach();
                 return;
             }
 
-            var tiles = drag.Count > 0 ? drag : new List<TileCoord> { hovered };
-            var from = drag.Count > 0 ? tiles[0] : areaStart ?? hovered;
-            var to = drag.Count > 0 ? tiles[tiles.Count - 1] : hovered;
-            string key = $"{tool} {from} {to} {tiles.Count} {railType} {signalType} {bridgeKind} {airportType} {shaped} {Climb} {underground} {railLock} {roadLock} {stationByDrag} {stationWestEast} {stationTracks} {stationLength} {depotDoor}";
+            var tiles = routed ? Route() : drag.Count > 0 ? drag : new List<TileCoord> { hovered };
+            bool laid = routed || drag.Count > 0;
+            var from = laid ? tiles[0] : areaStart ?? hovered;
+            var to = laid ? tiles[tiles.Count - 1] : hovered;
+            string key = $"{tool} {from} {to} {tiles.Count} {railType} {signalType} {bridgeKind} {airportType} {shaped} {Climb} {underground} {RailHeld} {roadLock} {straightWay} {stationByDrag} {stationWestEast} {stationTracks} {stationLength} {depotDoor}";
+            if (routed) key += " " + string.Join(";", points);
             if (key != previewKey)
             {
                 previewKey = key;
                 previewSince = Time.unscaledTime;
                 previewDone = false;
                 priced = false;
+                ForgetGroundFix();
                 previewReach = ReachFor(from, to);
             }
             ShowReach();
-            if (!previewDone && Time.unscaledTime - previewSince >= PreviewRest)
+            TakePrice();
+            // One price at a time: a newer one waits for the last to be done.
+            if (!previewDone && pricing == null && Time.unscaledTime - previewSince >= PreviewRest)
             {
                 previewDone = true;
-                var command = CommandFor(from, to, new List<TileCoord>(tiles));
+                var command = !routed ? CommandFor(from, to, new List<TileCoord>(tiles))
+                    : tool == Tool.Rail ? new BuildRailLineCommand(new List<TileCoord>(tiles), railType)
+                    : (Command)new BuildRoadLineCommand(new List<TileCoord>(tiles), tool == Tool.Tramway);
                 if (command == null) return;
-                // Saving a large game takes a while, so one copy serves while the mouse moves about.
-                if (previewSave == null || Time.unscaledTime - previewSaved > 2f)
+                // Only the snapshot reads the game. Building the copy and trying it are done aside,
+                // so that a large map does not freeze the game.
+                var snapshot = simulation.Snapshot(spareMap);
+                spareMap = null;
+                int company = localCompany;
+                pricingKey = key;
+                bool level = playerOptions.levelForTrack && tool == Tool.Rail && laid;
+                pricingTiles = new List<TileCoord>(tiles);
+                pricingHeld = routed ? DragLock.None : RailHeld;
+                pricing = Task.Run(() =>
                 {
-                    previewSave = SaveGame.Write(simulation);
-                    previewSaved = Time.unscaledTime;
-                }
-                estimate = Estimate.Of(previewSave, command, localCompany);
-                priced = true;
+                    var copy = snapshot();
+                    if (!level) return (Estimate.Try(copy, command, company), null, copy.Map);
+                    var found = Estimate.Try(copy.Copy(), command, company);
+                    var fix = found.At.HasValue ? GroundFix.Find(copy, command, company) : null;
+                    return (found, fix, copy.Map);
+                });
             }
             if (!priced) return;
+            ShowBlocked();
+
+            if (groundFix != null && groundFix.Ok)
+            {
+                var levelled = $"{T("Will level tiles")}: {groundFix.Levels.Count}\n{T("Cost")}: {Money(groundFix.Cost)}";
+                if (groundFix.Cost > MyCompany.Money) levelled += $" ({T("not enough money")})";
+                var fixStyle = new GUIStyle(GUI.skin.box) { alignment = TextAnchor.UpperLeft, wordWrap = true };
+                float tall = fixStyle.CalcHeight(new GUIContent(levelled), 260f);
+                GUI.Box(new Rect(Mathf.Min(mouse.x + 18f, ScreenW - 260f), Mathf.Min(mouse.y + 18f, ScreenH - tall), 260f, tall), levelled, fixStyle);
+                return;
+            }
 
             var text = estimate.Ok ? $"{T("Cost")}: {Money(estimate.Cost)}" : Units.Sums(estimate.Error, currency);
             if (estimate.Ok && estimate.Cost > MyCompany.Money) text += $" ({T("not enough money")})";
@@ -154,6 +191,70 @@ namespace UnityTTD.Game
             const float width = 260f;
             float height = style.CalcHeight(new GUIContent(text), width);
             GUI.Box(new Rect(Mathf.Min(mouse.x + 18f, ScreenW - width), Mathf.Min(mouse.y + 18f, ScreenH - height), width, height), text, style);
+        }
+
+        private void ForgetGroundFix()
+        {
+            groundFix = null;
+            if (world != null) world.HideGroundMarks();
+        }
+
+        /// <summary>Marks the ground that would be levelled, or else the tile in the way.</summary>
+        private void ShowBlocked()
+        {
+            if (groundFix != null && groundFix.Ok) world.ShowGroundMarks(groundFix.Levels.ConvertAll(l => l.tile), false);
+            else if (!estimate.Ok && estimate.At is TileCoord at) world.ShowGroundMarks(new List<TileCoord> { at }, true);
+            else world.HideGroundMarks();
+        }
+
+        /// <summary>
+        /// Levels the ground ahead of a drag of track, if that was shown for this very drag.
+        /// False if it could not be afforded, and nothing was done.
+        /// </summary>
+        private bool LevelFirst(List<TileCoord> tiles, DragLock held)
+        {
+            var fix = groundFix;
+            ForgetGroundFix();
+            if (fix == null || !fix.Ok || held != fixHeld || tiles.Count != fixTiles.Count) return true;
+            for (int i = 0; i < tiles.Count; i++)
+            {
+                if (!tiles[i].Equals(fixTiles[i])) return true;
+            }
+            if (fix.Cost > MyCompany.Money)
+            {
+                message = T("not enough money");
+                return false;
+            }
+            foreach (var (tile, height) in fix.Levels)
+            {
+                Do(new LevelLandCommand(tile, tile, height), result =>
+                {
+                    if (result.Ok) world.Refresh();
+                    world.DrawAround(tile);
+                });
+            }
+            return true;
+        }
+
+        /// <summary>Picks up a price that has been worked out, if the mouse still asks for it.</summary>
+        private void TakePrice()
+        {
+            if (pricing == null || !pricing.IsCompleted) return;
+            if (pricing.IsFaulted) Debug.LogException(pricing.Exception);
+            else
+            {
+                var (found, fix, map) = pricing.Result;
+                spareMap = map;
+                if (pricingKey == previewKey)
+                {
+                    groundFix = fix;
+                    fixTiles = pricingTiles;
+                    fixHeld = pricingHeld;
+                    estimate = found;
+                    priced = true;
+                }
+            }
+            pricing = null;
         }
 
         /// <summary>Outlines what the station being placed would reach, or else the one asked about.</summary>

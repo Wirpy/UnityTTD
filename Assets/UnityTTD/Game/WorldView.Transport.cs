@@ -14,6 +14,7 @@ namespace UnityTTD.Game
         // OpenTTD sprite numbers, or with Own added, pieces it has no single sprite for.
         private const int Own = 300000;
         private const int StraightRoad = 1333, RoadMiddle = 1334, RoadBend = 1339, RoadArm = 1347;
+        private const int DiagonalStraight = Own + 1333, TurnRight = Own + 1339, TurnLeft = Own + 1340, DiagonalBend = Own + 1341;
         private const int DiagonalArm = Own + 1347, Paving = 1313, StreetLamp = 1406;
         private const int StraightTrack = 1012, TrackLength = 1005;
         private const int OpenPlatforms = 1069, StationHouse = 1073, PlatformArches = 1075;
@@ -108,6 +109,8 @@ namespace UnityTTD.Game
                 Put(RoadBend, at, turned ? ways[1] : ways[0]);
                 return true;
             }
+            // Squared arms would stick out past each other where a diagonal bends.
+            if (ways.Count == 2 && diagonal && DrawDiagonalRoad(at, ways[0], ways[1])) return true;
             Put(RoadMiddle, at, Vector3.forward);
             for (int i = 0; i < ways.Count; i++)
             {
@@ -115,6 +118,29 @@ namespace UnityTTD.Game
                 if (ways[i].x != 0f && ways[i].z != 0f) Put(DiagonalArm, at + Vector3.up * (0.0004f * (i + 1)), ways[i]);
                 else Put(RoadArm, at, ways[i]);
             }
+            return true;
+        }
+
+        /// <summary>
+        /// One piece for road that runs straight over a tile cornerwise, or bends by an eighth of a
+        /// turn or between two diagonals. False for the sharper bends.
+        /// </summary>
+        private bool DrawDiagonalRoad(Vector3 at, Vector3 first, Vector3 second)
+        {
+            bool cornerwise = first.x != 0f && first.z != 0f, other = second.x != 0f && second.z != 0f;
+            float turn = Vector3.Dot(first.normalized, second.normalized);
+            if (cornerwise && other)
+            {
+                if (turn < -0.9f) Put(DiagonalStraight, at, first);
+                else if (Mathf.Abs(turn) < 0.1f) Put(DiagonalBend, at, first.normalized + second.normalized);
+                else return false;
+                return true;
+            }
+            if (turn > -0.5f) return false;
+            var along = cornerwise ? second : first;
+            var off = cornerwise ? first : second;
+            bool right = Vector3.Dot(Vector3.Cross(Vector3.up, along), off) > 0f;
+            Put(right ? TurnRight : TurnLeft, at, along);
             return true;
         }
 

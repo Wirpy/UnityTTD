@@ -43,9 +43,8 @@ namespace UnityTTD.Tests
         {
             var game = Game(new GameSettings { startMoney = 0, startLoan = 0 });
             var road = First(game, t => game.Map[t] == TileType.Grass && game.Map.IsFlat(t));
-            var save = SaveGame.Write(game);
 
-            var estimate = Estimate.Of(save, new BuildRoadCommand(road), 0);
+            var estimate = Estimate.Of(game, new BuildRoadCommand(road), 0);
 
             Assert.IsTrue(estimate.Ok, estimate.Error);
             Assert.Greater(estimate.Cost, 0);
@@ -57,7 +56,7 @@ namespace UnityTTD.Tests
         public void AnEstimateSaysWhyNot()
         {
             var game = Game();
-            var estimate = Estimate.Of(SaveGame.Write(game), new BuildStopCommand(First(game, t => game.Map[t] == TileType.Grass)), 0);
+            var estimate = Estimate.Of(game, new BuildStopCommand(First(game, t => game.Map[t] == TileType.Grass)), 0);
             Assert.IsFalse(estimate.Ok);
         }
 

@@ -1,0 +1,130 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityTTD.Core;
+
+namespace UnityTTD.Game
+{
+    /// <summary>
+    /// Building through points: pick where track, road or tramway should pass, move, add and take
+    /// away points until the line is right, then build it.
+    /// </summary>
+    public partial class GameRunner
+    {
+        /// <summary>The rail, road or tramway tool is picking points.</summary>
+        private bool byPoints;
+        /// <summary>Kept when the tool is put down, so that a plan is not lost by a slip.</summary>
+        private readonly List<TileCoord> points = new List<TileCoord>();
+        private Tool pointsFor;
+        /// <summary>The point the mouse is holding, or -1.</summary>
+        private int movingPoint = -1;
+
+        private bool ByPoints => byPoints && (tool == Tool.Rail || tool == Tool.Road || tool == Tool.Tramway);
+
+        private List<TileCoord> Route() => RoutePlan.Through(points, tool != Tool.Rail);
+
+        private void StartPoints(Tool kind)
+        {
+            byPoints = true;
+            movingPoint = -1;
+            // A plan for road is no plan for track.
+            if (pointsFor != kind) points.Clear();
+            pointsFor = kind;
+            message = T("Click to set points, drag to move them, right click one to remove it. Enter builds.");
+        }
+
+        private void HandlePoints(Event e)
+        {
+            if (e.type == EventType.KeyDown)
+            {
+                if ((e.keyCode != KeyCode.Return && e.keyCode != KeyCode.KeypadEnter) || Typing) return;
+                e.Use();
+                BuildPoints();
+            }
+            else if (e.type == EventType.MouseDown && e.button == 0)
+            {
+                movingPoint = -1;
+                if (OverUi(e.mousePosition) || !TileUnder(e.mousePosition, out var tile)) return;
+                movingPoint = points.IndexOf(tile);
+                if (movingPoint >= 0) return;
+                // On the line it goes between the two points there, otherwise at the end.
+                int at = RoutePlan.StretchAt(points, tile, tool != Tool.Rail);
+                movingPoint = at < 0 ? points.Count : at;
+                points.Insert(movingPoint, tile);
+            }
+            else if (e.type == EventType.MouseDrag && e.button == 0 && movingPoint >= 0 && movingPoint < points.Count)
+            {
+                if (TileUnder(e.mousePosition, out var tile)) points[movingPoint] = tile;
+            }
+            else if (e.rawType == EventType.MouseUp && e.button == 0 && movingPoint >= 0)
+            {
+                movingPoint = -1;
+                // A point dropped on its neighbour becomes one with it.
+                for (int i = points.Count - 1; i > 0; i--)
+                {
+                    if (points[i].Equals(points[i - 1])) points.RemoveAt(i);
+                }
+            }
+        }
+
+        /// <summary>Takes away the point under the mouse, if there is one.</summary>
+        private bool RemovePointAt(Vector2 mouse)
+        {
+            if (!ByPoints || !TileUnder(mouse, out var tile)) return false;
+            int at = points.LastIndexOf(tile);
+            if (at < 0) return false;
+            points.RemoveAt(at);
+            movingPoint = -1;
+            return true;
+        }
+
+        /// <summary>The line through the points, the one to the mouse if it were clicked, and the points themselves.</summary>
+        private void PlanPoints(TileCoord? hovered)
+        {
+            var shown = new List<TileCoord>(points);
+            if (hovered is TileCoord over && movingPoint < 0 && points.Count > 0 && !points.Contains(over)
+                && RoutePlan.StretchAt(points, over, tool != Tool.Rail) < 0) shown.Add(over);
+            var route = RoutePlan.Through(shown, tool != Tool.Rail);
+            if (route.Count > 1)
+            {
+                if (tool == Tool.Rail) foreach (var piece in simulation.PlanRailLine(route)) PlanTrack(piece.Tile, piece.Piece);
+                else PlanRoad(route);
+            }
+            foreach (var point in points) PlanRectangle(MiddleOf(point) - Vector2.one * 0.2f, MiddleOf(point) + Vector2.one * 0.2f);
+            if (points.Count == 0 && hovered is TileCoord first) PlanBox(first, first);
+        }
+
+        private void BuildPoints()
+        {
+            if (points.Count < 2)
+            {
+                message = T("Set at least two points.");
+                return;
+            }
+            var route = Route();
+            if (tool == Tool.Rail && !LevelFirst(route, DragLock.None)) return;
+            Command command = tool == Tool.Rail ? (Command)new BuildRailLineCommand(route, railType) : new BuildRoadLineCommand(route, tool == Tool.Tramway);
+            var sound = BuildSound();
+            Do(command, result =>
+            {
+                message = result.Error ?? "";
+                PlayResult(result, sound);
+                if (result.Ok)
+                {
+                    points.Clear();
+                    world.Refresh();
+                }
+                foreach (var tile in route) world.DrawAround(tile);
+            });
+        }
+
+        private void DrawPointsChoice()
+        {
+            GUILayout.Label($"{T("Points")}: {points.Count}");
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button(T("Build"))) BuildPoints();
+            if (GUILayout.Button(T("Undo point")) && points.Count > 0) points.RemoveAt(points.Count - 1);
+            if (GUILayout.Button(T("Clear"))) points.Clear();
+            GUILayout.EndHorizontal();
+        }
+    }
+}
