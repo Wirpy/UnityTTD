@@ -43,13 +43,13 @@ namespace UnityTTD.Game
             switch (which)
             {
                 case Bar.Rail:
-                    return new[] { Tool.Rail, Tool.Curve, Tool.Remove, Tool.Depot, Tool.Waypoint, Tool.Station, Tool.Signal,
-                        Tool.RailBridge, Tool.RailTunnel, Tool.Convert, gap, Tool.JoinStations };
+                    return new[] { Tool.Rail, Tool.Curve, gap, Tool.Demolish, Tool.Depot, Tool.Waypoint, Tool.Station, Tool.Signal,
+                        Tool.RailBridge, Tool.RailTunnel, Tool.Remove, Tool.Convert, gap, Tool.JoinStations };
                 case Bar.Road:
-                    return new[] { Tool.Road, Tool.Remove, Tool.RoadDepot, Tool.Stop, Tool.TruckStop, Tool.Waypoint,
-                        Tool.RoadBridge, Tool.RoadTunnel, Tool.OneWay, gap, Tool.Bus, Tool.Truck, Tool.Orders, Tool.JoinStations };
+                    return new[] { Tool.Road, gap, Tool.Demolish, Tool.RoadDepot, Tool.Waypoint, Tool.Stop, Tool.TruckStop, Tool.OneWay,
+                        Tool.RoadBridge, Tool.RoadTunnel, Tool.Remove, gap, Tool.Bus, Tool.Truck, Tool.Orders, Tool.JoinStations };
                 case Bar.Tram:
-                    return new[] { Tool.Tramway, Tool.Remove, Tool.TramDepot, Tool.Stop, gap, Tool.Tram, Tool.Orders };
+                    return new[] { Tool.Tramway, gap, Tool.Demolish, Tool.TramDepot, Tool.Stop, Tool.Remove, gap, Tool.Tram, Tool.Orders };
                 case Bar.Water:
                     return new[] { Tool.Canal, Tool.Lock, Tool.Remove, Tool.ShipDepot, Tool.Dock, Tool.Buoy, Tool.Aqueduct, gap, Tool.JoinStations };
                 case Bar.Air:
@@ -78,6 +78,12 @@ namespace UnityTTD.Game
                 bar = Bar.Editor;
                 return;
             }
+            // Demolish is on several toolbars, but belongs to the land's.
+            if (picked == Tool.Demolish)
+            {
+                bar = Bar.Land;
+                return;
+            }
             foreach (var (which, _) in BuildBarButtons)
             {
                 if (Array.IndexOf(ToolsOn(which), picked) < 0) continue;
@@ -86,7 +92,8 @@ namespace UnityTTD.Game
             }
         }
 
-        private bool HasToolOptions => signTile.HasValue || HasBuildOptions || ShowsTransportPanel || tool == Tool.RoadBridge
+        private bool HasToolOptions => signTile.HasValue || HasBuildOptions || tool == Tool.Depot || tool == Tool.Station
+            || tool == Tool.Stop || tool == Tool.TruckStop || tool == Tool.Dock || ShowsTransportPanel || tool == Tool.RoadBridge
             || tool == Tool.Headquarters || tool == Tool.Orders || tool == Tool.Bus || tool == Tool.Truck
             || tool == Tool.Tram || tool == Tool.Industry || tool == Tool.RoadTunnel;
 
@@ -96,8 +103,13 @@ namespace UnityTTD.Game
             switch (tool)
             {
                 case Tool.Orders: return new Vector2(360f, 540f);
-                case Tool.Airport:
+                case Tool.Airport: return new Vector2(340f, 380f);
                 case Tool.Headquarters: return new Vector2(340f, 320f);
+                case Tool.Station: return new Vector2(340f, MoreThanOneRail ? 340f : 270f);
+                case Tool.Depot: return new Vector2(340f, MoreThanOneRail ? 170f : 110f);
+                case Tool.Stop:
+                case Tool.TruckStop:
+                case Tool.Dock: return new Vector2(300f, 80f);
                 case Tool.RoadBridge: return new Vector2(380f, shaped ? 190f : 460f);
                 case Tool.RailBridge: return new Vector2(380f, shaped ? 190f : 510f);
                 case Tool.RoadTunnel:
@@ -158,9 +170,8 @@ namespace UnityTTD.Game
                     building = Find(Window.Build);
                 }
                 // Its width goes with its tools, and it keeps to where it was dragged.
-                var tools = ToolsOn(bar);
                 float width = 8f;
-                foreach (var kind in tools) width += kind == Tool.Look ? ToolGap : ToolButton;
+                foreach (var item in ItemsOn(bar)) width += item.Kind == Tool.Look ? ToolGap : ToolButton;
                 width = Mathf.Max(width, 190f);
                 var area = building.Area;
                 if (area.width != width) building.Area = new Rect(area.xMax - width, area.y, width, CaptionHeight + ToolButton + 7f);
@@ -182,22 +193,73 @@ namespace UnityTTD.Game
             options.Area = new Rect(at.xMax - size.x, at.y, size.x, Mathf.Min(size.y, ScreenH - at.y - StatusHeight));
         }
 
+        private struct BarItem
+        {
+            public Tool Kind;
+            public DragLock Held;
+            public string Icon, Name;
+        }
+
+        private static BarItem ItemFor(Tool kind, DragLock held = DragLock.None, string icon = null, string name = null) =>
+            new BarItem { Kind = kind, Held = held, Icon = icon ?? SpriteList.ToolIcons[(int)kind], Name = name ?? ToolNames[(int)kind] };
+
+        /// <summary>
+        /// The buttons of a toolbar: its tools, with a button for each direction of track and road
+        /// before the one that follows the mouse, as in OpenTTD.
+        /// </summary>
+        private List<BarItem> ItemsOn(Bar which)
+        {
+            var items = new List<BarItem>();
+            foreach (var kind in ToolsOn(which))
+            {
+                if (kind == Tool.Rail && which == Bar.Rail)
+                {
+                    // Our west to east runs down and to the right in the usual view, so it takes that picture.
+                    items.Add(ItemFor(kind, DragLock.Rising, "rail_ns", "Rail track"));
+                    items.Add(ItemFor(kind, DragLock.SouthNorth, "rail_ne", "Rail track"));
+                    items.Add(ItemFor(kind, DragLock.Falling, "rail_ew", "Rail track"));
+                    items.Add(ItemFor(kind, DragLock.WestEast, "rail_nw", "Rail track"));
+                    items.Add(ItemFor(kind, name: "Autorail"));
+                }
+                else if ((kind == Tool.Road && which == Bar.Road) || kind == Tool.Tramway)
+                {
+                    bool road = kind == Tool.Road;
+                    items.Add(ItemFor(kind, DragLock.SouthNorth, "road_x", road ? "Road section" : "Tramway section"));
+                    items.Add(ItemFor(kind, DragLock.WestEast, "road_y", road ? "Road section" : "Tramway section"));
+                    items.Add(ItemFor(kind, name: road ? "Autoroad" : "Autotram"));
+                }
+                else items.Add(ItemFor(kind));
+            }
+            return items;
+        }
+
         private void DrawBuildBar()
         {
             float x = 4f;
-            foreach (var kind in ToolsOn(bar))
+            foreach (var item in ItemsOn(bar))
             {
+                var kind = item.Kind;
                 if (kind == Tool.Look)
                 {
                     x += ToolGap;
                     continue;
                 }
                 var area = new Rect(x, CaptionHeight + 3f, ToolButton, ToolButton);
-                if (IconButtonAt(area, SpriteList.ToolIcons[(int)kind], T(ToolNames[(int)kind]), kind == tool, barButtons[(int)Tint.Green]))
+                bool track = kind == Tool.Rail || kind == Tool.Road || kind == Tool.Tramway;
+                bool down = kind == tool && (!track || item.Held == (kind == Tool.Rail ? railLock : roadLock));
+                if (kind == Tool.Remove) down |= Removing;
+                if (IconButtonAt(area, item.Icon, T(item.Name), down, barButtons[(int)Tint.Green]))
                 {
-                    // A second press puts the tool down, as in OpenTTD.
                     placing = null;
-                    PickTool(kind == tool ? Tool.Look : kind);
+                    // With a building tool in hand, Remove turns it to taking away, as in OpenTTD.
+                    if (kind == Tool.Remove && CanRemoveWith(tool)) removeOn = !removeOn;
+                    else
+                    {
+                        // A second press puts the tool down, as in OpenTTD.
+                        PickTool(down ? Tool.Look : kind);
+                        if (!down && kind == Tool.Rail) railLock = item.Held;
+                        else if (!down && track) roadLock = item.Held;
+                    }
                     GUI.changed = true;
                 }
                 x += ToolButton;
@@ -214,6 +276,14 @@ namespace UnityTTD.Game
             if (HasBuildOptions) DrawBuildOptions();
             switch (tool)
             {
+                case Tool.Station:
+                    DrawStationChoice();
+                    DrawCoverageChoice();
+                    break;
+                case Tool.Depot: DrawDepotChoice(); break;
+                case Tool.Stop:
+                case Tool.TruckStop:
+                case Tool.Dock: DrawCoverageChoice(); break;
                 case Tool.RoadBridge:
                 case Tool.RailBridge:
                     DrawShapedChoice();
@@ -223,7 +293,10 @@ namespace UnityTTD.Game
                 case Tool.RailTunnel: DrawShapedChoice(); break;
                 case Tool.Headquarters: DrawCompany(); break;
                 case Tool.Orders: DrawOrdersPanel(); break;
-                case Tool.Airport: DrawAirportChoice(); break;
+                case Tool.Airport:
+                    DrawAirportChoice();
+                    DrawCoverageChoice();
+                    break;
                 case Tool.Bus: DrawBusChoice(); break;
                 case Tool.Truck:
                     fullLoad = GUILayout.Toggle(fullLoad, T("New trucks wait for a full load"));

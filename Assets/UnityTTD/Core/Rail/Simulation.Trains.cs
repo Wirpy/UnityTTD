@@ -28,7 +28,7 @@ namespace UnityTTD.Core
             && trains.Exists(t => t.State != TrainState.InDepot && t.IsNear(tile, Settings.crossingClosesTilesAhead));
 
         /// <summary>Builds a depot, turning its door towards track beside it.</summary>
-        public CommandResult BuildDepot(TileCoord tile, RailType railType = RailType.Rail)
+        public CommandResult BuildDepot(TileCoord tile, RailType railType = RailType.Rail, Side? wanted = null)
         {
             if (!Available(railType)) return NotYet();
             if (!Map.Contains(tile)) return CommandResult.Fail("That is outside the map.");
@@ -38,25 +38,7 @@ namespace UnityTTD.Core
             bool founded = !Map.IsFlat(tile) && TryFound(tile);
             if (!Map.IsFlat(tile)) return CommandResult.Fail(NeedsFlat);
 
-            var door = Side.South;
-            bool found = false;
-            foreach (var side in Track.Sides)
-            {
-                if (!found && LeadsInto(tile, side))
-                {
-                    door = side;
-                    found = true;
-                }
-            }
-            foreach (var side in Track.Sides)
-            {
-                var next = Track.Next(tile, side);
-                if (!found && Map.Contains(next) && Map[next] == TileType.Rail)
-                {
-                    door = side;
-                    found = true;
-                }
-            }
+            var door = wanted ?? DepotDoor(tile);
 
             var result = Pay(Settings.depotCost + (founded ? Settings.foundationCost : 0)
                 + (type == TileType.Trees ? Settings.clearTreesCost : GrassCost(tile)));
@@ -71,6 +53,21 @@ namespace UnityTTD.Core
             Map.SetOwner(tile, acting.Id);
             depots[tile] = door;
             return result;
+        }
+
+        /// <summary>The side a depot built here would open to by itself: towards track leading in, or beside it.</summary>
+        public Side DepotDoor(TileCoord tile)
+        {
+            foreach (var side in Track.Sides)
+            {
+                if (LeadsInto(tile, side)) return side;
+            }
+            foreach (var side in Track.Sides)
+            {
+                var next = Track.Next(tile, side);
+                if (Map.Contains(next) && Map[next] == TileType.Rail) return side;
+            }
+            return Side.South;
         }
 
         private CommandResult RemoveDepot(TileCoord tile)
