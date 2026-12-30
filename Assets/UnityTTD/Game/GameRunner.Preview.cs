@@ -26,20 +26,20 @@ namespace UnityTTD.Game
 
         private bool Builds => !simulation.Editing && placing == null && tool != Tool.Look && tool != Tool.Query
             && tool != Tool.Orders && tool != Tool.Bus && tool != Tool.Truck && tool != Tool.Tram
-            && tool != Tool.Sign && tool != Tool.Remove;
+            && tool != Tool.Sign && tool != Tool.Remove && !Removing;
 
         /// <summary>The command this tool would give for a click on a tile, or a drag to it.</summary>
         private Command CommandFor(TileCoord from, TileCoord to, List<TileCoord> tiles)
         {
             switch (tool)
             {
-                case Tool.Road: return new BuildRoadCommand(to);
+                case Tool.Road: return new BuildRoadLineCommand(new List<TileCoord>(RoadTiles(tiles)));
                 case Tool.Stop: return new BuildStopCommand(to);
                 case Tool.TruckStop: return new BuildTruckStopCommand(to);
                 case Tool.RoadDepot: return new BuildRoadDepotCommand(to);
-                case Tool.Depot: return new BuildRailDepotCommand(to, railType);
+                case Tool.Depot: return new BuildRailDepotCommand(to, railType, depotDoor < 0 ? (Side?)null : (Side)depotDoor);
                 case Tool.Signal: return new BuildSignalCommand(to, signalType);
-                case Tool.Tramway: return new BuildTramCommand(to);
+                case Tool.Tramway: return new BuildRoadLineCommand(new List<TileCoord>(RoadTiles(tiles)), true);
                 case Tool.TramDepot: return new BuildTramDepotCommand(to);
                 case Tool.Canal: return new BuildCanalCommand(to);
                 case Tool.Lock: return new BuildLockCommand(to);
@@ -54,9 +54,13 @@ namespace UnityTTD.Game
                 case Tool.RailTunnel:
                     if (shaped) return drag.Count > 0 ? new BuildFreeTrackCommand(tiles, Climb, railType) : null;
                     return new BuildTunnelCommand(to, false, railType);
-                case Tool.Rail: return new BuildRailLineCommand(tiles, railType);
+                case Tool.Rail:
+                    if (railLock == DragLock.None && tiles.Count > 1) return new BuildRailLineCommand(tiles, railType);
+                    return new BuildRailRunCommand(RailPieces(tiles, dragFrom), railType);
                 case Tool.Curve: return new BuildCurveByDragCommand(tiles, railType);
-                case Tool.Station: return new BuildRailStationCommand(from, to, railType, underground);
+                case Tool.Station:
+                    var (first, last, axis) = StationCorners(from, to);
+                    return new BuildRailStationCommand(first, last, railType, underground, axis);
                 case Tool.Convert: return new ConvertRailCommand(from, to, railType);
                 case Tool.RoadBridge:
                     if (shaped) return new BuildFreeRoadCommand(tiles, Climb);
@@ -84,7 +88,9 @@ namespace UnityTTD.Game
             {
                 case Tool.Stop:
                 case Tool.TruckStop: return simulation.ReachOf(to, to, settings.stopCatchmentTiles);
-                case Tool.Station: return simulation.ReachOf(from, to, settings.stationCatchmentTiles);
+                case Tool.Station:
+                    var (first, last, _) = StationCorners(from, to);
+                    return simulation.ReachOf(first, last, settings.stationCatchmentTiles);
                 case Tool.Dock: return simulation.ReachOf(to, to, settings.dockCatchmentTiles);
                 case Tool.Airport:
                     var type = AirportType.All[airportType];
@@ -111,7 +117,7 @@ namespace UnityTTD.Game
             var tiles = drag.Count > 0 ? drag : new List<TileCoord> { hovered };
             var from = drag.Count > 0 ? tiles[0] : areaStart ?? hovered;
             var to = drag.Count > 0 ? tiles[tiles.Count - 1] : hovered;
-            string key = $"{tool} {from} {to} {tiles.Count} {railType} {signalType} {bridgeKind} {airportType} {shaped} {Climb} {underground}";
+            string key = $"{tool} {from} {to} {tiles.Count} {railType} {signalType} {bridgeKind} {airportType} {shaped} {Climb} {underground} {railLock} {roadLock} {stationByDrag} {stationWestEast} {stationTracks} {stationLength} {depotDoor}";
             if (key != previewKey)
             {
                 previewKey = key;
@@ -153,7 +159,7 @@ namespace UnityTTD.Game
         /// <summary>Outlines what the station being placed would reach, or else the one asked about.</summary>
         private void ShowReach()
         {
-            if (previewReach != null) world.ShowReach(previewReach.Low, previewReach.High);
+            if (previewReach != null && playerOptions.coverageHighlight) world.ShowReach(previewReach.Low, previewReach.High);
             else if (shownReach.HasValue && AskedAbout(shownReach.Value) && ReachOfStation(shownReach.Value, out var low, out var high)) world.ShowReach(low, high);
             else if (shownZone >= 0 && shownZone < simulation.Towns.Count && windows.Exists(w => !w.Closed && (w.Kind == Window.Towns || w.Subject == Subject.Town)))
             {

@@ -119,7 +119,20 @@ namespace UnityTTD.Core
         /// </summary>
         public CommandResult BuildCurveByDrag(IReadOnlyList<TileCoord> drag, RailType railType = RailType.Rail)
         {
-            if (drag.Count < 2) return CommandResult.Fail("Drag from the start of the curve towards its end.");
+            var curve = PlanCurveByDrag(drag, out var error);
+            if (curve == null) return CommandResult.Fail(error);
+            return Available(railType) ? Lay(curve, railType) : NotYet();
+        }
+
+        /// <summary>The curve or S-bend a drag describes, without laying it; null with why not.</summary>
+        public TrackCurve PlanCurveByDrag(IReadOnlyList<TileCoord> drag, out string error)
+        {
+            error = null;
+            if (drag.Count < 2)
+            {
+                error = "Drag from the start of the curve towards its end.";
+                return null;
+            }
             var start = drag[0];
             var end = drag[drag.Count - 1];
             var heading = Track.Toward(start, drag[1]);
@@ -132,13 +145,17 @@ namespace UnityTTD.Core
             int dx = end.X - start.X, dy = end.Y - start.Y;
             int ahead = dx * ux + dy * uy;
             int aside = dy * ux - dx * uy;
-            if (ahead <= 0 || aside == 0) return CommandResult.Fail("Drag ahead and to one side to make a curve.");
+            if (ahead <= 0 || aside == 0)
+            {
+                error = "Drag ahead and to one side to make a curve.";
+                return null;
+            }
             // Ending just one tile to the side, well ahead, asks for an S-bend.
-            if (Math.Abs(aside) == 1 && ahead >= 2) return BuildSBend(start, heading, aside > 0, ahead >= 4 ? 5 : 3, railType);
+            if (Math.Abs(aside) == 1 && ahead >= 2) return TrackCurve.PlanSBend(start, heading, aside > 0, ahead >= 4 ? 5 : 3);
 
             int reach = Math.Max(ahead, Math.Abs(aside)) + 1;
             int size = reach <= 2 ? 2 : reach <= 3 ? 3 : 5;
-            return BuildCurve(start, heading, aside > 0, size, railType);
+            return TrackCurve.Plan(start, heading, aside > 0, size);
         }
 
         /// <summary>Lifts a whole curve. Track another curve shares stays.</summary>

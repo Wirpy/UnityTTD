@@ -302,38 +302,46 @@ namespace UnityTTD.Core
         public RailType Rail;
         /// <summary>Put the platforms on track in a tunnel, rather than on the ground above it.</summary>
         public bool Tunnel;
+        /// <summary>The way the platforms run, or None to take it from the shape of the rectangle.</summary>
+        public TrackPieces Axis;
 
         public BuildRailStationCommand()
         {
         }
 
-        public BuildRailStationCommand(TileCoord from, TileCoord to, RailType rail = RailType.Rail, bool tunnel = false)
+        public BuildRailStationCommand(TileCoord from, TileCoord to, RailType rail = RailType.Rail, bool tunnel = false,
+            TrackPieces axis = TrackPieces.None)
         {
             From = from;
             To = to;
             Rail = rail;
             Tunnel = tunnel;
+            Axis = axis;
         }
 
-        protected internal override CommandResult Run(Simulation game) => game.BuildRailStation(From, To, Rail, Tunnel);
+        protected internal override CommandResult Run(Simulation game) => game.BuildRailStation(From, To, Rail, Tunnel, Axis);
     }
 
     public sealed class BuildRailDepotCommand : Command
     {
         public TileCoord Tile;
         public RailType Rail;
+        /// <summary>The side the depot opens to, as a Side; -1 to let it find the track.</summary>
+        public int Door = -1;
 
         public BuildRailDepotCommand()
         {
         }
 
-        public BuildRailDepotCommand(TileCoord tile, RailType rail = RailType.Rail)
+        public BuildRailDepotCommand(TileCoord tile, RailType rail = RailType.Rail, Side? door = null)
         {
             Tile = tile;
             Rail = rail;
+            if (door.HasValue) Door = (int)door.Value;
         }
 
-        protected internal override CommandResult Run(Simulation game) => game.BuildDepot(Tile, Rail);
+        protected internal override CommandResult Run(Simulation game) =>
+            game.BuildDepot(Tile, Rail, Door < 0 || Door > 3 ? (Side?)null : (Side)Door);
     }
 
     public sealed class BuildSignalCommand : Command

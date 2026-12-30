@@ -116,23 +116,26 @@ namespace UnityTTD.Core
                 if (!Map.Contains(path[i])) return CommandResult.Fail("That is outside the map.");
                 // A drag may start or end on a depot, which already has its track.
                 if (IsDepot(path[i]) && (i == 0 || i == path.Count - 1)) continue;
-                TrackPieces piece;
-                if (i > 0 && i < path.Count - 1)
-                {
-                    piece = Track.Joining(Track.Toward(path[i], path[i - 1]), Track.Toward(path[i], path[i + 1]));
-                }
-                else
-                {
-                    var inward = Track.Toward(path[i], path[i == 0 ? 1 : i - 1]);
-                    if (Track.Touches(Map.TrackAt(path[i]), inward)) continue;
-                    piece = EndPiece(path[i], inward);
-                }
-
-                if ((Map.TrackAt(path[i]) & piece) != 0) continue;
+                var piece = LinePiece(path, i);
+                if (piece == TrackPieces.None || (Map.TrackAt(path[i]) & piece) != 0) continue;
                 var result = BuildRail(path[i], piece, railType);
                 if (!result.Ok) return result;
             }
             return CommandResult.Success;
+        }
+
+        /// <summary>
+        /// The piece a dragged line lays on one of its tiles, or None where track already there
+        /// carries it on.
+        /// </summary>
+        private TrackPieces LinePiece(IReadOnlyList<TileCoord> path, int i)
+        {
+            if (i > 0 && i < path.Count - 1)
+            {
+                return Track.Joining(Track.Toward(path[i], path[i - 1]), Track.Toward(path[i], path[i + 1]));
+            }
+            var inward = Track.Toward(path[i], path[i == 0 ? 1 : i - 1]);
+            return Track.Touches(Map.TrackAt(path[i]), inward) ? TrackPieces.None : EndPiece(path[i], inward);
         }
 
         /// <summary>
@@ -210,14 +213,16 @@ namespace UnityTTD.Core
         /// Where level raised track runs that way over the whole rectangle, the platforms go on it,
         /// and so they do in a tunnel if <paramref name="tunnel"/> asks for that.
         /// </summary>
-        public CommandResult BuildRailStation(TileCoord from, TileCoord to, RailType railType = RailType.Rail, bool tunnel = false)
+        public CommandResult BuildRailStation(TileCoord from, TileCoord to, RailType railType = RailType.Rail, bool tunnel = false,
+            TrackPieces wanted = TrackPieces.None)
         {
             if (!Available(railType)) return NotYet();
             if (!Map.Contains(from) || !Map.Contains(to)) return CommandResult.Fail("That is outside the map.");
 
             int left = Math.Min(from.X, to.X), bottom = Math.Min(from.Y, to.Y);
             int width = Math.Abs(from.X - to.X) + 1, height = Math.Abs(from.Y - to.Y) + 1;
-            var axis = width > height ? TrackPieces.WestEast : height > width ? TrackPieces.SouthNorth : AxisAt(from);
+            var axis = wanted == TrackPieces.WestEast || wanted == TrackPieces.SouthNorth ? wanted
+                : width > height ? TrackPieces.WestEast : height > width ? TrackPieces.SouthNorth : AxisAt(from);
             bool alongX = axis == TrackPieces.WestEast;
             int length = alongX ? width : height, count = alongX ? height : width;
             if (length > Settings.maxPlatformLength) return CommandResult.Fail($"A platform can be {Settings.maxPlatformLength} tiles long at most.");

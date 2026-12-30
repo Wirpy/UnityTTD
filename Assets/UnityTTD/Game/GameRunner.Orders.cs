@@ -19,7 +19,18 @@ namespace UnityTTD.Game
         private bool UsesRailType => tool == Tool.Rail || tool == Tool.Station || tool == Tool.Curve || tool == Tool.Depot
             || tool == Tool.RailBridge || tool == Tool.RailTunnel || tool == Tool.Convert;
 
-        private bool HasBuildOptions => UsesRailType || tool == Tool.Signal || tool == Tool.Trees;
+        private bool HasBuildOptions => UsesRailType && MoreThanOneRail || tool == Tool.Signal || tool == Tool.Trees;
+
+        /// <summary>Whether there is a kind of rail to choose between yet.</summary>
+        private bool MoreThanOneRail
+        {
+            get
+            {
+                int kinds = 0;
+                foreach (RailType kind in System.Enum.GetValues(typeof(RailType))) if (simulation.Available(kind)) kinds++;
+                return kinds > 1;
+            }
+        }
 
         private SignalLook signalLook;
         /// <summary>Tiles between dragged signals, or 0 for the setting.</summary>

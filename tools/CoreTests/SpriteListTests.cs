@@ -47,7 +47,7 @@ namespace UnityTTD.Tests
                 foreach (var start in new[] { "clone_", "sell_", "sell_all_", "replace_" }) Assert.IsTrue(icons.ContainsKey(start + end), start + end);
             }
             foreach (var name in new[] { "locate", "details", "refit", "turn", "orders", "ignore_signal", "to_rail_depot", "to_road_depot", "to_hangar",
-                "to_ship_depot", "stopped", "running", "resize", "pin_up", "pin_down", "shade", "unshade" }) Assert.IsTrue(icons.ContainsKey(name), name);
+                "to_ship_depot", "stopped", "rail_ns", "rail_ne", "rail_ew", "rail_nw", "road_x", "road_y", "running", "resize", "pin_up", "pin_down", "shade", "unshade" }) Assert.IsTrue(icons.ContainsKey(name), name);
         }
 
         [Test]

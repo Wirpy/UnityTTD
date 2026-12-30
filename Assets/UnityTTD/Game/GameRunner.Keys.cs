@@ -96,6 +96,13 @@ namespace UnityTTD.Game
             }
         }
 
+        private void PressToolKey(Tool which)
+        {
+            if (which == Tool.Remove && CanRemoveWith(tool)) removeOn = !removeOn;
+            // A key for track or road picks the one that follows the mouse, or puts that one down.
+            else PickTool(playerOptions.openTtdKeys && which == tool && railLock == DragLock.None && roadLock == DragLock.None ? Tool.Look : which);
+        }
+
         private void TogglePause()
         {
             if (!Joined) speed = speed > 0f ? 0f : 1f;
@@ -241,7 +248,7 @@ namespace UnityTTD.Game
                         var which = picked;
                         // The editor has only some of the tools.
                         Add(context, ToolNames[(int)which], key, false, false,
-                            () => PickTool(playerOptions.openTtdKeys && which == tool ? Tool.Look : which), Array.IndexOf(EditorTools, which) >= 0);
+                            () => PressToolKey(which), Array.IndexOf(EditorTools, which) >= 0);
                     }
                 }
 

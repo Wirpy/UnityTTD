@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+
 namespace UnityTTD.Core
 {
     // Turning trains and engines round, lifting track and demolishing. See Command for how to add one.
@@ -106,5 +108,85 @@ namespace UnityTTD.Core
         }
 
         protected internal override CommandResult Run(Simulation game) => game.BuildRailWaypoint(From, To);
+    }
+
+    /// <summary>Lays chosen pieces of track one after another, stopping at the first that will not go.</summary>
+    public sealed class BuildRailRunCommand : Command
+    {
+        public List<TileCoord> Tiles;
+        public List<TrackPieces> Pieces;
+        public RailType Rail;
+
+        public BuildRailRunCommand()
+        {
+        }
+
+        public BuildRailRunCommand(IReadOnlyList<PlanPiece> run, RailType rail = RailType.Rail)
+        {
+            Tiles = new List<TileCoord>();
+            Pieces = new List<TrackPieces>();
+            foreach (var piece in run)
+            {
+                Tiles.Add(piece.Tile);
+                Pieces.Add(piece.Piece);
+            }
+            Rail = rail;
+        }
+
+        protected internal override CommandResult Run(Simulation game)
+        {
+            if (Tiles == null || Pieces == null || Tiles.Count != Pieces.Count || Tiles.Count == 0 || Tiles.Count > BuildPlan.Longest)
+            {
+                return CommandResult.Fail("Nothing to build.");
+            }
+            int built = 0;
+            for (int i = 0; i < Tiles.Count; i++)
+            {
+                if (game.Map.Contains(Tiles[i]) && (game.Map.TrackAt(Tiles[i]) & Pieces[i]) == Pieces[i] && Pieces[i] != TrackPieces.None) continue;
+                // As with any dragged line, one may start or end on a depot.
+                if ((i == 0 || i == Tiles.Count - 1) && Tiles.Count > 1 && game.IsDepot(Tiles[i])) continue;
+                var result = game.BuildRail(Tiles[i], Pieces[i], Rail);
+                if (!result.Ok) return result;
+                built++;
+            }
+            return built > 0 ? CommandResult.Success : CommandResult.Fail("There is already track there.");
+        }
+    }
+
+    /// <summary>
+    /// Builds road, or tramway, on each tile of a drag. What will not take it is left out; the
+    /// command is only refused if nothing at all could be built.
+    /// </summary>
+    public sealed class BuildRoadLineCommand : Command
+    {
+        public List<TileCoord> Tiles;
+        public bool Tram;
+
+        public BuildRoadLineCommand()
+        {
+        }
+
+        public BuildRoadLineCommand(List<TileCoord> tiles, bool tram = false)
+        {
+            Tiles = tiles;
+            Tram = tram;
+        }
+
+        protected internal override bool AllowedInEditor => true;
+
+        protected internal override CommandResult Run(Simulation game)
+        {
+            if (Tiles == null || Tiles.Count == 0 || Tiles.Count > BuildPlan.Longest) return CommandResult.Fail("Nothing to build.");
+            var refused = CommandResult.Success;
+            bool built = false;
+            foreach (var tile in Tiles)
+            {
+                if (game.Map.Contains(tile) && (Tram ? game.Map.HasTram(tile) : game.Map[tile] == TileType.Road)) continue;
+                var result = Tram ? game.BuildTram(tile) : game.BuildRoad(tile);
+                if (result.Ok) built = true;
+                else if (refused.Ok) refused = result;
+            }
+            return built ? CommandResult.Success : refused;
+        }
     }
 }
