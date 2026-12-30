@@ -151,6 +151,10 @@ Prices and effects follow OpenTTD, so funding an industry costs hundreds of thou
 - **Shortcut keys** (in the **Help** menu) lists every key. Click one to change it, and reset it or all of them in the same window.
 - While you drag out track, road or an area, a box by the mouse says how long or large it is and how much higher the end is.
 
+## Frame rate and diagnostics
+
+**Frame rate counter** in the **Help** menu (Ctrl+Shift+F) shows frames a second, the time of a frame and how fast the game is running in the corner. **Frame rate** (Ctrl+F) opens a window with the time each part of the game takes (now, average and worst, with a graph of the one you click), what Unity draws and how much memory is used, and the number of errors. **Copy report** puts all of it on the clipboard with a line about your computer, to paste into a bug report. Unity only counts draw calls and triangles in the editor and in development builds.
+
 ## Your company
 
 - The company window has the manager's face, which you can change part by part or by number, a second colour for the roofs of your vehicles, colours for groups of vehicles, and a count of the track, road, water and stations you own with what each costs a month.

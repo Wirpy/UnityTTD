@@ -117,6 +117,7 @@ namespace UnityTTD.Core
         {
             // Time stands still in the scenario editor.
             if (Editing) return;
+            long started = Timings == null ? 0 : FrameTimings.Now, mark = started;
             routes.Clear();
             TopUpSandbox();
             var shown = Calendar.Date;
@@ -142,12 +143,15 @@ namespace UnityTTD.Core
                 DailyWarnings();
                 ForgetPlaceNames();
             }
+            Timings?.Lap(Timing.Daily, ref mark);
 
             StepRivalPlans();
+            Timings?.Lap(Timing.Rivals, ref mark);
             StepSubmarines();
             GeneratePassengers(StepSeconds);
             GenerateHeadquartersPassengers(StepSeconds);
             TickStations();
+            Timings?.Lap(Timing.Passengers, ref mark);
 
             for (int i = 0; i < buses.Count; i++)
             {
@@ -165,16 +169,26 @@ namespace UnityTTD.Core
             }
 
             StepTrams();
+            Timings?.Lap(Timing.RoadVehicles, ref mark);
             StepTrains();
+            Timings?.Lap(Timing.Trains, ref mark);
             StepShips();
+            Timings?.Lap(Timing.Ships, ref mark);
             StepAircraft();
+            Timings?.Lap(Timing.Aircraft, ref mark);
             StepFlooding();
             StepUnbunching();
             StepCargo();
+            Timings?.Lap(Timing.Cargo, ref mark);
             acting = companies[0];
             StepTowns();
             CollectCargoNews();
+            Timings?.Lap(Timing.Towns, ref mark);
+            Timings?.Lap(Timing.Step, ref started);
         }
+
+        /// <summary>Where the parts of each step are timed, if anyone wants to know.</summary>
+        public FrameTimings Timings { get; set; }
 
         /// <summary>Moves one road vehicle and books what it cost and earned.</summary>
         private void Drive(RoadVehicle vehicle, double cost)

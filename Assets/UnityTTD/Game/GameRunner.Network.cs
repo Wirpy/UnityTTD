@@ -434,6 +434,7 @@ namespace UnityTTD.Game
             search?.Dispose();
             session?.Dispose();
             server?.Dispose();
+            StopDiagnostics();
         }
     }
 }

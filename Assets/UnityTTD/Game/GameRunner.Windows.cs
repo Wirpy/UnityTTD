@@ -109,6 +109,7 @@ namespace UnityTTD.Game
                 case Window.Chain: return new Vector2(720f, 520f);
                 case Window.Info: return new Vector2(420f, 460f);
                 case Window.Keys: return new Vector2(380f, 560f);
+                case Window.Performance: return new Vector2(470f, 620f);
                 case Window.SeeThrough: return new Vector2(380f, 330f);
                 case Window.Signs: return new Vector2(380f, 360f);
                 case Window.ExtraView: return new Vector2(360f, 300f);
@@ -364,7 +365,7 @@ namespace UnityTTD.Game
         }
 
         private static string TitleWords(Window kind) =>
-            kind == Window.Chain ? "Industry chain" : kind == Window.SeeThrough ? "See-through options" : kind == Window.Signs ? "Sign list" : kind == Window.Keys ? "Shortcut keys" : kind == Window.Editor ? "Scenario editor" : kind.ToString();
+            kind == Window.Chain ? "Industry chain" : kind == Window.SeeThrough ? "See-through options" : kind == Window.Signs ? "Sign list" : kind == Window.Keys ? "Shortcut keys" : kind == Window.Performance ? "Frame rate" : kind == Window.Editor ? "Scenario editor" : kind.ToString();
 
         private void DrawContents(GameWindow shown)
         {
@@ -401,6 +402,7 @@ namespace UnityTTD.Game
                     case Window.CargoHistory: DrawCargoHistory(); break;
                     case Window.Chain: DrawChain(); break;
                     case Window.Keys: DrawKeys(); break;
+                    case Window.Performance: DrawPerformance(); break;
                     case Window.SeeThrough: DrawSeeOptions(); break;
                     case Window.Signs: DrawSignList(); break;
                     case Window.Finances:

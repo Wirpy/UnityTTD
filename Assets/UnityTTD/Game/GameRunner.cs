@@ -38,6 +38,7 @@ namespace UnityTTD.Game
             LoadPlayerOptions();
             LoadKeys();
             LoadSee();
+            StartDiagnostics();
             ApplyLanguageAndCurrency();
             music = new MusicPlayer(gameObject, sounds.Options);
             NewGame();
@@ -75,6 +76,8 @@ namespace UnityTTD.Game
 
             underground = underground && keepView;
             simulation = game;
+            timings.Clear();
+            simulation.Timings = timings;
             simulation.Paid = NoteSum;
             // Someone only watching sees the first company's numbers.
             localCompany = Math.Max(0, session?.Company ?? 0);
@@ -149,6 +152,7 @@ namespace UnityTTD.Game
                 TickDedicatedServer();
                 return;
             }
+            TickDiagnostics();
             PollNetwork();
             PollDownload();
             if (Hosting != null && Hosting.Paused) pending = 0f;
@@ -164,6 +168,7 @@ namespace UnityTTD.Game
             world.ShowEffects = playerOptions.effects;
             world.Still = speed <= 0f || Hosting != null && Hosting.Paused;
             var orbit = Camera.main != null ? Camera.main.GetComponent<OrbitCamera>() : null;
+            long drawing = FrameTimings.Now;
             // While a picture of the whole map is being taken, it has the say in what is drawn.
             if (orbit != null && !TakingMapShot) world.Stream(orbit.Target, orbit.Distance, false, ExtraLooks());
             MakeAwaitedMap();
@@ -171,6 +176,7 @@ namespace UnityTTD.Game
             world.Refresh();
             TickMapShot();
             UpdateVehicleViews();
+            timings.Gather(Timing.World, FrameTimings.Since(drawing));
             CheckFinalYear();
             PlayGameSounds();
             ShowYearEndFinances();
@@ -179,6 +185,13 @@ namespace UnityTTD.Game
         }
 
         private void OnGUI()
+        {
+            long started = FrameTimings.Now;
+            DrawInterface();
+            timings.Gather(Timing.Interface, FrameTimings.Since(started));
+        }
+
+        private void DrawInterface()
         {
             // A picture of the map alone has nothing drawn over it.
             if (hidePanels) return;
@@ -221,6 +234,7 @@ namespace UnityTTD.Game
                 DrawChat();
             }
             NoteTooltip();
+            DrawFrameCounter();
             DrawWindows();
             DrawPaper();
             SendWaiting();
