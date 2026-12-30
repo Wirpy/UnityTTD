@@ -117,13 +117,19 @@ namespace UnityTTD.Game
             {
                 state.background = up;
                 state.textColor = text;
+#if UNITY_EDITOR
+                // Only there in the editor, where the built-in skin has sharper pictures of its own.
                 state.scaledBackgrounds = new Texture2D[0];
+#endif
             }
             foreach (var state in new[] { style.active, style.onNormal, style.onHover, style.onActive, style.onFocused })
             {
                 state.background = down;
                 state.textColor = text;
+#if UNITY_EDITOR
+                // Only there in the editor, where the built-in skin has sharper pictures of its own.
                 state.scaledBackgrounds = new Texture2D[0];
+#endif
             }
             style.border = new RectOffset(2, 2, 2, 2);
         }
