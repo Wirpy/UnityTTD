@@ -100,6 +100,7 @@ namespace UnityTTD.Game
         /// <summary>What waits at each dock and airport.</summary>
         private void DrawTransportLabels()
         {
+            if (Event.current.type != EventType.Repaint) return;
             var stations = new List<HubStation>();
             foreach (var dock in simulation.Docks) stations.Add(dock);
             foreach (var airport in simulation.Airports) stations.Add(airport);

@@ -64,6 +64,8 @@ namespace UnityTTD.Game
                 Span = span,
             };
             if (arms) PutSignal(SignalBoard, at, Edge(facing));
+            lamps.Red.AddComponent<KeptApart>();
+            lamps.Green.AddComponent<KeptApart>();
             lamps.Green.SetActive(false);
             spanLamps[tile] = lamps;
             return true;
