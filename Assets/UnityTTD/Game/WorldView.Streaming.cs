@@ -106,6 +106,8 @@ namespace UnityTTD.Game
         private void Drop(Vector2Int chunk)
         {
             chunks.Remove(chunk);
+            Discard(chunk);
+            unmerged.Remove(chunk);
             var map = simulation.Map;
             for (int y = chunk.y * Chunk; y < Mathf.Min(map.Height, (chunk.y + 1) * Chunk); y++)
             {

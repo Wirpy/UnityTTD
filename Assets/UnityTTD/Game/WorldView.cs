@@ -43,6 +43,7 @@ namespace UnityTTD.Game
         {
             var map = simulation.Map;
             if (!IsDrawn(tile)) return;
+            Unmerge(new Vector2Int(tile.X / Chunk, tile.Y / Chunk));
             int x = tile.X, y = tile.Y, index = y * map.Width + x;
             if (tiles.TryGetValue(index, out var old)) Destroy(old.gameObject);
             var holder = new GameObject("Tile").transform;
@@ -553,6 +554,7 @@ namespace UnityTTD.Game
             RefreshPiles();
             RefreshEffects();
             RefreshAlive();
+            MergeWaiting();
         }
 
         private void Place(Transform shape, RoadVehicle vehicle)
@@ -611,6 +613,7 @@ namespace UnityTTD.Game
             foreach (var material in materials.Values) Destroy(material);
             if (groundTemplate != null) Destroy(groundTemplate);
             foreach (var mesh in groundMeshes.Values) Destroy(mesh);
+            DestroyMerged();
             DestroyBackdrop();
             DestroyEffects();
             models?.Destroy();

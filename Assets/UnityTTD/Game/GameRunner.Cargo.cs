@@ -85,6 +85,7 @@ namespace UnityTTD.Game
         /// <summary>Writes industry names, what waits at each truck stop, and each truck's load.</summary>
         private void DrawCargoLabels()
         {
+            if (Event.current.type != EventType.Repaint) return;
             foreach (var industry in simulation.Cargo.Industries)
             {
                 if (!playerOptions.industryNames) break;
