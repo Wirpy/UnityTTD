@@ -5,7 +5,8 @@ copyright the OpenGFX team, under the GNU GPL version 2 (see `LICENSE` in the ro
 repository). OpenGFX's readme lists the contributors. Do not edit these files by hand;
 rebuild them with `tools/gfx/build.sh`.
 `houses.json` (block shapes for 35 houses) comes from `tools/gfx/houses.py`. The game reads
-`models.bytes`, `houses.png` and `palette.png`, written by `tools/gfx/meshes.py`.
+`models.bytes`, `houses.png`, `palette.png` and the ground pictures `grass.png`, `water.png`,
+`rough.png` and `rocks.png`, written by `tools/gfx/meshes.py`.
 
 `effects.png` (smoke, sparks and explosions) and `icons.png` (the game's buttons) are cut from
 OpenGFX by `tools/gfx/interface.py`, with their lists `effects.txt` and `icons.txt`.

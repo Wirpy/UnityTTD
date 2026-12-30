@@ -38,6 +38,12 @@ namespace UnityTTD.Game
             if (cover == GroundCover.Rocks || cover == GroundCover.Rough)
             {
                 bool rocks = cover == GroundCover.Rocks;
+                // Where the ground has its own picture, rough land needs nothing standing on it.
+                if (GroundPicture(tile) != null && models?.Ground(rocks ? "rocks" : "rough", GroundMaterial(Color.white)) != null)
+                {
+                    if (rocks) DrawCoverModel(tile, at, true, 0.65f);
+                    return;
+                }
                 if (DrawCoverModel(tile, at, rocks)) return;
                 var colour = rocks ? new Color(0.55f, 0.55f, 0.53f) : new Color(0.3f, 0.43f, 0.18f);
                 for (int i = 0; i < (rocks ? 4 : 5); i++)

@@ -60,7 +60,15 @@ namespace UnityTTD.Game
             mesh.triangles = Mathf.Approximately(southWest.y, northEast.y)
                 ? new[] { 0, 1, 2, 0, 2, 3 }
                 : new[] { 0, 1, 3, 1, 2, 3 };
-            mesh.uv = new[] { new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(1f, 0f) };
+            var uv = new[] { new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(1f, 0f) };
+            var picture = wet ? "water" : GroundPicture(tile);
+            // Turned one of four ways, so that rough and rocky tiles side by side do not repeat.
+            if (picture == "rough" || picture == "rocks")
+            {
+                int turn = Mix(tile.X, tile.Y, 42) % 4;
+                uv = new[] { uv[turn], uv[(turn + 1) % 4], uv[(turn + 2) % 4], uv[(turn + 3) % 4] };
+            }
+            mesh.uv = uv;
             if (founded) AddFoundationWalls(mesh, tile);
             mesh.RecalculateNormals();
             groundMeshes[tile] = mesh;
@@ -69,7 +77,7 @@ namespace UnityTTD.Game
             ground.AddComponent<MeshFilter>().sharedMesh = mesh;
             var plain = GroundMaterial(colour);
             // Snow, sand and toy ground are plain colour; the grass picture would hide them.
-            var textured = wet || PlainGrass(tile) ? models?.Ground(wet ? "water" : "grass", plain) : null;
+            var textured = picture != null ? models?.Ground(picture, plain) : null;
             var top = textured != null ? textured : plain;
             var shown = ground.AddComponent<MeshRenderer>();
             if (founded) shown.sharedMaterials = new[] { top, GroundMaterial(Stone) };

@@ -93,13 +93,14 @@ namespace UnityTTD.Game
             return true;
         }
 
-        private bool DrawCoverModel(TileCoord tile, Vector3 at, bool rocks)
+        private bool DrawCoverModel(TileCoord tile, Vector3 at, bool rocks, float size = 1f)
         {
             bool other = Mix(tile.X, tile.Y, 40) % 2 == 0;
             int number = rocks ? (other ? MoreRocks : Rocks) : (other ? MoreRough : Rough);
             if (!HasModel(number)) return false;
             // Turned one of four ways, so that neighbours differ.
-            Put(number, at, Quaternion.Euler(0f, 90f * (Mix(tile.X, tile.Y, 41) % 4), 0f) * Vector3.forward);
+            var model = Put(number, at, Quaternion.Euler(0f, 90f * (Mix(tile.X, tile.Y, 41) % 4), 0f) * Vector3.forward);
+            model.localScale *= size;
             return true;
         }
 

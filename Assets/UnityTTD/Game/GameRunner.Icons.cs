@@ -33,7 +33,8 @@ namespace UnityTTD.Game
         private bool IconButtonAt(Rect area, string icon, string name, bool on, GUIStyle style)
         {
             bool drawn = icon != null && HasIcons && icons.ContainsKey(icon);
-            var words = drawn ? new GUIContent("", name) : new GUIContent(name, name);
+            var named = WithKey(name);
+            var words = drawn ? new GUIContent("", named) : new GUIContent(name, named);
             bool pressed = GUI.Toggle(area, on, words, style) != on;
             if (drawn && Event.current.type == EventType.Repaint) DrawIcon(area, icon);
             return pressed;

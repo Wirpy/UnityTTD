@@ -3,7 +3,7 @@
 
 Writes to Assets/Resources/OpenGFX:
   models.bytes  every mesh (read by Assets/UnityTTD/Game/Models.cs)
-  grass.png, water.png  the ground, as seen from above
+  grass.png, water.png, rough.png, rocks.png  the ground, as seen from above
   houses.png    the house and industry sprites, with their see-through surroundings filled in
   palette.png   the vehicle colours, in three strengths for top, sides and ends
 
@@ -213,7 +213,7 @@ def cross_models(by_id):
 
 def ground_textures(by_id, pages):
     """Grass and water as square tiles seen from straight above."""
-    for name, number in (('grass', 3981), ('water', 4061)):
+    for name, number in (('grass', 3981), ('water', 4061), ('rough', 4000), ('rocks', 4023)):
         s = by_id[number]
         x, y, w, h = s['rect']
         picture = filled(pages[s['atlas']].crop((x, y, x + w, y + h)))

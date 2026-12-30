@@ -120,7 +120,9 @@ namespace UnityTTD.Game
 
             GUI.Window(PaperWindowId, paperArea, _ =>
             {
-                if (GUI.Button(new Rect(5f, 5f, 18f, 18f), "x", closeBox))
+                bool put = Event.current.type == EventType.MouseDown && Event.current.button == 1;
+                if (put) Event.current.Use();
+                if (GUI.Button(new Rect(5f, 5f, 18f, 18f), "x", closeBox) || put)
                 {
                     NextPaper();
                     sounds.Play(SoundId.Click);

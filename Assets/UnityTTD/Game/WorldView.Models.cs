@@ -110,6 +110,17 @@ namespace UnityTTD.Game
             return true;
         }
 
+        /// <summary>
+        /// Where the i-th of a tile's trees stands: each in a quarter of its own, a little off its
+        /// middle, so that none grows inside another.
+        /// </summary>
+        private static Vector3 TreeSpot(TileCoord tile, int i)
+        {
+            int quarter = (Mix(tile.X, tile.Y, 9) + i) % 4;
+            float Nudge(int salt) => Mix(tile.X, tile.Y, salt + i) % 100 / 700f - 0.07f;
+            return new Vector3((quarter % 2 == 0 ? -0.23f : 0.23f) + Nudge(10), 0f, (quarter < 2 ? -0.23f : 0.23f) + Nudge(20));
+        }
+
         private bool DrawTreeModels(TileCoord tile, Vector3 at)
         {
             if (models == null) return false;
@@ -118,8 +129,8 @@ namespace UnityTTD.Game
                 int chosen = simulation.Map.SpeciesAt(tile);
                 int number = TreeKinds[chosen >= 0 ? chosen % TreeKinds.Length : Mix(tile.X, tile.Y, 3 + i) % TreeKinds.Length];
                 if (!models.Has(number)) return false;
-                var spot = new Vector3(Mix(tile.X, tile.Y, 10 + i) % 100 / 160f - 0.31f, 0f, Mix(tile.X, tile.Y, 20 + i) % 100 / 160f - 0.31f);
-                var tree = models.Add(number, parent, at + spot);
+                var tree = models.Add(number, parent, at + TreeSpot(tile, i));
+                tree.localScale *= 0.85f;
                 // Young trees are small.
                 int young = simulation.Map.TreeMonthsToGrow(tile);
                 if (young > 0) tree.localScale *= 1f - 0.2f * Mathf.Min(young, 3);
