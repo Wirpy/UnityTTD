@@ -93,6 +93,38 @@ namespace UnityTTD.Core
             foreach (var piece in Run(start, end, held == DragLock.SouthNorth ? DragLock.SouthNorth : DragLock.WestEast, 0f, 0f)) tiles.Add(piece.Tile);
             return tiles;
         }
+
+        /// <summary>
+        /// The one of the eight ways over the map nearest to the way from one tile to another, as a
+        /// step of -1, 0 or 1 each way. Nothing for one tile.
+        /// </summary>
+        public static (int x, int y) Heading(TileCoord start, TileCoord end)
+        {
+            int dx = end.X - start.X, dy = end.Y - start.Y, wide = Math.Abs(dx), tall = Math.Abs(dy);
+            // Less than 22.5 degrees from an axis counts as along it; its tangent is a little over 2/5.
+            int x = wide * 1000 > tall * 414 ? Math.Sign(dx) : 0;
+            int y = tall * 1000 > wide * 414 ? Math.Sign(dy) : 0;
+            return (x, y);
+        }
+
+        /// <summary>The direction that holds rail to a heading.</summary>
+        public static DragLock Holding((int x, int y) way) => way.x == 0 && way.y == 0 ? DragLock.None
+            : way.y == 0 ? DragLock.WestEast : way.x == 0 ? DragLock.SouthNorth : way.x == way.y ? DragLock.Rising : DragLock.Falling;
+
+        /// <summary>
+        /// The tiles from <paramref name="start"/> along a heading, as far as brings them nearest to
+        /// <paramref name="end"/>.
+        /// </summary>
+        public static List<TileCoord> Along(TileCoord start, TileCoord end, (int x, int y) way)
+        {
+            var tiles = new List<TileCoord> { start };
+            int long2 = way.x * way.x + way.y * way.y;
+            if (long2 == 0) return tiles;
+            int reach = ((end.X - start.X) * way.x + (end.Y - start.Y) * way.y) * 2 + long2;
+            int count = Math.Min(Math.Max(0, reach / (2 * long2)), Longest - 1);
+            for (int i = 1; i <= count; i++) tiles.Add(start.Offset(way.x * i, way.y * i));
+            return tiles;
+        }
     }
 
     public partial class Simulation

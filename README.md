@@ -20,6 +20,8 @@ Pick a tool, then click the map:
 
 - **Before you build**, lines on the ground show what a click or drag will lay, white if it can be done and red if not or if it takes away. The price is beside the mouse.
 - **Track and road directions**, as in OpenTTD: the rail toolbar has a button for each of the four directions and **Autorail**, which follows the mouse; road and tram have two directions and **Autoroad**. Road is built when you let go. With a building tool picked, **Remove** turns it to taking away.
+- Hold **Shift** while dragging **Autorail** or **Autoroad** to keep straight on the way you set out.
+- A short **right click** on the map puts the tool away; holding and dragging still moves the map.
 - **Road** and **Remove**: click or drag. Where a tile holds several pieces of track, **Remove** takes the one you click nearest, or the one the drag runs along.
 - **Turn a train round** with the button in its window. In a depot, Ctrl+click an engine or wagon to face it the other way.
 - **Demolish** (landscaping): drag over an area to clear everything there that you may.

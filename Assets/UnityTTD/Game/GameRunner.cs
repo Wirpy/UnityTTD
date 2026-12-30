@@ -268,6 +268,8 @@ namespace UnityTTD.Game
         private void PickTool(Tool picked)
         {
             railLock = roadLock = DragLock.None;
+            straightWay = (0, 0);
+            straightSettled = false;
             if (picked != tool) removeOn = false;
             // A newly loaded game may be from before the chosen kind of rail.
             if (!simulation.Available(railType)) railType = RailType.Rail;
@@ -300,8 +302,46 @@ namespace UnityTTD.Game
             }
         }
 
+        /// <summary>Where the right button went down on the map, and whether it has stayed there.</summary>
+        private Vector2 rightDown;
+        private bool rightStill;
+
+        /// <summary>
+        /// A short right click puts the tool away; holding and dragging moves the map, as before.
+        /// While something is being dragged out, it gives up only that.
+        /// </summary>
+        private void HandleRightClick(Event e)
+        {
+            const float slack = 5f;
+            if (e.type == EventType.MouseDown)
+            {
+                rightStill = !OverUi(e.mousePosition);
+                rightDown = e.mousePosition;
+                if (!rightStill || drag.Count == 0 && !areaStart.HasValue) return;
+                drag.Clear();
+                ResetLandTools();
+                rightStill = false;
+            }
+            else if (e.type == EventType.MouseDrag)
+            {
+                if ((e.mousePosition - rightDown).sqrMagnitude > slack * slack) rightStill = false;
+            }
+            else if (e.rawType == EventType.MouseUp && rightStill)
+            {
+                rightStill = false;
+                if ((e.mousePosition - rightDown).sqrMagnitude > slack * slack) return;
+                if (tool == Tool.Look && placing == null && !cloning.HasValue) return;
+                // The toolbar stays open.
+                PickTool(Tool.Look);
+                placing = null;
+                cloning = null;
+                message = "";
+            }
+        }
+
         private void HandleMapClick(Event e)
         {
+            if (e.button == 1) HandleRightClick(e);
             if (e.button != 0) return;
             if (e.rawType == EventType.MouseUp) paintFrom = null;
             if (tool == Tool.Query && placing == null)
@@ -504,9 +544,12 @@ namespace UnityTTD.Game
         /// <summary>Track and platforms are built from where the button went down to where it came up.</summary>
         private void HandleDrag(Event e)
         {
+            HoldStraight(e.shift);
             if (e.type == EventType.MouseDown)
             {
                 drag.Clear();
+                straightWay = (0, 0);
+                straightSettled = false;
                 if (!OverUi(e.mousePosition) && TileUnder(e.mousePosition, out var start))
                 {
                     drag.Add(start);
@@ -540,7 +583,7 @@ namespace UnityTTD.Game
                     BuildRoadDrag(RoadTiles(tiles), used == Tool.Tramway);
                     return;
                 }
-                if (used == Tool.Rail && (railLock != DragLock.None || tiles.Count == 1))
+                if (used == Tool.Rail && (RailHeld != DragLock.None || tiles.Count == 1))
                 {
                     var run = RailPieces(tiles, dragFrom);
                     var laid = BuildSound();
@@ -613,7 +656,7 @@ namespace UnityTTD.Game
         /// <summary>Takes away what the chosen tool would have built along a drag.</summary>
         private void RemoveDrag(List<TileCoord> tiles, Tool used)
         {
-            if (used == Tool.Rail && railLock != DragLock.None)
+            if (used == Tool.Rail && RailHeld != DragLock.None)
             {
                 foreach (var piece in RailPieces(tiles, dragFrom))
                 {
