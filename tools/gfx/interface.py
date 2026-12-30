@@ -4,7 +4,7 @@ side views of the vehicles into three small pictures, with a list of where each 
     python3 tools/gfx/interface.py path/to/opengfx
 """
 import glob, json, os, re, sys
-from PIL import Image
+from PIL import Image, ImageDraw
 from extract import cut
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../Assets/Resources/OpenGFX')
@@ -32,7 +32,7 @@ ICONS = {
     'rail_ns': 1251, 'rail_ne': 1252, 'rail_ew': 1253, 'rail_nw': 1254, 'road_x': 1310, 'road_y': 1309, 'bus_stop': 749, 'truck_stop': 750,
     'bus': (732, PASSENGERS), 'truck': (732, GOODS), 'train': 731, 'tram': (('gui', 179), PASSENGERS),
     'ship': 733, 'aircraft': 734, 'rail': RAIL, 'station': 1298, 'signal': 1291, 'rail_depot': 1294,
-    'road_depot': 1295, 'tram_depot': (1295, ('gui', 179)), 'curve': 1252, 'raise': 694, 'lower': 695,
+    'road_depot': 1295, 'tram_depot': (1295, ('gui', 179)), 'raise': 694, 'lower': 695,
     'road_bridge': (BRIDGE, ROAD), 'rail_bridge': (BRIDGE, RAIL), 'road_tunnel': 2429, 'rail_tunnel': 2430,
     'waypoint': ('gui', 76), 'one_way': ('gui', 134), 'convert': ('gui', 55), 'orders': 690,
     'tramway': ('gui', 84), 'canal': ('gui', 88), 'lock': 'lock', 'dock': 746, 'ship_depot': 748,
@@ -142,9 +142,28 @@ def main(source):
         image = cut(Image.open(os.path.join(source, sheet)), rect)
         icons.append((f'signal {i}', image.crop(image.getbbox()), (0, 0)))
 
+    icons.append(('curve', curve(), (0, 0)))
+
     vehicles()
     pack(effects, 512, os.path.join(OUT, 'effects'))
     pack(icons, 256, os.path.join(OUT, 'icons'))
+
+
+def curve():
+    """OpenTTD has no curve tool, so its picture is drawn here: a quarter circle of track."""
+    big = Image.new('RGBA', (80, 80))
+    draw = ImageDraw.Draw(big)
+
+    def arc(radius, width, colour):
+        draw.arc((76 - radius, 76 - radius, 76 + radius, 76 + radius), 180, 270, fill=colour, width=width)
+
+    arc(68, 36, (24, 12, 8, 255))          # ballast
+    for step in range(6, 90, 14):           # sleepers
+        draw.pieslice((10, 10, 142, 142), 180 + step, 186 + step, fill=(112, 64, 36, 255))
+    draw.pieslice((42, 42, 110, 110), 180, 270, fill=(0, 0, 0, 0))
+    arc(61, 6, (168, 168, 168, 255))        # rails
+    arc(45, 6, (168, 168, 168, 255))
+    return big.resize((20, 20), Image.LANCZOS)
 
 
 def painted(image, paint):
