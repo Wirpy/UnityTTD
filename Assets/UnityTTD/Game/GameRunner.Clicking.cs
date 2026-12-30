@@ -155,8 +155,6 @@ namespace UnityTTD.Game
 
         private void DrawMapSigns()
         {
-            // See-through names lose the board behind them and are written in its colour, as in OpenTTD.
-            bool through = see[SeeKind.Signs] == SeeMode.SeeThrough;
             // Boxes take no clicks, so that building tools work through them.
             foreach (var sign in MapSigns())
             {
@@ -167,8 +165,7 @@ namespace UnityTTD.Game
                     GUI.Label(under, sign.Text, sign.Shadow);
                     GUI.Label(sign.Area, sign.Text, sign.Plain);
                 }
-                else if (through) Shadowed(sign.Area, sign.Text, BoardColour(sign.Board), nameStyle, false);
-                else GUI.Box(sign.Area, sign.Text, BoardStyle(sign.Board));
+                else DrawBoard(sign.Area, sign.Text, sign.Board);
             }
         }
 

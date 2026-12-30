@@ -184,6 +184,17 @@ namespace UnityTTD.Game
             return style;
         }
 
+        /// <summary>
+        /// A name on its board. Seen through, it loses the board and is written in its colour, as
+        /// in OpenTTD. Drawn straight from the style, as a name takes no clicks.
+        /// </summary>
+        private void DrawBoard(Rect area, string text, Color? owner)
+        {
+            if (Event.current.type != EventType.Repaint) return;
+            if (see[SeeKind.Signs] == SeeMode.SeeThrough) Shadowed(area, text, BoardColour(owner), nameStyle, false);
+            else BoardStyle(owner).Draw(area, text, false, false, false, false);
+        }
+
         private GUIStyle shadowed;
 
         /// <summary>Coloured words over a black shadow, which reads on grey and on the map.</summary>
