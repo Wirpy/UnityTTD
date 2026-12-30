@@ -142,6 +142,7 @@ namespace UnityTTD.Game
         private void DrawStations()
         {
             var listed = new List<(string name, int waiting, int rating, Station station, TruckStop stop)>();
+            var names = simulation.NameStations();
             foreach (var station in simulation.Stations)
             {
                 if (station.Owner != localCompany) continue;
@@ -151,7 +152,7 @@ namespace UnityTTD.Game
                 {
                     foreach (var id in cargo.ServedCargo) waiting += cargo.Waiting(id);
                 }
-                listed.Add((simulation.StationName(station), waiting, station.Rating, station, null));
+                listed.Add((names.Of(station), waiting, station.Rating, station, null));
             }
             foreach (var truckStop in simulation.TruckStops)
             {
@@ -163,7 +164,7 @@ namespace UnityTTD.Game
                     rating += truckStop.Cargo.Rating(id);
                     count++;
                 }
-                listed.Add((simulation.TruckStopName(truckStop), waiting, count > 0 ? rating / count : 0, null, truckStop));
+                listed.Add((names.Of(truckStop), waiting, count > 0 ? rating / count : 0, null, truckStop));
             }
 
             DrawStationFilter();
@@ -185,8 +186,8 @@ namespace UnityTTD.Game
             foreach (var entry in Listing.Apply(listed, e => e.name, current.Filter,
                 e => sort == 1 ? e.waiting : sort == 2 ? e.rating : sort == 3 ? (e.station?.GetType().Name ?? "TruckStop") + e.name : (IComparable)e.name, current.Descending))
             {
-                if (entry.station != null) DrawStation(entry.station);
-                else DrawTruckStop(entry.stop);
+                if (entry.station != null) DrawStation(entry.station, entry.name);
+                else DrawTruckStop(entry.stop, entry.name);
             }
         }
 
@@ -243,14 +244,16 @@ namespace UnityTTD.Game
             }
         }
 
-        private void DrawStation(Station station)
+        private void DrawStation(Station station, string title = null)
         {
+            // The list has worked the name out already.
+            title ??= simulation.StationName(station);
             GUILayout.BeginHorizontal();
-            GUILayout.Label($"{simulation.StationName(station)}: {station.Waiting} waiting, " +
+            GUILayout.Label($"{title}: {station.Waiting} waiting, " +
                 (station.Served ? $"rating {station.Rating * 100 / StationRating.Maximum}%" : "not visited"));
             if (Small("Show")) Look(station.Tile);
             if (current != null && current.Kind == Window.Stations && Small("Open")) OpenInfo(Subject.Station, station.Tile);
-            DrawRenameButton(station.Tile, simulation.StationName(station));
+            DrawRenameButton(station.Tile, title);
             GUILayout.EndHorizontal();
             DrawRenameField(station.Tile);
             if (current != null && current.Kind == Window.Info)
@@ -269,18 +272,19 @@ namespace UnityTTD.Game
             }
         }
 
-        private void DrawTruckStop(TruckStop truckStop)
+        private void DrawTruckStop(TruckStop truckStop, string title = null)
         {
-            var text = simulation.TruckStopName(truckStop) + ":";
+            title ??= simulation.TruckStopName(truckStop);
+            var text = title + ":";
             foreach (var cargoId in truckStop.Cargo.ServedCargo)
             {
                 var name = simulation.Cargo.Content.Cargo(cargoId).name.ToLowerInvariant();
-                text += $" {truckStop.Cargo.Waiting(cargoId)} {name} ({truckStop.Cargo.Rating(cargoId) * 100 / StationRating.Maximum}%)";
+                text += $" {truckStop.Cargo.Waiting(cargoId)} {title} ({truckStop.Cargo.Rating(cargoId) * 100 / StationRating.Maximum}%)";
             }
             GUILayout.BeginHorizontal();
             GUILayout.Label(text);
             if (Small("Show")) Look(truckStop.Tile);
-            DrawRenameButton(truckStop.Tile, simulation.TruckStopName(truckStop));
+            DrawRenameButton(truckStop.Tile, title);
             GUILayout.EndHorizontal();
             DrawRenameField(truckStop.Tile);
             if (current != null && current.Kind == Window.Info)
