@@ -98,6 +98,7 @@ namespace UnityTTD.Game
             // What is still being priced belongs to the game that is gone.
             pricing = null;
             spareMap = null;
+            points.Clear();
             shownReach = null;
             finalScored = 0;
             ResetLandTools();
@@ -268,6 +269,7 @@ namespace UnityTTD.Game
         private void PickTool(Tool picked)
         {
             railLock = roadLock = DragLock.None;
+            byPoints = false;
             straightWay = (0, 0);
             straightSettled = false;
             if (picked != tool) removeOn = false;
@@ -330,6 +332,8 @@ namespace UnityTTD.Game
             {
                 rightStill = false;
                 if ((e.mousePosition - rightDown).sqrMagnitude > slack * slack) return;
+                // On a point it takes that away, and the tool stays.
+                if (RemovePointAt(e.mousePosition)) return;
                 if (tool == Tool.Look && placing == null && !cloning.HasValue) return;
                 // The toolbar stays open.
                 PickTool(Tool.Look);
@@ -342,8 +346,14 @@ namespace UnityTTD.Game
         private void HandleMapClick(Event e)
         {
             if (e.button == 1) HandleRightClick(e);
+            if (ByPoints && placing == null && e.type == EventType.KeyDown) HandlePoints(e);
             if (e.button != 0) return;
             if (e.rawType == EventType.MouseUp) paintFrom = null;
+            if (ByPoints && placing == null)
+            {
+                HandlePoints(e);
+                return;
+            }
             if (tool == Tool.Query && placing == null)
             {
                 if (e.type == EventType.MouseDown && !OverUi(e.mousePosition) && TileUnder(e.mousePosition, out var asked)) OpenInfo(Subject.Tile, asked);

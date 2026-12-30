@@ -95,11 +95,12 @@ namespace UnityTTD.Game
         private bool HasToolOptions => signTile.HasValue || HasBuildOptions || tool == Tool.Depot || tool == Tool.Station
             || tool == Tool.Stop || tool == Tool.TruckStop || tool == Tool.Dock || ShowsTransportPanel || tool == Tool.RoadBridge
             || tool == Tool.Headquarters || tool == Tool.Orders || tool == Tool.Bus || tool == Tool.Truck
-            || tool == Tool.Tram || tool == Tool.Industry || tool == Tool.RoadTunnel;
+            || tool == Tool.Tram || tool == Tool.Industry || tool == Tool.RoadTunnel || ByPoints;
 
         private Vector2 OptionsSize()
         {
             if (signTile.HasValue) return new Vector2(320f, 130f);
+            if (ByPoints) return new Vector2(340f, HasBuildOptions ? 220f : 110f);
             switch (tool)
             {
                 case Tool.Orders: return new Vector2(360f, 540f);
@@ -197,6 +198,8 @@ namespace UnityTTD.Game
         {
             public Tool Kind;
             public DragLock Held;
+            /// <summary>The button that builds through points.</summary>
+            public bool Points;
             public string Icon, Name;
         }
 
@@ -220,6 +223,7 @@ namespace UnityTTD.Game
                     items.Add(ItemFor(kind, DragLock.Falling, "rail_ew", "Rail track"));
                     items.Add(ItemFor(kind, DragLock.SouthNorth, "rail_nw", "Rail track"));
                     items.Add(ItemFor(kind, name: "Autorail"));
+                    items.Add(new BarItem { Kind = kind, Name = "Rail through points", Points = true });
                 }
                 else if ((kind == Tool.Road && which == Bar.Road) || kind == Tool.Tramway)
                 {
@@ -227,6 +231,7 @@ namespace UnityTTD.Game
                     items.Add(ItemFor(kind, DragLock.WestEast, "road_x", road ? "Road section" : "Tramway section"));
                     items.Add(ItemFor(kind, DragLock.SouthNorth, "road_y", road ? "Road section" : "Tramway section"));
                     items.Add(ItemFor(kind, name: road ? "Autoroad" : "Autotram"));
+                    items.Add(new BarItem { Kind = kind, Name = road ? "Road through points" : "Tramway through points", Points = true });
                 }
                 else items.Add(ItemFor(kind));
             }
@@ -246,11 +251,13 @@ namespace UnityTTD.Game
                 }
                 var area = new Rect(x, CaptionHeight + 3f, ToolButton, ToolButton);
                 bool track = kind == Tool.Rail || kind == Tool.Road || kind == Tool.Tramway;
-                bool down = kind == tool && (!track || item.Held == (kind == Tool.Rail ? railLock : roadLock));
+                bool down = kind == tool && (!track || item.Held == (kind == Tool.Rail ? railLock : roadLock) && item.Points == byPoints);
                 if (kind == Tool.Remove) down |= Removing;
-                var detail = TipDetail(kind, item.Held);
-                if (IconButtonAt(area, item.Icon, T(item.Name), down, barButtons[(int)Tint.Green],
-                    T(TipTitle(kind, item.Held, item.Name)), detail == null ? null : T(detail)))
+                var detail = item.Points ? "Set points, move or remove them, then build the line through them." : TipDetail(kind, item.Held);
+                bool pressed = IconButtonAt(area, item.Icon, item.Points ? " " : T(item.Name), down, barButtons[(int)Tint.Green],
+                    T(TipTitle(kind, item.Held, item.Name)), detail == null ? null : T(detail));
+                if (item.Points) DrawPointsIcon(area);
+                if (pressed)
                 {
                     placing = null;
                     // With a building tool in hand, Remove turns it to taking away, as in OpenTTD.
@@ -261,11 +268,35 @@ namespace UnityTTD.Game
                         PickTool(down ? Tool.Look : kind);
                         if (!down && kind == Tool.Rail) railLock = item.Held;
                         else if (!down && track) roadLock = item.Held;
+                        byPoints = false;
+                        if (!down && item.Points) StartPoints(kind);
                     }
                     GUI.changed = true;
                 }
                 x += ToolButton;
             }
+        }
+
+        /// <summary>Three points and the line through them, drawn as there is no sprite for it.</summary>
+        private static void DrawPointsIcon(Rect area)
+        {
+            if (Event.current.type != EventType.Repaint) return;
+            var was = GUI.color;
+            GUI.color = new Color(0.1f, 0.1f, 0.1f);
+            Vector2 a = new Vector2(area.x + area.width * 0.22f, area.y + area.height * 0.72f);
+            Vector2 b = new Vector2(area.x + area.width * 0.45f, area.y + area.height * 0.32f);
+            Vector2 c = new Vector2(area.x + area.width * 0.78f, area.y + area.height * 0.5f);
+            foreach (var (from, to) in new[] { (a, b), (b, c) })
+            {
+                for (int i = 0; i <= 16; i++)
+                {
+                    var p = Vector2.Lerp(from, to, i / 16f);
+                    GUI.DrawTexture(new Rect(p.x - 1f, p.y - 1f, 2f, 2f), Texture2D.whiteTexture);
+                }
+            }
+            GUI.color = Color.white;
+            foreach (var p in new[] { a, b, c }) GUI.DrawTexture(new Rect(p.x - 3f, p.y - 3f, 6f, 6f), Texture2D.whiteTexture);
+            GUI.color = was;
         }
 
         private void DrawToolOptions()
@@ -276,6 +307,7 @@ namespace UnityTTD.Game
                 return;
             }
             if (HasBuildOptions) DrawBuildOptions();
+            if (ByPoints) DrawPointsChoice();
             switch (tool)
             {
                 case Tool.Station:

@@ -109,12 +109,15 @@ namespace UnityTTD.Game
             HoldStraight(Event.current.shift);
             bool shows = placing == null && tool != Tool.Look && tool != Tool.Query && tool != Tool.Orders
                 && tool != Tool.Bus && tool != Tool.Truck && tool != Tool.Tram;
-            if (!shows || OverUi(mouse) || !TileUnder(mouse, out var hovered))
+            bool over = TileUnder(mouse, out var hovered) && !OverUi(mouse);
+            // A line through points stays in sight while the mouse is on a button.
+            if (!shows || !over && !(ByPoints && points.Count > 0))
             {
                 HidePlan();
                 return;
             }
-            Plan(hovered);
+            if (ByPoints) PlanPoints(over ? hovered : (TileCoord?)null);
+            else Plan(hovered);
             // What the trial run refused is shown red too.
             if (!simulation.Editing && priced && !estimate.Ok && previewKey.Length > 0) planRefused = true;
             world.ShowPlan(planLines, planRefused || Removing || tool == Tool.Remove || tool == Tool.Demolish);

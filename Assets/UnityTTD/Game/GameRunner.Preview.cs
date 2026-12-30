@@ -112,7 +112,8 @@ namespace UnityTTD.Game
             if (Event.current.type != EventType.Repaint) return;
             var mouse = Event.current.mousePosition;
             // What is dragged out has no price until the drag begins.
-            bool waiting = drag.Count == 0 && (tool == Tool.Rail || tool == Tool.Curve || tool == Tool.RoadBridge
+            bool routed = ByPoints && points.Count > 1 && movingPoint < 0;
+            bool waiting = ByPoints ? !routed : drag.Count == 0 && (tool == Tool.Rail || tool == Tool.Curve || tool == Tool.RoadBridge
                 || tool == Tool.RailBridge || IsTunnelTool(tool) && shaped || tool == Tool.Convert) || tool == Tool.Level && !areaStart.HasValue;
             if (!playerOptions.buildEstimates || !Builds || waiting || OverUi(mouse) || !TileUnder(mouse, out var hovered))
             {
@@ -123,10 +124,12 @@ namespace UnityTTD.Game
                 return;
             }
 
-            var tiles = drag.Count > 0 ? drag : new List<TileCoord> { hovered };
-            var from = drag.Count > 0 ? tiles[0] : areaStart ?? hovered;
-            var to = drag.Count > 0 ? tiles[tiles.Count - 1] : hovered;
+            var tiles = routed ? Route() : drag.Count > 0 ? drag : new List<TileCoord> { hovered };
+            bool laid = routed || drag.Count > 0;
+            var from = laid ? tiles[0] : areaStart ?? hovered;
+            var to = laid ? tiles[tiles.Count - 1] : hovered;
             string key = $"{tool} {from} {to} {tiles.Count} {railType} {signalType} {bridgeKind} {airportType} {shaped} {Climb} {underground} {RailHeld} {roadLock} {straightWay} {stationByDrag} {stationWestEast} {stationTracks} {stationLength} {depotDoor}";
+            if (routed) key += " " + string.Join(";", points);
             if (key != previewKey)
             {
                 previewKey = key;
@@ -142,7 +145,9 @@ namespace UnityTTD.Game
             if (!previewDone && pricing == null && Time.unscaledTime - previewSince >= PreviewRest)
             {
                 previewDone = true;
-                var command = CommandFor(from, to, new List<TileCoord>(tiles));
+                var command = !routed ? CommandFor(from, to, new List<TileCoord>(tiles))
+                    : tool == Tool.Rail ? new BuildRailLineCommand(new List<TileCoord>(tiles), railType)
+                    : (Command)new BuildRoadLineCommand(new List<TileCoord>(tiles), tool == Tool.Tramway);
                 if (command == null) return;
                 // Only the snapshot reads the game. Building the copy and trying it are done aside,
                 // so that a large map does not freeze the game.
@@ -150,9 +155,9 @@ namespace UnityTTD.Game
                 spareMap = null;
                 int company = localCompany;
                 pricingKey = key;
-                bool level = playerOptions.levelForTrack && tool == Tool.Rail && drag.Count > 0;
+                bool level = playerOptions.levelForTrack && tool == Tool.Rail && laid;
                 pricingTiles = new List<TileCoord>(tiles);
-                pricingHeld = RailHeld;
+                pricingHeld = routed ? DragLock.None : RailHeld;
                 pricing = Task.Run(() =>
                 {
                     var copy = snapshot();
