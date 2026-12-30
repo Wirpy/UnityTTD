@@ -281,6 +281,15 @@ namespace UnityTTD.Game
             list.Add(shown);
         }
 
+        /// <summary>Lamps and arms are switched as trains come and go.</summary>
+        private static void KeepApart(SignalLamps shown)
+        {
+            foreach (var lamp in new[] { shown.Red, shown.Green, shown.BackRed, shown.BackGreen })
+            {
+                if (lamp != null) lamp.AddComponent<KeptApart>();
+            }
+        }
+
         private bool DrawSignalHeads(Signal signal, Vector3 at, Vector3 facing, Side a, Side b, out SignalLamps shown)
         {
             shown = new SignalLamps { Facing = signal.Facing, Block = signal.IsBlock };
@@ -320,6 +329,7 @@ namespace UnityTTD.Game
                 shown.Green = PutSignal(kind + GreenSignal, at, facing).gameObject;
                 shown.Green.SetActive(false);
             }
+            KeepApart(shown);
             return true;
         }
 

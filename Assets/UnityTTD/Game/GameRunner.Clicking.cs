@@ -36,6 +36,45 @@ namespace UnityTTD.Game
 
         private static GUIStyle SignStyle() => nameStyle;
 
+        private readonly List<MapSign> signsNow = new List<MapSign>();
+        private int signsFrame = -1;
+        private Simulation signsOf;
+        /// <summary>How big each name is in each style, as measuring words is slow.</summary>
+        private readonly Dictionary<(string, GUIStyle), Vector2> signSizes = new Dictionary<(string, GUIStyle), Vector2>();
+
+        /// <summary>
+        /// The names in view, worked out once a frame: the interface is gone through several times
+        /// in each, and there can be well over a thousand towns to look at.
+        /// </summary>
+        private List<MapSign> SignsNow()
+        {
+            if (signsFrame == Time.frameCount && signsOf == simulation) return signsNow;
+            signsFrame = Time.frameCount;
+            signsOf = simulation;
+            signsNow.Clear();
+            signsNow.AddRange(MapSigns());
+            return signsNow;
+        }
+
+        private Vector2 SignSize(string text, GUIStyle style)
+        {
+            if (!signSizes.TryGetValue((text, style), out var size))
+            {
+                // Populations change, so old words pile up.
+                if (signSizes.Count > 4000) signSizes.Clear();
+                signSizes.Add((text, style), size = style.CalcSize(new GUIContent(text)));
+            }
+            return size;
+        }
+
+        /// <summary>Whether a point of the screen is in view, or near enough for a name there to reach into it.</summary>
+        private bool NearScreen(Vector3 point)
+        {
+            float margin = 300f * uiScale;
+            return point.z > 0f && point.x > -margin && point.x < Screen.width + margin
+                && point.y > -margin && point.y < Screen.height + margin;
+        }
+
         /// <summary>
         /// Every name in view, those that win a click last: player signs, then towns, then stations,
         /// which is the order OpenTTD picks them in.
@@ -45,18 +84,19 @@ namespace UnityTTD.Game
             var style = SignStyle();
             if (see[SeeKind.Signs] == SeeMode.Hidden) yield break;
 
+            var camera = Camera.main;
             // Built at the point on screen over or under a place on the map.
             Vector3 Seen(TileCoord tile, float above)
             {
                 var place = new Vector3(tile.X + 0.5f, 0f, tile.Y + 0.5f);
-                return Camera.main.WorldToScreenPoint(place + Vector3.up * (world.GroundHeight(place) + above));
+                return camera.WorldToScreenPoint(place + Vector3.up * (world.GroundHeight(place) + above));
             }
 
             MapSign? At(TileCoord tile, float above, bool below, string text, Action open, GUIStyle written = null)
             {
                 var point = Seen(tile, above);
-                if (point.z <= 0f) return null;
-                var size = (written ?? style).CalcSize(new GUIContent(text));
+                if (!NearScreen(point)) return null;
+                var size = SignSize(text, written ?? style);
                 float y = (Screen.height - point.y) / uiScale + (below ? 6f : -size.y);
                 var area = new Rect(point.x / uiScale - size.x / 2f, y, size.x, size.y);
                 if (OverBars(area)) return null;
@@ -87,8 +127,8 @@ namespace UnityTTD.Game
                 var inView = new List<(float Depth, int Index)>();
                 for (int i = 0; i < simulation.Towns.Count; i++)
                 {
-                    float depth = Seen(simulation.Towns[i].Centre, 1.6f).z;
-                    if (depth > 0f && depth < gone) inView.Add((depth, i));
+                    var point = Seen(simulation.Towns[i].Centre, 1.6f);
+                    if (NearScreen(point) && point.z < gone) inView.Add((point.z, i));
                 }
                 inView.Sort((a, b) => a.Depth.CompareTo(b.Depth));
                 var kept = new List<MapSign>();
@@ -154,10 +194,13 @@ namespace UnityTTD.Game
 
         private void DrawMapSigns()
         {
+            // Nothing here is a control, so there is only something to do when drawing.
+            if (Event.current.type != EventType.Repaint) return;
             // See-through names lose the board behind them, as in OpenTTD.
             var style = see[SeeKind.Signs] == SeeMode.SeeThrough ? mapText : SignStyle();
-            // Boxes take no clicks, so that building tools work through them.
-            foreach (var sign in MapSigns())
+            // Names take no clicks, so that building tools work through them. They are drawn
+            // straight from the style: a control would have to be there in every event.
+            foreach (var sign in SignsNow())
             {
                 if (sign.Plain != null)
                 {
@@ -171,7 +214,7 @@ namespace UnityTTD.Game
                 {
                     var was = GUI.backgroundColor;
                     if (sign.Board.HasValue) GUI.backgroundColor = sign.Board.Value;
-                    GUI.Box(sign.Area, sign.Text, style);
+                    style.Draw(sign.Area, sign.Text, false, false, false, false);
                     GUI.backgroundColor = was;
                 }
             }
@@ -182,7 +225,7 @@ namespace UnityTTD.Game
         {
             CloseSign();
             Action open = null;
-            foreach (var sign in MapSigns())
+            foreach (var sign in SignsNow())
             {
                 if (sign.Area.Contains(point)) open = sign.Open;
             }

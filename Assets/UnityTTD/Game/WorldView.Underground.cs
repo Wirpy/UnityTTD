@@ -26,6 +26,7 @@ namespace UnityTTD.Game
         {
             if (on == Underground) return;
             Underground = on;
+            if (on) DiscardAll();
             var map = simulation.Map;
             foreach (var pair in tiles)
             {
