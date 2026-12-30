@@ -70,6 +70,27 @@ def bend():
     return m
 
 
+def corner(a, b, dashes=(.2, .4, .6, .8)):
+    """A rounded bend from the end of one arm to the end of another, each given as the direction it
+    leads in, in degrees to the left of ahead, and its length."""
+    m, n = Model(), 12
+    (ax, ay), (bx, by) = [(length * math.cos(math.radians(way)), length * math.sin(math.radians(way))) for way, length in (a, b)]
+
+    def at(t, side):
+        # A curve from one end to the other that leaves each along its arm, `side` across from the middle.
+        x, y = (1 - t) ** 2 * ax + t * t * bx, (1 - t) ** 2 * ay + t * t * by
+        dx, dy = t * bx - (1 - t) * ax, t * by - (1 - t) * ay
+        long = math.hypot(dx, dy)
+        return x - side * dy / long, y + side * dx / long
+
+    for i in range(n):
+        t, u = i / n, (i + 1) / n
+        flat(m, [at(t, ROAD), at(u, ROAD), at(u, -ROAD), at(t, -ROAD)], ROAD_TOP, ASPHALT)
+    for t in dashes:
+        flat(m, [at(t - .04, .55), at(t + .04, .55), at(t + .04, -.55), at(t - .04, -.55)], LINE_TOP, LINE)
+    return m
+
+
 def paving():
     """1313: the grey ground that town roads run through."""
     m = Model()
@@ -445,6 +466,11 @@ DIAGONAL = TILE * math.sqrt(.5)
 MODELS = {
     1333: lambda: road(-HALF, HALF, (-14, 0, 14)), 1334: crossing, 1339: bend, 1347: lambda: road(ROAD, HALF, (17.5,)),
     OWN + 1347: lambda: road(ROAD * .41, DIAGONAL, (16, 27)), 1313: paving, 1406: lamp,
+    # Diagonal road: straight across, the bends from straight ahead to the right and left, and the
+    # bend from one diagonal to another.
+    OWN + 1333: lambda: road(-DIAGONAL, DIAGONAL, (-24, -8, 8, 24)),
+    OWN + 1339: lambda: corner((0, HALF), (-135, DIAGONAL)), OWN + 1340: lambda: corner((0, HALF), (135, DIAGONAL)),
+    OWN + 1341: lambda: corner((45, DIAGONAL), (-45, DIAGONAL)),
     1012: lambda: rails(Model(), -HALF, HALF, 8), 1005: lambda: rails(Model(), -TILE / 8, TILE / 8, 2),
     1069: open_platforms, 1073: station_house, 1075: arches,
     2700: bus_stop, 2716: truck_stop, 2704: lambda: sign_only(BLUE), 2720: lambda: sign_only('#1c7c8c'),

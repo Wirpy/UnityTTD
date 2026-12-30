@@ -8,13 +8,13 @@ namespace UnityTTD.Core
 
     public partial class Simulation
     {
-        internal SaveNode ToSave()
+        internal SaveNode ToSave(bool withMap = true)
         {
             var node = new SaveNode();
             node.Set("rules", RulesVersion);
             node.Set("settings", SaveFields.Write(Settings));
             node.Set("content", SaveFields.Write(Cargo.Content));
-            node.Set("map", Map.ToSave());
+            if (withMap) node.Set("map", Map.ToSave());
             node.Set("calendar", Calendar.ToSave());
             node.Set("company", companies[0].ToSave());
             node.SetNodes("otherCompanies", companies.GetRange(1, companies.Count - 1), c => c.ToSave());
@@ -185,7 +185,25 @@ namespace UnityTTD.Core
             }
         }
 
-        internal static Simulation FromSave(SaveNode node) => new Simulation(node);
+        internal static Simulation FromSave(SaveNode node) => new Simulation(node, null);
+
+        /// <summary>
+        /// A copy to try things out on, sharing nothing with this game that can change. Far quicker
+        /// than saving and loading: the map is copied as it is, and the rest is never written out.
+        /// </summary>
+        public Simulation Copy() => Snapshot()();
+
+        /// <summary>
+        /// The two halves of <see cref="Copy"/>. This one reads the game, and must run where the
+        /// game does. What it returns makes the copy, and can be run on another thread. The map of
+        /// a copy that is finished with can be given back, to be written over.
+        /// </summary>
+        public Func<Simulation> Snapshot(GameMap spare = null)
+        {
+            var node = ToSave(false);
+            var map = Map.Copy(spare);
+            return () => new Simulation(node, map);
+        }
 
         private static EngineType[] WithNewEngines(EngineType[] saved)
         {
@@ -206,16 +224,16 @@ namespace UnityTTD.Core
         /// <summary>A way to start a vehicle from, which its own restore then replaces.</summary>
         private static List<TileCoord> Path(SaveNode saved) => saved.GetTiles(saved.Has("path") ? "path" : "route");
 
-        private Simulation(SaveNode node)
+        private Simulation(SaveNode node, GameMap map)
         {
             Settings = SaveFields.Read<GameSettings>(node.GetNode("settings"));
             if (!node.Has("rules")) CorrectPrices(Settings);
             // A save from before there were kinds of rail lists the engines without their weight or power.
-            if (!node.GetNode("map").Has("railTypes")) Settings.engines = WithNewEngines(Settings.engines);
+            if (map == null && !node.GetNode("map").Has("railTypes")) Settings.engines = WithNewEngines(Settings.engines);
             Settings.ships = CraftType.UpToDate(Settings.ships, CraftType.Ships());
             Settings.planes = CraftType.UpToDate(Settings.planes, CraftType.Planes());
             AddModelFigures(Settings);
-            Map = GameMap.FromSave(node.GetNode("map"));
+            Map = map ?? GameMap.FromSave(node.GetNode("map"));
             Calendar = new Calendar(Settings.startYear, Settings.daySeconds);
             Calendar.Restore(node.GetNode("calendar"));
             Map.BuildYear = Calendar.Date.Year;
