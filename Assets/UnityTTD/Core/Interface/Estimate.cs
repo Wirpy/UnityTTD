@@ -14,12 +14,14 @@ namespace UnityTTD.Core
         }
 
         /// <summary>
-        /// Tries a command on a copy of a saved game, so that the real one is not touched. The copy
+        /// Tries a command on a copy of the game, so that the real one is not touched. The copy
         /// is given all the money it needs: the price is wanted even when it cannot be paid.
         /// </summary>
-        public static Estimate Of(byte[] save, Command command, int company)
+        public static Estimate Of(Simulation game, Command command, int company) => Try(game.Copy(), command, company);
+
+        /// <summary>Tries a command on a game that is only there for it.</summary>
+        public static Estimate Try(Simulation copy, Command command, int company)
         {
-            var copy = SaveGame.Read(save);
             if (company < 0 || company >= copy.Companies.Count) return new Estimate("There is no such company.", 0);
             var payer = copy.Companies[company];
             payer.Earn(1e12, FinanceCategory.Other);

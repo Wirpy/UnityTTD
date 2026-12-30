@@ -94,8 +94,10 @@ namespace UnityTTD.Game
                 tool = Tool.Look;
                 CloseWindows(w => w.Kind == Window.Editor || w.Kind == Window.Goals);
             }
-            previewSave = null;
             previewKey = "";
+            // What is still being priced belongs to the game that is gone.
+            pricing = null;
+            spareMap = null;
             shownReach = null;
             finalScored = 0;
             ResetLandTools();

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using UnityEngine;
 using UnityTTD.Core;
 
@@ -18,9 +19,12 @@ namespace UnityTTD.Game
         private bool previewDone;
         private bool priced;
         private Estimate estimate;
+        /// <summary>The price being worked out on another thread, and what it is the price of.</summary>
+        private Task<(Estimate, GameMap)> pricing;
+        private string pricingKey;
+        /// <summary>The map of the last copy, for the next to be written over.</summary>
+        private GameMap spareMap;
         private StationReach previewReach;
-        private byte[] previewSave;
-        private float previewSaved;
         /// <summary>The station whose window asked for its reach to be shown.</summary>
         private TileCoord? shownReach;
 
@@ -127,19 +131,24 @@ namespace UnityTTD.Game
                 previewReach = ReachFor(from, to);
             }
             ShowReach();
-            if (!previewDone && Time.unscaledTime - previewSince >= PreviewRest)
+            TakePrice();
+            // One price at a time: a newer one waits for the last to be done.
+            if (!previewDone && pricing == null && Time.unscaledTime - previewSince >= PreviewRest)
             {
                 previewDone = true;
                 var command = CommandFor(from, to, new List<TileCoord>(tiles));
                 if (command == null) return;
-                // Saving a large game takes a while, so one copy serves while the mouse moves about.
-                if (previewSave == null || Time.unscaledTime - previewSaved > 2f)
+                // Only the snapshot reads the game. Building the copy and trying it are done aside,
+                // so that a large map does not freeze the game.
+                var snapshot = simulation.Snapshot(spareMap);
+                spareMap = null;
+                int company = localCompany;
+                pricingKey = key;
+                pricing = Task.Run(() =>
                 {
-                    previewSave = SaveGame.Write(simulation);
-                    previewSaved = Time.unscaledTime;
-                }
-                estimate = Estimate.Of(previewSave, command, localCompany);
-                priced = true;
+                    var copy = snapshot();
+                    return (Estimate.Try(copy, command, company), copy.Map);
+                });
             }
             if (!priced) return;
 
@@ -154,6 +163,24 @@ namespace UnityTTD.Game
             const float width = 260f;
             float height = style.CalcHeight(new GUIContent(text), width);
             GUI.Box(new Rect(Mathf.Min(mouse.x + 18f, ScreenW - width), Mathf.Min(mouse.y + 18f, ScreenH - height), width, height), text, style);
+        }
+
+        /// <summary>Picks up a price that has been worked out, if the mouse still asks for it.</summary>
+        private void TakePrice()
+        {
+            if (pricing == null || !pricing.IsCompleted) return;
+            if (pricing.IsFaulted) Debug.LogException(pricing.Exception);
+            else
+            {
+                var (found, map) = pricing.Result;
+                spareMap = map;
+                if (pricingKey == previewKey)
+                {
+                    estimate = found;
+                    priced = true;
+                }
+            }
+            pricing = null;
         }
 
         /// <summary>Outlines what the station being placed would reach, or else the one asked about.</summary>
