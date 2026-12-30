@@ -63,6 +63,7 @@ namespace UnityTTD.Game
             if (models == null || !models.Has(Moving + number)) return;
             var holder = new GameObject("Moving").transform;
             holder.SetParent(parent, false);
+            holder.gameObject.AddComponent<KeptApart>();
             holder.localPosition = at + pivot;
             models.Add(Moving + number, holder, -pivot);
             movers.Add(new Mover
@@ -86,6 +87,7 @@ namespace UnityTTD.Game
             var mesh = house.GetComponent<MeshFilter>().sharedMesh.bounds;
             var car = Shape(PrimitiveType.Cube, house.position + new Vector3(mesh.center.x, 0.4f, mesh.min.z - 0.004f),
                 new Vector3(0.07f, 0.09f, 0.012f), new Color(0.95f, 0.85f, 0.45f));
+            car.gameObject.AddComponent<KeptApart>();
             movers.Add(new Mover { Shape = car, Motion = Motion.Lift, Home = car.localPosition, Height = 0.6f, Phase = house.position.x + house.position.z * 3f });
         }
 
@@ -94,6 +96,7 @@ namespace UnityTTD.Game
         {
             var dozer = new GameObject("Dozer").transform;
             dozer.SetParent(parent, false);
+            dozer.gameObject.AddComponent<KeptApart>();
             var was = parent;
             parent = dozer;
             var yellow = new Color(0.9f, 0.68f, 0.1f);
@@ -124,9 +127,11 @@ namespace UnityTTD.Game
                 parent = holder;
                 Shape(PrimitiveType.Cube, post + Vector3.up * 0.1f, new Vector3(0.04f, 0.2f, 0.04f), Color.gray);
                 made.Lamps[i] = Shape(PrimitiveType.Sphere, post + Vector3.up * 0.23f, Vector3.one * 0.065f, new Color(1f, 0.12f, 0.08f)).gameObject;
+                made.Lamps[i].AddComponent<KeptApart>();
                 made.Lamps[i].SetActive(false);
                 var arm = new GameObject("Arm").transform;
                 arm.SetParent(holder, false);
+                arm.gameObject.AddComponent<KeptApart>();
                 arm.localPosition = post + Vector3.up * 0.13f;
                 arm.localRotation = Quaternion.LookRotation(-across * side);
                 parent = arm;
