@@ -10,6 +10,15 @@ namespace UnityTTD.Game
 
         private bool PlainGrass(TileCoord tile) => !Toyland && simulation.ZoneAt(tile) == Zone.Normal && simulation.Map.CoverAt(tile) == GroundCover.None;
 
+        /// <summary>The picture laid on a tile's ground, or null for plain colour.</summary>
+        private string GroundPicture(TileCoord tile)
+        {
+            if (PlainGrass(tile)) return "grass";
+            if (Toyland || simulation.Map[tile] != TileType.Grass || simulation.ZoneAt(tile) != Zone.Normal) return null;
+            var cover = simulation.Map.CoverAt(tile);
+            return cover == GroundCover.Rough ? "rough" : cover == GroundCover.Rocks ? "rocks" : null;
+        }
+
         private Color ClimateGround(TileCoord tile)
         {
             bool light = (tile.X + tile.Y) % 2 == 0;
@@ -32,7 +41,7 @@ namespace UnityTTD.Game
             int count = zone == Zone.Desert ? 1 : 3;
             for (int i = 0; i < count; i++)
             {
-                var spot = at + new Vector3(Mix(tile.X, tile.Y, 10 + i) % 100 / 160f - 0.31f, 0f, Mix(tile.X, tile.Y, 20 + i) % 100 / 160f - 0.31f);
+                var spot = at + TreeSpot(tile, i);
                 if (zone == Zone.Snow)
                 {
                     Shape(PrimitiveType.Sphere, spot + Vector3.up * 0.22f, new Vector3(0.22f, 0.45f, 0.22f), new Color(0.18f, 0.34f, 0.3f));

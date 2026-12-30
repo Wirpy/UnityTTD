@@ -15,6 +15,9 @@ namespace UnityTTD.Game
         private NewGameChoices choices;
         private string seedText = "";
         private const float MenuWidth = 440f;
+        /// <summary>One column of the new game screen, and the height its two columns need.</summary>
+        private const float ColumnWidth = 500f, TwoColumnWidth = 2f * ColumnWidth + 50f, TwoColumnHeight = 940f;
+        private bool twoColumns;
 
         /// <summary>The demo behind the title screen runs; a game of yours waits while a menu is open.</summary>
         private bool Running => !inGame || screen == Screens.None || session != null;
@@ -51,6 +54,8 @@ namespace UnityTTD.Game
                 PickTool(Tool.Look);
                 cloning = null;
             }
+            // One window at a time goes before the menu comes up.
+            else if (screen == Screens.None && CloseFrontWindow()) { }
             else if (screen == Screens.None) Show(Screens.Pause);
             else if (screen == Screens.Pause) Show(Screens.None);
             else if (screen == Screens.Mods) Show(Screens.Options);
@@ -72,15 +77,27 @@ namespace UnityTTD.Game
         private void DrawMenu()
         {
             // Larger on tall screens, so that it stays readable.
-            // The new game screen is the tallest.
-            float scale = screen == Screens.NewGame ? Screen.height / 1200f : Mathf.Max(1f, Screen.height / 720f);
+            float scale = Mathf.Max(1f, Screen.height / 720f), width = MenuWidth;
+            // The new game screen holds the most: two columns, sized to fit the window both ways,
+            // or one that scrolls where the window is too narrow for two to be readable.
+            if (screen == Screens.NewGame)
+            {
+                scale = Mathf.Min(Screen.width / TwoColumnWidth, Screen.height / TwoColumnHeight);
+                twoColumns = scale >= 0.7f;
+                if (twoColumns) width = TwoColumnWidth;
+                else
+                {
+                    width = ColumnWidth + 40f;
+                    scale = Mathf.Min(Screen.width / width, Mathf.Max(1f, Screen.height / 720f));
+                }
+            }
             var matrix = GUI.matrix;
             GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1f));
             // Pausing has the most buttons.
-            float height = screen == Screens.NewGame ? 1180f : screen == Screens.Load || screen == Screens.Save ? 520f : screen == Screens.Pause ? 620f
+            float height = screen == Screens.NewGame ? (twoColumns ? TwoColumnHeight : Screen.height / scale) : screen == Screens.Load || screen == Screens.Save ? 520f : screen == Screens.Pause ? 620f
                 : screen == Screens.Options ? 700f : screen == Screens.Rules ? 700f : screen == Screens.Scores ? 520f : screen == Screens.Multiplayer ? 700f : screen == Screens.Mods ? 560f : 580f;
             height = Mathf.Min(height, Screen.height / scale);
-            GUILayout.BeginArea(new Rect((Screen.width / scale - MenuWidth) / 2f, Mathf.Max(0f, (Screen.height / scale - height) / 2f), MenuWidth, height), panels[(int)Tint.Grey]);
+            GUILayout.BeginArea(new Rect((Screen.width / scale - width) / 2f, Mathf.Max(0f, (Screen.height / scale - height) / 2f), width, height), panels[(int)Tint.Grey]);
             var title = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 32, fontStyle = FontStyle.Bold };
             GUILayout.Label(GameInfo.Title, title);
             GUILayout.Space(12f);
@@ -98,6 +115,8 @@ namespace UnityTTD.Game
             else if (screen == Screens.Mods) DrawMods();
             else DrawPause();
             GUILayout.EndScrollView();
+            // Start and Back stay in sight, however far the choices are scrolled.
+            if (screen == Screens.NewGame) DrawNewGameButtons();
 
             GUILayout.EndArea();
             GUI.matrix = matrix;
@@ -185,6 +204,11 @@ namespace UnityTTD.Game
 
         private void DrawNewGame()
         {
+            if (twoColumns)
+            {
+                GUILayout.BeginHorizontal();
+                GUILayout.BeginVertical(GUILayout.Width(ColumnWidth));
+            }
             choices.Climate = Choice("Climate", choices.Climate, NewGameChoices.ClimateNames);
             choices.MapSize = Choice("Map width (tiles, west to east)", choices.MapSize, NewGameChoices.MapSizeNames);
             choices.MapHeight = Choice("Map height (south to north)", choices.MapHeight, NewGameChoices.MapSizeNames);
@@ -211,6 +235,13 @@ namespace UnityTTD.Game
             {
                 choices.IndustryCount = NumberField("Number of industries", choices.IndustryCount, 1, NewGameChoices.MostIndustries);
             }
+            DrawOtherChoices();
+            if (twoColumns)
+            {
+                GUILayout.EndVertical();
+                GUILayout.Space(16f);
+                GUILayout.BeginVertical(GUILayout.Width(ColumnWidth));
+            }
             DrawStartYear();
             choices.Economy = Choice("Economy", choices.Economy, NewGameChoices.EconomyNames);
             choices.TimeInMinutes = Choice("Time told in", choices.TimeInMinutes ? 1 : 0, NewGameChoices.TimeNames) == 1;
@@ -224,15 +255,27 @@ namespace UnityTTD.Game
             choices.Interest = Choice("Loan interest a year", choices.Interest, NewGameChoices.InterestNames);
             choices.BuildingCosts = Choice("Building and vehicle prices", choices.BuildingCosts, NewGameChoices.CostNames);
             choices.RunningCosts = Choice("Running costs", choices.RunningCosts, NewGameChoices.CostNames);
+            if (twoColumns)
+            {
+                GUILayout.EndVertical();
+                GUILayout.EndHorizontal();
+            }
+        }
 
+        /// <summary>The switches and the map number, which close the first column.</summary>
+        private void DrawOtherChoices()
+        {
+            GUILayout.Space(8f);
             GUILayout.BeginHorizontal();
             choices.Inflation = GUILayout.Toggle(choices.Inflation, T("Inflation"));
+            choices.Recessions = GUILayout.Toggle(choices.Recessions, T("Recessions"));
+            choices.Disasters = GUILayout.Toggle(choices.Disasters, T("Disasters"));
+            GUILayout.EndHorizontal();
             GUILayout.Label(T("Destinations (cargo picks where to go)"));
+            GUILayout.BeginHorizontal();
             choices.PassengerDestinations = GUILayout.Toggle(choices.PassengerDestinations, T("Passengers"));
             choices.MailDestinations = GUILayout.Toggle(choices.MailDestinations, T("Mail"));
             choices.CargoDestinations = GUILayout.Toggle(choices.CargoDestinations, T("Other cargo"));
-            choices.Recessions = GUILayout.Toggle(choices.Recessions, T("Recessions"));
-            choices.Disasters = GUILayout.Toggle(choices.Disasters, T("Disasters"));
             GUILayout.EndHorizontal();
 
             GUILayout.Label(T("Map number (the same number makes the same map)"));
@@ -240,8 +283,11 @@ namespace UnityTTD.Game
             seedText = GUILayout.TextField(seedText, 9, GUILayout.Height(28f));
             if (GUILayout.Button("Random", GUILayout.Width(100f), GUILayout.Height(28f))) seedText = Random.Range(1, 1000000).ToString();
             GUILayout.EndHorizontal();
+        }
 
-            GUILayout.Space(12f);
+        private void DrawNewGameButtons()
+        {
+            GUILayout.Space(8f);
             if (mapAwaited > 0) GUILayout.Label("Making the map. A very large one can take a minute or more.");
             else if (MenuButton("Start"))
             {

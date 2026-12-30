@@ -131,25 +131,6 @@ namespace UnityTTD.Game
             foreach (var tile in simulation.Buoys) yield return tile;
         }
 
-        private void DrawProduction(Industry industry)
-        {
-            var figures = industry.Figures;
-            if (figures.Months == 0)
-            {
-                GUILayout.Label("Last month's figures come at the end of the month.");
-                return;
-            }
-            string Share(int made, int carried) => $"{Mathf.Min(100, made == 0 ? 0 : carried * 100 / made)}% carried";
-            bool first = true;
-            foreach (var id in industry.Type.Outputs)
-            {
-                int column = first ? Industry.Made : Industry.MadeAlso;
-                first = false;
-                GUILayout.Label($"Made last month: {figures.Last(column):N0} {CargoWord(id)} ({Share(figures.Last(column), figures.Last(column + 1))})");
-            }
-            if ((industry.Type.accepts?.Length ?? 0) > 0) GUILayout.Label($"Delivered here last month: {figures.Last(Industry.Delivered):N0}");
-        }
-
         /// <summary>Lines switched off under the history graphs.</summary>
         private readonly HashSet<int> hiddenHistory = new HashSet<int>();
 

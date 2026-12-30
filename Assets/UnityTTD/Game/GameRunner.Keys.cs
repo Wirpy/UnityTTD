@@ -262,14 +262,47 @@ namespace UnityTTD.Game
                 {
                     Add("windows", shortcut.Name, shortcut.Key, shortcut.Shift, shortcut.Ctrl, shortcut.Run, shortcut.Name.StartsWith("Screenshot"));
                 }
+                keyHints.Clear();
                 return bound = list;
             }
         }
 
-        private void LoadKeys() => bindings.Read(playerOptions.keys);
+        private readonly Dictionary<string, string> keyHints = new Dictionary<string, string>();
+        private Bar keyHintsBar;
+
+        /// <summary>A button's name with its shortcut key after it, if it has one.</summary>
+        private string WithKey(string name)
+        {
+            var all = Bound;
+            // Which key does a thing can differ from one toolbar to another.
+            if (keyHintsBar != bar)
+            {
+                keyHints.Clear();
+                keyHintsBar = bar;
+            }
+            if (keyHints.TryGetValue(name, out var hint)) return hint;
+            hint = name;
+            foreach (var one in all)
+            {
+                var context = one.Entry.Context.Substring(one.Entry.Context.IndexOf(' ') + 1);
+                if (context.StartsWith("bar ") && context.Substring(4) != bar.ToString()) continue;
+                var key = bindings.KeyOf(one.Entry);
+                if (key == "" || T(one.Name) != name) continue;
+                hint = $"{name} ({ChordName(key)})";
+                break;
+            }
+            return keyHints[name] = hint;
+        }
+
+        private void LoadKeys()
+        {
+            bindings.Read(playerOptions.keys);
+            keyHints.Clear();
+        }
 
         private void KeepKeys()
         {
+            keyHints.Clear();
             playerOptions.keys = bindings.Write();
             SavePlayerOptions();
         }
