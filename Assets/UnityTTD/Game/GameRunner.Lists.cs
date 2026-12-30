@@ -119,7 +119,7 @@ namespace UnityTTD.Game
             var targets = new List<(int, string)> { (0, T("Ungrouped")) };
             foreach (var one in simulation.Groups)
             {
-                if (one.Kind == current.ListKind && one.Owner == localCompany) targets.Add((one.Id, one.Name));
+                if (Simulation.SameFleet(one.Kind, current.ListKind) && one.Owner == localCompany) targets.Add((one.Id, one.Name));
             }
             return targets;
         }

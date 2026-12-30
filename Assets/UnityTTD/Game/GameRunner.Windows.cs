@@ -144,7 +144,7 @@ namespace UnityTTD.Game
                 case Window.Refit: return new Vector2(340f, 320f);
                 case Window.Replace: return new Vector2(360f, 340f);
                 case Window.Depot: return new Vector2(400f, 230f);
-                case Window.Buy: return new Vector2(340f, 470f);
+                case Window.Buy: return new Vector2(340f, 500f);
                 case Window.Vehicles: return new Vector2(400f, 380f);
                 default: return new Vector2(440f, 520f);
             }
@@ -157,7 +157,7 @@ namespace UnityTTD.Game
             {
                 case Window.Vehicle: return new Vector2(220f, 196f);
                 case Window.Depot: return new Vector2(330f, 180f);
-                case Window.Buy: return new Vector2(280f, 340f);
+                case Window.Buy: return new Vector2(280f, 380f);
                 case Window.Vehicles: return new Vector2(320f, 200f);
                 case Window.ExtraView: return new Vector2(300f, 180f);
                 default: return new Vector2(220f, 120f);
@@ -285,8 +285,9 @@ namespace UnityTTD.Game
                 if (shown.Closed) continue;
                 current = shown;
                 string title = TitleOf(shown);
+                int owner = OwnerOf(shown);
                 current = null;
-                var style = windowStyles[(int)PaintOf(shown.Kind)];
+                var style = owner >= 0 ? OwnedWindow(owner) : windowStyles[(int)PaintOf(shown.Kind)];
                 // Those laid out by hand need no layout, which would only stretch them.
                 var area = shown.Area;
                 if (shown.Rolled) area.height = CaptionHeight + 2f;
@@ -357,7 +358,30 @@ namespace UnityTTD.Game
             }
         }
 
-        /// <summary>The boxes in the title: shut at the left, roll up and pin at the right, as in OpenTTD.</summary>
+        /// <summary>The company a window belongs to, whose colour its title takes, or -1.</summary>
+        private int OwnerOf(GameWindow open)
+        {
+            switch (open.Kind)
+            {
+                case Window.Vehicle:
+                case Window.Details:
+                case Window.Refit: return SubjectVehicle()?.Owner ?? -1;
+                case Window.Depot: return simulation.DepotKindAt(open.Tile).HasValue ? simulation.DepotOwner(open.Tile) : -1;
+                case Window.Orders:
+                case Window.Vehicles:
+                case Window.Replace:
+                case Window.Buy:
+                case Window.Finances: return localCompany;
+                case Window.Info:
+                    return open.Subject == Subject.Station || open.Subject == Subject.TruckStop ? simulation.Map.OwnerAt(open.Tile) : -1;
+                default: return -1;
+            }
+        }
+
+        /// <summary>
+        /// The boxes in the title, as in OpenTTD: shut and rename at the left; show on the map,
+        /// roll up, usual size and pin at the right.
+        /// </summary>
         private void DrawCaptionBoxes(GameWindow shown)
         {
             const float box = CaptionHeight - 4f;
@@ -365,10 +389,51 @@ namespace UnityTTD.Game
             var pin = new Rect(shown.Area.width - box - 2f, 2f, box, box);
             if (IconButtonAt(pin, shown.Pinned ? "pin_down" : "pin_up", T("Keep this window when closing all"), shown.Pinned, closeBox)) shown.Pinned = !shown.Pinned;
             var roll = new Rect(pin.x - box, 2f, box, box);
-            var place = PlacePictured(shown);
-            if (place.HasValue && IconButtonAt(new Rect(roll.x - box, 2f, box, box), "locate", T("Show"), false, closeBox)) Look(place.Value);
+            float x = roll.x;
+            if (Resizes(shown.Kind) && !shown.Rolled)
+            {
+                x -= box;
+                var usual = new Rect(x, 2f, box, box);
+                if (GUI.Button(usual, new GUIContent("", T("Back to the usual size")), closeBox))
+                {
+                    shown.Area.size = SizeOf(shown.Kind);
+                    KeepSize(shown.Kind, null);
+                }
+                if (Event.current.type == EventType.Repaint)
+                {
+                    GUI.DrawTexture(new Rect(usual.center.x - 3f, usual.center.y - 3f, 6f, 6f), Texture2D.blackTexture);
+                }
+            }
+            var place = shown.Kind == Window.Depot && simulation.DepotKindAt(shown.Tile).HasValue ? shown.Tile : PlacePictured(shown);
+            if (place.HasValue && IconButtonAt(new Rect(x - box, 2f, box, box), "locate", T("Show"), false, closeBox)) Look(place.Value);
+            DrawRenameBox(shown, new Rect(2f + box, 2f, box, box));
             if (!IconButtonAt(roll, shown.Rolled ? "unshade" : "shade", T("Roll the window up or down"), shown.Rolled, closeBox)) return;
             shown.Rolled = !shown.Rolled;
+        }
+
+        /// <summary>The pencil beside the close box of a depot or vehicle of one's own.</summary>
+        private void DrawRenameBox(GameWindow shown, Rect area)
+        {
+            if (shown.Rolled) return;
+            var vehicle = shown.Kind == Window.Vehicle ? SubjectVehicle() : null;
+            // A hangar goes by its airport's name.
+            bool depot = shown.Kind == Window.Depot && simulation.DepotKindAt(shown.Tile).HasValue
+                && simulation.DepotKindAt(shown.Tile) != DepotKind.Hangar && simulation.DepotOwner(shown.Tile) == localCompany;
+            if (!depot && (vehicle == null || vehicle.Owner != localCompany)) return;
+            if (GUI.Button(area, new GUIContent("", T("Rename")), closeBox))
+            {
+                if (depot)
+                {
+                    renamingPlace = shown.Tile;
+                    placeText = simulation.PlaceNameAt(shown.Tile);
+                }
+                else
+                {
+                    renaming = vehicle;
+                    newName = vehicle.Name ?? "";
+                }
+            }
+            if (Event.current.type == EventType.Repaint) GUI.DrawTexture(new Rect(area.center.x - 5f, area.center.y - 5f, 9f, 9f), Pencil);
         }
 
         private static Tint PaintOf(Window kind)
@@ -399,7 +464,7 @@ namespace UnityTTD.Game
                 if (about == null) return T("Vehicle");
                 return open.Kind == Window.Vehicle ? Titled(about) : $"{Titled(about)} ({T(open.Kind.ToString())})";
             }
-            if (open.Kind == Window.Vehicles) return T(ListName(open.ListKind));
+            if (open.Kind == Window.Vehicles) return $"{MyCompany.Name} - {open.Listed?.Count ?? 0} {T(ListName(open.ListKind))}";
             if (open.Kind == Window.ExtraView) return $"{T("Viewport")} {open.Id}";
             if (open.Kind == Window.Replace) return $"{T("Replace")}: {T(ListName(open.ListKind))}";
             if (open.Kind == Window.Buy) return T(open.Shop != null && open.Shop.Depot.HasValue ? "New vehicles" : "Available vehicles");

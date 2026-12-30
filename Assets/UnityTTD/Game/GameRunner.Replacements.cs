@@ -17,7 +17,8 @@ namespace UnityTTD.Game
             var used = new List<string>();
             foreach (var vehicle in simulation.Vehicles)
             {
-                if (vehicle.Kind != listKind || vehicle.Owner != localCompany || (listGroup != 0 && !simulation.InGroup(vehicle, listGroup))) continue;
+                // Trams come in one model, so there is nothing to replace them with.
+                if (vehicle.Kind == VehicleKind.Tram || !Simulation.SameFleet(vehicle.Kind, listKind) || vehicle.Owner != localCompany || (listGroup != 0 && !simulation.InGroup(vehicle, listGroup))) continue;
                 if (vehicle is Train train)
                 {
                     foreach (var engine in train.Engines)
@@ -42,11 +43,10 @@ namespace UnityTTD.Game
                     buyable.Add(simulation.CanBuy(engine, localCompany));
                 }
             }
-            else if (listKind == VehicleKind.Bus || listKind == VehicleKind.Truck)
+            else if (IsRoad(listKind))
             {
                 foreach (var type in simulation.Settings.roadVehicles)
                 {
-                    if (type.IsBus != (listKind == VehicleKind.Bus)) continue;
                     names.Add(type.name);
                     buyable.Add(simulation.CanBuy(type, localCompany));
                 }
@@ -85,7 +85,7 @@ namespace UnityTTD.Game
                     int next = (at + i) % names.Count;
                     // A truck is only replaced by one for the same cargo.
                     var old = simulation.RoadType(from);
-                    if (old != null && next != names.IndexOf(from) && simulation.RoadType(names[next]).cargo != old.cargo) continue;
+                    if (old != null && next != names.IndexOf(from) && (simulation.RoadType(names[next]).cargo ?? "") != (old.cargo ?? "")) continue;
                     if (!buyable[next] && names[next] != from) continue;
                     Do(new SetReplacementCommand(from, names[next], listGroup), r => Report(r, names[next] == from ? "No replacement." : "They change at a depot."));
                     break;
@@ -145,7 +145,7 @@ namespace UnityTTD.Game
             bool passed = group.ParentId == 0;
             foreach (var other in simulation.Groups)
             {
-                if (other.Kind != group.Kind || other.Owner != group.Owner || simulation.Within(other.Id, group.Id)) continue;
+                if (!Simulation.SameFleet(other.Kind, group.Kind) || other.Owner != group.Owner || simulation.Within(other.Id, group.Id)) continue;
                 if (passed) return other.Id;
                 passed = other.Id == group.ParentId;
             }

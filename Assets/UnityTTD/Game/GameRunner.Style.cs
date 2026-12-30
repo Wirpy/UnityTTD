@@ -15,7 +15,7 @@ namespace UnityTTD.Game
 
         private static readonly Color32[] Paints =
         {
-            new Color32(168, 168, 168, 255),
+            new Color32(140, 140, 140, 255),
             new Color32(176, 148, 116, 255),
             new Color32(112, 144, 92, 255),
             new Color32(212, 212, 208, 255),
@@ -135,6 +135,99 @@ namespace UnityTTD.Game
             }
         }
 
+        private GUIStyle WindowStyle(Color32 face, Color32 caption)
+        {
+            var frame = Picture(6, CaptionHeight + 6, (x, y) => y < CaptionHeight
+                ? Edge(x, y, 6, CaptionHeight, caption, false)
+                : Edge(x, y - CaptionHeight, 6, 6, face, false));
+            var window = new GUIStyle(skin.window)
+            {
+                alignment = TextAnchor.UpperCenter,
+                padding = new RectOffset(4, 4, CaptionHeight + 3, 4),
+                contentOffset = new Vector2(0f, -(CaptionHeight + 1)),
+                clipping = TextClipping.Clip,
+            };
+            Ground(window, frame, frame, Color.white);
+            window.border = new RectOffset(2, 2, CaptionHeight + 2, 2);
+            return window;
+        }
+
+        private readonly Dictionary<Color32, GUIStyle> ownedWindows = new Dictionary<Color32, GUIStyle>();
+        private readonly Dictionary<Color32, GUIStyle> boards = new Dictionary<Color32, GUIStyle>();
+
+        /// <summary>A grey window whose title is in its company's colour, as in OpenTTD.</summary>
+        private GUIStyle OwnedWindow(int company)
+        {
+            if (company < 0 || company >= simulation.Companies.Count) return windowStyles[(int)Tint.Grey];
+            Color32 colour = WorldView.CompanyColours[(int)simulation.Companies[company].Colour];
+            if (!ownedWindows.TryGetValue(colour, out var style))
+            {
+                // Deep enough that the white title can be read on the light colours too.
+                ownedWindows[colour] = style = WindowStyle(Paints[(int)Tint.Grey], Color32.Lerp(colour, new Color32(0, 0, 0, 255), 0.25f));
+            }
+            return style;
+        }
+
+        /// <summary>The colour of a name's board: its company's, lifted so that black words show on it.</summary>
+        private static Color32 BoardColour(Color? owner) =>
+            owner.HasValue ? (Color32)Color.Lerp(owner.Value, Color.white, 0.3f) : new Color32(168, 168, 168, 255);
+
+        private GUIStyle BoardStyle(Color? owner)
+        {
+            var colour = BoardColour(owner);
+            if (!boards.TryGetValue(colour, out var style))
+            {
+                var face = Bevel(colour);
+                boards[colour] = style = new GUIStyle(nameStyle);
+                Ground(style, face, face, Ink);
+            }
+            return style;
+        }
+
+        private GUIStyle shadowed;
+
+        /// <summary>Coloured words over a black shadow, which reads on grey and on the map.</summary>
+        private void Shadowed(Rect area, string text, Color colour, GUIStyle like, bool wrap)
+        {
+            if (shadowed == null) shadowed = new GUIStyle();
+            shadowed.font = like.font;
+            shadowed.fontSize = like.fontSize;
+            shadowed.fontStyle = like.fontStyle;
+            shadowed.alignment = like.alignment;
+            shadowed.padding = like.padding;
+            shadowed.clipping = TextClipping.Clip;
+            shadowed.wordWrap = wrap;
+            var words = new GUIContent(text);
+            shadowed.normal.textColor = Color.black;
+            GUI.Label(new Rect(area.x + 1f, area.y + 1f, area.width, area.height), words, shadowed);
+            shadowed.normal.textColor = colour;
+            GUI.Label(area, words, shadowed);
+        }
+
+        private static readonly Color ValueColour = new Color(1f, 0.82f, 0.1f), StoppedColour = new Color(1f, 0.25f, 0.2f);
+
+        /// <summary>A figure in OpenTTD's manner: its name in black, then what it is in colour.</summary>
+        private void Figure(Rect area, string name, string value)
+        {
+            var label = $"{name}: ";
+            GUI.Label(area, label, oneLine);
+            float used = oneLine.CalcSize(new GUIContent(label)).x - oneLine.padding.right;
+            Shadowed(new Rect(area.x + used, area.y, Mathf.Max(0f, area.width - used), area.height), value, ValueColour, oneLine, false);
+        }
+
+        /// <summary>The same in a window that lays itself out.</summary>
+        private void FigureRow(string name, string value) => Figure(GUILayoutUtility.GetRect(100f, 18f, GUILayout.ExpandWidth(true)), name, value);
+
+        private Texture2D pencil;
+
+        /// <summary>The little pencil on the button that renames.</summary>
+        private Texture2D Pencil => pencil != null ? pencil : pencil = Picture(9, 9, (x, y) =>
+        {
+            int along = x - y + 8, across = x + y - 8;
+            if (Mathf.Abs(across) > 2 || along < 1 || along > 15) return new Color32(0, 0, 0, 0);
+            return Mathf.Abs(across) == 2 || along < 4 ? Ink : new Color32(236, 236, 236, 255);
+        });
+
         /// <summary>Puts the look on. Called inside OnGUI, where the built-in skin can be copied.</summary>
         private void UseSkin()
         {
@@ -152,8 +245,11 @@ namespace UnityTTD.Game
             Words(skin.label, Ink);
             Words(skin.toggle, Ink);
             Ground(skin.button, Bevel(grey), Bevel(Darker(Lighter(grey)), true), Ink);
-            skin.button.padding = new RectOffset(6, 6, 3, 3);
-            skin.button.margin = new RectOffset(2, 2, 2, 2);
+            // Tight, as OpenTTD's windows are.
+            skin.button.padding = new RectOffset(5, 5, 1, 2);
+            skin.button.margin = new RectOffset(1, 1, 1, 1);
+            skin.label.padding = new RectOffset(2, 2, 1, 1);
+            skin.label.margin = new RectOffset(3, 3, 0, 0);
             Ground(skin.box, Bevel(grey), Bevel(grey), Ink);
             var field = Bevel(new Color32(232, 232, 224, 255), true);
             Ground(skin.textField, field, field, Ink);
@@ -174,19 +270,7 @@ namespace UnityTTD.Game
             for (int i = 0; i < Paints.Length; i++)
             {
                 Color32 face = Paints[i], caption = Captions[i];
-                var frame = Picture(6, CaptionHeight + 6, (x, y) => y < CaptionHeight
-                    ? Edge(x, y, 6, CaptionHeight, caption, false)
-                    : Edge(x, y - CaptionHeight, 6, 6, face, false));
-                var window = new GUIStyle(skin.window)
-                {
-                    alignment = TextAnchor.UpperCenter,
-                    padding = new RectOffset(4, 4, CaptionHeight + 3, 4),
-                    contentOffset = new Vector2(0f, -(CaptionHeight + 1)),
-                    clipping = TextClipping.Clip,
-                };
-                Ground(window, frame, frame, Color.white);
-                window.border = new RectOffset(2, 2, CaptionHeight + 2, 2);
-                windowStyles[i] = window;
+                windowStyles[i] = WindowStyle(face, caption);
 
                 var button = new GUIStyle(skin.button) { padding = new RectOffset(0, 0, 0, 0), margin = new RectOffset(0, 0, 0, 0) };
                 Ground(button, Bevel(face), Bevel(Darker(Lighter(face)), true), Ink);
@@ -201,7 +285,7 @@ namespace UnityTTD.Game
 
             // Rows of a list: bare until picked.
             var bare = Picture(2, 2, (x, y) => new Color32(0, 0, 0, 0));
-            var chosen = Picture(2, 2, (x, y) => new Color32(255, 255, 255, 110));
+            var chosen = Picture(2, 2, (x, y) => new Color32(0, 0, 0, 70));
             shopRow = new GUIStyle(skin.label) { padding = new RectOffset(0, 0, 0, 0), margin = new RectOffset(0, 0, 0, 0) };
             Ground(shopRow, bare, chosen, Ink);
             shopRow.border = new RectOffset(0, 0, 0, 0);

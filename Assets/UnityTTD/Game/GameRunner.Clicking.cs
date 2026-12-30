@@ -70,7 +70,7 @@ namespace UnityTTD.Game
                 if (!Wanted(sign.Owner)) continue;
                 var tile = sign.Tile;
                 var shown = At(tile, 0.3f, false, sign.Text, () => ClickWithSignTool(tile));
-                if (shown.HasValue) yield return shown.Value;
+                if (shown.HasValue) yield return Owned(shown.Value, sign.Owner);
             }
             if (playerOptions.townNames)
             {
@@ -115,7 +115,7 @@ namespace UnityTTD.Game
                 if (!Wanted(simulation.Map.OwnerAt(tile))) continue;
                 var at = tile;
                 var shown = At(tile, 0f, true, simulation.PlaceNameAt(tile), () => OpenInfo(Subject.Place, at));
-                if (shown.HasValue) yield return shown.Value;
+                if (shown.HasValue) yield return Boarded(shown.Value, tile);
             }
             if (!playerOptions.stationNames) yield break;
             var stations = new List<Station>(simulation.Stations);
@@ -144,9 +144,10 @@ namespace UnityTTD.Game
 
         private string Iconed(string icon, string name) => playerOptions.pixelFont ? $"{name} {icon}" : name;
 
-        private MapSign Boarded(MapSign sign, TileCoord tile)
+        private MapSign Boarded(MapSign sign, TileCoord tile) => Owned(sign, simulation.Map.OwnerAt(tile));
+
+        private MapSign Owned(MapSign sign, int owner)
         {
-            int owner = simulation.Map.OwnerAt(tile);
             if (owner >= 0 && owner < simulation.Companies.Count)
                 sign.Board = WorldView.CompanyColours[(int)simulation.Companies[owner].Colour];
             return sign;
@@ -154,8 +155,8 @@ namespace UnityTTD.Game
 
         private void DrawMapSigns()
         {
-            // See-through names lose the board behind them, as in OpenTTD.
-            var style = see[SeeKind.Signs] == SeeMode.SeeThrough ? mapText : SignStyle();
+            // See-through names lose the board behind them and are written in its colour, as in OpenTTD.
+            bool through = see[SeeKind.Signs] == SeeMode.SeeThrough;
             // Boxes take no clicks, so that building tools work through them.
             foreach (var sign in MapSigns())
             {
@@ -166,14 +167,8 @@ namespace UnityTTD.Game
                     GUI.Label(under, sign.Text, sign.Shadow);
                     GUI.Label(sign.Area, sign.Text, sign.Plain);
                 }
-                else if (style == mapText) GUI.Label(sign.Area, sign.Text, style);
-                else
-                {
-                    var was = GUI.backgroundColor;
-                    if (sign.Board.HasValue) GUI.backgroundColor = sign.Board.Value;
-                    GUI.Box(sign.Area, sign.Text, style);
-                    GUI.backgroundColor = was;
-                }
+                else if (through) Shadowed(sign.Area, sign.Text, BoardColour(sign.Board), nameStyle, false);
+                else GUI.Box(sign.Area, sign.Text, BoardStyle(sign.Board));
             }
         }
 

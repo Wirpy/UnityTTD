@@ -77,10 +77,18 @@ namespace UnityTTD.Core
             return null;
         }
 
+        /// <summary>
+        /// Whether vehicles of these two kinds are listed and grouped together. As in OpenTTD,
+        /// buses, lorries and trams are all road vehicles.
+        /// </summary>
+        public static bool SameFleet(VehicleKind a, VehicleKind b) => a == b || (IsRoadKind(a) && IsRoadKind(b));
+
+        private static bool IsRoadKind(VehicleKind kind) => kind == VehicleKind.Bus || kind == VehicleKind.Truck || kind == VehicleKind.Tram;
+
         public CommandResult CreateGroup(VehicleKind kind, string name = null, int parent = 0)
         {
             var above = Group(parent);
-            if (parent != 0 && (above == null || above.Kind != kind || above.Owner != acting.Id))
+            if (parent != 0 && (above == null || !SameFleet(above.Kind, kind) || above.Owner != acting.Id))
             {
                 return CommandResult.Fail("That is not one of your groups for this kind of vehicle.");
             }
@@ -126,7 +134,7 @@ namespace UnityTTD.Core
         public CommandResult SetGroup(IVehicle vehicle, int id)
         {
             if (vehicle.Owner != acting.Id) return NotYours(vehicle.Owner);
-            if (id != 0 && (Group(id)?.Kind != vehicle.Kind || Group(id).Owner != acting.Id))
+            if (id != 0 && (Group(id) == null || !SameFleet(Group(id).Kind, vehicle.Kind) || Group(id).Owner != acting.Id))
             {
                 return CommandResult.Fail("That is not one of your groups for this kind of vehicle.");
             }
@@ -402,8 +410,7 @@ namespace UnityTTD.Core
             if (next == null) return CommandResult.Fail("There is no such vehicle.");
             if ((next.cargo ?? "") != (from.cargo ?? "")) return CommandResult.Fail("The new one has to carry the same as the old.");
             if (next != from && !CanBuy(next)) return CommandResult.Fail($"The {next.name} is not on sale.");
-            var kind = from.IsBus ? VehicleKind.Bus : VehicleKind.Truck;
-            if (groupId != 0 && (Group(groupId)?.Kind != kind || Group(groupId).Owner != acting.Id))
+            if (groupId != 0 && (Group(groupId) == null || !SameFleet(Group(groupId).Kind, VehicleKind.Bus) || Group(groupId).Owner != acting.Id))
             {
                 return CommandResult.Fail("There is no such group.");
             }

@@ -101,7 +101,8 @@ namespace UnityTTD.Game
                     });
                 }
             }
-            else if (shop.Kind == DepotKind.Tram)
+            // The list of all road vehicles on sale has the tram too; a road depot does not sell it.
+            if (shop.Kind == DepotKind.Tram || (shop.Kind == DepotKind.Road && !shop.Depot.HasValue))
             {
                 models.Add(new Model
                 {
@@ -109,7 +110,7 @@ namespace UnityTTD.Game
                     Running = settings.tramRunningCostPerYear, Kmh = settings.tramTilesPerSecond * Units.KmhPerTilePerSecond, Capacity = settings.tramCapacity,
                 });
             }
-            else
+            if (shop.Kind == DepotKind.Ship || shop.Kind == DepotKind.Hangar)
             {
                 bool ship = shop.Kind == DepotKind.Ship;
                 foreach (var type in ship ? settings.ships : settings.planes)
@@ -203,10 +204,10 @@ namespace UnityTTD.Game
             float left = 4f, width = current.Area.width - 8f, y = CaptionHeight + 4f;
             const float line = 22f;
             // How it is sorted, and what is left out.
-            var order = new Rect(left, y, 24f, line);
-            if (GUI.Button(order, current.Descending ? "▼" : "▲", style)) current.Descending = !current.Descending;
-            var sorts = new Rect(order.xMax, y, (width - 24f) / 2f, line);
-            if (GUI.Button(sorts, T(ShopSorts[Mathf.Clamp(current.Sort, 0, ShopSorts.Length - 1)]), style))
+            var order = new Rect(left, y, 100f, line);
+            if (GUI.Button(order, $"{T("Sort by")} {(current.Descending ? "▼" : "▲")}", style)) current.Descending = !current.Descending;
+            var sorts = new Rect(order.xMax, y, width - order.width, line);
+            if (DropButton(sorts, T(ShopSorts[Mathf.Clamp(current.Sort, 0, ShopSorts.Length - 1)])))
             {
                 var window = current;
                 var items = new List<Choosable>();
@@ -217,8 +218,10 @@ namespace UnityTTD.Game
                 }
                 DropHere("sort", sorts, items.ToArray());
             }
-            var filter = new Rect(sorts.xMax, y, left + width - sorts.xMax, line);
-            if (GUI.Button(filter, shop.OnlyCargo == null ? T("All cargo") : CargoName(shop.OnlyCargo), style))
+            y += line;
+            shop.ShowHidden = GUI.Toggle(new Rect(left, y, order.width, line), shop.ShowHidden, T("Show hidden"), style);
+            var filter = new Rect(left + order.width, y, width - order.width, line);
+            if (DropButton(filter, shop.OnlyCargo == null ? T("All cargo") : CargoName(shop.OnlyCargo)))
             {
                 var items = new List<Choosable> { Item("All cargo", () => shop.OnlyCargo = null, shop.OnlyCargo == null), Item("Passengers", () => shop.OnlyCargo = "", shop.OnlyCargo == "") };
                 foreach (var cargo in simulation.Cargo.Content.cargo)
@@ -230,12 +233,10 @@ namespace UnityTTD.Game
             }
             y += line;
             GUI.Label(new Rect(left + 2f, y + 2f, 44f, line), T("Filter"));
-            float hiddenWidth = 110f;
-            current.Filter = TextBoxAt(new Rect(left + 46f, y + 1f, width - 46f - hiddenWidth, line - 2f), "text shop " + current.Serial, current.Filter, 30);
-            shop.ShowHidden = GUI.Toggle(new Rect(left + width - hiddenWidth, y, hiddenWidth, line), shop.ShowHidden, T("Show hidden"), style);
+            current.Filter = TextBoxAt(new Rect(left + 46f, y + 1f, width - 46f, line - 2f), "text shop " + current.Serial, current.Filter, 30);
             y += line + 2f;
 
-            const float figures = 146f;
+            const float figures = 178f;
             var view = new Rect(left, y, width, current.Area.height - y - figures - FootHeight - 8f);
             DrawShopList(shop, view);
             var panel = new Rect(left, view.yMax + 2f, width, figures);
@@ -244,10 +245,18 @@ namespace UnityTTD.Game
             DrawShopFoot(shop, picked, new Rect(left, panel.yMax + 2f, width - GripSize, FootHeight));
         }
 
+        /// <summary>A button that drops a list, with OpenTTD's arrow at its end.</summary>
+        private bool DropButton(Rect area, string text)
+        {
+            bool pressed = GUI.Button(area, text, barButtons[(int)Tint.Grey]);
+            if (Event.current.type == EventType.Repaint) GUI.Label(new Rect(area.xMax - 16f, area.y + 2f, 14f, 18f), "▼", oneLine);
+            return pressed;
+        }
+
         private void DrawShopList(ShopState shop, Rect view)
         {
             GUI.Box(view, GUIContent.none);
-            float row = RowHeight(shop.Kind);
+            float row = shop.Kind == DepotKind.Road || shop.Kind == DepotKind.Tram ? 22f : RowHeight(shop.Kind);
             float room = shop.Kind == DepotKind.Ship || shop.Kind == DepotKind.Hangar ? 96f : 42f;
             var style = shopRow;
             current.Scroll = GUI.BeginScrollView(view, current.Scroll, new Rect(0f, 0f, view.width - 18f, shop.Models.Count * row));
@@ -274,7 +283,10 @@ namespace UnityTTD.Game
                 if (IsHidden(model.Name)) GUI.color = new Color(1f, 1f, 1f, 0.5f);
                 var size = PictureSize(model.Picture);
                 DrawVehiclePicture(4f + (room - 6f - size.x) / 2f, area.center.y + size.y / 2f, model.Picture, LiveryOf(localCompany, model.Kind));
-                GUI.Label(new Rect(room, area.y + (row - 20f) / 2f, area.width - room, 20f), model.Shown);
+                var name = new Rect(room, area.y + (row - 20f) / 2f, area.width - room, 20f);
+                // The picked one is written in white.
+                if (on) Shadowed(name, model.Shown, Color.white, oneLine, false);
+                else GUI.Label(name, model.Shown, oneLine);
                 GUI.color = was;
             }
             GUI.EndScrollView();
@@ -282,24 +294,30 @@ namespace UnityTTD.Game
 
         private void DrawShopFigures(ShopState shop, Model model, Rect area)
         {
-            var lines = new List<string>
-            {
-                $"{T("Cost")}: {Money(simulation.Price(model.Price))}" + (model.Weight > 0 ? $"   {T("Weight")}: {Units.Weight(model.Weight, playerOptions.weightUnit)}" : ""),
-            };
-            if (model.Kmh > 0f) lines.Add($"{T("Top speed")}: {Units.Speed(model.Kmh, playerOptions.speedUnit)}" + (model.Power > 0 ? $"   {T("Power")}: {Units.Power(model.Power, playerOptions.speedUnit)}" : ""));
-            if (model.Running > 0) lines.Add($"{T("Running cost a year")}: {Money(model.Running * simulation.RunningFactor)}");
+            // Name and figure; a line with no name is plain words.
+            var lines = new List<(string Name, string Value)> { (T("Cost"), Money(simulation.Price(model.Price))) };
+            if (model.Weight > 0) lines.Add((T("Weight"), Units.Weight(model.Weight, playerOptions.weightUnit)));
+            if (model.Kmh > 0f) lines.Add((T("Top speed"), Units.Speed(model.Kmh, playerOptions.speedUnit)));
+            if (model.Power > 0) lines.Add((T("Power"), Units.Power(model.Power, playerOptions.speedUnit)));
+            if (model.Running > 0) lines.Add((T("Running cost a year"), Money(model.Running * simulation.RunningFactor)));
             var fits = FitsOf(model);
             string carried = fits.Count > 0 ? Fit(shop, fits) : model.Cargo;
             int capacity = model.Craft == null ? model.Capacity : string.IsNullOrEmpty(carried) ? model.Craft.passengers : model.Craft.cargo;
-            if (carried != null && capacity > 0) lines.Add($"{T("Capacity")}: {capacity} {CargoName(carried).ToLowerInvariant()}" + (model.Mail > 0 && carried == "" ? $", {model.Mail} {T("bags of mail")}" : ""));
-            else if (model.Kind == VehicleKind.Train && !model.Wagon) lines.Add(T("Carries nothing itself"));
-            if (model.Year > 0) lines.Add($"{T("Introduced")}: {model.Year}" + (model.Reliability >= 0 ? $"   {T("Reliability")}: {model.Reliability}%" : ""));
-            if (model.Craft != null && model.Craft.jet) lines.Add(T("A jet, which needs a long runway"));
+            if (carried != null && capacity > 0) lines.Add((T("Capacity"), $"{capacity} {CargoName(carried).ToLowerInvariant()}" + (model.Mail > 0 && carried == "" ? $", {model.Mail} {T("bags of mail")}" : "")));
+            else if (model.Kind == VehicleKind.Train && !model.Wagon) lines.Add((null, T("Carries nothing itself")));
+            if (model.Year > 0) lines.Add((T("Introduced"), model.Year.ToString()));
+            if (model.Year > 0 && model.Reliability >= 0) lines.Add((T("Reliability"), $"{model.Reliability}%"));
+            if (model.Craft != null && model.Craft.jet) lines.Add((null, T("A jet, which needs a long runway")));
 
             var name = new Rect(area.x, area.y, area.width, 22f);
             if (shop.Renaming) shop.NewName = TextBoxAt(name, "text model " + current.Serial, shop.NewName, 40);
             else GUI.Label(name, model.Shown);
-            for (int i = 0; i < lines.Count; i++) GUI.Label(new Rect(area.x, area.y + 22f + i * 17f, area.width, 20f), lines[i]);
+            for (int i = 0; i < lines.Count; i++)
+            {
+                var at = new Rect(area.x, area.y + 20f + i * 15f, area.width, 18f);
+                if (lines[i].Name == null) GUI.Label(at, lines[i].Value, oneLine);
+                else Figure(at, lines[i].Name, lines[i].Value);
+            }
             if (fits.Count < 2) return;
             var button = new Rect(area.x, area.yMax - 22f, area.width, 22f);
             if (!GUI.Button(button, $"{T("Fitted for")}: {CargoName(carried)}", barButtons[(int)Tint.Grey])) return;

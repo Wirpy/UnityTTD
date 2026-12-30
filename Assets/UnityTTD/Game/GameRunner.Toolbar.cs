@@ -129,10 +129,7 @@ namespace UnityTTD.Game
                     Item("Industry chain", () => Open(Window.Chain)))));
                 buttons.Add(null);
                 buttons.Add(Button("train", "Trains", _ => ShowVehicleList(VehicleKind.Train)));
-                buttons.Add(Button("road_vehicles", "Road vehicles", at => Drop("road vehicles", at,
-                    Item("Buses", () => ShowVehicleList(VehicleKind.Bus)),
-                    Item("Trucks", () => ShowVehicleList(VehicleKind.Truck)),
-                    Item("Trams", () => ShowVehicleList(VehicleKind.Tram)))));
+                buttons.Add(Button("road_vehicles", "Road vehicles", _ => ShowVehicleList(VehicleKind.Bus)));
                 buttons.Add(Button("ship", "Ships", _ => ShowVehicleList(VehicleKind.Ship)));
                 buttons.Add(Button("aircraft", "Aircraft", _ => ShowVehicleList(VehicleKind.Aircraft)));
             }

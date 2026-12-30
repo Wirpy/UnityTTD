@@ -116,7 +116,7 @@ namespace UnityTTD.Game
             bool passed = vehicle.GroupId == 0;
             foreach (var group in simulation.Groups)
             {
-                if (group.Kind != vehicle.Kind || group.Owner != vehicle.Owner) continue;
+                if (!Simulation.SameFleet(group.Kind, vehicle.Kind) || group.Owner != vehicle.Owner) continue;
                 if (passed) return group.Id;
                 passed = group.Id == vehicle.GroupId;
             }

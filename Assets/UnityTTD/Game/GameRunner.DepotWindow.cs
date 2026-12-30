@@ -69,22 +69,27 @@ namespace UnityTTD.Game
         {
             spots.Clear();
             float height = RowHeight(kind), y = 2f, widest = width;
+            // Trains have a row each; other vehicles stand in a grid, as in OpenTTD.
+            int columns = DepotColumns(kind, width), placed = 0;
+            float cell = columns > 1 ? Mathf.Floor(width / columns) : 10000f;
             foreach (var vehicle in simulation.VehiclesInDepot(tile))
             {
                 if (vehicle.Owner != localCompany) continue;
                 int id = IdOf(vehicle);
-                spots.Add(new Spot { Area = new Rect(2f, y, 16f, height), Vehicle = id, Index = FlagSpot, Kind = vehicle.Kind });
-                float x = RowHead;
+                float left = columns > 1 ? placed % columns * cell : 0f, top = 2f + placed / columns * height;
+                placed++;
+                spots.Add(new Spot { Area = new Rect(left + 2f, top, 16f, height), Vehicle = id, Index = FlagSpot, Kind = vehicle.Kind });
+                float x = left + (kind == DepotKind.Rail ? RowHead : CellHead);
                 int index = 0;
                 foreach (int picture in PicturesOf(vehicle))
                 {
                     var size = PictureSize(picture);
-                    spots.Add(new Spot { Area = new Rect(x, y + height - 4f - size.y, size.x, size.y), Vehicle = id, Index = index++, Picture = picture, Kind = vehicle.Kind });
+                    spots.Add(new Spot { Area = new Rect(x, top + height - 4f - size.y, size.x, size.y), Vehicle = id, Index = index++, Picture = picture, Kind = vehicle.Kind });
                     x += size.x + 1f;
                 }
-                widest = Mathf.Max(widest, x + 8f);
-                spots.Add(new Spot { Area = new Rect(0f, y, 10000f, height), Vehicle = id, Index = RowSpot, Kind = vehicle.Kind });
-                y += height;
+                if (kind == DepotKind.Rail) widest = Mathf.Max(widest, x + 8f);
+                spots.Add(new Spot { Area = new Rect(left, top, cell, height), Vehicle = id, Index = RowSpot, Kind = vehicle.Kind });
+                y = top + height;
             }
             if (kind == DepotKind.Rail)
             {
@@ -106,6 +111,21 @@ namespace UnityTTD.Game
                 if (loose.Count > 0) y += height;
             }
             return new Vector2(widest, y + 2f);
+        }
+
+        private const float CellHead = 46f;
+
+        private static int DepotColumns(DepotKind kind, float width) =>
+            kind == DepotKind.Rail ? 1 : Mathf.Max(1, (int)(width / (kind == DepotKind.Road || kind == DepotKind.Tram ? 96f : 140f)));
+
+        /// <summary>The lines between the places of a depot, over all of it, empty or not.</summary>
+        private void DrawDepotGrid(DepotKind kind, float width, float tall)
+        {
+            if (Event.current.type != EventType.Repaint) return;
+            float height = RowHeight(kind);
+            for (float y = 2f + height; y < tall; y += height) GUI.Box(new Rect(0f, y - 1f, width, 2f), GUIContent.none);
+            int columns = DepotColumns(kind, width);
+            for (int i = 1; i < columns; i++) GUI.Box(new Rect(i * Mathf.Floor(width / columns) - 1f, 0f, 2f, tall), GUIContent.none);
         }
 
         private void DrawDepotWindow()
@@ -138,6 +158,7 @@ namespace UnityTTD.Game
             GUI.Box(view, GUIContent.none);
             var whole = PlaceSpots(tile, kind, view.width - 18f);
             current.Scroll = GUI.BeginScrollView(view, current.Scroll, new Rect(0f, 0f, whole.x, whole.y));
+            DrawDepotGrid(kind, view.width - 18f, Mathf.Max(whole.y, current.Scroll.y + view.height));
             DrawDepotRows(kind);
             GUI.EndScrollView();
             var calling = new Rect(view.xMax - 48f, view.y + 2f, 28f, 20f);
@@ -159,9 +180,7 @@ namespace UnityTTD.Game
                 if (spot.Index == RowSpot)
                 {
                     var vehicle = VehicleOf(spot.Vehicle);
-                    if (vehicle != null) GUI.Label(new Rect(20f, spot.Area.y + (height - 18f) / 2f, RowHead - 20f, 20f), vehicle.Number.ToString());
-                    // A line under each row.
-                    GUI.Box(new Rect(0f, spot.Area.yMax - 2f, 10000f, 2f), GUIContent.none);
+                    if (vehicle != null) GUI.Label(new Rect(spot.Area.x + 18f, spot.Area.y + (height - 18f) / 2f, CellHead - 18f, 20f), vehicle.Number.ToString(), oneLine);
                 }
                 else if (spot.Index == FlagSpot)
                 {
@@ -196,15 +215,8 @@ namespace UnityTTD.Game
             var replace = new Rect(area.x, all.yMax, SideButton, SideButton);
             if (IconButtonAt(replace, "replace_" + end, T("Replace vehicles"), false, style))
             {
-                if (kind == DepotKind.Road) DropHere("replace", replace, Item("Buses", () => OpenReplace(VehicleKind.Bus)), Item("Trucks", () => OpenReplace(VehicleKind.Truck)));
+                if (kind == DepotKind.Road) OpenReplace(VehicleKind.Bus);
                 else if (kind != DepotKind.Tram) OpenReplace(kind == DepotKind.Rail ? VehicleKind.Train : kind == DepotKind.Ship ? VehicleKind.Ship : VehicleKind.Aircraft);
-            }
-            // A hangar goes by its airport's name.
-            var rename = new Rect(area.x, replace.yMax, SideButton, SideButton);
-            if (kind != DepotKind.Hangar && GUI.Button(rename, new GUIContent("Aa", T("Rename the depot")), style))
-            {
-                renamingPlace = tile;
-                placeText = simulation.PlaceNameAt(tile);
             }
             return bin;
         }
@@ -227,6 +239,8 @@ namespace UnityTTD.Game
 
         private void OpenReplace(VehicleKind kind, int group = 0)
         {
+            // One window for all road vehicles.
+            if (IsRoad(kind)) kind = VehicleKind.Bus;
             Open(Window.Replace, id: (int)kind);
             var opened = Find(Window.Replace, id: (int)kind);
             if (opened == null) return;
@@ -238,7 +252,7 @@ namespace UnityTTD.Game
         {
             var style = barButtons[(int)Tint.Grey];
             const float flag = 24f;
-            float width = Mathf.Floor((area.width - 2f * flag) / 3f);
+            float width = Mathf.Floor((area.width - 2f * flag) / 2f);
             if (GUI.Button(new Rect(area.x, area.y, width, area.height), T("New vehicles"), style)) OpenShop(kind, tile);
             bool copying = cloning.HasValue && cloning.Value.Equals(tile);
             var words = new GUIContent(T("Clone"), T("Then click a vehicle to buy one like it; with Ctrl it shares the orders"));
@@ -251,8 +265,7 @@ namespace UnityTTD.Game
                     message = T("Click the vehicle to copy, here, in a list or on the map.");
                 }
             }
-            if (GUI.Button(new Rect(area.x + 2f * width, area.y, width, area.height), T("Location"), style)) Look(tile);
-            var stop = new Rect(area.x + 3f * width, area.y, flag, area.height);
+            var stop = new Rect(area.x + 2f * width, area.y, flag, area.height);
             if (IconButtonAt(stop, "stopped", T("Stop all in the depot"), false, style)) Do(new StartStopDepotCommand(tile, false), r => Report(r, "Stopped."));
             var start = new Rect(stop.xMax, area.y, flag, area.height);
             if (IconButtonAt(start, "running", T("Start all in the depot"), false, style)) Do(new StartStopDepotCommand(tile, true), r => Report(r, "Started."));

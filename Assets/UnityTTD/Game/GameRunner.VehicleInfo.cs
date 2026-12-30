@@ -17,6 +17,24 @@ namespace UnityTTD.Game
             return vehicle == null ? null : world.PositionOf(vehicle);
         }
 
+        /// <summary>Where the depot is that a vehicle stands in, for its window to look at.</summary>
+        private Vector3? DepotPlaceOf(int id)
+        {
+            var vehicle = VehicleOf(id);
+            TileCoord tile;
+            if (vehicle is Train train && train.State == TrainState.InDepot) tile = train.Depot;
+            else if (vehicle is Craft craft && craft.State == CraftState.InDepot) tile = craft.Depot;
+            else if (vehicle is RoadVehicle road && road.IsInDepot)
+            {
+                road.GetSegment(out var from, out var to, out var fraction);
+                tile = fraction < 0.5f ? from : to;
+            }
+            else return null;
+            var centre = new Vector3(tile.X + 0.5f, 0f, tile.Y + 0.5f);
+            centre.y = world.GroundHeight(centre);
+            return centre;
+        }
+
         /// <summary>Moves the cameras of the vehicle windows. Called each frame.</summary>
         private void UpdateVehicleViews()
         {
@@ -25,7 +43,7 @@ namespace UnityTTD.Game
                 if (open.View == null || open.Kind == Window.ExtraView) continue;
                 if (open.Kind == Window.Info) continue;
                 open.View.Fit((int)(ViewRoom(open).width * uiScale), (int)(ViewRoom(open).height * uiScale));
-                open.View.Watch(open.Closed || open.Rolled ? null : PlaceOf(open.Id));
+                open.View.Watch(open.Closed || open.Rolled ? null : PlaceOf(open.Id) ?? DepotPlaceOf(open.Id));
             }
             UpdatePlaceViews();
             UpdatePaperView();
@@ -51,12 +69,9 @@ namespace UnityTTD.Game
             }
             GUI.Box(view, GUIContent.none);
             var inner = new Rect(view.x + 1f, view.y + 1f, view.width - 2f, view.height - 2f);
-            if (world.PositionOf(vehicle).HasValue) GUI.DrawTexture(inner, current.View.Picture);
-            else
-            {
-                GUI.Label(new Rect(inner.x + 4f, inner.y + 2f, inner.width - 8f, 22f), T("Out of sight in a depot"));
-                DrawVehicleStrip(new Rect(inner.x + 8f, inner.center.y - 20f, inner.width - 16f, 40f), vehicle);
-            }
+            if (world.PositionOf(vehicle).HasValue || DepotPlaceOf(IdOf(vehicle)).HasValue) GUI.DrawTexture(inner, current.View.Picture);
+            else DrawVehicleStrip(new Rect(inner.x + 8f, inner.center.y - 20f, inner.width - 16f, 40f), vehicle);
+            if (renaming == vehicle) DrawVehicleNaming(vehicle, new Rect(inner.x, inner.y, inner.width, FootHeight - 2f));
 
             var bound = OrdersOf(vehicle).Current;
             if (bound != null && bound.Kind != OrderKind.Conditional && !bound.Nearest
@@ -94,7 +109,11 @@ namespace UnityTTD.Game
             }
             if (GUI.Button(foot, new GUIContent("", T(Runs(vehicle) ? "Click to stop it" : "Click to start it")), style)) StartOrStop(vehicle);
             DrawFlag(new Rect(foot.x + 4f, foot.y, 16f, foot.height), Runs(vehicle));
-            GUI.Label(new Rect(foot.x + 24f, foot.y + 2f, foot.width - 28f, foot.height - 2f), doing, oneLine);
+            // In the middle of the bar, and red while it is stopped, as in OpenTTD.
+            var words = new Rect(foot.x + 24f, foot.y + 3f, foot.width - 28f, foot.height - 3f);
+            var centred = new GUIStyle(oneLine) { alignment = TextAnchor.UpperCenter };
+            if (Runs(vehicle)) GUI.Label(words, doing, centred);
+            else Shadowed(words, doing, StoppedColour, centred, false);
         }
 
         private delegate bool SideButtonDrawn(string icon, string name, bool on = false, bool can = true);
@@ -202,12 +221,21 @@ namespace UnityTTD.Game
             else DrawRefit(vehicle);
         }
 
-        private void Figure(string name, string value)
+        private void Figure(string name, string value) => FigureRow(T(name), value);
+
+        /// <summary>The name field over the view while a vehicle is being renamed from its title.</summary>
+        private void DrawVehicleNaming(IVehicle vehicle, Rect area)
         {
-            GUILayout.BeginHorizontal();
-            GUILayout.Label(T(name), GUILayout.Width(170f));
-            GUILayout.Label(value);
-            GUILayout.EndHorizontal();
+            const float button = 62f;
+            newName = TextBoxAt(new Rect(area.x, area.y, area.width - 2f * button - 4f, area.height), "text vehicle " + current.Serial,
+                newName, Simulation.MaxVehicleName);
+            var style = barButtons[(int)Tint.Grey];
+            if (GUI.Button(new Rect(area.xMax - 2f * button - 2f, area.y, button, area.height), T("Save name"), style))
+            {
+                Do(new RenameVehicleCommand(vehicle, newName), r => Report(r, "Renamed."));
+                renaming = null;
+            }
+            if (GUI.Button(new Rect(area.xMax - button, area.y, button, area.height), T("Cancel"), style)) renaming = null;
         }
 
         private static OrbitCamera Orbit()

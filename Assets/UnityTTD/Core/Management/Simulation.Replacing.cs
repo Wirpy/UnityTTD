@@ -31,7 +31,7 @@ namespace UnityTTD.Core
             if (group == null) return CommandResult.Fail("There is no such group.");
             if (group.Owner != acting.Id) return NotYours(group.Owner);
             var above = Group(parent);
-            if (parent != 0 && (above == null || above.Kind != group.Kind || above.Owner != group.Owner))
+            if (parent != 0 && (above == null || !SameFleet(above.Kind, group.Kind) || above.Owner != group.Owner))
             {
                 return CommandResult.Fail("That is not one of your groups for this kind of vehicle.");
             }
