@@ -183,12 +183,13 @@ namespace UnityTTD.Game
             if (current.Cargo != "") listed.RemoveAll(e => !(CargoAt(e.station, e.stop)?.ServedCargo.Contains(current.Cargo) ?? false));
             DrawSortAndFilter("Name", "Waiting", "Rating", "Type");
             int sort = current.Sort;
-            foreach (var entry in Listing.Apply(listed, e => e.name, current.Filter,
-                e => sort == 1 ? e.waiting : sort == 2 ? e.rating : sort == 3 ? (e.station?.GetType().Name ?? "TruckStop") + e.name : (IComparable)e.name, current.Descending))
+            var rows = Listing.Apply(listed, e => e.name, current.Filter,
+                e => sort == 1 ? e.waiting : sort == 2 ? e.rating : sort == 3 ? (e.station?.GetType().Name ?? "TruckStop") + e.name : (IComparable)e.name, current.Descending);
+            stationList.Draw(rows, e => e.station != null ? e.station.Whole : e.stop, e =>
             {
-                if (entry.station != null) DrawStation(entry.station, entry.name);
-                else DrawTruckStop(entry.stop, entry.name);
-            }
+                if (e.station != null) DrawStation(e.station, e.name);
+                else DrawTruckStop(e.stop, e.name);
+            }, current.Scroll.y, Screen.height / uiScale);
         }
 
         private static readonly (Facilities Kind, string Name)[] FacilityNames =
@@ -321,6 +322,8 @@ namespace UnityTTD.Game
 
         private int openTown = -1;
 
+        private readonly LongList stationList = new LongList(), townList = new LongList();
+
         private void DrawTowns()
         {
             DrawSortAndFilter("Name", "Houses", "Rating", "Population");
@@ -329,9 +332,10 @@ namespace UnityTTD.Game
             var order = new List<int>();
             for (int t = 0; t < simulation.Towns.Count; t++) if (!cities || simulation.Towns[t].City) order.Add(t);
             int sort = current.Sort;
-            foreach (var t in Listing.Apply(order, t => simulation.Towns[t].Name, current.Filter,
+            var rows = Listing.Apply(order, t => simulation.Towns[t].Name, current.Filter,
                 t => sort == 3 ? simulation.Towns[t].Population : sort == 1 ? simulation.Towns[t].Houses : sort == 2 ? simulation.Towns[t].RatingOf(localCompany) : (IComparable)simulation.Towns[t].Name,
-                current.Descending)) DrawTown(t);
+                current.Descending);
+            townList.Draw(rows, t => simulation.Towns[t], DrawTown, current.Scroll.y, Screen.height / uiScale);
 
             if (!simulation.Settings.foundingTowns) return;
             DrawFounding();
