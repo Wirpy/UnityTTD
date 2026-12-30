@@ -30,11 +30,13 @@ namespace UnityTTD.Game
         /// A button showing an icon, or its name where there is no such icon. It stays down while
         /// <paramref name="on"/>. True when it was clicked.
         /// </summary>
-        private bool IconButtonAt(Rect area, string icon, string name, bool on, GUIStyle style)
+        private bool IconButtonAt(Rect area, string icon, string name, bool on, GUIStyle style, string title = null, string detail = null)
         {
             bool drawn = icon != null && HasIcons && icons.ContainsKey(icon);
             var named = WithKey(name);
-            var words = drawn ? new GUIContent("", named) : new GUIContent(name, named);
+            var tooltip = title == null ? named : title + named.Substring(name.Length);
+            if (detail != null) tooltip += "\n" + detail;
+            var words = drawn ? new GUIContent("", tooltip) : new GUIContent(name, tooltip);
             bool pressed = GUI.Toggle(area, on, words, style) != on;
             if (drawn && Event.current.type == EventType.Repaint) DrawIcon(area, icon);
             return pressed;

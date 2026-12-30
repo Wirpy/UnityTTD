@@ -248,7 +248,9 @@ namespace UnityTTD.Game
                 bool track = kind == Tool.Rail || kind == Tool.Road || kind == Tool.Tramway;
                 bool down = kind == tool && (!track || item.Held == (kind == Tool.Rail ? railLock : roadLock));
                 if (kind == Tool.Remove) down |= Removing;
-                if (IconButtonAt(area, item.Icon, T(item.Name), down, barButtons[(int)Tint.Green]))
+                var detail = TipDetail(kind, item.Held);
+                if (IconButtonAt(area, item.Icon, T(item.Name), down, barButtons[(int)Tint.Green],
+                    T(TipTitle(kind, item.Held, item.Name)), detail == null ? null : T(detail)))
                 {
                     placing = null;
                     // With a building tool in hand, Remove turns it to taking away, as in OpenTTD.
