@@ -289,12 +289,14 @@ namespace UnityTTD.Game
             }
             if (keyHints.TryGetValue(name, out var hint)) return hint;
             hint = name;
+            // These buttons pick a tool that the key list calls by another name.
+            var listed = name == T("Autorail") ? T("Rail") : name == T("Autoroad") ? T("Road") : name == T("Autotram") ? T("Tramway") : name;
             foreach (var one in all)
             {
                 var context = one.Entry.Context.Substring(one.Entry.Context.IndexOf(' ') + 1);
                 if (context.StartsWith("bar ") && context.Substring(4) != bar.ToString()) continue;
                 var key = bindings.KeyOf(one.Entry);
-                if (key == "" || T(one.Name) != name) continue;
+                if (key == "" || T(one.Name) != listed) continue;
                 hint = $"{name} ({ChordName(key)})";
                 break;
             }

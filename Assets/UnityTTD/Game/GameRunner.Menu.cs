@@ -16,7 +16,7 @@ namespace UnityTTD.Game
         private string seedText = "";
         private const float MenuWidth = 440f;
         /// <summary>One column of the new game screen, and the height its two columns need.</summary>
-        private const float ColumnWidth = 500f, TwoColumnWidth = 2f * ColumnWidth + 50f, TwoColumnHeight = 940f;
+        private const float ColumnWidth = 500f, TwoColumnWidth = 2f * ColumnWidth + 70f, TwoColumnHeight = 940f;
         private bool twoColumns;
 
         /// <summary>The demo behind the title screen runs; a game of yours waits while a menu is open.</summary>
@@ -103,7 +103,10 @@ namespace UnityTTD.Game
             GUILayout.Space(12f);
 
             // What does not fit on the screen scrolls.
-            menuScroll = GUILayout.BeginScrollView(menuScroll);
+            // The new game screen only ever scrolls downwards.
+            menuScroll = screen == Screens.NewGame
+                ? GUILayout.BeginScrollView(menuScroll, false, false, GUIStyle.none, GUI.skin.verticalScrollbar)
+                : GUILayout.BeginScrollView(menuScroll);
             if (screen == Screens.Title) DrawTitle();
             else if (screen == Screens.NewGame) DrawNewGame();
             else if (screen == Screens.Load) DrawLoad();
