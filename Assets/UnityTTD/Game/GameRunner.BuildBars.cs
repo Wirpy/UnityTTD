@@ -214,18 +214,18 @@ namespace UnityTTD.Game
             {
                 if (kind == Tool.Rail && which == Bar.Rail)
                 {
-                    // Our west to east runs down and to the right in the usual view, so it takes that picture.
+                    // In the usual view west to east runs up and to the right, so it takes that picture.
                     items.Add(ItemFor(kind, DragLock.Rising, "rail_ns", "Rail track"));
-                    items.Add(ItemFor(kind, DragLock.SouthNorth, "rail_ne", "Rail track"));
+                    items.Add(ItemFor(kind, DragLock.WestEast, "rail_ne", "Rail track"));
                     items.Add(ItemFor(kind, DragLock.Falling, "rail_ew", "Rail track"));
-                    items.Add(ItemFor(kind, DragLock.WestEast, "rail_nw", "Rail track"));
+                    items.Add(ItemFor(kind, DragLock.SouthNorth, "rail_nw", "Rail track"));
                     items.Add(ItemFor(kind, name: "Autorail"));
                 }
                 else if ((kind == Tool.Road && which == Bar.Road) || kind == Tool.Tramway)
                 {
                     bool road = kind == Tool.Road;
-                    items.Add(ItemFor(kind, DragLock.SouthNorth, "road_x", road ? "Road section" : "Tramway section"));
-                    items.Add(ItemFor(kind, DragLock.WestEast, "road_y", road ? "Road section" : "Tramway section"));
+                    items.Add(ItemFor(kind, DragLock.WestEast, "road_x", road ? "Road section" : "Tramway section"));
+                    items.Add(ItemFor(kind, DragLock.SouthNorth, "road_y", road ? "Road section" : "Tramway section"));
                     items.Add(ItemFor(kind, name: road ? "Autoroad" : "Autotram"));
                 }
                 else items.Add(ItemFor(kind));
