@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using NUnit.Framework;
 using UnityTTD.Core;
 
@@ -69,6 +70,45 @@ namespace UnityTTD.Tests
             int none = Highest(256, 0), small = Highest(128, 3), large = Highest(256, 3);
             Assert.That(small, Is.GreaterThan(none));
             Assert.That(large, Is.GreaterThan(small));
+        }
+
+        [Test]
+        public void RiversHighOnTheRangesRunAllTheWayDown([Values(1, 2, 3)] int rivers)
+        {
+            int fromHigh = 0;
+            for (int seed = 1; seed <= 6; seed++)
+            {
+                var map = Make(seed, 256, 2, 2, 1, s => { s.seaCoasts = seed % 3; s.rivers = rivers; }).Map;
+                int high = map.HighestPoint * 2 / 5;
+                Assert.That(map.HighestPoint, Is.GreaterThanOrEqualTo(10), $"seed {seed} has no range");
+                var seen = new HashSet<TileCoord>();
+                for (int y = 0; y < map.Height; y++)
+                {
+                    for (int x = 0; x < map.Width; x++)
+                    {
+                        var start = new TileCoord(x, y);
+                        if (map[start] != TileType.Water || !seen.Add(start)) continue;
+                        int top = 0, bottom = int.MaxValue;
+                        var open = new Queue<TileCoord>();
+                        open.Enqueue(start);
+                        while (open.Count > 0)
+                        {
+                            var tile = open.Dequeue();
+                            top = Math.Max(top, map.TileHeight(tile));
+                            bottom = Math.Min(bottom, map.TileHeight(tile));
+                            if (!map.IsFlat(tile)) Assert.AreNotEqual(Slope.Other, map.SlopeAt(tile), $"seed {seed} at {tile.X},{tile.Y}");
+                            foreach (var next in map.Neighbours(tile))
+                            {
+                                if (map[next] == TileType.Water && seen.Add(next)) open.Enqueue(next);
+                            }
+                        }
+                        if (top < high) continue;
+                        fromHigh++;
+                        Assert.AreEqual(0, bottom, $"seed {seed} at {x},{y}: a river from {top} stops halfway down");
+                    }
+                }
+            }
+            Assert.That(fromHigh, Is.GreaterThanOrEqualTo(6));
         }
 
         [Test]

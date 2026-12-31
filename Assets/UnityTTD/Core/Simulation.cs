@@ -89,7 +89,7 @@ namespace UnityTTD.Core
                 if (settings.forests <= 0) MapGenerator.AddTrees(Map, random);
                 if (!ranges) MapGenerator.AddHills(Map, settings.seed, settings.hillHeight, settings.smoothness, settings.variety);
                 if (settings.forests > 0) MapGenerator.AddForests(Map, settings.seed, settings.forests, TreeLine);
-                MapGenerator.AddRivers(Map, settings.seed, settings.rivers);
+                MapGenerator.AddRivers(Map, settings.seed, settings.rivers, peak);
                 CreateZonedIndustries();
 
                 if (!settings.editing)

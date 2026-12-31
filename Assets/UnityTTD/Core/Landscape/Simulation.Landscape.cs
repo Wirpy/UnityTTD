@@ -250,7 +250,8 @@ namespace UnityTTD.Core
         /// <summary>On flat ground high up, as OpenTTD puts them.</summary>
         private void BuildTransmitters()
         {
-            int high = Math.Max(2, Map.HighestPoint * 2 / 3);
+            // Mountain ranges have little flat ground near the top, so there the foothills count too.
+            int high = Math.Max(2, Map.HighestPoint > 24 ? Map.HighestPoint / 4 : Map.HighestPoint * 2 / 3);
             var built = new List<TileCoord>();
             int wanted = 1 + Map.Area / 4096;
             for (int tries = Map.Area; tries > 0 && built.Count < wanted; tries--)

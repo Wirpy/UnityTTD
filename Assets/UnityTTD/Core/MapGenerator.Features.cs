@@ -148,6 +148,29 @@ namespace UnityTTD.Core
             double flattening = Math.Max(0, Math.Min(5, settings.variety)) / 5.0;
             double roughness = Level(settings.smoothness) * 0.7;
 
+            // Ranges run where the noise passes its middle, and bend a little.
+            double Rise(int x, int y)
+            {
+                double bentX = x + (bendX.At(x, y) - 0.5) * cell / 2, bentY = y + (bendY.At(x, y) - 0.5) * cell / 2;
+                return Ramp(1 - Math.Abs(ridge.At(bentX, bentY) - 0.5) * 4) * (0.55 + 0.45 * crest.At(x, y));
+            }
+            double InRange(int x, int y) => Ramp((region.At(x, y) - start) * 5);
+            double Highest()
+            {
+                double highest = 0;
+                for (int x = 2; x < map.Width; x += 4)
+                {
+                    for (int y = 2; y < map.Height; y += 4)
+                    {
+                        if (map[new TileCoord(x, y)] == TileType.Water) continue;
+                        highest = Math.Max(highest, Math.Min(InRange(x, y) * Rise(x, y) * peak, FromNeck(x, y, west, east) - TownReach - 2));
+                    }
+                }
+                return highest;
+            }
+            // On a small map the noise can miss it altogether: let more of the land in until a range fits.
+            for (int more = 0; more < 8 && Highest() < peak * 0.6; more++) start -= 0.08;
+
             var height = new int[map.Width + 1, map.Height + 1];
             for (int x = 0; x <= map.Width; x++)
             {
@@ -157,12 +180,11 @@ namespace UnityTTD.Core
                     if (flattening > 0) low *= 1 - flattening * Ramp((plain.At(x, y) - 0.35) * 3);
                     double level = 1 + low + (bump.At(x, y) - 0.5) * roughness;
 
-                    double inRange = Ramp((region.At(x, y) - start) * 5);
+                    double inRange = InRange(x, y);
                     if (inRange > 0)
                     {
-                        // Ranges run where the noise passes its middle, and bend a little.
                         double bentX = x + (bendX.At(x, y) - 0.5) * cell / 2, bentY = y + (bendY.At(x, y) - 0.5) * cell / 2;
-                        double rise = Ramp(1 - Math.Abs(ridge.At(bentX, bentY) - 0.5) * 4) * (0.55 + 0.45 * crest.At(x, y));
+                        double rise = Rise(x, y);
                         // Side valleys cut into the slopes, deepest half way up.
                         double cut = Ramp(1 - Math.Abs(spur.At(bentX, bentY) - 0.5) * 5) * rise * (1 - rise) * 1.6;
                         level += inRange * Math.Max(0, rise - cut) * (0.8 + 0.4 * knob.At(x, y)) * peak;

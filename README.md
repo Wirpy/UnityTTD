@@ -299,7 +299,7 @@ Still different:
 
 ## Seas, rivers and heightmaps
 
-The new game screen picks the **Sea** (none, one coast, two coasts or an island) and the **Rivers** (none, few, medium or many). In `settings.json` these are `seaCoasts` (0 to 3) and `rivers` (0 none, 1 few, 2 many, 3 medium). A heightmap can be given a quarter turn either way or a half turn (`heightmapTurn`). Rivers run downhill from inland springs to the sea or a lake, with rapids where they drop a level. Some end inland in a lake or wetland of their own, and a long river that reaches sea level grows two and then three tiles wide. Cross water with a bridge.
+The new game screen picks the **Sea** (none, one coast, two coasts or an island) and the **Rivers** (none, few, medium or many). In `settings.json` these are `seaCoasts` (0 to 3) and `rivers` (0 none, 1 few, 2 many, 3 medium). A heightmap can be given a quarter turn either way or a half turn (`heightmapTurn`). Rivers run downhill from inland springs to the sea or a lake, with rapids where they drop a level. Some end inland in a lake or wetland of their own, and a long river that reaches sea level grows two and then three tiles wide. With mountain ranges, most of them rise high on the ranges and join one another on the way down. Cross water with a bridge.
 
 To make land from a picture, put a PNG or JPG in the folder that **Open folder** shows, then pick it at **Land from** on the new game screen. As in OpenTTD, black is sea and brighter is higher; **Terrain** sets how high white is. A game from a heightmap starts with its towns but no road or bus.
 
