@@ -564,6 +564,17 @@ namespace UnityTTD.Game
                 drag.Clear();
                 straightWay = (0, 0);
                 straightSettled = false;
+                // A click on a bridge replaces it with the kind chosen.
+                if (!OverUi(e.mousePosition) && BridgeUnder(e.mousePosition) is Span old)
+                {
+                    Do(new BuildBridgeCommand(old.A, old.B, old.Road, bridgeKind, railType), result =>
+                    {
+                        message = result.Error ?? "";
+                        PlayResult(result, SoundId.Build);
+                        if (result.Ok) DrawSpan(old.A);
+                    });
+                    return;
+                }
                 if (!OverUi(e.mousePosition) && TileUnder(e.mousePosition, out var start))
                 {
                     drag.Add(start);
@@ -592,6 +603,7 @@ namespace UnityTTD.Game
                     RemoveDrag(tiles, used);
                     return;
                 }
+                if (used == Tool.Road && !LevelFirst(tiles, RailHeld)) return;
                 if (used == Tool.Road || used == Tool.Tramway)
                 {
                     BuildRoadDrag(RoadTiles(tiles), used == Tool.Tramway);

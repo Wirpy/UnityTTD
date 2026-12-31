@@ -35,6 +35,12 @@ namespace UnityTTD.Game
             return centre;
         }
 
+        /// <summary>
+        /// How far a vehicle's window stands from it, in tiles: near enough to see it well, and
+        /// further from ships and aircraft, which are larger.
+        /// </summary>
+        private static float ViewFrom(IVehicle vehicle) => vehicle is Ship || vehicle is Aircraft ? 4.5f : 2.4f;
+
         /// <summary>Moves the cameras of the vehicle windows. Called each frame.</summary>
         private void UpdateVehicleViews()
         {
@@ -43,7 +49,7 @@ namespace UnityTTD.Game
                 if (open.View == null || open.Kind == Window.ExtraView) continue;
                 if (open.Kind == Window.Info) continue;
                 open.View.Fit((int)(ViewRoom(open).width * uiScale), (int)(ViewRoom(open).height * uiScale));
-                open.View.Watch(open.Closed || open.Rolled ? null : PlaceOf(open.Id) ?? DepotPlaceOf(open.Id));
+                open.View.Watch(open.Closed || open.Rolled ? null : PlaceOf(open.Id) ?? DepotPlaceOf(open.Id), ViewFrom(VehicleOf(open.Id)));
             }
             UpdatePlaceViews();
             CollectPapers();
@@ -65,7 +71,7 @@ namespace UnityTTD.Game
             if (current.View == null)
             {
                 current.View = new VehicleView(transform);
-                current.View.Watch(world.PositionOf(vehicle));
+                current.View.Watch(world.PositionOf(vehicle), ViewFrom(vehicle));
             }
             GUI.Box(view, GUIContent.none);
             var inner = new Rect(view.x + 1f, view.y + 1f, view.width - 2f, view.height - 2f);

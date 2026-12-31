@@ -47,6 +47,7 @@ def normal(points):
 
 class Model:
     def __init__(self):
+        self.wheels = []                  # (x, y of the outer face, radius) of each road or rail wheel
         self.faces = []                      # (points, paint)
 
     def face(self, points, colour, out=None):

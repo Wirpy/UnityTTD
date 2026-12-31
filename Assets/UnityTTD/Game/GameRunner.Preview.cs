@@ -115,7 +115,12 @@ namespace UnityTTD.Game
             bool routed = ByPoints && points.Count > 1 && movingPoint < 0;
             bool waiting = ByPoints ? !routed : drag.Count == 0 && (tool == Tool.Rail || tool == Tool.Curve || tool == Tool.RoadBridge
                 || tool == Tool.RailBridge || IsTunnelTool(tool) && shaped || tool == Tool.Convert) || tool == Tool.Level && !areaStart.HasValue;
-            if (!playerOptions.buildEstimates || !Builds || waiting || OverUi(mouse) || !TileUnder(mouse, out var hovered))
+            // Over a bridge, the price of replacing it with the kind chosen is asked at once.
+            var bridge = drag.Count == 0 && !OverUi(mouse) ? BridgeUnder(mouse) : null;
+            if (bridge != null) waiting = false;
+            bool onMap = TileUnder(mouse, out var hovered);
+            if (bridge != null) (hovered, onMap) = (bridge.A, true);
+            if (!playerOptions.buildEstimates || !Builds || waiting || OverUi(mouse) || !onMap)
             {
                 previewKey = "";
                 previewReach = null;
@@ -127,7 +132,7 @@ namespace UnityTTD.Game
             var tiles = routed ? Route() : drag.Count > 0 ? drag : new List<TileCoord> { hovered };
             bool laid = routed || drag.Count > 0;
             var from = laid ? tiles[0] : areaStart ?? hovered;
-            var to = laid ? tiles[tiles.Count - 1] : hovered;
+            var to = laid ? tiles[tiles.Count - 1] : bridge != null ? bridge.B : hovered;
             string key = $"{tool} {from} {to} {tiles.Count} {railType} {signalType} {bridgeKind} {airportType} {shaped} {Climb} {underground} {RailHeld} {roadLock} {straightWay} {stationByDrag} {stationWestEast} {stationTracks} {stationLength} {depotDoor}";
             if (routed) key += " " + string.Join(";", points);
             if (key != previewKey)
@@ -155,7 +160,7 @@ namespace UnityTTD.Game
                 spareMap = null;
                 int company = localCompany;
                 pricingKey = key;
-                bool level = playerOptions.levelForTrack && tool == Tool.Rail && laid;
+                bool level = playerOptions.levelForTrack && (tool == Tool.Rail || tool == Tool.Road) && laid;
                 pricingTiles = new List<TileCoord>(tiles);
                 pricingHeld = routed ? DragLock.None : RailHeld;
                 pricing = Task.Run(() =>
@@ -163,7 +168,7 @@ namespace UnityTTD.Game
                     var copy = snapshot();
                     if (!level) return (Estimate.Try(copy, command, company), null, copy.Map);
                     var found = Estimate.Try(copy.Copy(), command, company);
-                    var fix = found.At.HasValue ? GroundFix.Find(copy, command, company) : null;
+                    var fix = found.At.HasValue || command is BuildRoadLineCommand ? GroundFix.Find(copy, command, company) : null;
                     return (found, fix, copy.Map);
                 });
             }

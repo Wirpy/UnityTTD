@@ -166,6 +166,12 @@ namespace UnityTTD.Core
         {
         }
 
+        /// <summary>
+        /// Where the ground left the last run of this short of a whole road, though some of it was
+        /// built: a tile that was refused, or a step between two that do not meet.
+        /// </summary>
+        internal CommandResult Left { get; private set; } = CommandResult.Success;
+
         public BuildRoadLineCommand(List<TileCoord> tiles, bool tram = false)
         {
             Tiles = tiles;
@@ -178,14 +184,20 @@ namespace UnityTTD.Core
         {
             if (Tiles == null || Tiles.Count == 0 || Tiles.Count > BuildPlan.Longest) return CommandResult.Fail("Nothing to build.");
             var refused = CommandResult.Success;
+            var left = CommandResult.Success;
             bool built = false;
             foreach (var tile in Tiles)
             {
                 if (game.Map.Contains(tile) && (Tram ? game.Map.HasTram(tile) : game.Map[tile] == TileType.Road)) continue;
                 var result = Tram ? game.BuildTram(tile) : game.BuildRoad(tile);
                 if (result.Ok) built = true;
-                else if (refused.Ok) refused = result;
+                else
+                {
+                    if (refused.Ok) refused = result;
+                    if (left.Ok && Simulation.GroundRefuses(result.Error)) left = result.Where(tile);
+                }
             }
+            Left = !Tram && left.Ok ? game.StepInRoad(Tiles) : left;
             return built ? CommandResult.Success : refused;
         }
     }
