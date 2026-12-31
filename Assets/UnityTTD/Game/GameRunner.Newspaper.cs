@@ -5,29 +5,29 @@ using UnityTTD.Core;
 namespace UnityTTD.Game
 {
     /// <summary>
-    /// Big events, shown as a newspaper that slides up from the bottom, as in OpenTTD: a headline,
-    /// the date, and a view of where it happened or a picture of the new model. Advice about the
-    /// player's own vehicles stays in the status bar.
+    /// Big events, as small cards of newsprint stacked at the right edge above the status bar: the
+    /// date and the headline, with a picture of a new model. A click goes to where it happened.
+    /// Advice about the player's own vehicles stays in the status bar.
     /// </summary>
     public partial class GameRunner
     {
-        private const float PaperSeconds = 14f, PaperSlide = 0.5f;
-        private const float PaperWidth = 430f, PaperPicture = 150f;
+        private const float PaperSeconds = 14f, PaperSlide = 0.3f;
+        private const float PaperWidth = 240f, PaperModel = 30f;
         private const int MostPapers = 4;
 
         private readonly List<NewsItem> papers = new List<NewsItem>();
+        /// <summary>When each card came up.</summary>
+        private readonly Dictionary<NewsItem, float> paperSince = new Dictionary<NewsItem, float>();
         private int papersSeen;
-        /// <summary>When the paper on show came up.</summary>
-        private float paperSince;
         private Rect paperArea;
-        private VehicleView paperView;
+        private GUIStyle cardText;
 
         /// <summary>News from before this game was on screen is old news.</summary>
         private void ResetPapers()
         {
             papers.Clear();
+            paperSince.Clear();
             papersSeen = simulation.NewsPosted;
-            paperSince = Time.unscaledTime;
         }
 
         private bool OverPaper(Vector2 point) => papers.Count > 0 && paperArea.Contains(point);
@@ -43,36 +43,26 @@ namespace UnityTTD.Game
             {
                 var item = simulation.News[i];
                 if (!playerOptions.newspapers || simulation.Editing || !MakesThePaper(item) || !Shows(item)) continue;
-                if (papers.Count == 0) paperSince = Time.unscaledTime;
                 papers.Add(item);
+                paperSince[item] = Time.unscaledTime;
             }
-            // After a rush only the latest are worth reading. The one on show stays.
-            while (papers.Count > MostPapers) papers.RemoveAt(1);
-            if (papers.Count > 0 && Time.unscaledTime - paperSince > PaperSeconds) NextPaper();
-        }
-
-        private void NextPaper()
-        {
-            papers.RemoveAt(0);
-            paperSince = Time.unscaledTime;
-        }
-
-        private void UpdatePaperView()
-        {
-            CollectPapers();
-            var place = papers.Count > 0 ? papers[0].Tile : null;
-            if (!place.HasValue)
+            while (papers.Count > MostPapers) PutAway(0);
+            for (int i = papers.Count - 1; i >= 0; i--)
             {
-                paperView?.Dispose();
-                paperView = null;
-                return;
+                // One brought back from the news list has no time yet.
+                if (!paperSince.TryGetValue(papers[i], out float since)) paperSince[papers[i]] = Time.unscaledTime;
+                else if (Time.unscaledTime - since > PaperSeconds) PutAway(i);
             }
-            if (paperView == null) paperView = new VehicleView(transform);
-            paperView.Fit((int)((PaperWidth - 24f) * uiScale), (int)(PaperPicture * uiScale));
-            var centre = new Vector3(place.Value.X + 0.5f, 0f, place.Value.Y + 0.5f);
-            centre.y = world.GroundHeight(centre);
-            paperView.Watch(centre);
         }
+
+        private void PutAway(int index)
+        {
+            paperSince.Remove(papers[index]);
+            papers.RemoveAt(index);
+        }
+
+        /// <summary>Puts away the card that has been up longest.</summary>
+        private void NextPaper() => PutAway(0);
 
         /// <summary>The picture of the model that a headline names, or null.</summary>
         private int? PictureInText(string text, out VehicleKind kind)
@@ -104,52 +94,62 @@ namespace UnityTTD.Game
             return null;
         }
 
+        private float CardHeight(NewsItem item, out int? model, out VehicleKind kind)
+        {
+            kind = VehicleKind.Train;
+            model = item.Tile.HasValue ? null : PictureInText(item.Text, out kind);
+            float text = cardText.CalcHeight(new GUIContent(Units.Sums(item.Text, currency)), PaperWidth - 16f);
+            return 24f + text + (model.HasValue ? PaperModel : 0f) + 4f;
+        }
+
         private void DrawPaper()
         {
             if (papers.Count == 0) return;
-            var item = papers[0];
-            var kind = VehicleKind.Train;
-            int? model = item.Tile.HasValue ? null : PictureInText(item.Text, out kind);
-            float width = Mathf.Min(PaperWidth, ScreenW - 8f);
-            var words = new GUIContent(Units.Sums(item.Text, currency));
-            float text = headline.CalcHeight(words, width - 24f);
-            float picture = item.Tile.HasValue ? PaperPicture : model.HasValue ? 84f : 0f;
-            float height = 34f + text + picture + (picture > 0f ? 20f : 12f);
-            float up = Mathf.Clamp01((Time.unscaledTime - paperSince) / PaperSlide);
-            paperArea = new Rect(Mathf.Round((ScreenW - width) / 2f), Mathf.Round(ScreenH - StatusHeight - height * up), width, height);
+            if (cardText == null) cardText = new GUIStyle(headline) { fontSize = 0, alignment = TextAnchor.UpperLeft };
+            const float Gap = 3f;
+            float height = 0f;
+            foreach (var item in papers) height += CardHeight(item, out _, out _) + Gap;
+            paperArea = new Rect(ScreenW - PaperWidth - 4f, ScreenH - StatusHeight - height, PaperWidth, height);
 
             GUI.Window(PaperWindowId, paperArea, _ =>
             {
-                bool put = Event.current.type == EventType.MouseDown && Event.current.button == 1;
-                if (put) Event.current.Use();
-                if (GUI.Button(new Rect(5f, 5f, 18f, 18f), "x", closeBox) || put)
+                float y = height;
+                // The newest lies at the bottom.
+                for (int i = papers.Count - 1; i >= 0; i--)
                 {
-                    NextPaper();
-                    sounds.Play(SoundId.Click);
-                    return;
-                }
-                GUI.Label(new Rect(30f, 5f, width - 60f, 20f), T("The Transport Times"), paperDate);
-                GUI.Label(new Rect(width - 116f, 5f, 108f, 20f), $"{item.Date:d MMM yyyy}", paperDate);
-                GUI.Box(new Rect(8f, 26f, width - 16f, 2f), GUIContent.none);
-                GUI.Label(new Rect(12f, 30f, width - 24f, text), words, headline);
-                var place = new Rect(12f, 36f + text, width - 24f, picture);
-                if (item.Tile.HasValue)
-                {
-                    if (paperView != null) GUI.DrawTexture(place, paperView.Picture);
-                    if (!GUI.Button(new Rect(0f, 28f, width, height - 28f), new GUIContent("", T("Show")), GUIStyle.none)) return;
-                    Look(item.Tile.Value);
-                    sounds.Play(SoundId.Click);
-                }
-                else if (model.HasValue && Event.current.type == EventType.Repaint)
-                {
-                    // Three times its size, as a photograph.
-                    var size = PictureSize(model.Value);
-                    float scale = Mathf.Max(1f, Mathf.Floor(Mathf.Min(3f, picture / size.y)));
-                    DrawVehicleEnlarged(new Rect(Mathf.Round(place.center.x - size.x * scale / 2f), Mathf.Round(place.center.y - size.y * scale / 2f),
-                        size.x * scale, size.y * scale), model.Value, LiveryOf(localCompany, kind));
+                    var item = papers[i];
+                    float tall = CardHeight(item, out var model, out var kind);
+                    y -= tall + Gap;
+                    float since = paperSince.TryGetValue(item, out float came) ? Time.unscaledTime - came : PaperSlide;
+                    // A new card slides in from the right.
+                    var card = new Rect(PaperWidth * (1f - Mathf.Clamp01(since / PaperSlide)), y, PaperWidth, tall);
+                    GUI.Box(card, GUIContent.none, paper);
+                    bool put = Event.current.type == EventType.MouseDown && Event.current.button == 1 && card.Contains(Event.current.mousePosition);
+                    if (put) Event.current.Use();
+                    if (GUI.Button(new Rect(card.xMax - 21f, card.y + 3f, 18f, 18f), "x", closeBox) || put)
+                    {
+                        PutAway(i);
+                        sounds.Play(SoundId.Click);
+                        return;
+                    }
+                    GUI.Label(new Rect(card.x + 8f, card.y + 3f, card.width - 34f, 20f), $"{item.Date:d MMM yyyy}", paperDate);
+                    float text = tall - 28f - (model.HasValue ? PaperModel : 0f);
+                    GUI.Label(new Rect(card.x + 8f, card.y + 22f, card.width - 16f, text), Units.Sums(item.Text, currency), cardText);
+                    if (item.Tile.HasValue)
+                    {
+                        if (!GUI.Button(card, new GUIContent("", T("Show")), GUIStyle.none)) continue;
+                        Look(item.Tile.Value);
+                        sounds.Play(SoundId.Click);
+                    }
+                    else if (model.HasValue && Event.current.type == EventType.Repaint)
+                    {
+                        var size = PictureSize(model.Value);
+                        DrawVehicleEnlarged(new Rect(Mathf.Round(card.center.x - size.x / 2f), Mathf.Round(card.yMax - PaperModel / 2f - 2f - size.y / 2f),
+                            size.x, size.y), model.Value, LiveryOf(localCompany, kind));
+                    }
                 }
                 NoteTooltip();
-            }, GUIContent.none, paper);
+            }, GUIContent.none, GUIStyle.none);
             GUI.BringWindowToFront(PaperWindowId);
         }
     }

@@ -47,6 +47,8 @@ namespace UnityTTD.Game
             public bool Cargoes;
             /// <summary>The camera of a vehicle's window or an extra view.</summary>
             public VehicleView View;
+            /// <summary>The size the picture of a place was last drawn at.</summary>
+            public Vector2 Pictured;
             /// <summary>Rolled up, so that only its title shows.</summary>
             public bool Rolled;
             /// <summary>Kept open when all windows are shut together.</summary>
@@ -93,9 +95,10 @@ namespace UnityTTD.Game
             if (kind == Window.Build) area = new Rect(ScreenW - size.x - 2f, top, size.x, size.y);
             else if (kind == Window.Options) area = new Rect(ScreenW - size.x - 2f, top + CaptionHeight + ToolButton + 9f, size.x, size.y);
             else if (kind == Window.Editor) area = new Rect(10f, top + 8f, size.x, area.height);
-            else if (kind == Window.Map) area = new Rect(ScreenW - size.x - 2f, Mathf.Max(top, ScreenH - size.y - StatusHeight), size.x, size.y);
+            else if (kind == Window.Map) area = new Rect(ScreenW - size.x - 2f, Mathf.Max(top, ScreenH - size.y - StatusHeight), size.x,
+                Mathf.Min(size.y, ScreenH - top - StatusHeight));
             // An industry has little to say.
-            if (kind == Window.Info && about == Subject.Industry) area.height = Mathf.Min(area.height, 340f);
+            if (kind == Window.Info && about == Subject.Industry) area.height = Mathf.Min(area.height, 390f);
             windows.Add(new GameWindow { Touched = ++touches, Serial = windowSerial++, Kind = kind, Subject = about, Tile = tile, Id = id, Area = area });
         }
 
@@ -135,7 +138,7 @@ namespace UnityTTD.Game
                 case Window.Finances: return new Vector2(380f, 560f);
                 case Window.Goals: return new Vector2(360f, 200f);
                 case Window.Music: return new Vector2(380f, 420f);
-                case Window.Map: return new Vector2(MapPixels + 18f, 440f);
+                case Window.Map: return new Vector2(640f, 500f);
                 case Window.Editor: return new Vector2(320f, 420f);
                 case Window.Build: return new Vector2(360f, CaptionHeight + ToolButton + 7f);
                 case Window.Options: return new Vector2(340f, 100f);
@@ -160,6 +163,7 @@ namespace UnityTTD.Game
                 case Window.Buy: return new Vector2(280f, 380f);
                 case Window.Vehicles: return new Vector2(320f, 200f);
                 case Window.ExtraView: return new Vector2(300f, 180f);
+                case Window.Map: return new Vector2(340f, 300f);
                 default: return new Vector2(220f, 120f);
             }
         }
@@ -304,7 +308,7 @@ namespace UnityTTD.Game
         }
 
         private static bool OwnLayout(Window kind) => kind == Window.Build || kind == Window.Vehicle || kind == Window.Depot
-            || kind == Window.Buy || kind == Window.Vehicles || kind == Window.ExtraView;
+            || kind == Window.Buy || kind == Window.Vehicles || kind == Window.ExtraView || kind == Window.Map;
 
         /// <summary>The part of the screen a window covers.</summary>
         private static Rect Covers(GameWindow open) =>
@@ -513,6 +517,7 @@ namespace UnityTTD.Game
             else if (shown.Kind == Window.Buy) DrawShop();
             else if (shown.Kind == Window.Vehicles) DrawVehicles();
             else if (shown.Kind == Window.ExtraView) DrawExtraView();
+            else if (shown.Kind == Window.Map) DrawMap();
             else
             {
                 shown.Scroll = GUILayout.BeginScrollView(shown.Scroll);
@@ -542,7 +547,6 @@ namespace UnityTTD.Game
                     case Window.Companies: DrawLeague(); break;
                     case Window.Goals: DrawGoals(); break;
                     case Window.Music: DrawMusic(); break;
-                    case Window.Map: DrawMap(); break;
                     case Window.Editor: DrawEditor(); break;
                     case Window.Options: DrawToolOptions(); break;
                 }

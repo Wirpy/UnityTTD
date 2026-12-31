@@ -179,7 +179,7 @@ namespace UnityTTD.Game
 
         private readonly List<(Vector3, float)> extraLooks = new List<(Vector3, float)>();
 
-        /// <summary>Where the small views look (extra views, windows and the newspaper), so that a large map is drawn there too.</summary>
+        /// <summary>Where the small views look (extra views and windows), so that a large map is drawn there too.</summary>
         private List<(Vector3, float)> ExtraLooks()
         {
             extraLooks.Clear();
@@ -196,8 +196,6 @@ namespace UnityTTD.Game
                 if (tile.HasValue) extraLooks.Add((new Vector3(tile.Value.X + 0.5f, 0f, tile.Value.Y + 0.5f), 5f));
                 else if (open.Kind == Window.Vehicle && PlaceOf(open.Id) is Vector3 vehicle) extraLooks.Add((vehicle, 5f));
             }
-            if (paperView != null && papers.Count > 0 && papers[0].Tile is TileCoord news)
-                extraLooks.Add((new Vector3(news.X + 0.5f, 0f, news.Y + 0.5f), 5f));
             return extraLooks;
         }
     }

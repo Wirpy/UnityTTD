@@ -57,7 +57,7 @@ namespace UnityTTD.Game
         {
             { "coal_mine", new[] { 2013, 2018, 2023, 2021, 2023, 2022 } },
             { "power_station", new[] { 2047, 2050, 2047, 2053 } },
-            { "forest", new[] { 2077, 2077, 2077, 2071, 2077 } },
+            { "forest", new[] { 2077, 2077, 2077, ForestLogs, 2077 } },
             { "sawmill", new[] { 2066, 2070, 2063, 2071, 2069 } },
             { "oil_wells", new[] { 2174 } },
             { "oil_refinery", new[] { 2086, 2083, 2089, 2080, 2092, 2095, 2080, 2083 } },
@@ -70,6 +70,34 @@ namespace UnityTTD.Game
         };
 
         private static readonly int[] Conifers = { 1600, 1642, 1663, 1670 };
+
+        /// <summary>2071 without a floor, as tools/models/industries.py makes it.</summary>
+        private const int ForestLogs = 302071;
+
+        /// <summary>
+        /// The trees of one tile of a forest: three to five, each a little off its place, of its
+        /// own size and turned its own way, so that no rows show.
+        /// </summary>
+        private void DrawForestTrees(TileCoord cell, Vector3 at)
+        {
+            int count = 3 + Mix(cell.X, cell.Y, 29) % 3;
+            int first = Mix(cell.X, cell.Y, 28) % 4;
+            for (int i = 0; i < count; i++)
+            {
+                int quarter = (first + i) % 4;
+                float Nudge(int salt) => Mix(cell.X, cell.Y, salt + i) % 100 / 300f - 0.165f;
+                // A fifth tree stands in the middle of the other four.
+                var spot = i == 4 ? Vector3.zero : new Vector3(quarter % 2 == 0 ? -0.24f : 0.24f, 0f, quarter < 2 ? -0.24f : 0.24f);
+                spot += new Vector3(Nudge(40), 0f, Nudge(50));
+                int number = Conifers[Mix(cell.X, cell.Y, 30 + i) % Conifers.Length];
+                if (!models.Has(number)) continue;
+                var tree = models.Add(number, parent, at + spot);
+                tree.gameObject.AddComponent<Standing>();
+                tree.localRotation = Quaternion.Euler(0f, Mix(cell.X, cell.Y, 60 + i) % 360, 0f);
+                float size = 0.65f + Mix(cell.X, cell.Y, 70 + i) % 100 / 220f;
+                tree.localScale = new Vector3(size, size * (0.9f + Mix(cell.X, cell.Y, 80 + i) % 100 / 450f), size);
+            }
+        }
 
         /// <summary>Added to a piece's number for the open ironwork on top of it.</summary>
         internal const int Ironwork = 100000;
@@ -99,13 +127,7 @@ namespace UnityTTD.Game
                 AddIndustryMotion(number, at, shape, industry);
                 // The bank's two halves join along the north axis; turn them when it lies east to west.
                 if (industry.Type.id == "bank" && industry.Width > industry.Depth) shape.RotateAround(shape.position, Vector3.up, 90f);
-                if (number != 2077) continue;
-                for (int i = 0; i < 4; i++)
-                {
-                    var spot = new Vector3((i % 2) * 0.44f - 0.22f, 0f, (i / 2) * 0.44f - 0.22f);
-                    int tree = Conifers[Mix(cell.X, cell.Y, 30 + i) % Conifers.Length];
-                    if (models.Has(tree)) models.Add(tree, parent, at + spot);
-                }
+                if (number == 2077) DrawForestTrees(cell, at);
             }
             return true;
         }
@@ -130,6 +152,7 @@ namespace UnityTTD.Game
                 int number = TreeKinds[chosen >= 0 ? chosen % TreeKinds.Length : Mix(tile.X, tile.Y, 3 + i) % TreeKinds.Length];
                 if (!models.Has(number)) return false;
                 var tree = models.Add(number, parent, at + TreeSpot(tile, i));
+                tree.gameObject.AddComponent<Standing>();
                 tree.localScale *= 0.85f;
                 // Young trees are small.
                 int young = simulation.Map.TreeMonthsToGrow(tile);

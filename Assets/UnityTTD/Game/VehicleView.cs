@@ -36,12 +36,12 @@ namespace UnityTTD.Game
         }
 
         /// <summary>Looks at the place, or stops drawing while there is nothing to see.</summary>
-        public void Watch(Vector3? place)
+        public void Watch(Vector3? place, float from = 5f)
         {
             camera.enabled = place.HasValue;
             if (!place.HasValue) return;
             var rotation = Quaternion.Euler(40f, 30f, 0f);
-            camera.transform.SetPositionAndRotation(place.Value - rotation * Vector3.forward * 5f, rotation);
+            camera.transform.SetPositionAndRotation(place.Value - rotation * Vector3.forward * from, rotation);
         }
 
         /// <summary>Looks at a fixed place from an angle, as an extra view of the map does.</summary>
