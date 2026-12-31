@@ -164,7 +164,8 @@ namespace UnityTTD.Game
                 Item("Frame rate counter", ToggleFrameCounter, playerOptions.frameCounter),
                 Item("Screenshot", () => TakeScreenshot(withPanels: false)),
                 Item("Whole map screenshot", TakeMapScreenshot),
-                Item("Screenshot with panels", () => TakeScreenshot(withPanels: true)))));
+                Item("Screenshot with panels", () => TakeScreenshot(withPanels: true)),
+                Item(ReportName, AskForReport))));
             return buttons;
         }
 
