@@ -56,33 +56,44 @@ namespace UnityTTD.Game
 
             if (groundMeshes.TryGetValue(tile, out var old)) Destroy(old);
             var mesh = new Mesh { vertices = new[] { southWest, northWest, northEast, southEast } };
-            // Split along the level diagonal, so a single raised corner looks like one.
-            mesh.triangles = Mathf.Approximately(southWest.y, northEast.y)
-                ? new[] { 0, 1, 2, 0, 2, 3 }
-                : new[] { 0, 1, 3, 1, 2, 3 };
-            var uv = new[] { new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(1f, 0f) };
+            mesh.triangles = Split(southWest, northEast);
             var picture = wet ? "water" : GroundPicture(tile);
-            // Turned one of four ways, so that rough and rocky tiles side by side do not repeat.
-            if (picture == "rough" || picture == "rocks")
-            {
-                int turn = Mix(tile.X, tile.Y, 42) % 4;
-                uv = new[] { uv[turn], uv[(turn + 1) % 4], uv[(turn + 2) % 4], uv[(turn + 3) % 4] };
-            }
-            mesh.uv = uv;
+            mesh.uv = GroundCorners(tile, picture);
             if (founded) AddFoundationWalls(mesh, tile);
             mesh.RecalculateNormals();
             groundMeshes[tile] = mesh;
 
             var ground = new GameObject(GroundName);
             ground.AddComponent<MeshFilter>().sharedMesh = mesh;
-            var plain = GroundMaterial(colour);
-            // Snow, sand and toy ground are plain colour; the grass picture would hide them.
-            var textured = picture != null ? models?.Ground(picture, plain) : null;
-            var top = textured != null ? textured : plain;
+            var top = TopMaterial(colour, picture);
             var shown = ground.AddComponent<MeshRenderer>();
             if (founded) shown.sharedMaterials = new[] { top, GroundMaterial(Stone) };
             else shown.sharedMaterial = top;
             ground.transform.SetParent(holder, true);
+        }
+
+        /// <summary>Split along the level diagonal, so a single raised corner looks like one.</summary>
+        private static int[] Split(Vector3 southWest, Vector3 northEast) => Mathf.Approximately(southWest.y, northEast.y)
+            ? new[] { 0, 1, 2, 0, 2, 3 }
+            : new[] { 0, 1, 3, 1, 2, 3 };
+
+        /// <summary>Where each corner of a tile lies on its ground's picture.</summary>
+        private Vector2[] GroundCorners(TileCoord tile, string picture)
+        {
+            var uv = new[] { new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(1f, 0f) };
+            // Turned one of four ways, so that rough and rocky tiles side by side do not repeat.
+            if (picture != "rough" && picture != "rocks") return uv;
+            int turn = Mix(tile.X, tile.Y, 42) % 4;
+            return new[] { uv[turn], uv[(turn + 1) % 4], uv[(turn + 2) % 4], uv[(turn + 3) % 4] };
+        }
+
+        /// <summary>The picture where there is one, or plain colour.</summary>
+        private Material TopMaterial(Color colour, string picture)
+        {
+            var plain = GroundMaterial(colour);
+            // Snow, sand and toy ground are plain colour; the grass picture would hide them.
+            var textured = picture != null ? models?.Ground(picture, plain) : null;
+            return textured != null ? textured : plain;
         }
 
         /// <summary>Stone sides from the slope up to the level top, as a second part of the mesh.</summary>
