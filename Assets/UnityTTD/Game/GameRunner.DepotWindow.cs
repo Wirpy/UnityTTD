@@ -161,8 +161,6 @@ namespace UnityTTD.Game
             DrawDepotGrid(kind, view.width - 18f, Mathf.Max(whole.y, current.Scroll.y + view.height));
             DrawDepotRows(kind);
             GUI.EndScrollView();
-            var calling = new Rect(view.xMax - 48f, view.y + 2f, 28f, 20f);
-            if (GUI.Button(calling, new GUIContent("≡", T("Vehicles calling here")))) DropCallers(tile, calling);
             if (spots.Count == 0) GUI.Label(new Rect(view.x + 6f, view.y + 4f, view.width - 12f, 40f), T("Empty. Buy something with New vehicles."));
 
             var bin = DrawDepotSide(tile, kind, new Rect(view.xMax + 2f, view.y, SideButton, view.height));
@@ -218,6 +216,9 @@ namespace UnityTTD.Game
                 if (kind == DepotKind.Road) OpenReplace(VehicleKind.Bus);
                 else if (kind != DepotKind.Tram) OpenReplace(kind == DepotKind.Rail ? VehicleKind.Train : kind == DepotKind.Ship ? VehicleKind.Ship : VehicleKind.Aircraft);
             }
+            // In the column, so that it covers no vehicle.
+            var calling = new Rect(area.x, replace.yMax, SideButton, SideButton);
+            if (GUI.Button(calling, new GUIContent("≡", T("Vehicles calling here")), style)) DropCallers(tile, calling);
             return bin;
         }
 

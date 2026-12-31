@@ -61,7 +61,8 @@ namespace UnityTTD.Core
             int highest = 0;
             foreach (var vehicle in Vehicles)
             {
-                if (vehicle.Kind == kind && vehicle.Owner == company) highest = Math.Max(highest, vehicle.Number);
+                // One series for all road vehicles, as they share a list.
+                if (SameFleet(vehicle.Kind, kind) && vehicle.Owner == company) highest = Math.Max(highest, vehicle.Number);
             }
             return highest + 1;
         }

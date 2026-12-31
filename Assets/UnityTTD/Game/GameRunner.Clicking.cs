@@ -165,7 +165,7 @@ namespace UnityTTD.Game
                 var tile = station.Tile;
                 var icons = station is RailStation ? TrainIcon : station is Dock ? ShipIcon : station is Airport ? PlaneIcon : BusIcon;
                 var shown = At(simulation.NamePlaceOf(tile), 0f, true, Iconed(icons, simulation.StationName(station)), () => OpenInfo(Subject.Station, tile));
-                if (shown.HasValue) yield return Boarded(shown.Value, tile);
+                if (shown.HasValue) yield return Owned(shown.Value, station.Owner);
             }
             foreach (var stop in simulation.TruckStops)
             {
@@ -175,7 +175,7 @@ namespace UnityTTD.Game
                     || (s is HubStation hub && hub.Cargo.SameStationAs(stop.Cargo)))) continue;
                 var tile = stop.Tile;
                 var shown = At(simulation.NamePlaceOf(tile), 0f, true, Iconed(LorryIcon, simulation.TruckStopName(stop)), () => OpenInfo(Subject.TruckStop, tile));
-                if (shown.HasValue) yield return Boarded(shown.Value, tile);
+                if (shown.HasValue) yield return Owned(shown.Value, stop.Owner);
             }
         }
 

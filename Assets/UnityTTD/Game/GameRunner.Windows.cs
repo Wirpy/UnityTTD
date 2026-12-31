@@ -373,7 +373,9 @@ namespace UnityTTD.Game
                 case Window.Buy:
                 case Window.Finances: return localCompany;
                 case Window.Info:
-                    return open.Subject == Subject.Station || open.Subject == Subject.TruckStop ? simulation.Map.OwnerAt(open.Tile) : -1;
+                    // A stop on a town street belongs to who built it, not to who owns the road.
+                    if (open.Subject == Subject.Station) return simulation.StationAt(open.Tile)?.Owner ?? -1;
+                    return open.Subject == Subject.TruckStop ? simulation.TruckStopAt(open.Tile)?.Owner ?? -1 : -1;
                 default: return -1;
             }
         }
@@ -401,7 +403,11 @@ namespace UnityTTD.Game
                 }
                 if (Event.current.type == EventType.Repaint)
                 {
-                    GUI.DrawTexture(new Rect(usual.center.x - 3f, usual.center.y - 3f, 6f, 6f), Texture2D.blackTexture);
+                    // Unity's own black texture is see-through, so the white one is tinted.
+                    var was = GUI.color;
+                    GUI.color = Ink;
+                    GUI.DrawTexture(new Rect(usual.center.x - 3f, usual.center.y - 3f, 6f, 6f), Texture2D.whiteTexture);
+                    GUI.color = was;
                 }
             }
             var place = shown.Kind == Window.Depot && simulation.DepotKindAt(shown.Tile).HasValue ? shown.Tile : PlacePictured(shown);
