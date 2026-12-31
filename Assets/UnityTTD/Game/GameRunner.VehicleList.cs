@@ -21,6 +21,8 @@ namespace UnityTTD.Game
 
         private void ShowVehicleList(VehicleKind kind)
         {
+            // Buses stand for all road vehicles.
+            if (IsRoad(kind)) kind = VehicleKind.Bus;
             Open(Window.Vehicles, id: ListId(kind));
             var list = Find(Window.Vehicles, id: ListId(kind));
             if (list == null || list.ListKind == kind) return;
@@ -35,20 +37,6 @@ namespace UnityTTD.Game
             var style = barButtons[(int)Tint.Grey];
             float left = 4f, width = list.Area.width - 8f, y = CaptionHeight + 4f;
             const float line = 22f;
-            if (IsRoad(listKind))
-            {
-                var kinds = new[] { VehicleKind.Bus, VehicleKind.Truck, VehicleKind.Tram };
-                for (int i = 0; i < kinds.Length; i++)
-                {
-                    bool on = listKind == kinds[i];
-                    if (GUI.Toggle(new Rect(left + i * width / 3f, y, width / 3f, line), on, T(ListName(kinds[i])), style) == on || on) continue;
-                    listKind = kinds[i];
-                    listGroup = 0;
-                    list.Listed = null;
-                }
-                y += line;
-            }
-
             var group = listGroup <= 0 ? null : simulation.Group(listGroup);
             if (group == null && listGroup > 0) listGroup = 0;
             var order = new Rect(left, y, 24f, line);
@@ -126,7 +114,7 @@ namespace UnityTTD.Game
         {
             foreach (var one in simulation.Groups)
             {
-                if (one.Kind != list.ListKind || one.Owner != localCompany || one.ParentId != parent) continue;
+                if (!Simulation.SameFleet(one.Kind, list.ListKind) || one.Owner != localCompany || one.ParentId != parent) continue;
                 int id = one.Id;
                 items.Add(Item(indent + one.Name, () => list.ListGroup = id, id == list.ListGroup));
                 AddGroupItems(items, list, id, indent + "    ");
@@ -139,7 +127,7 @@ namespace UnityTTD.Game
             var listed = new List<IVehicle>();
             foreach (var vehicle in simulation.Vehicles)
             {
-                if (vehicle.Owner == localCompany && vehicle.Kind == listKind && (listGroup == 0 || (listGroup < 0 ? vehicle.GroupId == 0 : simulation.InGroup(vehicle, listGroup)))
+                if (vehicle.Owner == localCompany && Simulation.SameFleet(vehicle.Kind, listKind) && (listGroup == 0 || (listGroup < 0 ? vehicle.GroupId == 0 : simulation.InGroup(vehicle, listGroup)))
                     && (current.Cargo == "" || Carries(vehicle, current.Cargo))) listed.Add(vehicle);
             }
             int sort = current.Sort;
@@ -172,7 +160,7 @@ namespace UnityTTD.Game
                 return;
             }
             float picture = listKind == VehicleKind.Aircraft ? 36f : listKind == VehicleKind.Ship ? 28f : 20f;
-            float row = picture + 40f, across = view.width - 18f;
+            float row = picture + 34f, across = view.width - 18f;
             DragToGroup(listed, view, row);
             current.Scroll = GUI.BeginScrollView(view, current.Scroll, new Rect(0f, 0f, across, listed.Count * row));
             // Only those in sight are drawn, as there can be thousands.
@@ -192,7 +180,7 @@ namespace UnityTTD.Game
                 string name = vehicle.Name != null ? vehicle.Name + ", " : "";
                 if (current.Sort == 11 && SharedWith(vehicle) != IdOf(vehicle)) name = $"{T("Shares orders")}, {name}";
                 GUI.Label(new Rect(22f, area.y + picture + 2f, across - 24f, 18f), name + Describe(vehicle), oneLine);
-                GUI.Label(new Rect(22f, area.y + picture + 18f, across - 24f, 18f),
+                GUI.Label(new Rect(22f, area.y + picture + 16f, across - 24f, 18f),
                     $"{T("Profit this year")}: {Money(vehicle.ProfitThisYear)} ({T("last year")}: {Money(vehicle.ProfitLastYear)})", oneLine);
             }
             GUI.EndScrollView();
@@ -236,7 +224,7 @@ namespace UnityTTD.Game
             int group = list.ListGroup;
             foreach (var one in simulation.Groups)
             {
-                if (one.Kind != kind || one.Owner != localCompany || one.Id == group) continue;
+                if (!Simulation.SameFleet(one.Kind, kind) || one.Owner != localCompany || one.Id == group) continue;
                 int to = one.Id;
                 items.Add(Item($"{T("Put all listed in")} {one.Name}", () =>
                 {

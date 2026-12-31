@@ -47,11 +47,18 @@ namespace UnityTTD.Tests
         }
 
         [Test]
-        public void GroupsHoldOneKindOfVehicleAndCanBeDeleted()
+        public void RoadVehiclesShareGroupsAndGroupsCanBeDeleted()
         {
             var simulation = Rich();
+            // Buses, trucks and trams are all road vehicles and share their groups; trains do not.
             Assert.IsTrue(simulation.CreateGroup(VehicleKind.Truck).Ok);
-            Assert.IsFalse(simulation.SetGroup(simulation.Buses[0], 1).Ok);
+            Assert.IsTrue(simulation.SetGroup(simulation.Buses[0], 1).Ok);
+            Assert.IsTrue(simulation.CreateGroup(VehicleKind.Tram, "Inside", 1).Ok);
+            Assert.IsTrue(simulation.SetGroupParent(2, 0).Ok);
+            Assert.IsTrue(simulation.DeleteGroup(2).Ok);
+            Assert.IsTrue(simulation.CreateGroup(VehicleKind.Train).Ok);
+            Assert.IsFalse(simulation.SetGroup(simulation.Buses[0], 2).Ok);
+            Assert.IsTrue(simulation.DeleteGroup(2).Ok);
             Assert.IsTrue(simulation.CreateGroup(VehicleKind.Bus).Ok);
             Assert.IsTrue(simulation.SetGroup(simulation.Buses[0], 2).Ok);
             Assert.IsTrue(simulation.RenameGroup(2, " Town service ").Ok);

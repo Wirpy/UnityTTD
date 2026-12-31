@@ -110,7 +110,7 @@ namespace UnityTTD.Game
                 if (!Wanted(sign.Owner)) continue;
                 var tile = sign.Tile;
                 var shown = At(tile, 0.3f, false, sign.Text, () => ClickWithSignTool(tile));
-                if (shown.HasValue) yield return shown.Value;
+                if (shown.HasValue) yield return Owned(shown.Value, sign.Owner);
             }
             if (playerOptions.townNames)
             {
@@ -155,7 +155,7 @@ namespace UnityTTD.Game
                 if (!Wanted(simulation.Map.OwnerAt(tile))) continue;
                 var at = tile;
                 var shown = At(tile, 0f, true, simulation.PlaceNameAt(tile), () => OpenInfo(Subject.Place, at));
-                if (shown.HasValue) yield return shown.Value;
+                if (shown.HasValue) yield return Boarded(shown.Value, tile);
             }
             if (!playerOptions.stationNames) yield break;
             var names = simulation.NameStations();
@@ -168,7 +168,7 @@ namespace UnityTTD.Game
                 if (!NearScreen(Seen(simulation.NamePlaceOf(tile), 0f))) continue;
                 var icons = station is RailStation ? TrainIcon : station is Dock ? ShipIcon : station is Airport ? PlaneIcon : BusIcon;
                 var shown = At(simulation.NamePlaceOf(tile), 0f, true, Iconed(icons, names.Of(station)), () => OpenInfo(Subject.Station, tile));
-                if (shown.HasValue) yield return Boarded(shown.Value, tile);
+                if (shown.HasValue) yield return Owned(shown.Value, station.Owner);
             }
             var withCargo = new HashSet<object>();
             foreach (var station in stations)
@@ -184,7 +184,7 @@ namespace UnityTTD.Game
                 var tile = stop.Tile;
                 if (!NearScreen(Seen(simulation.NamePlaceOf(tile), 0f))) continue;
                 var shown = At(simulation.NamePlaceOf(tile), 0f, true, Iconed(LorryIcon, names.Of(stop)), () => OpenInfo(Subject.TruckStop, tile));
-                if (shown.HasValue) yield return Boarded(shown.Value, tile);
+                if (shown.HasValue) yield return Owned(shown.Value, stop.Owner);
             }
         }
 
@@ -193,9 +193,10 @@ namespace UnityTTD.Game
 
         private string Iconed(string icon, string name) => playerOptions.pixelFont ? $"{name} {icon}" : name;
 
-        private MapSign Boarded(MapSign sign, TileCoord tile)
+        private MapSign Boarded(MapSign sign, TileCoord tile) => Owned(sign, simulation.Map.OwnerAt(tile));
+
+        private MapSign Owned(MapSign sign, int owner)
         {
-            int owner = simulation.Map.OwnerAt(tile);
             if (owner >= 0 && owner < simulation.Companies.Count)
                 sign.Board = WorldView.CompanyColours[(int)simulation.Companies[owner].Colour];
             return sign;
@@ -205,10 +206,7 @@ namespace UnityTTD.Game
         {
             // Nothing here is a control, so there is only something to do when drawing.
             if (Event.current.type != EventType.Repaint) return;
-            // See-through names lose the board behind them, as in OpenTTD.
-            var style = see[SeeKind.Signs] == SeeMode.SeeThrough ? mapText : SignStyle();
-            // Names take no clicks, so that building tools work through them. They are drawn
-            // straight from the style: a control would have to be there in every event.
+            // Names take no clicks, so that building tools work through them.
             foreach (var sign in SignsNow())
             {
                 if (sign.Plain != null)
@@ -218,14 +216,7 @@ namespace UnityTTD.Game
                     GUI.Label(under, sign.Text, sign.Shadow);
                     GUI.Label(sign.Area, sign.Text, sign.Plain);
                 }
-                else if (style == mapText) GUI.Label(sign.Area, sign.Text, style);
-                else
-                {
-                    var was = GUI.backgroundColor;
-                    if (sign.Board.HasValue) GUI.backgroundColor = sign.Board.Value;
-                    style.Draw(sign.Area, sign.Text, false, false, false, false);
-                    GUI.backgroundColor = was;
-                }
+                else DrawBoard(sign.Area, sign.Text, sign.Board);
             }
         }
 

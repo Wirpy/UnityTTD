@@ -157,7 +157,7 @@ namespace UnityTTD.Game
             kind == VehicleKind.Train ? "train" : kind == VehicleKind.Ship ? "ship" : kind == VehicleKind.Aircraft ? "aircraft" : "road";
 
         private static string ListName(VehicleKind kind) =>
-            kind == VehicleKind.Bus ? "Buses" : kind == VehicleKind.Truck ? "Trucks" : kind == VehicleKind.Tram ? "Trams"
+            IsRoad(kind) ? "Road vehicles"
             : kind == VehicleKind.Train ? "Trains" : kind == VehicleKind.Ship ? "Ships" : "Aircraft";
 
         // The player's own names for models, and those left out of the lists.

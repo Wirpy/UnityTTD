@@ -157,7 +157,9 @@ namespace UnityTTD.Tests
             Ok(simulation.BuyTram(simulation.StopAt(corner.Offset(1, 1)), simulation.StopAt(corner.Offset(8, 1))));
             var tram = simulation.Trams[0];
             Ok(simulation.CloneVehicle(tram, share: true));
-            Assert.AreEqual(2, simulation.Trams[1].Number);
+            // Road vehicles are numbered in one series, after the bus the game starts with.
+            Assert.AreEqual(2, tram.Number);
+            Assert.AreEqual(3, simulation.Trams[1].Number);
             Assert.AreEqual(2, simulation.Sharing(tram).Count());
             var loaded = SaveGame.Read(SaveGame.Write(simulation));
             Assert.AreEqual(2, loaded.Sharing(loaded.Trams[0]).Count());
