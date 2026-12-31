@@ -18,28 +18,6 @@ namespace UnityTTD.Game
 
         private Vector3 OnGround(Vector3 point) => point + Vector3.up * GroundHeight(point);
 
-        /// <summary>
-        /// Lifts what was drawn on a tile at sea level up to the ground, tipping it if the tile
-        /// is a slope that road or track can climb.
-        /// </summary>
-        private void Settle(TileCoord tile, Transform drawn)
-        {
-            var map = simulation.Map;
-            var centre = Centre(tile);
-            var slope = map.SlopeAt(tile);
-            if (slope == Slope.AlongX || slope == Slope.AlongY)
-            {
-                bool east = slope == Slope.AlongX;
-                int rise = east
-                    ? map.CornerHeight(tile.X + 1, tile.Y) - map.CornerHeight(tile.X, tile.Y)
-                    : map.CornerHeight(tile.X, tile.Y + 1) - map.CornerHeight(tile.X, tile.Y);
-                float angle = Mathf.Atan(rise * LevelHeight) * Mathf.Rad2Deg;
-                // Turning about the north axis lifts the east side; about the east axis, it lowers the north.
-                drawn.RotateAround(centre, east ? Vector3.forward : Vector3.right, east ? angle : -angle);
-            }
-            drawn.position += Vector3.up * GroundHeight(centre);
-        }
-
         /// <summary>One four-cornered piece of ground, following the corner heights.</summary>
         private void DrawGround(TileCoord tile, Color colour, bool water, Transform holder)
         {
@@ -67,7 +45,7 @@ namespace UnityTTD.Game
             ground.AddComponent<MeshFilter>().sharedMesh = mesh;
             var top = TopMaterial(colour, picture);
             var shown = ground.AddComponent<MeshRenderer>();
-            if (founded) shown.sharedMaterials = new[] { top, GroundMaterial(Stone) };
+            if (founded) shown.sharedMaterials = new[] { top, models?.Ground("stone", GroundMaterial(Color.white)) ?? GroundMaterial(Stone) };
             else shown.sharedMaterial = top;
             ground.transform.SetParent(holder, true);
         }
@@ -114,7 +92,13 @@ namespace UnityTTD.Game
                 vertices.Add(new Vector3(bx, map.CornerHeight(bx, by) * LevelHeight, by));
                 vertices.Add(new Vector3(bx, top, by));
                 vertices.Add(new Vector3(ax, top, ay));
-                for (int i = 0; i < 4; i++) uv.Add(new Vector2(0.5f, 0.5f)); // Not an edge, so no wall in the underground view.
+                // Kept clear of the picture's edges, which the underground view would draw. The rim
+                // of the rock picture lies along the top of the wall.
+                for (int i = 0; i < 4; i++)
+                {
+                    var corner = vertices[first + i];
+                    uv.Add(new Vector2(i == 0 || i == 3 ? 0.03f : 0.97f, Mathf.Max(0.03f, 0.97f - (top - corner.y) * 1.3f)));
+                }
                 triangles.AddRange(new[] { first, first + 1, first + 2, first, first + 2, first + 3 });
             }
             var ground = mesh.triangles;

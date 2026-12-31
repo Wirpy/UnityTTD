@@ -57,14 +57,15 @@ namespace UnityTTD.Core
             }
             if (view == MapView.Terrain || view == MapView.Vehicles || view == MapView.Routes)
             {
-                foreach (var station in Stations) Dot(station.Tile, MapColour.Of(0xFFE600));
-                foreach (var stop in TruckStops) Dot(stop.Tile, MapColour.Of(0xFF9600));
+                bool contours = view == MapView.Terrain;
+                foreach (var station in Stations) Dot(station.Tile, MapColour.Of(contours ? 0x80C8FF : 0xFFE600));
+                foreach (var stop in TruckStops) Dot(stop.Tile, MapColour.Of(contours ? 0x80C8FF : 0xFF9600));
             }
             if (view == MapView.Terrain || view == MapView.Vehicles)
             {
                 foreach (var vehicle in Vehicles)
                 {
-                    if (TryLocate(vehicle, out var x, out var y)) Dot(new TileCoord((int)x, (int)y), view == MapView.Terrain ? MapColour.Of(0xFF2828) : ColourOf(vehicle.Kind));
+                    if (TryLocate(vehicle, out var x, out var y)) Dot(new TileCoord((int)x, (int)y), view == MapView.Terrain ? MapColour.Of(0xFFFFFF) : ColourOf(vehicle.Kind));
                 }
             }
             if (view == MapView.Industries)
@@ -152,20 +153,23 @@ namespace UnityTTD.Core
             switch (view)
             {
                 case MapView.Terrain:
-                    if (water) return SeaColour;
+                    // As OpenTTD's contour map: the land shaded by height, with what is built on it.
+                    if (water) return MapColour.Of(0x1C448C);
+                    if (Map.TrackAt(tile) != TrackPieces.None) return MapColour.Of(0xA8A8A8);
                     switch (type)
                     {
-                        case TileType.Trees: return MapColour.Of(0x28642D);
-                        case TileType.House: return MapColour.Of(0xBE5A46);
-                        case TileType.Road: return MapColour.Of(0x5A5A5A);
-                        case TileType.Rail: return MapColour.Of(0x3C322D);
-                        case TileType.RailDepot:
-                        case TileType.RoadDepot: return MapColour.Of(0xEBEBEB);
-                        case TileType.Industry: return MapColour.Of(0xA050AA);
+                        case TileType.House: return MapColour.Of(0x8C0000);
+                        case TileType.Road:
+                        case TileType.RoadDepot: return MapColour.Of(0x181818);
+                        case TileType.Rail:
+                        case TileType.RailDepot: return MapColour.Of(0xA8A8A8);
+                        case TileType.Dock:
+                        case TileType.Airport: return MapColour.Of(0x80C8FF);
+                        case TileType.Industry: return MapColour.Of(0xB42C18);
                         case TileType.Lighthouse:
                         case TileType.Transmitter:
                         case TileType.Statue: return MapColour.Of(0xFFFFFF);
-                        default: return Height(height);
+                        default: return Contour(height);
                     }
                 case MapView.Vehicles:
                 case MapView.Industries:
@@ -191,6 +195,12 @@ namespace UnityTTD.Core
                     return MapColour.Of(0x707070);
             }
         }
+
+        private static readonly int[] Contours =
+            { 0x24401E, 0x2E4C24, 0x3A5A2C, 0x486A34, 0x587A3E, 0x6A8A48, 0x7E9A56, 0x94AA66, 0xAABA78, 0xC0C88C, 0xD6D6A2 };
+
+        /// <summary>The colour of land at a height on the contour map, dark low down and pale high up.</summary>
+        public static MapColour Contour(int height) => MapColour.Of(Contours[Math.Max(0, Math.Min(Contours.Length - 1, height))]);
 
         private static MapColour Height(int height) =>
             new MapColour((byte)Math.Min(255, 90 + height * 10), (byte)Math.Min(255, 150 + height * 8), (byte)Math.Min(255, 65 + height * 8));

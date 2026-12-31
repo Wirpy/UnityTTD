@@ -13,3 +13,5 @@ OpenGFX by `tools/gfx/interface.py`, with their lists `effects.txt` and `icons.t
 So is `vehicles.png` (vehicles seen from the side, with the parts that take the company's colour
 as grey pictures of their own), with its list `vehicles.txt`. Where two
 buttons would look alike, a second OpenGFX picture is laid in the corner of one.
+
+`stone.png` (the rock on the sides of foundations) is our own pattern, made by `tools/gfx/stone.py`.

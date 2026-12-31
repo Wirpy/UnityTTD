@@ -46,7 +46,7 @@ namespace UnityTTD.Game
                 open.View.Watch(open.Closed || open.Rolled ? null : PlaceOf(open.Id) ?? DepotPlaceOf(open.Id));
             }
             UpdatePlaceViews();
-            UpdatePaperView();
+            CollectPapers();
             UpdateExtraViews();
         }
 

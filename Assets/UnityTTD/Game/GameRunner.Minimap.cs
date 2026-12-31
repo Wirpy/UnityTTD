@@ -4,11 +4,11 @@ using UnityTTD.Core;
 
 namespace UnityTTD.Game
 {
-    /// <summary>A small map of everything, in the corner, in several views. Clicking it moves the camera there.</summary>
+    /// <summary>A map of everything, as large as its window, in several views. Clicking it moves the camera there.</summary>
     public partial class GameRunner
     {
-        private const float MapPixels = 260f;
-        private const float MapHead = 92f;
+        /// <summary>The column of buttons at the right, and the width of one entry of the legend.</summary>
+        private const float MapButtons = 100f, MapKey = 130f, MapRow = 22f;
         private static readonly string[] ViewNames = { "Terrain", "Vehicles", "Industries", "Routes", "Owners", "Vegetation", "Cargo flow" };
 
         private MapView mapView;
@@ -18,23 +18,7 @@ namespace UnityTTD.Game
 
         /// <summary>The most points along a side of the picture; larger maps show every few tiles.</summary>
         private const int MapPoints = 256;
-        private const float NarrowestMap = 60f;
-
         private int TilesPerPoint => (Mathf.Max(simulation.Map.Width, simulation.Map.Height) + MapPoints - 1) / MapPoints;
-
-        /// <summary>The size of the picture on screen, in the shape of the map.</summary>
-        private Vector2 MapPictureSize
-        {
-            get
-            {
-                var tiles = simulation.Map;
-                float longest = Mathf.Max(tiles.Width, tiles.Height);
-                return new Vector2(Mathf.Max(NarrowestMap, MapPixels * tiles.Width / longest), Mathf.Max(NarrowestMap, MapPixels * tiles.Height / longest));
-            }
-        }
-
-        /// <summary>The whole map window: the views, the picture and its legend.</summary>
-        private float LegendHeight => Mathf.Ceil(Legend().Count / 2f) * 18f;
 
         private void DrawMap()
         {
@@ -52,58 +36,72 @@ namespace UnityTTD.Game
                 PaintMap();
             }
 
+            // The picture takes what the buttons at the right and the legend below leave.
+            var room = new Rect(4f, CaptionHeight + 4f, current.Area.width - 8f, current.Area.height - CaptionHeight - 8f);
             var legend = Legend();
-            if (mapView == MapView.CargoFlow) flowsOnMainMap = GUILayout.Toggle(flowsOnMainMap, T("Show on the main map"));
-            GUILayout.BeginHorizontal();
-            GUILayout.Label($"{T("Zoom")}: {mapZoom}x", GUILayout.ExpandWidth(false));
-            if (Small("-")) mapZoom = Mathf.Max(1, mapZoom / 2);
-            if (Small("+")) mapZoom = Mathf.Min(8, mapZoom * 2);
-            mapTowns = GUILayout.Toggle(mapTowns, T("Town names"));
-            GUILayout.EndHorizontal();
-            var whole = GUILayoutUtility.GetRect(MapPixels + 10f, MapPictureSize.y + MapHead + LegendHeight + 6f, GUILayout.ExpandWidth(false));
-            var picked = (MapView)GUI.SelectionGrid(new Rect(whole.x + 5f, whole.y + 4f, MapPixels, MapHead - 8f), (int)mapView, Translated(ViewNames), 2);
-            if (picked != mapView)
-            {
-                mapView = picked;
-                mapDrawn = 0f;
-            }
+            float across = room.width - GripSize;
+            int columns = Mathf.Max(1, (int)(across / MapKey));
+            int rows = Mathf.Min((legend.Count + columns - 1) / columns, Mathf.Max(1, (int)(room.height / 3f / 18f)));
+            var area = new Rect(room.x, room.y, room.width - MapButtons - 4f, room.height - rows * 18f - 4f);
 
-            var size = MapPictureSize;
-            var area = new Rect(whole.x + 5f + (MapPixels - size.x) / 2f, whole.y + MapHead, size.x, size.y);
-            // Zoomed in, the part around where the main view looks, as fractions from the bottom left.
-            var orbit = Orbit();
-            float part = 1f / mapZoom;
-            var seen = new Rect(0f, 0f, part, part);
-            if (orbit != null)
+            var button = new Rect(area.xMax + 4f, room.y, MapButtons, MapRow);
+            var names = Translated(ViewNames);
+            for (int i = 0; i < names.Length; i++, button.y += MapRow)
             {
-                seen.x = Mathf.Clamp(orbit.Target.x / tiles.Width - part / 2f, 0f, 1f - part);
-                seen.y = Mathf.Clamp(orbit.Target.z / tiles.Height - part / 2f, 0f, 1f - part);
-            }
-            // While the picture is dragged it stays put, or it would run away under the mouse.
-            if (mapHeld.HasValue) seen = mapHeld.Value;
-            GUI.DrawTextureWithTexCoords(area, map, seen);
-            if (mapView == MapView.CargoFlow && mapZoom == 1 && Event.current.type == EventType.Repaint) DrawFlows(area);
-            Vector2 OnPicture(float x, float z) => new Vector2(area.x + (x / tiles.Width - seen.x) / seen.width * area.width,
-                area.yMax - (z / tiles.Height - seen.y) / seen.height * area.height);
-            if (Event.current.type == EventType.Repaint)
-            {
-                DrawViewOutline(area, OnPicture);
-                if (mapTowns)
+                if (GUI.Toggle(button, (int)mapView == i, names[i], GUI.skin.button) && (int)mapView != i)
                 {
-                    foreach (var town in simulation.Towns)
-                    {
-                        var on = OnPicture(town.Centre.X, town.Centre.Y);
-                        if (area.Contains(on)) GUI.Label(new Rect(on.x - 50f, on.y - 9f, 100f, 18f), town.Name, mapText);
-                    }
+                    mapView = (MapView)i;
+                    mapDrawn = 0f;
                 }
             }
+            button.y += 4f;
+            mapTowns = GUI.Toggle(button, mapTowns, T("Town names"));
+            button.y += MapRow;
+            GUI.Label(button, $"{T("Zoom")}: {mapZoom}x");
+            button.y += MapRow;
+            if (GUI.Button(new Rect(button.x, button.y, MapButtons / 2f, MapRow), "-")) mapZoom = Mathf.Max(1, mapZoom / 2);
+            if (GUI.Button(new Rect(button.x + MapButtons / 2f, button.y, MapButtons / 2f, MapRow), "+")) mapZoom = Mathf.Min(16, mapZoom * 2);
+            button.y += MapRow + 4f;
+            if (mapView == MapView.CargoFlow) flowsOnMainMap = GUI.Toggle(button, flowsOnMainMap, T("Show on the main map"));
+
+            // Points on screen for one tile: at 1x the whole map just fits.
+            float scale = Mathf.Min(area.width / tiles.Width, area.height / tiles.Height) * mapZoom;
+            var full = new Vector2(tiles.Width * scale, tiles.Height * scale);
+            // Zoomed in, the part around where the main view looks. From the picture's top left corner.
+            var orbit = Orbit();
+            float Along(float size, float length, float centre) =>
+                length <= size ? (size - length) / 2f : Mathf.Clamp(size / 2f - centre, size - length, 0f);
+            var offset = new Vector2(Along(area.width, full.x, orbit == null ? full.x / 2f : orbit.Target.x * scale),
+                Along(area.height, full.y, orbit == null ? full.y / 2f : (tiles.Height - orbit.Target.z) * scale));
+            // While the picture is dragged it stays put, or it would run away under the mouse.
+            if (mapHeld.HasValue) offset = mapHeld.Value;
 
             var was = GUI.color;
-            for (int i = 0; i < legend.Count; i++)
+            GUI.color = new Color32(16, 24, 40, 255);
+            GUI.DrawTexture(area, Texture2D.whiteTexture);
+            GUI.color = was;
+            GUI.BeginGroup(area);
             {
-                float x = whole.x + 5f + (i % 2) * MapPixels / 2f, y = area.yMax + 2f + (i / 2) * 18f;
+                var whole = new Rect(offset.x, offset.y, full.x, full.y);
+                var seen = new Rect(0f, 0f, area.width, area.height);
+                // The last points of the picture may stand for more tiles than the map has.
+                float over = (height * step - tiles.Height) * scale;
+                GUI.DrawTexture(new Rect(whole.x, whole.y - over, width * step * scale, height * step * scale), map);
+                Vector2 OnPicture(float x, float z) => new Vector2(whole.x + x * scale, whole.yMax - z * scale);
+                if (Event.current.type == EventType.Repaint)
+                {
+                    if (mapView == MapView.CargoFlow) DrawFlows(whole);
+                    if (mapTowns) DrawMapNames(seen, OnPicture);
+                    DrawViewOutline(seen, OnPicture);
+                }
+            }
+            GUI.EndGroup();
+
+            for (int i = 0; i < legend.Count && i < rows * columns; i++)
+            {
+                float x = room.x + (i % columns) * across / columns, y = area.yMax + 2f + (i / columns) * 18f;
                 // A click in the legend leaves that colour out of the picture, or puts it back.
-                var key = new Rect(x, y, MapPixels / 2f, 18f);
+                var key = new Rect(x, y, across / columns, 18f);
                 bool off = leftOut.Contains(legend[i].name);
                 if (GUI.Button(key, "", GUIStyle.none))
                 {
@@ -113,23 +111,48 @@ namespace UnityTTD.Game
                 GUI.color = off ? Shade(legend[i].colour) * 0.35f : Shade(legend[i].colour);
                 GUI.DrawTexture(new Rect(x, y + 5f, 9f, 9f), Texture2D.whiteTexture);
                 GUI.color = was;
-                GUI.Label(new Rect(x + 13f, y, MapPixels / 2f - 13f, 20f), (off ? "- " : "") + legend[i].name);
+                GUI.Label(new Rect(x + 13f, y, key.width - 13f, 20f), (off ? "- " : "") + legend[i].name);
             }
 
             var e = Event.current;
             if (e.rawType == EventType.MouseUp) mapHeld = null;
-            if ((e.type != EventType.MouseDown && e.type != EventType.MouseDrag) || e.button != 0 || !area.Contains(e.mousePosition)) return;
-            if (e.type == EventType.MouseDown) mapHeld = seen;
+            if (!area.Contains(e.mousePosition)) return;
+            if (e.type == EventType.ScrollWheel)
+            {
+                mapZoom = e.delta.y > 0 != playerOptions.invertZoom ? Mathf.Max(1, mapZoom / 2) : Mathf.Min(16, mapZoom * 2);
+                e.Use();
+                return;
+            }
+            if ((e.type != EventType.MouseDown && e.type != EventType.MouseDrag) || e.button != 0) return;
+            if (e.type == EventType.MouseDown) mapHeld = offset;
             // North is at the top of the picture, so screen height counts downwards.
-            var at = e.mousePosition - area.position;
-            Look(new TileCoord((int)((seen.x + at.x / area.width * seen.width) * tiles.Width),
-                (int)((seen.y + (1f - at.y / area.height) * seen.height) * tiles.Height)));
+            var at = e.mousePosition - area.position - offset;
+            if (at.x >= 0f && at.y >= 0f && at.x < full.x && at.y < full.y)
+                Look(new TileCoord((int)(at.x / scale), Mathf.Min(tiles.Height - 1, (int)(tiles.Height - at.y / scale))));
             e.Use();
         }
 
+        /// <summary>The name over each town, leaving out those that would lie over another.</summary>
+        private void DrawMapNames(Rect seen, System.Func<float, float, Vector2> onPicture)
+        {
+            mapNamed.Clear();
+            foreach (var town in simulation.Towns)
+            {
+                var on = onPicture(town.Centre.X, town.Centre.Y);
+                if (!seen.Contains(on)) continue;
+                var size = mapText.CalcSize(new GUIContent(town.Name));
+                var label = new Rect(on.x - size.x / 2f, on.y - size.y / 2f, size.x, size.y);
+                if (mapNamed.Exists(other => other.Overlaps(label))) continue;
+                mapNamed.Add(label);
+                GUI.Label(label, town.Name, mapText);
+            }
+        }
+
+        private readonly List<Rect> mapNamed = new List<Rect>();
         private int mapZoom = 1;
-        private bool mapTowns;
-        private Rect? mapHeld;
+        private bool mapTowns = true;
+        /// <summary>Where the picture lay when a drag on it began.</summary>
+        private Vector2? mapHeld;
         private readonly HashSet<string> leftOut = new HashSet<string>();
 
         /// <summary>The ground the main view shows, drawn as an outline.</summary>
@@ -171,12 +194,15 @@ namespace UnityTTD.Game
             switch (mapView)
             {
                 case MapView.Terrain:
-                    Entry(0x3273BE, "Water");
-                    Entry(0x28642D, "Trees");
-                    Entry(0xBE5A46, "Houses");
-                    Entry(0xA050AA, "Industries");
-                    Entry(0xFFE600, "Stations");
-                    Entry(0xFF2828, "Vehicles");
+                    Entry(0x1C448C, "Water");
+                    Entry(0x181818, "Road");
+                    Entry(0xA8A8A8, "Railway track");
+                    Entry(0x80C8FF, "Stations");
+                    Entry(0x8C0000, "Houses");
+                    Entry(0xB42C18, "Industries");
+                    Entry(0xFFFFFF, "Vehicles");
+                    // The shades of the land, low to high.
+                    for (int level = 0; level <= 10; level += 2) legend.Add((Simulation.Contour(level), $"{T("Height")} {level}"));
                     break;
                 case MapView.Vehicles:
                     foreach (VehicleKind kind in System.Enum.GetValues(typeof(VehicleKind))) legend.Add((Simulation.ColourOf(kind), T(kind.ToString())));
