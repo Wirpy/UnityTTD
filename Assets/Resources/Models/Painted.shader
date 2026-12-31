@@ -111,6 +111,9 @@ Shader "UnityTTD/Painted"
             HLSLPROGRAM
             #pragma vertex Vertex
             #pragma fragment Fragment
+            // Forward+. Without it, whatever the GPU Resident Drawer does not draw (renderers with
+            // their own values, such as liveries and see-through things) gets no sunlight.
+            #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
             #pragma multi_compile_instancing
