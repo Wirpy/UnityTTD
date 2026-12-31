@@ -153,6 +153,7 @@ namespace UnityTTD.Core
             TickStations();
             Timings?.Lap(Timing.Passengers, ref mark);
 
+            traffic.Fill(RoadVehicles);
             for (int i = 0; i < buses.Count; i++)
             {
                 var bus = buses[i];
@@ -162,7 +163,11 @@ namespace UnityTTD.Core
                 double cost = bus.Type.runningCostPerYear * RunningFactor * yearsPerStep;
                 Company.SpendRunning(VehicleKind.Bus, cost);
                 Drive(bus, cost);
-                if (bus.WantsService(Settings)) SendForService(bus);
+                if (bus.WantsService(Settings))
+                {
+                    SendForService(bus);
+                    traffic.Place(bus);
+                }
                 if (!bus.InDepot) continue;
                 buses.RemoveAt(i--);
                 Company.Earn(bus.Value, FinanceCategory.Vehicles);
@@ -194,7 +199,8 @@ namespace UnityTTD.Core
         private void Drive(RoadVehicle vehicle, double cost)
         {
             var carried = (vehicle as Truck)?.CargoId;
-            double earned = vehicle.Tick(StepSeconds, Settings, RoadVehicles, breakdownRandom);
+            double earned = vehicle.Tick(StepSeconds, Settings, traffic, breakdownRandom);
+            traffic.Place(vehicle);
             // An order can change a truck's cargo on the way, which costs money and may mean another model.
             if (vehicle is Truck truck && truck.CargoId != carried)
             {

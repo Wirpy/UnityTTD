@@ -529,8 +529,12 @@ namespace UnityTTD.Game
         /// <summary>Tiles besides this one that change look when what is on it goes.</summary>
         private IEnumerable<TileCoord> TilesRemovedWith(TileCoord tile)
         {
+            // A wide curve comes up whole. No other curve changes, however many the map has.
             foreach (var curve in simulation.Curves)
             {
+                bool here = false;
+                foreach (var leg in curve.Legs) here |= leg.Tile.Equals(tile);
+                if (!here) continue;
                 foreach (var leg in curve.Legs) yield return leg.Tile;
             }
             var station = simulation.RailStationAt(tile);

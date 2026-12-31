@@ -12,6 +12,8 @@ namespace UnityTTD.Core
     {
         /// <summary>How close two vehicles in a queue stand, in tiles.</summary>
         private const float QueueGap = 0.5f;
+        /// <summary>Looked beyond what matters when asking for vehicles nearby, for rounding.</summary>
+        private const float Margin = 0.1f;
         /// <summary>A vehicle stuck this long drives through, so that nothing jams for ever.</summary>
         private const float GiveUpSeconds = 40f;
         /// <summary>How often a vehicle with no way to go looks again.</summary>
@@ -372,7 +374,7 @@ namespace UnityTTD.Core
         protected virtual void Age(float seconds) { }
 
         /// <summary>Advances the vehicle and returns the money earned during this step.</summary>
-        internal double Tick(float seconds, GameSettings settings, IEnumerable<RoadVehicle> others, Random random)
+        internal double Tick(float seconds, GameSettings settings, Traffic traffic, Random random)
         {
             Age(seconds);
             speedNow = 0f;
@@ -427,7 +429,7 @@ namespace UnityTTD.Core
             }
 
             // One leaves the depot at a time.
-            if (Waiting && DoorBlocked(others))
+            if (Waiting && DoorBlocked(traffic))
             {
                 Halt();
                 Stopped = true;
@@ -457,8 +459,8 @@ namespace UnityTTD.Core
             float room = step;
             if (blocked < GiveUpSeconds)
             {
-                ConsiderPassing(others, speed, settings);
-                room = RoomAhead(others);
+                ConsiderPassing(traffic, speed, settings);
+                room = RoomAhead(traffic, step);
             }
             // Never give up on a closed tile: wait at its edge. A vehicle already on it drives off.
             float stretch = Length(here, next);
@@ -481,7 +483,7 @@ namespace UnityTTD.Core
                 step = Math.Max(0f, room);
             }
             else blocked = 0f;
-            if (blocked < GiveUpSeconds) step = Following(others, step, seconds);
+            if (blocked < GiveUpSeconds) step = Following(traffic, step, seconds);
             speedNow = step / seconds;
 
             float end = path.Count - 1;
@@ -495,7 +497,7 @@ namespace UnityTTD.Core
                 earned += Arrive(new Order(passing.Value), settings);
             }
             else if (Position >= end) earned += Reached(settings);
-            KeepPassing(others, step);
+            KeepPassing(traffic, step);
             return earned;
         }
 
@@ -758,10 +760,10 @@ namespace UnityTTD.Core
             return true;
         }
 
-        private bool DoorBlocked(IEnumerable<RoadVehicle> others)
+        private bool DoorBlocked(Traffic traffic)
         {
             Locate(out float x, out float y, out _, out _);
-            foreach (var other in others)
+            foreach (var other in traffic.Within(x - QueueGap, x + QueueGap, y - QueueGap, y + QueueGap))
             {
                 if (other == this || other.Indoors || Clear(other)) continue;
                 other.Locate(out float otherX, out float otherY, out _, out _);
@@ -770,13 +772,16 @@ namespace UnityTTD.Core
             return false;
         }
 
-        /// <summary>How far it can drive before reaching the tail of a queue going the same way.</summary>
-        private float RoomAhead(IEnumerable<RoadVehicle> others)
+        /// <summary>
+        /// How far it can drive before reaching the tail of a queue going the same way. A queue
+        /// further off than this step reaches is of no account.
+        /// </summary>
+        private float RoomAhead(Traffic traffic, float step)
         {
             Locate(out float x, out float y, out int dx, out int dy);
             float length = (float)Math.Sqrt(dx * dx + dy * dy);
             float room = float.MaxValue;
-            foreach (var other in others)
+            foreach (var other in Around(traffic, step + QueueGap + Margin))
             {
                 if (other == this || !(other.Stopped || other.pullingAway) || other.Indoors || other.Overtaking) continue;
                 if (Overtaking && other.Id == passingId) continue;

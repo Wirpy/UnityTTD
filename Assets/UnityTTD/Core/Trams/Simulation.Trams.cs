@@ -273,7 +273,11 @@ namespace UnityTTD.Core
                 double cost = Settings.tramRunningCostPerYear * RunningFactor * yearsPerStep;
                 Company.SpendRunning(VehicleKind.Tram, cost);
                 Drive(tram, cost);
-                if (tram.WantsService(Settings)) SendForService(tram);
+                if (tram.WantsService(Settings))
+                {
+                    SendForService(tram);
+                    traffic.Place(tram);
+                }
                 if (!tram.InDepot) continue;
                 trams.RemoveAt(i--);
                 Company.Earn(tram.Value, FinanceCategory.Vehicles);

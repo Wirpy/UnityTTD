@@ -95,6 +95,19 @@ namespace UnityTTD.Core
         /// <summary>The company that built the road on a tile, or Simulation.Nobody.</summary>
         public int RoadOwnerAt(TileCoord c) => roadOwner[c.Y * Width + c.X] - 1;
 
+        /// <summary>
+        /// The tiles where a company owns the ground, the road or the tramway, row by row. It reads
+        /// only the owners, so going through them costs little however large the map.
+        /// </summary>
+        internal IEnumerable<TileCoord> TilesOwnedBy(int company)
+        {
+            byte wanted = (byte)(company + 1);
+            for (int i = 0; i < owner.Length; i++)
+            {
+                if (owner[i] == wanted || roadOwner[i] == wanted || tramOwner[i] == wanted) yield return CoordOf(i);
+            }
+        }
+
         internal void SetOwner(TileCoord c, int company) => owner[c.Y * Width + c.X] = (byte)(company + 1);
         internal void SetRoadOwner(TileCoord c, int company) => roadOwner[c.Y * Width + c.X] = (byte)(company + 1);
 

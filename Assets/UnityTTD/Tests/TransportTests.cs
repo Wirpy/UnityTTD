@@ -215,7 +215,7 @@ namespace UnityTTD.Tests
                 float seconds = 0f;
                 while (bus.Position < path.Count - 1 && seconds < 100f)
                 {
-                    bus.Tick(0.1f, simulation.Settings, new RoadVehicle[0], new System.Random(1));
+                    bus.Tick(0.1f, simulation.Settings, new RoadVehicle.Traffic(), new System.Random(1));
                     seconds += 0.1f;
                 }
                 return seconds;

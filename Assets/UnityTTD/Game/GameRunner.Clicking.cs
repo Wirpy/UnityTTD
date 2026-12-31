@@ -158,23 +158,32 @@ namespace UnityTTD.Game
                 if (shown.HasValue) yield return Boarded(shown.Value, tile);
             }
             if (!playerOptions.stationNames) yield break;
+            var names = simulation.NameStations();
             var stations = new List<Station>(simulation.Stations);
             foreach (var station in stations)
             {
                 if (!Wanted(station.Owner)) continue;
                 var tile = station.Tile;
+                // Putting a name together is wasted on one that is out of view.
+                if (!NearScreen(Seen(simulation.NamePlaceOf(tile), 0f))) continue;
                 var icons = station is RailStation ? TrainIcon : station is Dock ? ShipIcon : station is Airport ? PlaneIcon : BusIcon;
-                var shown = At(simulation.NamePlaceOf(tile), 0f, true, Iconed(icons, simulation.StationName(station)), () => OpenInfo(Subject.Station, tile));
+                var shown = At(simulation.NamePlaceOf(tile), 0f, true, Iconed(icons, names.Of(station)), () => OpenInfo(Subject.Station, tile));
                 if (shown.HasValue) yield return Owned(shown.Value, station.Owner);
+            }
+            var withCargo = new HashSet<object>();
+            foreach (var station in stations)
+            {
+                if (station is RailStation rail) withCargo.Add(rail.Cargo.Whole);
+                else if (station is HubStation hub) withCargo.Add(hub.Cargo.Whole);
             }
             foreach (var stop in simulation.TruckStops)
             {
                 if (!Wanted(stop.Owner)) continue;
                 // One built beside a train station, dock or airport goes by that station's name.
-                if (stations.Exists(s => (s is RailStation rail && rail.Cargo.SameStationAs(stop.Cargo))
-                    || (s is HubStation hub && hub.Cargo.SameStationAs(stop.Cargo)))) continue;
+                if (withCargo.Contains(stop.Cargo.Whole)) continue;
                 var tile = stop.Tile;
-                var shown = At(simulation.NamePlaceOf(tile), 0f, true, Iconed(LorryIcon, simulation.TruckStopName(stop)), () => OpenInfo(Subject.TruckStop, tile));
+                if (!NearScreen(Seen(simulation.NamePlaceOf(tile), 0f))) continue;
+                var shown = At(simulation.NamePlaceOf(tile), 0f, true, Iconed(LorryIcon, names.Of(stop)), () => OpenInfo(Subject.TruckStop, tile));
                 if (shown.HasValue) yield return Owned(shown.Value, stop.Owner);
             }
         }
