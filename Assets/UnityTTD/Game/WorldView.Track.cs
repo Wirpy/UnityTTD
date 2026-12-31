@@ -42,6 +42,7 @@ namespace UnityTTD.Game
             mesh.RecalculateBounds();
             filter.sharedMesh = mesh;
             shape.gameObject.AddComponent<OwnMesh>().Mesh = mesh;
+            shape.gameObject.AddComponent<Bent>();
         }
 
         /// <summary>Cuts the faces of the track model that are too long to bend into shorter ones.</summary>
