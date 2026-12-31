@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Diagnostics;
 using UnityEngine;
 using UnityTTD.Core;
 
@@ -13,7 +14,14 @@ namespace UnityTTD.Game
         /// <summary>Maps up to this many tiles are drawn whole.</summary>
         private const int DrawWholeMapUpTo = 128 * 128;
         private const int Chunk = 16;
-        private const int ChunksEachFrame = 3;
+        /// <summary>
+        /// How long a frame may go on drawing new squares. A square of houses and trees takes
+        /// several frames, as drawing whole ones at once is felt as a stutter when the map moves.
+        /// </summary>
+        private const double DrawMillisecondsEachFrame = 4.0;
+        /// <summary>The fewest tiles drawn in a frame, so that a slow computer still gets there.</summary>
+        private const int FewestTilesEachFrame = 16;
+        private const int DropsEachFrame = 2;
         private const int BackdropCells = 200;
         /// <summary>The picture of the far land is up to this many pixels on a side.</summary>
         private const int BackdropPixels = 400;
@@ -22,6 +30,9 @@ namespace UnityTTD.Game
 
         private readonly HashSet<Vector2Int> chunks = new HashSet<Vector2Int>();
         private readonly Dictionary<int, Transform> tiles = new Dictionary<int, Transform>();
+        /// <summary>The square being drawn a few tiles at a time, and how many of them are done.</summary>
+        private Vector2Int? drawing;
+        private int drawnOfIt;
         private Mesh backdropMesh;
         private Material backdropMaterial;
         private Texture2D backdropPicture;
@@ -38,8 +49,9 @@ namespace UnityTTD.Game
         public bool IsDrawn(TileCoord tile) => !Streamed || chunks.Contains(new Vector2Int(tile.X / Chunk, tile.Y / Chunk));
 
         /// <summary>
-        /// Draws the squares within reach of a point and drops those left far behind. Only a few
-        /// are drawn each time, nearest first, unless all are asked for at once.
+        /// Draws the squares within reach of a point and drops those left far behind. Only as much
+        /// is drawn each time as fits in a few milliseconds, nearest first, unless all is asked
+        /// for at once.
         /// </summary>
         /// <param name="also">Other places being looked at, as through an extra view.</param>
         public void Stream(Vector3 focus, float distance, bool allAtOnce = false, IReadOnlyList<(Vector3 Focus, float Distance)> also = null)
@@ -65,6 +77,8 @@ namespace UnityTTD.Game
             {
                 if (Away(chunk) > Chunk * 2) (gone ?? (gone = new List<Vector2Int>())).Add(chunk);
             }
+            // Taking down is work too, so a few at a time; the rest wait their turn.
+            if (gone != null && !allAtOnce && gone.Count > DropsEachFrame) gone.RemoveRange(DropsEachFrame, gone.Count - DropsEachFrame);
             if (gone != null)
             {
                 foreach (var chunk in gone) Drop(chunk);
@@ -85,12 +99,37 @@ namespace UnityTTD.Game
                 }
             }
             missing.Sort((a, b) => Away(a).CompareTo(Away(b)));
-            int draw = allAtOnce ? missing.Count : Mathf.Min(ChunksEachFrame, missing.Count);
-            for (int i = 0; i < draw; i++) Draw(missing[i]);
-            if (draw > 0 || gone != null) industriesStale = true;
+            var taken = Stopwatch.StartNew();
+            int tilesDone = 0, next = 0;
+            bool started = false;
+            while (allAtOnce || tilesDone < FewestTilesEachFrame || taken.Elapsed.TotalMilliseconds < DrawMillisecondsEachFrame)
+            {
+                if (!drawing.HasValue)
+                {
+                    if (next >= missing.Count) break;
+                    drawing = missing[next++];
+                    drawnOfIt = 0;
+                    chunks.Add(drawing.Value);
+                    started = true;
+                }
+                DrawNext();
+                tilesDone++;
+            }
+            // Industries stand on several tiles and come with the first square drawn of them.
+            if (started || gone != null) industriesStale = true;
 
             // A few rows each frame, as the whole picture at once would be felt.
             if (backdropRow > 0 || Time.unscaledTime - backdropPainted > BackdropRepaintSeconds) PaintBackdrop(BackdropRowsEachFrame);
+        }
+
+        /// <summary>Draws the next tile of the square under way.</summary>
+        private void DrawNext()
+        {
+            var chunk = drawing.Value;
+            var map = simulation.Map;
+            int wide = Mathf.Min(Chunk, map.Width - chunk.x * Chunk), high = Mathf.Min(Chunk, map.Height - chunk.y * Chunk);
+            DrawTile(new TileCoord(chunk.x * Chunk + drawnOfIt % wide, chunk.y * Chunk + drawnOfIt / wide));
+            if (++drawnOfIt >= wide * high) drawing = null;
         }
 
         private void Draw(Vector2Int chunk)
@@ -106,6 +145,7 @@ namespace UnityTTD.Game
         private void Drop(Vector2Int chunk)
         {
             chunks.Remove(chunk);
+            if (drawing == chunk) drawing = null;
             Discard(chunk);
             unmerged.Remove(chunk);
             var map = simulation.Map;
@@ -150,6 +190,8 @@ namespace UnityTTD.Game
                 borrowed.Remove(chunk);
                 Drop(chunk);
             }
+            // A picture must not catch a square half drawn.
+            while (drawing.HasValue) DrawNext();
             foreach (var chunk in wanted)
             {
                 if (chunks.Contains(chunk)) continue;

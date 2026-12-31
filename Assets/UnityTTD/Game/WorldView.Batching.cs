@@ -81,6 +81,8 @@ namespace UnityTTD.Game
             due.Clear();
             foreach (var pair in unmerged)
             {
+                // Merging a square that is still being drawn would only be undone.
+                if (pair.Key == drawing) continue;
                 if (now - pair.Value.Last >= QuietSeconds || now - pair.Value.Since >= LongestWaitSeconds) due.Add(pair.Key);
             }
             var taken = Stopwatch.StartNew();
