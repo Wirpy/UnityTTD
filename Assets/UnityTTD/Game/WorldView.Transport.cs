@@ -386,13 +386,36 @@ namespace UnityTTD.Game
             bool Green(Side way) => shown.Free != null ? simulation.BlockSignalGreen(shown.Free, way) : simulation.BlockSignalGreen(tile, way);
         }
 
+        private Span tried;
+        private BridgeKind triedKind;
+
+        private BridgeKind KindShown(Span span) => span == tried ? triedKind : span.Bridge;
+
+        /// <summary>Draws a bridge as another kind, to show what replacing it would give. Null puts it back.</summary>
+        public void TryBridge(Span span, BridgeKind kind)
+        {
+            if (span == tried && (span == null || kind == triedKind)) return;
+            var before = tried;
+            tried = span;
+            triedKind = kind;
+            if (before != null && before != span) Redraw(before);
+            if (span != null) Redraw(span);
+
+            void Redraw(Span one)
+            {
+                DrawTile(one.A);
+                DrawTile(one.B);
+                foreach (var tile in one.Between()) DrawTile(tile);
+            }
+        }
+
         /// <summary>The stretch of a bridge over one tile, on pillars that leave the middle below free.</summary>
         private bool DrawBridgeModel(TileCoord tile, Span span, Vector3 deck)
         {
             int number = BridgeDeck(tile, span, out bool turned);
             if (!HasModel(number)) return false;
             var along = Edge(span.Inward(span.A));
-            int pillar = span.Bridge == BridgeKind.Wooden ? WoodenPillar : BridgePillar;
+            int pillar = KindShown(span) == BridgeKind.Wooden ? WoodenPillar : BridgePillar;
             Put(number, deck, turned ? -along : along);
             Put(span.Road ? StraightRoad : StraightTrack, deck + Vector3.up * OnDeck, along);
             if (!span.Road && simulation.Map.RailTypeAt(span.A) == RailType.Electric)
@@ -412,13 +435,13 @@ namespace UnityTTD.Game
         }
 
         /// <summary>The model of one tile of a bridge, and whether it faces back towards the start.</summary>
-        private static int BridgeDeck(TileCoord tile, Span span, out bool turned)
+        private int BridgeDeck(TileCoord tile, Span span, out bool turned)
         {
             // Tiles from the first one after the ramp, and how many there are between the ramps.
             int place = Mathf.Abs(tile.X - span.A.X) + Mathf.Abs(tile.Y - span.A.Y) - 1, count = span.Length - 1;
             bool first = place == 0, last = place == count - 1, road = span.Road;
             turned = false;
-            switch (span.Bridge)
+            switch (KindShown(span))
             {
                 case BridgeKind.Wooden:
                     return road ? 2533 : 2541;

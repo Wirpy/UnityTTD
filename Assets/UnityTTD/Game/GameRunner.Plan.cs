@@ -99,6 +99,36 @@ namespace UnityTTD.Game
             if (world != null) world.HidePlan();
         }
 
+        /// <summary>
+        /// The bridge under the mouse that the bridge tool would replace. The deck is looked for
+        /// in the air, where it is seen, and the ramps on the ground.
+        /// </summary>
+        private Span BridgeUnder(Vector2 point)
+        {
+            if (tool != Tool.RoadBridge && tool != Tool.RailBridge || shaped || Removing || placing != null) return null;
+            bool road = tool == Tool.RoadBridge;
+            var ray = Camera.main.ScreenPointToRay(new Vector3(point.x * uiScale, Screen.height - point.y * uiScale, 0f));
+            bool ground = TileUnder(point, out var on);
+            Span found = null;
+            float nearest = float.MaxValue;
+            foreach (var span in simulation.Map.Spans)
+            {
+                if (span.Tunnel || span.Water || span.Road != road) continue;
+                if (ground && (on.Equals(span.A) || on.Equals(span.B)) && found == null) found = span;
+                float distance = (span.Level * WorldView.LevelHeight - ray.origin.y) / ray.direction.y;
+                if (distance <= 0f || distance >= nearest) continue;
+                var at = ray.GetPoint(distance);
+                var tile = new TileCoord(Mathf.FloorToInt(at.x), Mathf.FloorToInt(at.z));
+                foreach (var between in span.Between())
+                {
+                    if (!between.Equals(tile)) continue;
+                    found = span;
+                    nearest = distance;
+                }
+            }
+            return found;
+        }
+
         /// <summary>Draws on the ground what the chosen tool would build where the mouse is.</summary>
         private void DrawPlan()
         {
@@ -110,6 +140,15 @@ namespace UnityTTD.Game
             bool shows = placing == null && tool != Tool.Look && tool != Tool.Query && tool != Tool.Orders
                 && tool != Tool.Bus && tool != Tool.Truck && tool != Tool.Tram;
             bool over = TileUnder(mouse, out var hovered) && !OverUi(mouse);
+            var bridge = shows && drag.Count == 0 && !OverUi(mouse) ? BridgeUnder(mouse) : null;
+            world.TryBridge(bridge, bridgeKind);
+            if (bridge != null)
+            {
+                PlanBox(bridge.A, bridge.A);
+                PlanBox(bridge.B, bridge.B);
+                world.ShowPlan(planLines, priced && !estimate.Ok && previewKey.Length > 0);
+                return;
+            }
             // A line through points stays in sight while the mouse is on a button.
             if (!shows || !over && !(ByPoints && points.Count > 0))
             {

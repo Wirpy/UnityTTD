@@ -12,6 +12,19 @@ namespace UnityTTD.Core
         /// <summary>Whether a refusal is one that levelling the land might get round.</summary>
         internal static bool GroundRefuses(string error) => error == WrongSlope || error == Cliff;
 
+        /// <summary>The first place along a line of road where a step in the ground parts it, if any.</summary>
+        internal CommandResult StepInRoad(IReadOnlyList<TileCoord> tiles)
+        {
+            for (int i = 1; i < tiles.Count; i++)
+            {
+                TileCoord a = tiles[i - 1], b = tiles[i];
+                if (!Map.Contains(a) || !Map.Contains(b) || a.ManhattanDistance(b) != 1) continue;
+                if (Map[a] != TileType.Road || Map[b] != TileType.Road || Map.Joins(a, b)) continue;
+                return CommandResult.Fail(Cliff).Where(Map.HasFoundation(a) ? a : b);
+            }
+            return CommandResult.Success;
+        }
+
         /// <summary>
         /// Raises (+1) or lowers (-1) one corner of the ground, taking the corners around it along
         /// so that no step is higher than one level. Refused if anything built or water would move.
@@ -24,8 +37,9 @@ namespace UnityTTD.Core
             if (target < 0) return CommandResult.Fail("That is already at sea level.");
             if (target > GameMap.MaxHeight) return CommandResult.Fail("That is as high as land can go.");
 
-            var moved = PlanHeightChange(x, y, target);
-            if (moved == null) return CommandResult.Fail("Something is in the way.");
+            var stopped = new List<TileCoord>();
+            var moved = PlanHeightChange(x, y, target, stopped: stopped);
+            if (moved == null) return CommandResult.Fail(stopped.Count > 0 ? InTheWay(stopped[0]) : "Something is in the way.");
 
             int drained = 0;
             foreach (var tile in Touched(moved))
@@ -145,7 +159,7 @@ namespace UnityTTD.Core
         /// Every corner that would move, and its new height, if this one corner went to the target.
         /// Null if something built or water would move with them.
         /// </summary>
-        private Dictionary<(int, int), int> PlanHeightChange(int x, int y, int target, bool forTown = false)
+        private Dictionary<(int, int), int> PlanHeightChange(int x, int y, int target, bool forTown = false, List<TileCoord> stopped = null)
         {
             var moved = new Dictionary<(int, int), int> { { (x, y), target } };
             var open = new Queue<(int, int)>();
@@ -170,13 +184,46 @@ namespace UnityTTD.Core
 
             foreach (var tile in Touched(moved))
             {
-                if (Map.LayersAt(tile).Count > 0) return null;
+                bool blocks = Map.LayersAt(tile).Count > 0;
                 // A town cannot move land a company has bought, nor what is built.
-                if (OpenForCompany(tile)) { if (forTown && Map[tile] == TileType.OwnedLand) return null; }
-                else if (forTown || !Reclaimable(tile) && !CanMoveUnder(tile, moved)) return null;
+                if (!blocks && OpenForCompany(tile)) blocks = forTown && Map[tile] == TileType.OwnedLand;
+                else if (!blocks) blocks = forTown || !Reclaimable(tile) && !CanMoveUnder(tile, moved);
+                if (!blocks) continue;
+                stopped?.Add(tile);
+                return null;
             }
             return moved;
         }
+
+        /// <summary>Says what on a tile is stopping the player, and what to do about it where that is simple.</summary>
+        private string InTheWay(TileCoord tile)
+        {
+            if (Map.LayersAt(tile).Count > 0) return "A bridge or tunnel is in the way.";
+            switch (Map[tile])
+            {
+                case TileType.Water:
+                    if (DockAt(tile) != null || buoys.Contains(tile)) return "A dock or buoy is in the way.";
+                    if (ships.Exists(s => s.Uses(tile))) return "A ship is in the way.";
+                    return Map.IsCanal(tile) ? "A canal is in the way. Demolish it first."
+                        : IsSea(tile) ? "Something is in the way." : "A river is in the way. Demolish it first.";
+                case TileType.House: return "A house is in the way.";
+                case TileType.Industry: return "An industry is in the way.";
+                case TileType.Road:
+                case TileType.RoadRamp: return "A road is in the way.";
+                case TileType.Rail: return "Track is in the way.";
+                case TileType.Tramway: return "A tramway is in the way.";
+                case TileType.RoadDepot:
+                case TileType.RailDepot:
+                case TileType.TramDepot:
+                case TileType.ShipDepot: return "A depot is in the way.";
+                case TileType.Airport: return "An airport is in the way.";
+                case TileType.OwnedLand: return "Bought land is in the way.";
+                default: return "Something is in the way.";
+            }
+        }
+
+        /// <summary>Flat water at height 0 is the sea, which ground can be raised out of as it is.</summary>
+        private bool IsSea(TileCoord tile) => Map.IsFlat(tile) && Map.TileHeight(tile) == 0;
 
         /// <summary>Open sea or coast at sea level, which raising the ground turns into land. Not canals.</summary>
         private bool Reclaimable(TileCoord tile) =>
