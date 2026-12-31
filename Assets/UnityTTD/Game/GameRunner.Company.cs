@@ -280,7 +280,7 @@ namespace UnityTTD.Game
             foreach (var cargoId in truckStop.Cargo.ServedCargo)
             {
                 var name = simulation.Cargo.Content.Cargo(cargoId).name.ToLowerInvariant();
-                text += $" {truckStop.Cargo.Waiting(cargoId)} {title} ({truckStop.Cargo.Rating(cargoId) * 100 / StationRating.Maximum}%)";
+                text += $" {truckStop.Cargo.Waiting(cargoId)} {name} ({truckStop.Cargo.Rating(cargoId) * 100 / StationRating.Maximum}%)";
             }
             GUILayout.BeginHorizontal();
             GUILayout.Label(text);
