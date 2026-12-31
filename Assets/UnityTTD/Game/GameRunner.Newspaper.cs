@@ -12,7 +12,7 @@ namespace UnityTTD.Game
     public partial class GameRunner
     {
         private const float PaperSeconds = 14f, PaperSlide = 0.3f;
-        private const float PaperWidth = 240f, PaperModel = 30f;
+        private const float PaperWidth = 240f, PaperModel = 48f;
         private const int MostPapers = 4;
 
         private readonly List<NewsItem> papers = new List<NewsItem>();
@@ -143,7 +143,9 @@ namespace UnityTTD.Game
                     }
                     else if (model.HasValue && Event.current.type == EventType.Repaint)
                     {
+                        // Twice its size, where the card has room.
                         var size = PictureSize(model.Value);
+                        if (size.x * 2f <= card.width - 16f && size.y * 2f <= PaperModel) size *= 2f;
                         DrawVehicleEnlarged(new Rect(Mathf.Round(card.center.x - size.x / 2f), Mathf.Round(card.yMax - PaperModel / 2f - 2f - size.y / 2f),
                             size.x, size.y), model.Value, LiveryOf(localCompany, kind));
                     }

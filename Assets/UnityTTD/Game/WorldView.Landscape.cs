@@ -84,7 +84,7 @@ namespace UnityTTD.Game
                 var out_ = new Vector3(dx, 0f, dy);
                 var along = new Vector3(dy, 0f, dx);
                 var middle = at + out_ * 0.47f;
-                Bar(middle + Vector3.up * 0.06f, along, new Vector3(0.012f, 0.012f, 0.96f), wood);
+                Bar(middle + Vector3.up * 0.06f, along, new Vector3(0.012f, 0.012f, 1f), wood);
                 for (int i = -1; i <= 1; i++)
                     Shape(PrimitiveType.Cube, middle + along * (i * 0.33f) + Vector3.up * 0.04f, new Vector3(0.025f, 0.08f, 0.025f), wood);
             }
