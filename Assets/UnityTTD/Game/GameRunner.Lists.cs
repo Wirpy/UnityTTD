@@ -329,7 +329,15 @@ namespace UnityTTD.Game
         {
             centre = new Vector3(tile.X + 0.5f, 0f, tile.Y + 0.5f);
             from = open.Subject == Subject.Town ? 9f : 4f;
-            var industry = open.Subject == Subject.Industry ? simulation.Cargo.At(tile) : null;
+            // By its corner, which in an irregular industry such as a forest it may not stand on.
+            Industry industry = null;
+            if (open.Subject == Subject.Industry)
+            {
+                foreach (var each in simulation.Cargo.Industries)
+                {
+                    if (each.Tile.Equals(tile)) industry = each;
+                }
+            }
             if (industry != null)
             {
                 var low = new Vector2(float.MaxValue, float.MaxValue);
