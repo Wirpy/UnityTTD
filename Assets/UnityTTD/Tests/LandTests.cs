@@ -91,19 +91,21 @@ namespace UnityTTD.Tests
         }
 
         [Test]
-        public void RoadDoesNotRunOffTheLowSideOfAFoundation()
+        public void RoadBendingOnASlopeLiesOnTheGroundRatherThanLeaveAStep()
         {
             var simulation = Flat();
             var at = Open(simulation).Offset(3, 3);
             RaiseCorner(simulation, at);
-            var west = at.Offset(-1, 0);
-            Ok(simulation.BuildRoad(west));
+            // A bend cannot be a ramp, and a level top would be a step above the road on both sides.
+            Ok(simulation.BuildRoad(at.Offset(-1, 0)));
+            Ok(simulation.BuildRoad(at.Offset(0, -1)));
 
-            var refused = simulation.BuildRoad(at);
+            Ok(simulation.BuildRoad(at));
 
-            Assert.IsFalse(refused.Ok);
             Assert.IsFalse(simulation.Map.HasFoundation(at));
-            Assert.AreEqual(TileType.Grass, simulation.Map[at]);
+            Assert.IsTrue(simulation.Map.Joins(at, at.Offset(-1, 0)));
+            Assert.IsTrue(simulation.Map.Joins(at, at.Offset(0, -1)));
+            Ok(simulation.RemoveRoad(at));
         }
 
         [Test]
@@ -113,7 +115,7 @@ namespace UnityTTD.Tests
             var at = Open(simulation).Offset(3, 3);
             RaiseCorner(simulation, at);
 
-            Ok(simulation.BuildRail(at, TrackPieces.NorthEast));
+            Ok(simulation.BuildRail(at, TrackPieces.WestEast));
             Assert.IsTrue(simulation.Map.HasFoundation(at));
             Ok(simulation.RemoveRail(at));
             Assert.IsFalse(simulation.Map.HasFoundation(at));

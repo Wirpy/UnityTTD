@@ -255,7 +255,7 @@ namespace UnityTTD.Core
                 {
                     var tile = changed.Offset(dx, dy);
                     if (!Map.Contains(tile) || tile.Equals(removed) || (Map[tile] != TileType.Road && !tile.Equals(added))) continue;
-                    if (!RoadTileFits(tile, added, removed)) return false;
+                    if (!RoadTileFits(tile, added, removed) && !LiesAcross(tile)) return false;
                 }
             }
             return true;
@@ -273,8 +273,9 @@ namespace UnityTTD.Core
         }
 
         /// <summary>
-        /// A straight piece climbs up its own kind of slope. A piece that cuts a corner lies across
-        /// either, climbing half as fast, so that track can bend on a hillside.
+        /// A straight piece climbs up its own kind of slope. A piece that cuts a corner lies on any
+        /// slope but a steep one, climbing gently, so that track can bend and run diagonally over
+        /// hills without steps.
         /// </summary>
         private bool TrackFitsSlope(TileCoord tile, TrackPieces piece)
         {
@@ -282,7 +283,15 @@ namespace UnityTTD.Core
             if (OnCurve(tile)) return false;
             if (piece == TrackPieces.WestEast) return Map.SlopeAt(tile) == Slope.AlongX;
             if (piece == TrackPieces.SouthNorth) return Map.SlopeAt(tile) == Slope.AlongY;
-            return Map.SlopeAt(tile) != Slope.Other;
+            return !Steep(tile);
         }
+
+        /// <summary>Whether two corners of a tile's ground are more than a level apart.</summary>
+        private bool Steep(TileCoord tile) => Map.HighestCorner(tile) - Math.Min(
+            Math.Min(Map.CornerHeight(tile.X, tile.Y), Map.CornerHeight(tile.X + 1, tile.Y)),
+            Math.Min(Map.CornerHeight(tile.X, tile.Y + 1), Map.CornerHeight(tile.X + 1, tile.Y + 1))) > 1;
+
+        private static bool IsStraight(TrackPieces piece) =>
+            piece == TrackPieces.WestEast || piece == TrackPieces.SouthNorth;
     }
 }

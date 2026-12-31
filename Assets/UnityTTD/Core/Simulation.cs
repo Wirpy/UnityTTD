@@ -240,18 +240,22 @@ namespace UnityTTD.Core
             if (BendsIntoCrossing(tile, added: tile)) return CommandResult.Fail("Road can only cross track straight, not diagonally.");
             if (StopBends(added: tile)) return CommandResult.Fail("A drive-through stop needs straight road.");
             var founded = new List<TileCoord>();
-            if (!FoundRoad(tile, founded)) return CommandResult.Fail(WrongSlope);
+            var reshaped = new List<(TileCoord tile, Side? ramp)>();
+            if (!FoundRoad(tile, founded, reshaped)) return CommandResult.Fail(WrongSlope);
+            GroundRoad(tile, founded, reshaped);
             var result = RoadMeetsCliff(tile) ? CommandResult.Fail(Cliff)
                 : Pay(Settings.roadCost + founded.Count * Settings.foundationCost
                     + (type == TileType.Trees ? Settings.clearTreesCost : type == TileType.Tramway ? 0 : GrassCost(tile)));
             if (!result.Ok)
             {
+                Unramp(reshaped);
                 Unfound(founded);
                 return result;
             }
             if (type == TileType.Trees) TreesCleared(tile);
             Map[tile] = TileType.Road;
             changedTiles.AddRange(founded);
+            changedTiles.AddRange(reshaped.ConvertAll(r => r.tile));
             Map.SetRoadOwner(tile, acting.Id);
             DropBentOneWays(tile);
             if (type == TileType.OwnedLand) Map.SetOwner(tile, Nobody);

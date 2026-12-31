@@ -87,9 +87,8 @@ namespace UnityTTD.Game
             var material = TopMaterial(wet ? WaterGround : ClimateGround(tile), picture);
             if (!sheets.TryGetValue(material, out var sheet)) sheets.Add(material, sheet = new Sheet());
 
-            bool founded = map.HasFoundation(tile);
             float sink = wet ? -0.05f : 0f;
-            Vector3 Corner(int x, int y) => new Vector3(x, (founded ? map.TileHeight(tile) : map.CornerHeight(x, y)) * LevelHeight + sink, y);
+            Vector3 Corner(int x, int y) => new Vector3(x, map.SurfaceCorner(tile, x, y) * LevelHeight + sink, y);
             var southWest = Corner(tile.X, tile.Y);
             var northEast = Corner(tile.X + 1, tile.Y + 1);
             int first = sheet.Corners.Count;

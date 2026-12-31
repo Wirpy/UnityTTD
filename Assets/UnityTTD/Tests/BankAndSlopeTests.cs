@@ -92,7 +92,7 @@ namespace UnityTTD.Tests
         }
 
         [Test]
-        public void ABendOnACornerThatWouldBeACliffIsLevelledFirst()
+        public void ABendOnACornerThatWouldBeACliffLiesOnTheGround()
         {
             var game = Flat();
             var corner = Block(game, 7, 0).Offset(3, 3);
@@ -100,9 +100,6 @@ namespace UnityTTD.Tests
             var drag = new List<TileCoord> { corner.Offset(-2, 0), corner.Offset(-1, 0), corner, corner.Offset(0, -1), corner.Offset(0, -2) };
             var command = new BuildRoadLineCommand(drag) { Company = game.Company.Id };
 
-            var fix = GroundFix.Find(game, command, game.Company.Id);
-            Assert.IsTrue(fix.Ok, fix.Error);
-            foreach (var (tile, height) in fix.Levels) Assert.IsTrue(game.LevelLand(tile, tile, height).Ok);
             Assert.IsTrue(game.Execute(command).Ok);
             for (int i = 1; i < drag.Count; i++)
             {
