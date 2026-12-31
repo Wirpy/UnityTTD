@@ -40,9 +40,11 @@ namespace UnityTTD.Core
         /// As in OpenTTD, each piece costs more the more of its sort the company has: the cost
         /// grows with the number of pieces times its square root.
         /// </summary>
-        public UpkeepBill InfrastructureUpkeep(Company company)
+        public UpkeepBill InfrastructureUpkeep(Company company) => InfrastructureUpkeep(HoldingsOf(company));
+
+        /// <summary>The bill for holdings already counted.</summary>
+        public UpkeepBill InfrastructureUpkeep(Holdings owned)
         {
-            var owned = HoldingsOf(company);
             var rail = owned.Rail;
             int road = owned.Road, tram = owned.Tram, water = owned.Water, signalCount = owned.Signals,
                 stationTiles = owned.StationTiles, airportUnits = owned.AirportUnits;
@@ -73,27 +75,23 @@ namespace UnityTTD.Core
             var rail = new int[Enum.GetValues(typeof(RailType)).Length];
             int road = 0, tram = 0, water = 0, signalCount = 0, stationTiles = 0, airportUnits = 0, airportCount = 0;
 
-            for (int y = 0; y < Map.Height; y++)
+            foreach (var tile in Map.TilesOwnedBy(id))
             {
-                for (int x = 0; x < Map.Width; x++)
+                if (Map.IsCanal(tile) && Map.OwnerAt(tile) == id) water++;
+                if (Map.SpanAt(tile) != null) continue;
+                var track = Map.TrackAt(tile);
+                if (track != TrackPieces.None && Map.OwnerAt(tile) == id)
                 {
-                    var tile = new TileCoord(x, y);
-                    if (Map.IsCanal(tile) && Map.OwnerAt(tile) == id) water++;
-                    if (Map.SpanAt(tile) != null) continue;
-                    var track = Map.TrackAt(tile);
-                    if (track != TrackPieces.None && Map.OwnerAt(tile) == id)
-                    {
-                        // A level crossing counts as two pieces.
-                        rail[(int)Map.RailTypeAt(tile)] += Map[tile] == TileType.Road ? 2 : Track.Count(track);
-                    }
-                    if (Map[tile] == TileType.Road && Map.RoadOwnerAt(tile) == id)
-                    {
-                        int links = 0;
-                        foreach (var _ in Map.RoadLinks(tile)) links++;
-                        road += Math.Max(2, links);
-                    }
-                    if (Map.HasTram(tile) && Map.TramOwnerAt(tile) == id) tram += 2;
+                    // A level crossing counts as two pieces.
+                    rail[(int)Map.RailTypeAt(tile)] += Map[tile] == TileType.Road ? 2 : Track.Count(track);
                 }
+                if (Map[tile] == TileType.Road && Map.RoadOwnerAt(tile) == id)
+                {
+                    int links = 0;
+                    foreach (var _ in Map.RoadLinks(tile)) links++;
+                    road += Math.Max(2, links);
+                }
+                if (Map.HasTram(tile) && Map.TramOwnerAt(tile) == id) tram += 2;
             }
 
             // Raised and sunken track is dearer to keep up, as bridges and tunnels are.

@@ -122,7 +122,7 @@ namespace UnityTTD.Game
             if (Event.current.type == EventType.Layout && (heldBy != company || Time.unscaledTime - heldAt > 2f))
             {
                 held = simulation.HoldingsOf(company);
-                heldBill = simulation.InfrastructureUpkeep(company);
+                heldBill = simulation.InfrastructureUpkeep(held);
                 heldBy = company;
                 heldAt = Time.unscaledTime;
             }

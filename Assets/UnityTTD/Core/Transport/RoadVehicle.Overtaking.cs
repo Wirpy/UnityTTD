@@ -45,21 +45,23 @@ namespace UnityTTD.Core
         }
 
         /// <summary>Pulls out if the one just ahead is holding it up and the road is clear to pass it.</summary>
-        private void ConsiderPassing(IEnumerable<RoadVehicle> others, float speed, GameSettings settings)
+        private void ConsiderPassing(Traffic traffic, float speed, GameSettings settings)
         {
             if (Overtaking || leaving || this is Tram) return;
             RoadVehicle slow = null;
             float nearest = QueueGap + PassFrom;
-            foreach (var other in others)
+            foreach (var other in Around(traffic, QueueGap + PassFrom + Margin))
             {
                 if (other.Overtaking || !InLane(other, out float ahead) || ahead <= 0.01f || ahead > nearest) continue;
+                // Of two just as near, the one that takes its turn later.
+                if (slow != null && ahead == nearest && other.turn < slow.turn) continue;
                 slow = other;
                 nearest = ahead;
             }
             if (slow == null) return;
             // One still gathering speed is judged by what it will reach.
             float theirs = slow.pullingAway && slow.speedNow > 0f ? slow.TilesPerSecond(settings) : slow.speedNow;
-            if (theirs >= speed * WorthPassing || !RoomToPass(slow, others)) return;
+            if (theirs >= speed * WorthPassing || !RoomToPass(slow, traffic)) return;
             passingLeft = theirs > 0f ? PassMoving : PassStanding;
             passingId = slow.Id;
         }
@@ -67,7 +69,7 @@ namespace UnityTTD.Core
         /// <summary>
         /// The tile it is on and the next one must be straight plain road, with no one else on either.
         /// </summary>
-        private bool RoomToPass(RoadVehicle slow, IEnumerable<RoadVehicle> others)
+        private bool RoomToPass(RoadVehicle slow, Traffic traffic)
         {
             if (OpenToPass == null) return false;
             PathSegment(out var from, out var to, out var fraction);
@@ -81,7 +83,10 @@ namespace UnityTTD.Core
             if (index >= path.Count || !path[index].Equals(next)) return false;
             if (!OpenToPass(here, here.Offset(-dx, -dy)) || !OpenToPass(next, here)) return false;
             if (TileClosed != null && (TileClosed(here) || TileClosed(next))) return false;
-            foreach (var other in others)
+            // One on either tile stands within a tile of its middle, however the road there bends.
+            var near = traffic.Within(Math.Min(here.X, next.X) - 1, Math.Max(here.X, next.X) + 1,
+                Math.Min(here.Y, next.Y) - 1, Math.Max(here.Y, next.Y) + 1);
+            foreach (var other in near)
             {
                 if (other == this || other == slow || other.Indoors || other.OffTheGround) continue;
                 var tile = other.Tile;
@@ -100,26 +105,22 @@ namespace UnityTTD.Core
         }
 
         /// <summary>Pulls back in once it is well past, has gone far enough, or the other has gone.</summary>
-        private void KeepPassing(IEnumerable<RoadVehicle> others, float travelled)
+        private void KeepPassing(Traffic traffic, float travelled)
         {
             if (!Overtaking) return;
             passingLeft = Math.Max(0f, passingLeft - travelled);
-            foreach (var other in others)
-            {
-                if (other.Id != passingId) continue;
-                if (!InLane(other, out float ahead) || ahead <= -QueueGap) passingLeft = 0f;
-                return;
-            }
-            passingLeft = 0f;
+            var other = traffic.Numbered(passingId);
+            if (other == null || !InLane(other, out float ahead) || ahead <= -QueueGap) passingLeft = 0f;
         }
 
         /// <summary>
         /// The most of this step it may drive with a slower vehicle on the move just ahead: up to
         /// the queuing gap, and from there no faster than that one.
         /// </summary>
-        private float Following(IEnumerable<RoadVehicle> others, float step, float seconds)
+        private float Following(Traffic traffic, float step, float seconds)
         {
-            foreach (var other in others)
+            // One further ahead than this does not shorten the step.
+            foreach (var other in Around(traffic, step + QueueGap + Margin))
             {
                 // Those standing or getting going are queued behind instead.
                 if (other.Stopped || other.pullingAway || other.Overtaking || Overtaking && other.Id == passingId) continue;

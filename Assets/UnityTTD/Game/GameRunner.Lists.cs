@@ -269,8 +269,9 @@ namespace UnityTTD.Game
             }
             else
             {
-                var theirs = simulation.Stations.Where(s => s.Owner == rivalShown).Select(s => (Name: simulation.StationName(s), s.Tile, What: Subject.Station))
-                    .Concat(simulation.TruckStops.Where(s => s.Owner == rivalShown).Select(s => (Name: simulation.TruckStopName(s), s.Tile, What: Subject.TruckStop)));
+                var names = simulation.NameStations();
+                var theirs = simulation.Stations.Where(s => s.Owner == rivalShown).Select(s => (Name: names.Of(s), s.Tile, What: Subject.Station))
+                    .Concat(simulation.TruckStops.Where(s => s.Owner == rivalShown).Select(s => (Name: names.Of(s), s.Tile, What: Subject.TruckStop)));
                 foreach (var (name, tile, what) in theirs.Take(MostListed).ToList())
                 {
                     GUILayout.BeginHorizontal();
