@@ -204,6 +204,14 @@ namespace UnityTTD.Game
             }
             if (server != null) return;
             UseSkin();
+            if (report != null)
+            {
+                HidePlan();
+                DrawReport();
+                return;
+            }
+            pointerAt = Event.current.mousePosition;
+            HandleReportKey(Event.current);
             var shown = screen;
             if (screen == Screens.None) CloseMenuOnClick(Event.current);
             HandleEscape(Event.current);

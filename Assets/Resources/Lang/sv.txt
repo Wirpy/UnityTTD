@@ -508,3 +508,4 @@ Undo point=Ångra punkt
 No setting matches.=Ingen inställning matchar.
 Will level tiles=Rutor som jämnas
 Level the ground for track that needs it=Jämna marken för spår som behöver det
+Report a bug=Rapportera ett fel

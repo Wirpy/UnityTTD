@@ -190,6 +190,7 @@ namespace UnityTTD.Game
             yield return new Shortcut(KeyCode.Tab, "Fast forward", () => { if (!Joined) speed = speed > 1f ? 1f : 4f; });
             yield return new Shortcut(KeyCode.S, "Screenshot", () => TakeScreenshot(withPanels: true), ctrl: true);
             yield return new Shortcut(KeyCode.S, "Screenshot without panels", () => TakeScreenshot(withPanels: false), true, true);
+            yield return new Shortcut(KeyCode.M, ReportName, AskForReport, ctrl: true);
             yield return new Shortcut(KeyCode.G, "Whole map screenshot", TakeMapScreenshot, ctrl: true);
             yield return new Shortcut(KeyCode.F, "Frame rate", () => Toggle(Window.Performance), ctrl: true);
             yield return new Shortcut(KeyCode.F, "Frame rate counter", ToggleFrameCounter, true, true);
@@ -267,7 +268,7 @@ namespace UnityTTD.Game
                 }
                 foreach (var shortcut in OtherKeys())
                 {
-                    Add("windows", shortcut.Name, shortcut.Key, shortcut.Shift, shortcut.Ctrl, shortcut.Run, shortcut.Name.StartsWith("Screenshot"));
+                    Add("windows", shortcut.Name, shortcut.Key, shortcut.Shift, shortcut.Ctrl, shortcut.Run, shortcut.Name.StartsWith("Screenshot") || shortcut.Name == ReportName);
                 }
                 keyHints.Clear();
                 return bound = list;
