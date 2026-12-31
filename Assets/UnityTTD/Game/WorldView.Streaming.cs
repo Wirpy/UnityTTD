@@ -19,6 +19,9 @@ namespace UnityTTD.Game
         /// several frames, as drawing whole ones at once is felt as a stutter when the map moves.
         /// </summary>
         private const double DrawMillisecondsEachFrame = 4.0;
+        /// <summary>The longer time taken while many squares near by still lack their things.</summary>
+        private const double HurriedMillisecondsEachFrame = 7.0;
+        private const int HurryWhenMissing = 4;
         /// <summary>The fewest tiles drawn in a frame, so that a slow computer still gets there.</summary>
         private const int FewestTilesEachFrame = 16;
         private const int DropsEachFrame = 2;
@@ -99,10 +102,14 @@ namespace UnityTTD.Game
                 }
             }
             missing.Sort((a, b) => Away(a).CompareTo(Away(b)));
+            // Their ground first, which is quick, so that there are no holes to see.
+            DropRough(chunk => Away(chunk) > Chunk * 2);
+            if (!allAtOnce && !Underground) DrawRoughOf(missing);
             var taken = Stopwatch.StartNew();
             int tilesDone = 0, next = 0;
             bool started = false;
-            while (allAtOnce || tilesDone < FewestTilesEachFrame || taken.Elapsed.TotalMilliseconds < DrawMillisecondsEachFrame)
+            double allowed = missing.Count > HurryWhenMissing ? HurriedMillisecondsEachFrame : DrawMillisecondsEachFrame;
+            while (allAtOnce || tilesDone < FewestTilesEachFrame || taken.Elapsed.TotalMilliseconds < allowed)
             {
                 if (!drawing.HasValue)
                 {
@@ -129,12 +136,15 @@ namespace UnityTTD.Game
             var map = simulation.Map;
             int wide = Mathf.Min(Chunk, map.Width - chunk.x * Chunk), high = Mathf.Min(Chunk, map.Height - chunk.y * Chunk);
             DrawTile(new TileCoord(chunk.x * Chunk + drawnOfIt % wide, chunk.y * Chunk + drawnOfIt / wide));
-            if (++drawnOfIt >= wide * high) drawing = null;
+            if (++drawnOfIt < wide * high) return;
+            DropRough(chunk);
+            drawing = null;
         }
 
         private void Draw(Vector2Int chunk)
         {
             chunks.Add(chunk);
+            DropRough(chunk);
             var map = simulation.Map;
             for (int y = chunk.y * Chunk; y < Mathf.Min(map.Height, (chunk.y + 1) * Chunk); y++)
             {

@@ -58,8 +58,7 @@ namespace UnityTTD.Game
             var type = map[tile];
             // An oil rig stands in the sea.
             bool sea = type == TileType.Industry && simulation.Cargo.At(tile)?.Type.place == "sea";
-            var ground = type == TileType.Water || type == TileType.ShipDepot || sea ? new Color(0.2f, 0.45f, 0.75f)
-                : ClimateGround(tile);
+            var ground = type == TileType.Water || type == TileType.ShipDepot || sea ? WaterGround : ClimateGround(tile);
 
             var span = map.SpanAt(tile);
             if (type == TileType.Road && span == null && !DrawRoadModels(tile, at)) DrawRoad(tile, at);
@@ -614,6 +613,7 @@ namespace UnityTTD.Game
             if (groundTemplate != null) Destroy(groundTemplate);
             foreach (var mesh in groundMeshes.Values) Destroy(mesh);
             DestroyMerged();
+            DropAllRough();
             DestroyBackdrop();
             DestroyEffects();
             models?.Destroy();

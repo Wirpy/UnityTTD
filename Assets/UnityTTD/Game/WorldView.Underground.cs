@@ -26,7 +26,12 @@ namespace UnityTTD.Game
         {
             if (on == Underground) return;
             Underground = on;
-            if (on) DiscardAll();
+            if (on)
+            {
+                DiscardAll();
+                // Bare ground standing in for squares to come would hide the tunnels.
+                DropAllRough();
+            }
             var map = simulation.Map;
             foreach (var pair in tiles)
             {
