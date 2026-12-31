@@ -37,6 +37,8 @@ namespace UnityTTD.Game
         }
 
         private BugReport report;
+        /// <summary>The words on the bar, light enough to be read on its dark ground.</summary>
+        private GUIStyle reportNote;
         private bool reportAsked;
         /// <summary>Where the pointer was last, in screen pixels from the top left.</summary>
         private Vector2 pointerAt;
@@ -200,7 +202,8 @@ namespace UnityTTD.Game
             bool details = GUILayout.Button("Copy details", GUILayout.ExpandWidth(false));
             bool close = GUILayout.Button("Close (Esc)", GUILayout.ExpandWidth(false));
             GUILayout.Space(10f);
-            GUILayout.Label(report.Note);
+            if (reportNote == null) reportNote = new GUIStyle(GUI.skin.label) { normal = { textColor = Color.white }, hover = { textColor = Color.white } };
+            GUILayout.Label(report.Note, reportNote);
             GUILayout.EndHorizontal();
             GUILayout.EndArea();
             GUI.matrix = matrix;
