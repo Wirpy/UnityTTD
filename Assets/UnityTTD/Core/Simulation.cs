@@ -240,7 +240,7 @@ namespace UnityTTD.Core
                     return CommandResult.Fail("Road can only cross straight track at a right angle.");
                 }
             }
-            else if (!OpenForCompany(tile) && type != TileType.Tramway) return CommandResult.Fail("You can only build road on open ground.");
+            else if (!OpenForCompany(tile) && type != TileType.Tramway) return CommandResult.Fail($"You can only build road on open ground. {InTheWay(tile)}");
             if (crossing && !Map.IsFlat(tile)) return CommandResult.Fail(NeedsFlat);
             if (JoinsCrossingAlongTrack(tile)) return CommandResult.Fail("Road cannot run along the track at a level crossing.");
             if (BendsIntoCrossing(tile, added: tile)) return CommandResult.Fail("Road can only cross track straight, not diagonally.");

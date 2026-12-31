@@ -61,7 +61,7 @@ namespace UnityTTD.Core
             }
             foreach (var next in map.Neighbours(at))
             {
-                if (map.TrackAt(next) != TrackPieces.None) Offer(map.TileHeight(next));
+                if (map.TrackAt(next) != TrackPieces.None || map[next] == TileType.Road) Offer(map.TileHeight(next));
             }
             int low = map.TileHeight(at);
             Offer(low);
@@ -83,6 +83,8 @@ namespace UnityTTD.Core
             }
             build.Company = company;
             var result = trial.Execute(build);
+            // A line of road counts as built if any of it is, but here all of it is wanted.
+            if (result.Ok && build is BuildRoadLineCommand road && !road.Left.Ok) result = road.Left;
             return (result, before - payer.Money, trial);
         }
     }

@@ -16,6 +16,8 @@ from kit import TILE
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../Assets/Resources/Models')
 CELLS = 32
+# Added to a vehicle's number, once for its first axle, twice for its second and so on.
+SPOKES = 1000000
 MODELS = {**buildings.MODELS, **industries.MODELS, **vehicles.MODELS, **transport.MODELS, **bridges.MODELS,
           **headquarters.MODELS, **landmarks.MODELS, **trees.MODELS, **craft.VEHICLES, **craft.THINGS, **engines.MODELS, **scenery.MODELS, **piles.MODELS}
 
@@ -32,10 +34,21 @@ def place(number, point):
     return y - .5, z, .5 - x
 
 
-def main():
-    paints, out = {}, [struct.pack('<4si', b'UTM2', len(MODELS))]
+def with_wheels():
+    """Every model, followed for a road vehicle or engine by the spokes of each of its axles."""
     for number, build in MODELS.items():
-        faces = build().faces
+        model = build()
+        yield number, model.faces
+        if number not in vehicles.MODELS and number not in engines.MODELS:
+            continue
+        for i, x in enumerate(sorted({wheel[0] for wheel in model.wheels})):
+            yield SPOKES * (i + 1) + number, vehicles.spokes([wheel for wheel in model.wheels if wheel[0] == x]).faces
+
+
+def main():
+    models = list(with_wheels())
+    paints, out = {}, [struct.pack('<4si', b'UTM2', len(models))]
+    for number, faces in models:
         out.append(struct.pack('<ii', number, len(faces)))
         for points, paint in faces:
             cell = paints.setdefault(paint, len(paints))
@@ -43,7 +56,7 @@ def main():
             u0, v0 = (math.floor(min(uv[i] for uv in uvs)) for i in (0, 1))
             out.append(struct.pack('<BH', len(points), cell))
             for point, (u, v) in reversed(list(zip(points, uvs))):
-                out.append(struct.pack('<5h', *(round(p * 4096) for p in place(number, point)),
+                out.append(struct.pack('<5h', *(round(p * 4096) for p in place(number % SPOKES, point)),
                                        round((u - u0) * 1024), round((v - v0) * 1024)))
     if len(paints) > CELLS * CELLS:
         raise SystemExit(f'{len(paints)} textures do not fit in {CELLS} x {CELLS}')
@@ -63,7 +76,7 @@ def main():
         f.write(b''.join(out))
     sheet.save(os.path.join(OUT, 'textures.png'))
     averages.save(os.path.join(OUT, 'averages.png'))
-    print(len(MODELS), 'models,', len(paints), 'textures,', sum(map(len, out)), 'bytes')
+    print(len(models), 'models,', len(paints), 'textures,', sum(map(len, out)), 'bytes')
 
 
 if __name__ == '__main__':

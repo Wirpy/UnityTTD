@@ -28,6 +28,9 @@ Pick a tool, then click the map:
 - **Turn a train round** with the button in its window. In a depot, Ctrl+click an engine or wagon to face it the other way.
 - **Demolish** (landscaping): drag over an area to clear everything there that you may.
 - **Raise land** and **Lower land**: click a corner, or drag over an area to level it one step above or below where you start.
+- **Rivers**, as in OpenTTD, are filled in by demolishing them and then raising the ground.
+- **Bridges**: with another kind picked in the bridge tool, resting on a bridge shows it, and a click replaces it for its price. A bridge end on an awkward slope gets a foundation.
+- A road drag that would meet a cliff at a bend levels the ground first, with the price shown, unless **Options** turns levelling off.
 - **Stop**: click a straight road, or the ground beside a road for a bay that vehicles turn into (**Truck stop** too). **Remove** takes a stop down.
 - **Bus**: pick a bus in the window under the toolbar (the newest is picked for you), then click two stops that a road connects.
 - **Rail**: drag across open ground, straight or diagonally. A click lays the piece nearest the mouse. Track can cross a straight road at a right angle.
@@ -140,6 +143,8 @@ A **vehicle's window** has a view that stays on it, buttons down the side to fin
 ## While building
 
 Holding the mouse still with a building tool shows what it would cost, or why it cannot be done. Station tools also outline their reach and say what would be accepted and supplied; a station's window can show its reach too. X makes things see-through, and **See-through options** (Ctrl+X) picks which kinds are solid, thinned or hidden, and which X leaves alone. **Underground view** (Ctrl+U, or the **Options** menu) turns the land into a grid of lines, sees through what stands on it and shows each tunnel along its whole length; it comes on by itself while the camera follows a vehicle through a tunnel. **Screenshot** in the toolbar's **Help** menu saves a picture without the panels, Ctrl+S one with them, both in the `screenshots` folder of Unity's persistent data path.
+
+**Report a bug** (Ctrl+M, or the **Help** menu) holds the picture on the screen still so you can draw on it. **Copy picture** copies it with the map, date and tiles written under it, ready to paste (Windows). **Copy details** copies the same as text with the diagnostics. Both are also saved in the `bugs` folder of Unity's persistent data path.
 
 **Game settings** in the Esc menu changes the rules of the running game. Its sandbox switches give unlimited money, or every vehicle, bridge and airport whatever the year, let **Remove** take down industries with no council objecting, hold every station rating at full, and let you set what a raw industry makes (in its window). The same screen jumps to another year and, on one computer, lets you play as another company. A game that has used any of these keeps no high score. **Options** sets the language, currency, speed units, names on the map, building estimates, the camera, autosave (every 10 minutes unless changed) and which news to show.
 

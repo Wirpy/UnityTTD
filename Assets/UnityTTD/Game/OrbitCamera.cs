@@ -18,6 +18,9 @@ namespace UnityTTD.Game
         /// <summary>True while a button that moves or turns the view is held, having gone down on the map.</summary>
         private bool dragging;
 
+        /// <summary>How near the camera comes to what it looks at, in tiles.</summary>
+        public const float Nearest = 2f;
+
         private float farthest = 100f;
         /// <summary>Where the thing being followed is now, or null while it cannot be seen.</summary>
         private Func<Vector3?> following;
@@ -36,7 +39,7 @@ namespace UnityTTD.Game
         /// <summary>Moves nearer for a factor below one, and away above it.</summary>
         public void Zoom(float factor)
         {
-            distance = Mathf.Clamp(distance * factor, 5f, farthest);
+            distance = Mathf.Clamp(distance * factor, Nearest, farthest);
             Place();
         }
 
@@ -50,7 +53,7 @@ namespace UnityTTD.Game
         {
             following = null;
             target = point;
-            distance = Mathf.Clamp(from, 5f, farthest);
+            distance = Mathf.Clamp(from, Nearest, farthest);
             Place();
         }
 
@@ -121,7 +124,7 @@ namespace UnityTTD.Game
         {
             bool found = GroundAt(point, out var fixedPoint);
             float before = distance;
-            distance = Mathf.Clamp(distance * factor, 5f, farthest);
+            distance = Mathf.Clamp(distance * factor, Nearest, farthest);
             if (found && following == null) target = fixedPoint + (target - fixedPoint) * (distance / before);
             Place();
         }

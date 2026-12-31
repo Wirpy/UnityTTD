@@ -20,7 +20,7 @@ namespace UnityTTD.Game
         private bool twoColumns;
 
         /// <summary>The demo behind the title screen runs; a game of yours waits while a menu is open.</summary>
-        private bool Running => !inGame || screen == Screens.None || session != null;
+        private bool Running => (report == null && (!inGame || screen == Screens.None)) || session != null;
 
         private Vector2 menuScroll;
 

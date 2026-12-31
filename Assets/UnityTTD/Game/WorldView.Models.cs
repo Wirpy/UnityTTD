@@ -174,8 +174,34 @@ namespace UnityTTD.Game
             if (models == null || !models.Has(number)) return null;
             var holder = new GameObject("Vehicle").transform;
             holder.SetParent(parent, false);
-            models.Add(number, holder, Vector3.down * lift);
+            var body = models.Add(number, holder, Vector3.down * lift);
+            AddWheels(number, body);
             return holder;
+        }
+
+        /// <summary>Added to a vehicle's number for the spokes of each axle, as tools/models/build.py makes them.</summary>
+        private const int Spokes = 1000000;
+
+        /// <summary>
+        /// Puts the spokes on a vehicle's wheels, to turn as it goes. They hang from its body, so
+        /// that the vehicle still has as many parts of its own as before.
+        /// </summary>
+        private void AddWheels(int number, Transform body)
+        {
+            TurningWheels turning = null;
+            for (int axle = 1; models.Has(axle * Spokes + number); axle++)
+            {
+                var hub = new GameObject("Axle").transform;
+                hub.SetParent(body, false);
+                var spokes = models.Add(axle * Spokes + number, hub, Vector3.zero);
+                // The axle goes through the middle of its two wheels' spokes.
+                var bounds = spokes.GetComponent<MeshFilter>().sharedMesh.bounds;
+                hub.localPosition = bounds.center;
+                spokes.localPosition = -bounds.center;
+                spokes.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                if (turning == null) turning = body.gameObject.AddComponent<TurningWheels>();
+                turning.Add(hub, bounds.extents.y);
+            }
         }
 
         /// <summary>

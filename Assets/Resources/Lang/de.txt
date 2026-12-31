@@ -515,3 +515,4 @@ Some=Einige
 Many=Viele
 Few=Wenige
 Scattered trees=Verstreute Bäume
+Report a bug=Fehler melden

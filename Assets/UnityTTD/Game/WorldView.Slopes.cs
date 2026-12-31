@@ -19,7 +19,15 @@ namespace UnityTTD.Game
             var map = simulation.Map;
             if (map.IsFlat(tile))
             {
-                holder.position += Vector3.up * GroundHeight(Centre(tile));
+                float height = GroundHeight(Centre(tile));
+                holder.position += Vector3.up * height;
+                // Bent track beside a slope is laid corner by corner, as on a slope itself.
+                if (!BesideSlope(tile)) return;
+                foreach (var bent in holder.GetComponentsInChildren<Bent>())
+                {
+                    bent.transform.position -= Vector3.up * height;
+                    Lay(tile, bent.transform);
+                }
                 return;
             }
             // A copy, as lifting a part puts another in its place.
@@ -45,7 +53,7 @@ namespace UnityTTD.Game
                 Lift(tile, part);
                 return;
             }
-            var mesh = Drape(tile, filter.sharedMesh, part.localToWorldMatrix);
+            var mesh = Drape(tile, filter.sharedMesh, part.localToWorldMatrix, part.GetComponent<Bent>() != null);
             filter.sharedMesh = mesh;
             // The corners are now where they belong in the world.
             var holder = part.parent;
@@ -55,6 +63,30 @@ namespace UnityTTD.Game
             part.localScale = Vector3.one;
             part.SetParent(holder, true);
             part.gameObject.AddComponent<OwnMesh>().Mesh = mesh;
+        }
+
+        /// <summary>
+        /// The height to lay a corner of bent track at, given that of this tile's ground there.
+        /// Where track crosses a side at a slant its end reaches over onto the next tile, and
+        /// there it takes that tile's ground, so that both lengths of it meet. A step far from
+        /// this tile's height, as beside a foundation, is left alone.
+        /// </summary>
+        private float BentHeight(TileCoord tile, Vector3 at, float own)
+        {
+            if (at.x >= tile.X && at.x <= tile.X + 1 && at.z >= tile.Y && at.z <= tile.Y + 1) return own;
+            if (!simulation.Map.Contains(new TileCoord(Mathf.FloorToInt(at.x), Mathf.FloorToInt(at.z)))) return own;
+            float there = GroundHeight(at);
+            return Mathf.Abs(there - own) < LevelHeight * 0.5f ? there : own;
+        }
+
+        private bool BesideSlope(TileCoord tile)
+        {
+            var map = simulation.Map;
+            foreach (var next in map.Neighbours(tile))
+            {
+                if (!map.IsFlat(next)) return true;
+            }
+            return false;
         }
 
         /// <summary>
@@ -87,11 +119,45 @@ namespace UnityTTD.Game
             return height * LevelHeight;
         }
 
+        /// <summary>Divides each face that a line crosses into the part on either side of it.</summary>
+        private static void Cut(List<List<(Vector3 at, Vector2 uv, Vector2 cell)>> pieces, System.Func<Vector3, float> line)
+        {
+            for (int n = pieces.Count - 1; n >= 0; n--)
+            {
+                var whole = pieces[n];
+                bool above = false, below = false;
+                foreach (var p in whole)
+                {
+                    float side = line(p.at);
+                    above |= side > 0f;
+                    below |= side < 0f;
+                }
+                if (!above || !below) continue;
+                var one = new List<(Vector3 at, Vector2 uv, Vector2 cell)>();
+                var other = new List<(Vector3 at, Vector2 uv, Vector2 cell)>();
+                for (int i = 0; i < whole.Count; i++)
+                {
+                    var a = whole[i];
+                    var b = whole[(i + 1) % whole.Count];
+                    float sa = line(a.at), sb = line(b.at);
+                    if (sa >= 0f) one.Add(a);
+                    if (sa <= 0f) other.Add(a);
+                    if (sa * sb >= 0f) continue;
+                    float along = sa / (sa - sb);
+                    var cut = (Vector3.Lerp(a.at, b.at, along), Vector2.Lerp(a.uv, b.uv, along), a.cell);
+                    one.Add(cut);
+                    other.Add(cut);
+                }
+                pieces[n] = one;
+                pieces.Add(other);
+            }
+        }
+
         /// <summary>
         /// A copy of a mesh, in world places, with every face cut where the ground folds and each
         /// corner raised onto the ground. The fold is the diagonal the ground is split along.
         /// </summary>
-        private Mesh Drape(TileCoord tile, Mesh source, Matrix4x4 toWorld)
+        private Mesh Drape(TileCoord tile, Mesh source, Matrix4x4 toWorld, bool bent = false)
         {
             var map = simulation.Map;
             // As in Split: along the level diagonal.
@@ -106,11 +172,22 @@ namespace UnityTTD.Game
             var outCells = new List<Vector2>();
             var faces = new List<List<int>>();
             bool mirrored = toWorld.determinant < 0f;
-            var polygon = new List<(Vector3 at, Vector2 uv, Vector2 cell)>(4);
+            var pieces = new List<List<(Vector3 at, Vector2 uv, Vector2 cell)>>();
+            // Bent track may reach past its tile, where the ground turns another way.
+            var lines = new List<System.Func<Vector3, float>> { Side };
+            if (bent)
+            {
+                lines.Add(p => p.x - tile.X);
+                lines.Add(p => p.x - tile.X - 1f);
+                lines.Add(p => p.z - tile.Y);
+                lines.Add(p => p.z - tile.Y - 1f);
+            }
 
             void Add((Vector3 at, Vector2 uv, Vector2 cell) p)
             {
-                outCorners.Add(new Vector3(p.at.x, p.at.y + HeightOn(tile, p.at.x, p.at.z), p.at.z));
+                float height = HeightOn(tile, p.at.x, p.at.z);
+                if (bent) height = BentHeight(tile, p.at, height);
+                outCorners.Add(new Vector3(p.at.x, p.at.y + height, p.at.z));
                 outUv.Add(p.uv);
                 outCells.Add(p.cell);
             }
@@ -131,22 +208,11 @@ namespace UnityTTD.Game
                     }
                     if (mirrored) (corner[1], corner[2]) = (corner[2], corner[1]);
 
-                    foreach (float keep in new[] { 1f, -1f })
+                    pieces.Clear();
+                    pieces.Add(new List<(Vector3 at, Vector2 uv, Vector2 cell)>(corner));
+                    foreach (var line in lines) Cut(pieces, line);
+                    foreach (var polygon in pieces)
                     {
-                        polygon.Clear();
-                        for (int i = 0; i < 3; i++)
-                        {
-                            var a = corner[i];
-                            var b = corner[(i + 1) % 3];
-                            float sa = Side(a.at) * keep, sb = Side(b.at) * keep;
-                            if (sa >= 0f) polygon.Add(a);
-                            if (sa * sb >= 0f) continue;
-                            float along = sa / (sa - sb);
-                            polygon.Add((Vector3.Lerp(a.at, b.at, along), Vector2.Lerp(a.uv, b.uv, along), a.cell));
-                        }
-                        if (polygon.Count < 3) continue;
-                        // A face lying along the fold is on both sides; keep it once.
-                        if (keep < 0f && Side(corner[0].at) == 0f && Side(corner[1].at) == 0f && Side(corner[2].at) == 0f) continue;
                         int first = outCorners.Count;
                         foreach (var p in polygon) Add(p);
                         for (int i = 2; i < polygon.Count; i++)
@@ -173,6 +239,11 @@ namespace UnityTTD.Game
 
     /// <summary>Marks a part that stays upright on a slope, such as a tree.</summary>
     internal sealed class Standing : MonoBehaviour
+    {
+    }
+
+    /// <summary>Marks a length of track bent along its line, whose ends may reach past its tile.</summary>
+    internal sealed class Bent : MonoBehaviour
     {
     }
 

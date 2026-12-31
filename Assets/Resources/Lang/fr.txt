@@ -515,3 +515,4 @@ Some=Quelques-uns
 Many=Beaucoup
 Few=Peu
 Scattered trees=Arbres épars
+Report a bug=Signaler un bogue

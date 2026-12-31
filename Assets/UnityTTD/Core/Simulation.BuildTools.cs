@@ -156,8 +156,8 @@ namespace UnityTTD.Core
             {
                 if (!Map.Contains(tile)) continue;
                 var type = Map[tile];
-                // Open ground and the sea have nothing to clear.
-                if (type == TileType.Grass || type == TileType.Water && DockAt(tile) == null && !buoys.Contains(tile)) continue;
+                // Open ground and the sea have nothing to clear. Rivers and canals can be filled in.
+                if (type == TileType.Grass || type == TileType.Water && !Map.IsCanal(tile) && IsSea(tile) && DockAt(tile) == null && !buoys.Contains(tile)) continue;
                 // A few things lie on one another, such as a signal or waypoint on its track.
                 for (int layer = 0; layer < 3 && Map[tile] != TileType.Grass; layer++)
                 {

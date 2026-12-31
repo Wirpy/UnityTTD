@@ -515,3 +515,4 @@ Some=Några
 Many=Många
 Few=Få
 Scattered trees=Utspridda träd
+Report a bug=Rapportera ett fel

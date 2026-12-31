@@ -19,8 +19,20 @@ BOARD = paint('planks', '#785818', '#886820', '#6c4c10', '#947428')
 def wheel(m, x, y, r, hub=GREY, sides=12):
     """A wheel whose outer face is at y (negative on the right-hand side)."""
     s = 1 if y > 0 else -1
+    m.wheels.append((x, y, r))
     m.tube('y', (x, r), *sorted((y - s * 1.1, y)), r, '#181818', sides)
     m.tube('y', (x, r), *sorted((y, y + s * .12)), r * .55, hub, 8)
+
+
+def spokes(axle):
+    """The marks on one axle's wheels, a model of its own, so that the game can turn them."""
+    m = Model()
+    for x, y, r in axle:
+        s = 1 if y > 0 else -1
+        face, long, wide = y + s * .17, r * .8, r * .13
+        for a, b in ((long, wide), (wide, long)):
+            m.face([(x - a, face, r - b), (x + a, face, r - b), (x + a, face, r + b), (x - a, face, r + b)], '#c8c8c8', (0, s, 0))
+    return m
 
 
 def pair(m, x, y, r, hub=GREY, sides=12):

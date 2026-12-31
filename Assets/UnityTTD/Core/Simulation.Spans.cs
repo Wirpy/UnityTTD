@@ -20,14 +20,23 @@ namespace UnityTTD.Core
             if (Map.Contains(from) && Map.Contains(to) && Map.SpanAt(from) is Span old && !old.Tunnel && !old.Water
                 && old.Road == road && old.Other(from).Equals(to)) return ChangeBridge(old, kind);
             if (!road && !Available(railType)) return NotYet();
-            var allowed = CheckBridge(from, to, road, kind, out var span);
+            var founded = new List<TileCoord>();
+            var allowed = CheckBridge(from, to, road, kind, out var span, founded: founded);
             if (!allowed.Ok) return allowed;
-            return Build(span, BridgePrice(BridgeType.Of(kind), span.Length + 1, road, railType), railType);
+            var result = Build(span, BridgePrice(BridgeType.Of(kind), span.Length + 1, road, railType)
+                + founded.Count * Settings.foundationCost, railType);
+            if (!result.Ok) return result;
+            foreach (var end in founded)
+            {
+                Map.SetFoundation(end, true);
+                changedTiles.Add(end);
+            }
+            return result;
         }
 
         /// <summary>Whether a bridge may be built there now, and if so what it would be.</summary>
         private CommandResult CheckBridge(TileCoord from, TileCoord to, bool road, BridgeKind kind, out Span span, TileCoord? fromRoad = null,
-            bool betweenChecked = false)
+            bool betweenChecked = false, List<TileCoord> founded = null)
         {
             span = null;
             if (!Map.Contains(from) || !Map.Contains(to)) return CommandResult.Fail("That is outside the map.");
@@ -44,14 +53,40 @@ namespace UnityTTD.Core
             if (length - 1 > type.Longest) return CommandResult.Fail($"A {type.Name.ToLowerInvariant()} bridge can cross {type.Longest} tiles at most.");
 
             var forward = Track.Toward(from, to);
-            foreach (var (end, inward) in new[] { (from, forward), (to, Track.Opposite(forward)) })
+            foreach (var end in new[] { from, to })
             {
                 if (!ClearForEnd(end) && !end.Equals(fromRoad)) return CommandResult.Fail("Both ends of a bridge need open ground.");
-                int rise = Rise(end, inward);
-                if (rise != 0 && rise != -1) return CommandResult.Fail("A bridge starts on flat ground or on a slope going down under it.");
             }
-            int deck = Map.TileHeight(from) + 1;
-            if (Map.TileHeight(to) + 1 != deck) return CommandResult.Fail("Both ends of a bridge have to be at the same height.");
+            // Each end meets the deck as it lies, if it is flat or falls away under the bridge, or
+            // on a foundation that makes it level, where the caller is one that may add it.
+            bool foundations = founded != null;
+            int rise = Rise(from, forward), farRise = Rise(to, Track.Opposite(forward));
+            int lies = rise == 0 || rise == -1 ? Map.TileHeight(from) + 1 : -1;
+            int farLies = farRise == 0 || farRise == -1 ? Map.TileHeight(to) + 1 : -1;
+            int raised = foundations && !Map.IsFlat(from) ? Highest(from) + 1 : -1;
+            int farRaised = foundations && !Map.IsFlat(to) ? Highest(to) + 1 : -1;
+            if (lies < 0 && raised < 0 || farLies < 0 && farRaised < 0)
+            {
+                return CommandResult.Fail("A bridge starts on flat ground or on a slope going down under it.");
+            }
+            // As few foundations as will bring the two ends to one height.
+            int deck = -1, fewest = 3;
+            foreach (var (height, needs) in new[] { (lies, 0), (raised, 1) })
+            {
+                foreach (var (farHeight, farNeeds) in new[] { (farLies, 0), (farRaised, 1) })
+                {
+                    if (height < 0 || height != farHeight || needs + farNeeds >= fewest) continue;
+                    deck = height;
+                    fewest = needs + farNeeds;
+                }
+            }
+            if (deck < 0) return CommandResult.Fail("Both ends of a bridge have to be at the same height.");
+            if (deck > GameMap.MaxHeight) return CommandResult.Fail("The bridge would be too high.");
+            if (founded != null)
+            {
+                if (lies != deck) founded.Add(from);
+                if (farLies != deck) founded.Add(to);
+            }
 
             span = new Span(from, to, false, road, deck, kind);
             if (betweenChecked) return CommandResult.Success;
@@ -228,6 +263,7 @@ namespace UnityTTD.Core
                 Map.SetRailType(end, RailType.Rail);
                 Map.SetOwner(end, Nobody);
                 Map.SetRoadOwner(end, Nobody);
+                Map.SetFoundation(end, false);
                 Map[end] = TileType.Grass;
             }
             return result;

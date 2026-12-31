@@ -101,7 +101,7 @@ namespace UnityTTD.Game
                 return;
             }
             var route = Route();
-            if (tool == Tool.Rail && !LevelFirst(route, DragLock.None)) return;
+            if ((tool == Tool.Rail || tool == Tool.Road) && !LevelFirst(route, DragLock.None)) return;
             Command command = tool == Tool.Rail ? (Command)new BuildRailLineCommand(route, railType) : new BuildRoadLineCommand(route, tool == Tool.Tramway);
             var sound = BuildSound();
             Do(command, result =>
