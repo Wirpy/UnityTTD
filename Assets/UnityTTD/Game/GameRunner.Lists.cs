@@ -295,12 +295,18 @@ namespace UnityTTD.Game
 
         private void DrawPlacePicture()
         {
-            var room = GUILayoutUtility.GetRect(10f, 120f, GUILayout.ExpandWidth(true));
+            var room = GUILayoutUtility.GetRect(10f, PlacePictureHeight, GUILayout.ExpandWidth(true));
             if (current.View == null) current.View = new VehicleView(transform);
             GUI.Box(room, GUIContent.none);
-            if (Event.current.type == EventType.Repaint) GUI.DrawTexture(new Rect(room.x + 1f, room.y + 1f, room.width - 2f, room.height - 2f), current.View.Picture);
+            if (Event.current.type == EventType.Repaint)
+            {
+                current.Pictured = new Vector2(room.width - 2f, room.height - 2f);
+                GUI.DrawTexture(new Rect(room.x + 1f, room.y + 1f, room.width - 2f, room.height - 2f), current.View.Picture);
+            }
             if (GUI.Button(room, new GUIContent("", T("Show")), GUIStyle.none)) Look(PlacePictured(current).Value);
         }
+
+        private const float PlacePictureHeight = 170f;
 
         private void UpdatePlaceViews()
         {
@@ -308,11 +314,44 @@ namespace UnityTTD.Game
             {
                 var tile = open.View == null ? null : PlacePictured(open);
                 if (!tile.HasValue) continue;
-                open.View.Fit((int)((open.Area.width - 30f) * uiScale), (int)(120f * uiScale));
-                var centre = new Vector3(tile.Value.X + 0.5f, 0f, tile.Value.Y + 0.5f);
-                centre.y = world.GroundHeight(centre);
-                open.View.Watch(open.Closed || open.Rolled ? (Vector3?)null : centre);
+                var size = open.Pictured == Vector2.zero ? new Vector2(open.Area.width - 30f, PlacePictureHeight) : open.Pictured;
+                open.View.Fit((int)(size.x * uiScale), (int)(size.y * uiScale));
+                Frame(open, tile.Value, out var centre, out float from);
+                open.View.Watch(open.Closed || open.Rolled ? (Vector3?)null : centre, from);
             }
+        }
+
+        /// <summary>
+        /// Where a window's view looks and from how far: the middle of the whole of an industry,
+        /// near enough that it fills the picture.
+        /// </summary>
+        private void Frame(GameWindow open, TileCoord tile, out Vector3 centre, out float from)
+        {
+            centre = new Vector3(tile.X + 0.5f, 0f, tile.Y + 0.5f);
+            from = open.Subject == Subject.Town ? 9f : 4f;
+            // By its corner, which in an irregular industry such as a forest it may not stand on.
+            Industry industry = null;
+            if (open.Subject == Subject.Industry)
+            {
+                foreach (var each in simulation.Cargo.Industries)
+                {
+                    if (each.Tile.Equals(tile)) industry = each;
+                }
+            }
+            if (industry != null)
+            {
+                var low = new Vector2(float.MaxValue, float.MaxValue);
+                var high = new Vector2(float.MinValue, float.MinValue);
+                foreach (var cell in industry.Cells)
+                {
+                    low = Vector2.Min(low, new Vector2(cell.X, cell.Y));
+                    high = Vector2.Max(high, new Vector2(cell.X + 1, cell.Y + 1));
+                }
+                centre = new Vector3((low.x + high.x) / 2f, 0f, (low.y + high.y) / 2f);
+                from = 2f + (high - low).magnitude;
+            }
+            // A little above the ground, where the buildings are.
+            centre.y = world.GroundHeight(centre) + 0.3f;
         }
 
         // A town's area.
@@ -352,7 +391,6 @@ namespace UnityTTD.Game
                 if (!Shows(simulation.News[i])) continue;
                 papers.Clear();
                 papers.Add(simulation.News[i]);
-                paperSince = Time.unscaledTime;
                 return;
             }
         }

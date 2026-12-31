@@ -72,13 +72,14 @@ namespace UnityTTD.Game
         private bool DrawRoadModels(TileCoord tile, Vector3 at)
         {
             if (!HasModel(StraightRoad)) return false;
-            bool town = false;
-            for (int i = 0; i < 9; i++)
+            bool town = ByHouses(tile);
+            bool paved = town;
+            if (!paved && !StraightThrough(tile, out _))
             {
-                var near = tile.Offset(i % 3 - 1, i / 3 - 1);
-                town |= simulation.Map.Contains(near) && simulation.Map[near] == TileType.House;
+                // Where the roads leading in have pavements, the corner between them is paved too.
+                foreach (var next in RoadArms(tile)) paved |= ByHouses(next);
             }
-            if (town) Put(Paving, at, Vector3.forward);
+            if (paved) Put(Paving, at, Vector3.forward);
             foreach (var next in simulation.Map.Neighbours(tile))
             {
                 if (simulation.Map[next] != TileType.RoadDepot || !simulation.RoadDepotEntrance(next, out var road) || !road.Equals(tile)) continue;
@@ -144,13 +145,28 @@ namespace UnityTTD.Game
             return true;
         }
 
+        private bool ByHouses(TileCoord tile)
+        {
+            for (int i = 0; i < 9; i++)
+            {
+                var near = tile.Offset(i % 3 - 1, i / 3 - 1);
+                if (simulation.Map.Contains(near) && simulation.Map[near] == TileType.House) return true;
+            }
+            return false;
+        }
+
         /// <summary>A young tree on each pavement.</summary>
         private void DrawStreetTrees(TileCoord tile, Vector3 at, Vector3 along)
         {
             int number = TreeKinds[Mix(tile.X, tile.Y, 71) % TreeKinds.Length];
             if (!models.Has(number)) return;
             var across = Vector3.Cross(Vector3.up, along.normalized);
-            foreach (float side in new[] { -0.4f, 0.4f }) models.Add(number, parent, at + across * side).localScale = Vector3.one * 0.45f;
+            foreach (float side in new[] { -0.4f, 0.4f })
+            {
+                var tree = models.Add(number, parent, at + across * side);
+                tree.gameObject.AddComponent<Standing>();
+                tree.localScale = Vector3.one * 0.45f;
+            }
         }
 
         /// <summary>Whether the road runs straight across a tile from side to side, and which way.</summary>

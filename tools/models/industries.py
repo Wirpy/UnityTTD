@@ -4,7 +4,6 @@ from buildings import House, RUST, SLATE, TAN, rows
 from kit import Model, TILE, cross, normal, paint, shade, up
 
 DIRT = paint('speckle', '#583010', '#4c2808', '#643818', '#582c0c', '#6c4020', '#4c3414')
-EARTH = paint('speckle', '#3c681c', '#4c7420', '#345c18', '#5c5c24', '#446c24', '#3c6420')
 COAL = paint('speckle', '#101010', '#202020', '#181818', '#303030', '#404040')
 OCHRE = paint('brick', '#a08450', '#94783c', '#ac9058', '#8c7038', '#b49c64', '#988048')
 TIMBER = paint('boards', '#6c3818', '#5c2c10', '#784420', '#643414')
@@ -21,8 +20,10 @@ IRON, STEEL, DARK, SAND = '#484848', '#747474', '#1c1410', '#c8b078'
 
 
 def tile(what=DIRT):
+    """A piece on its own floor, or with `what` None straight on the land's own ground."""
     m, z = Model(), .4
-    m.face([(0, 0, z), (TILE, 0, z), (TILE, TILE, z), (0, TILE, z)], what)
+    if what:
+        m.face([(0, 0, z), (TILE, 0, z), (TILE, TILE, z), (0, TILE, z)], what)
     return m
 
 
@@ -246,9 +247,9 @@ def double_barn():
     return m
 
 
-def logs(bark, spread_out=False):
+def logs(bark, spread_out=False, floor=DIRT):
     """2070 and 2071: a stack of logs lying along y, cut ends showing."""
-    m, rnd = tile(), random.Random(2070 + spread_out)
+    m, rnd = tile(floor), random.Random(2070 + spread_out)
     r, x0, count = 2, .06 * TILE, 8
     for row in range(3):
         for i in range(count - row):
@@ -263,7 +264,7 @@ def logs(bark, spread_out=False):
 
 def clearing():
     """2077: the forest floor with stumps between the trees."""
-    m = tile(EARTH)
+    m = tile(None)
     for x, y in ((.5, .5), (.5, .14), (.14, .5), (.86, .5), (.5, .86)):
         m.tube('z', (x * TILE, y * TILE), .4, 2.4, 1.5, BROWN_BARK, 8, 1.2, CUT)
     return m
@@ -283,7 +284,7 @@ MID_X = MID_Y = TILE / 2
 
 def pump_jack():
     """2174: a nodding pump beside its motor house."""
-    m = tile(EARTH)
+    m = tile(None)
     m.box(6, 39, 16, 29, .4, 2, CONCRETE)
     for y in (18, 27):
         beam(m, (15, y, 2), (21, 22.5, up(21)), .8, RED_IRON)
@@ -410,7 +411,7 @@ def oil_rig():
 
 def farm_house(tree):
     """2108 and 2109: the white farmhouse, one with a tree in its yard."""
-    m = tile(EARTH)
+    m = tile(None)
     house = House(m, (.18, .66), (.3, .82), 14, WHITE_WALL, '#8c9098')
     house.windows((2, 2), [3, 9], 2.6, 3, split=False)
     house.gable(9, 'x', SLATE)
@@ -433,7 +434,7 @@ def farm_house(tree):
 
 def farm_barn():
     """2113: a grey barn with a wide door."""
-    m = tile(EARTH)
+    m = tile(None)
     house = House(m, (.12, .82), (.2, .8), 13, paint('ribs', '#9ca0a8', '#b0b4bc'), '#686c74')
     house.panel('left', 6, house.length('left') - 6, 0, 10, BLUE_TANK, .12)
     house.windows((1, 3), [5], 3, 3, sides=('right', 'back left'))
@@ -443,7 +444,7 @@ def farm_barn():
 
 def silos():
     """2115: two tall silos with blue caps."""
-    m = tile(EARTH)
+    m = tile(None)
     for x, y in ((15, 17), (29, 29)):
         turned(m, (x, y), [(.4, 6), (up(42), 6)], paint('ribs', '#9ca0a8', '#b8bcc4'), 14)
         turned(m, (x, y), [(up(42), 6.3), (up(45), 5), (up(47), .2)], BLUE_TANK, 14)
@@ -455,7 +456,7 @@ def silos():
 
 def animal_sheds():
     """2111: two low sheds, open to the front."""
-    m = tile(EARTH)
+    m = tile(None)
     for b in ((.08, .46), (.54, .92)):
         house = House(m, (.15, .8), b, 9, TIMBER, '#3c2810')
         house.panel('left', 2, house.length('left') - 2, 0, 6.5, '#a87828', .12)
@@ -465,7 +466,8 @@ def animal_sheds():
 
 def pen():
     """2117: a fenced pen with animals and a long trough."""
-    m = tile()
+    m = tile(None)
+    m.face([(3, 3, .4), (42, 3, .4), (42, 42, .4), (3, 42, .4)], DIRT)          # trodden inside the fence only
     for a, b in ((3, 3), (3, 42)), ((3, 42), (42, 42)), ((42, 42), (42, 3)), ((42, 3), (3, 3)):
         for i in range(7):
             x, y = (a[k] + (b[k] - a[k]) * i / 7 for k in (0, 1))
@@ -686,6 +688,8 @@ def bank(number):
     return build
 
 
+# The forest's own stack of logs: 2071 without a floor, which the sawmill keeps.
+OWN_FOREST_LOGS = 302071
 MODELS = {602013: winding_wheels, 602174: walking_beam, 2174: pump_jack, 2086: flare_tower, 2089: cracker, 2092: columns, 2083: tall_tank, 2080: round_tank,
           2095: refinery_office, 2098: oil_rig, 2108: lambda: farm_house(True), 2109: lambda: farm_house(False),
           2113: farm_barn, 2115: silos, 2111: animal_sheds, 2117: pen, 2150: factory_chimneys, 2151: factory_tower,
@@ -694,4 +698,5 @@ MODELS = {602013: winding_wheels, 602174: walking_beam, 2174: pump_jack, 2086: f
           2331: ore_shed, 2339: ore_crusher, 2180: bank(2180), 2181: bank(2181),
           2013: winding_tower, 2018: mine_office, 2021: mine_hall, 2022: tile, 2023: coal_heap, 2047: cooling_tower,
           2050: boiler_house, 2053: switch_house, 2063: big_barn, 2066: saw_shed, 2069: double_barn,
-          2070: lambda: logs(BARK), 2071: lambda: logs(BROWN_BARK, True), 2077: clearing}
+          2070: lambda: logs(BARK), 2071: lambda: logs(BROWN_BARK, True), 2077: clearing,
+          OWN_FOREST_LOGS: lambda: logs(BROWN_BARK, True, None)}
