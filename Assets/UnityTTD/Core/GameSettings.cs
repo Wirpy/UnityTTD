@@ -30,6 +30,15 @@ namespace UnityTTD.Core
         public int variety = 0;
         /// <summary>Rivers on a new map: 0 none, 1 few, 2 many, 3 a medium number.</summary>
         public int rivers = 0;
+        /// <summary>
+        /// Mountain ranges on a new map: 0 none, 1 few, 2 some, 3 many. With any, the land is
+        /// shaped before the towns are placed, and the ranges grow higher with the map.
+        /// </summary>
+        public int mountainRanges = 0;
+        /// <summary>Large lakes on a new map: 0 none, 1 few, 2 some, 3 many.</summary>
+        public int largeLakes = 0;
+        /// <summary>Forests on a new map: 0 for trees scattered all over, 1 few, 2 some, 3 many.</summary>
+        public int forests = 0;
         /// <summary>Quarter turns clockwise that a heightmap's picture is given, 0 to 3.</summary>
         public int heightmapTurn;
         /// <summary>

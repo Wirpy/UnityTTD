@@ -25,9 +25,10 @@ namespace UnityTTD.Core
 
         /// <summary>
         /// Scatters more towns over dry open ground until there are enough or no room is left.
-        /// With level set the land is a heightmap's, and each site is levelled first.
+        /// With level set the land is a heightmap's, and each site is levelled first. With a peak
+        /// it is land with ranges of about that height, and the towns keep to its lower half.
         /// </summary>
-        public static void AddMoreTowns(GameMap map, GameSettings settings, List<Town> towns, bool level)
+        public static void AddMoreTowns(GameMap map, GameSettings settings, List<Town> towns, bool level, int peak = 0)
         {
             // Its own random numbers, so that the first two towns and the trees stay as they were.
             var random = new Random(unchecked(settings.seed * 97 + 29));
@@ -42,6 +43,7 @@ namespace UnityTTD.Core
                     var centre = new TileCoord(random.Next(margin, map.Width - margin), random.Next(margin, map.Height - margin));
                     if (towns.Exists(t => t.Centre.ManhattanDistance(centre) < TownSpacing) || !IsDry(map, centre)) continue;
                     if (level && !TryLevelBeside(map, centre, towns)) continue;
+                    if (peak > 0 && !TryLevelNear(map, centre, Math.Max(2, peak / 2))) continue;
                     site = centre;
                 }
                 if (site == null) return;

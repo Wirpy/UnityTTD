@@ -25,6 +25,9 @@ namespace UnityTTD.Core
         public static readonly string[] RiverNames = { "None", "Few", "Medium", "Many" };
         /// <summary>What GameSettings.rivers is for each name.</summary>
         public static readonly int[] RiverAmounts = { 0, 1, 3, 2 };
+        /// <summary>For mountain ranges, large lakes and forests.</summary>
+        public static readonly string[] FeatureNames = { "None", "Few", "Some", "Many" };
+        public static readonly string[] ForestNames = { "Scattered trees", "Few", "Some", "Many" };
         public static readonly string[] HeightmapTurnNames = { "Not turned", "Quarter right", "Half turn", "Quarter left" };
         public static readonly string[] EconomyNames = { "Original", "Smooth", "Frozen" };
         /// <summary>What GameSettings.economyType is for each name.</summary>
@@ -67,6 +70,8 @@ namespace UnityTTD.Core
         public int Terrain;
         public int Sea;
         public int Rivers;
+        /// <summary>Indexes into FeatureNames, and ForestNames for the last.</summary>
+        public int Ranges, Lakes, Forests;
         /// <summary>Quarter turns clockwise for a heightmap.</summary>
         public int HeightmapTurn;
         /// <summary>Index into EconomyNames.</summary>
@@ -138,6 +143,9 @@ namespace UnityTTD.Core
                 ? CustomTerrain : Closest(HillHeights, settings.hillHeight),
             Sea = Math.Max(0, Math.Min(SeaNames.Length - 1, settings.seaCoasts)),
             Rivers = Math.Max(0, Array.IndexOf(RiverAmounts, settings.rivers)),
+            Ranges = Math.Max(0, Math.Min(FeatureNames.Length - 1, settings.mountainRanges)),
+            Lakes = Math.Max(0, Math.Min(FeatureNames.Length - 1, settings.largeLakes)),
+            Forests = Math.Max(0, Math.Min(ForestNames.Length - 1, settings.forests)),
             HeightmapTurn = settings.heightmapTurn & 3,
             Economy = Math.Max(0, Array.IndexOf(EconomyTypes, settings.economyType)),
             TimeInMinutes = settings.timeInMinutes,
@@ -178,6 +186,9 @@ namespace UnityTTD.Core
             settings.waterEdges = WaterEdges;
             settings.seaPercent = SeaLevel == CustomSeaLevel ? Math.Max(1, Math.Min(90, SeaPercent)) : SeaLevelPercents[SeaLevel];
             settings.rivers = RiverAmounts[Rivers];
+            settings.mountainRanges = Ranges;
+            settings.largeLakes = Lakes;
+            settings.forests = Forests;
             settings.heightmapTurn = HeightmapTurn;
             settings.economyType = EconomyTypes[Economy];
             settings.timeInMinutes = TimeInMinutes;

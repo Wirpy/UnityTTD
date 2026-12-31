@@ -11,6 +11,8 @@ namespace UnityTTD.Game
     public partial class WorldView
     {
         private static readonly int[] TreeKinds = { 1579, 1586, 1593, 1600, 1607, 1614, 1621, 1628, 1635, 1642, 1649, 1656, 1663, 1670, 1677, 1684, 1691, 1698, 1705 };
+        /// <summary>Those of them that are not conifers.</summary>
+        private static readonly int[] LeafTrees = { 1579, 1586, 1593, 1607, 1614, 1621, 1635, 1649, 1656, 1677, 1684, 1691, 1705 };
 
         private const int BusModel = 3284;
         // The road truck and rail wagon drawn for each cargo. Other cargo travels as goods.
@@ -149,7 +151,9 @@ namespace UnityTTD.Game
             for (int i = 0; i < 3; i++)
             {
                 int chosen = simulation.Map.SpeciesAt(tile);
-                int number = TreeKinds[chosen >= 0 ? chosen % TreeKinds.Length : Mix(tile.X, tile.Y, 3 + i) % TreeKinds.Length];
+                int mix = Mix(tile.X, tile.Y, 3 + i), conifers = simulation.ConifersIn100(tile);
+                var kinds = conifers < 0 || chosen >= 0 ? TreeKinds : Mix(tile.X, tile.Y, 70 + i) % 100 < conifers ? Conifers : LeafTrees;
+                int number = kinds[(chosen >= 0 ? chosen : mix) % kinds.Length];
                 if (!models.Has(number)) return false;
                 var tree = models.Add(number, parent, at + TreeSpot(tile, i));
                 tree.gameObject.AddComponent<Standing>();

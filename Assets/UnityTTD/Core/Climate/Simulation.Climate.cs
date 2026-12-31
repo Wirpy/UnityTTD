@@ -26,7 +26,25 @@ namespace UnityTTD.Core
         /// <summary>The snow comes no higher up than on alpine land, so that a custom height still has some.</summary>
         private const int TallestPreset = 24;
 
-        public int SnowLine => Settings.snowLine > 0 ? Settings.snowLine : Math.Max(1, (Math.Min(Settings.hillHeight, TallestPreset) + 1) / 2);
+        public int SnowLine => Settings.snowLine > 0 ? Settings.snowLine
+            // Above the hills between the ranges, or nearly all the land would be white.
+            : Settings.mountainRanges > 0 ? Math.Max(3, MapGenerator.PeakHeight(Map.ShorterSide, Settings.hillHeight) / 4)
+            : Math.Max(1, (Math.Min(Settings.hillHeight, TallestPreset) + 1) / 2);
+
+        /// <summary>No forest is planted from this height up.</summary>
+        private int TreeLine => Settings.mountainRanges > 0
+            ? Math.Max(3, MapGenerator.PeakHeight(Map.ShorterSide, Settings.hillHeight) * 7 / 10) : GameMap.MaxHeight + 1;
+
+        /// <summary>
+        /// How many in a hundred of the trees on a tile are conifers, more of them higher up, or
+        /// -1 on a map without forests, where all kinds are mixed.
+        /// </summary>
+        public int ConifersIn100(TileCoord tile)
+        {
+            if (Settings.forests <= 0) return -1;
+            int line = Settings.mountainRanges > 0 ? TreeLine : Math.Max(4, Settings.hillHeight);
+            return Math.Min(95, 15 + 110 * Map.TileHeight(tile) / line);
+        }
 
         public Zone ZoneAt(TileCoord tile)
         {

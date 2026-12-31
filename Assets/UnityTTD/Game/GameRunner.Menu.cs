@@ -357,6 +357,9 @@ namespace UnityTTD.Game
                 GUILayout.Label(T("The heightmap decides the land."));
                 return;
             }
+            choices.Ranges = Choice("Mountain ranges", choices.Ranges, NewGameChoices.FeatureNames);
+            choices.Lakes = Choice("Large lakes", choices.Lakes, NewGameChoices.FeatureNames);
+            choices.Forests = Choice("Forests", choices.Forests, NewGameChoices.ForestNames);
             choices.Smoothness = Choice("Smoothness of hills", choices.Smoothness, NewGameChoices.SmoothnessNames);
             choices.Variety = Choice("Variety (plains and mountains)", choices.Variety, NewGameChoices.VarietyNames);
             choices.SeaLevel = Choice("Sea level (share of the map that is water)", choices.SeaLevel, NewGameChoices.SeaLevelNames);
