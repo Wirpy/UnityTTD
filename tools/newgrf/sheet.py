@@ -20,11 +20,14 @@ def render(model, angle, longer=1.0):
     draw = ImageDraw.Draw(image)
     toward = np.array((-cos * math.cos(ELEVATION), sin * math.cos(ELEVATION), math.sin(ELEVATION)))
     faces = []
-    for part, (d, colour, corners) in ((m, q) for m in model.get('parts', [model]) for q in quads(m)):
+    parts = model.get('parts', [model])
+    ends = [e for p in parts for e in (p['origin'][0], p['origin'][0] + p['solid'].shape[0] * p['step'])]
+    middle = np.array(((min(ends) + max(ends)) / 2, 0, 0))          # trailers included
+    for part, (d, colour, corners) in ((m, q) for m in parts for q in quads(m)):
         n = np.array(NORMALS[d], float)
         if n @ toward <= 0:
             continue
-        pts = [part['origin'] + np.array(c) * part['step'] for c in corners]
+        pts = [part['origin'] - middle + np.array(c) * part['step'] for c in corners]
         screen, near = [], 0
         for f, r, u in pts:
             f *= longer
@@ -52,7 +55,7 @@ def sheet(path, rows, title):
     global BOX, SCALE
     font = ImageFont.load_default(size=26)
     # cells big enough for the longest model, at about the same size on the sheet
-    longest = max(max(sum(p['size'][0] for p in m.get('parts', [m])), m['size'][1],
+    longest = max(max(sum(p['size'][0] for p in m.get('parts', [m])) * 1.4, m['size'][1],
                       max(s.rgba.shape[1] / s.zoom for s in sprites)) for _, sprites, m in rows)
     wide = max(44, int(longest) + 8)
     SCALE = max(3, min(8, round(352 / wide)))
