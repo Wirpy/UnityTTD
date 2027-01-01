@@ -270,12 +270,16 @@ namespace UnityTTD.Core
                 }
             }
 
+            float before = 1f - untilMonth / monthSeconds;
             untilMonth -= seconds;
             if (untilMonth <= 0f)
             {
+                IndustryDays(before, 1f);
                 untilMonth += monthSeconds;
                 EndMonth();
+                IndustryDays(0f, 1f - untilMonth / monthSeconds);
             }
+            else IndustryDays(before, 1f - untilMonth / monthSeconds);
 
             untilProduction -= seconds;
             if (untilProduction <= 0f)
@@ -449,33 +453,43 @@ namespace UnityTTD.Core
         private void EndMonth()
         {
             months++;
-            foreach (var industry in industries.ToArray())
+            foreach (var industry in industries)
             {
                 industry.Figures.Close();
-                int before = industry.Rate;
+                industry.CloseMonth();
+            }
+        }
+
+        /// <summary>
+        /// Where in the month an industry has its day, from 0 to 1. It comes from where it stands, so
+        /// that it stays the same through saves, and changes and their news are spread over the month.
+        /// </summary>
+        private static float DayOf(Industry industry) =>
+            (unchecked((uint)(industry.Tile.X * 73856093) ^ (uint)(industry.Tile.Y * 19349663)) >> 7) % 1000 / 1000f;
+
+        /// <summary>Gives the industries whose day falls in this part of the month their monthly change.</summary>
+        private void IndustryDays(float from, float to)
+        {
+            List<Industry> due = null;
+            foreach (var industry in industries)
+            {
+                float day = DayOf(industry);
+                if (day >= from && day < to) (due ??= new List<Industry>()).Add(industry);
+            }
+            if (due == null) return;
+            foreach (var industry in due)
+            {
                 if (industry.Closing)
                 {
                     TakeAway(industry);
                     closed.Add(industry);
                     Announce($"The {Named(industry)} has closed.", NewsKind.Industry, industry.Tile);
+                    continue;
                 }
-                else if (!industry.EndMonth(random, settings.economyType == SmoothEconomy)) Close(industry);
-                else ReportChange(industry, before);
-            }
-            if (settings.economyType == OriginalEconomy) ChangeAsOriginal();
-        }
-
-        /// <summary>A few industries picked at random change, more of them on a larger map.</summary>
-        private void ChangeAsOriginal()
-        {
-            int changes = (int)OriginalChanges;
-            if (random.NextDouble() < OriginalChanges - changes) changes++;
-            for (; changes > 0 && industries.Count > 0; changes--)
-            {
-                var industry = industries[random.Next(industries.Count)];
-                if (industry.Closing) continue;
                 int before = industry.Rate;
-                if (!industry.ChangeAsOriginal(random)) Close(industry);
+                if (!industry.Change(random, settings.economyType == SmoothEconomy)
+                    || settings.economyType == OriginalEconomy && random.NextDouble() * industries.Count < OriginalChanges
+                        && !industry.ChangeAsOriginal(random)) Close(industry);
                 else ReportChange(industry, before);
             }
         }
@@ -489,7 +503,11 @@ namespace UnityTTD.Core
 
         private void ReportChange(Industry industry, int before)
         {
-            if (industry.Rate != before) Announce($"The {Named(industry)} production {(industry.Rate > before ? "rose" : "fell")}.", NewsKind.Industry, industry.Tile);
+            // As OpenTTD by default: only changes of a tenth or more, and only where a station could serve it.
+            int change = industry.Rate - before;
+            if (change == 0 || Math.Abs(change) * 10 < before || !stations.Any(s => s.IsFirst && s.Reaches(industry))) return;
+            int percent = before == 0 ? 100 : (int)Math.Round(Math.Abs(change) * 100.0 / before);
+            Announce($"Production at the {Named(industry)} {(change > 0 ? "rose" : "fell")} by {percent}%.", NewsKind.Industry, industry.Tile);
         }
 
         private bool Takes(CargoStation station, Industry industry, string cargoId) =>

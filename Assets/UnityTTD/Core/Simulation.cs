@@ -81,20 +81,20 @@ namespace UnityTTD.Core
             }
             else
             {
-                var road = PathFinder.Find(Map, west.Centre, east.Centre,
+                var road = settings.emptyStart ? null : PathFinder.Find(Map, west.Centre, east.Centre,
                     t => Map[t] != TileType.Water && Map[t] != TileType.House && (!ranges || Map.IsFlat(t)));
-                if (road == null) throw new InvalidOperationException("No road can be built between the towns.");
-                foreach (var tile in road) Map[tile] = TileType.Road;
+                if (road != null) foreach (var tile in road) Map[tile] = TileType.Road;
+                else if (!settings.emptyStart) throw new InvalidOperationException("No road can be built between the towns.");
                 MapGenerator.AddMoreTowns(Map, settings, towns, level: false, peak: peak);
                 CreateIndustries(content);
-                if (!settings.editing) AddStartingRoadDepot(road);
+                if (!settings.editing && road != null) AddStartingRoadDepot(road);
                 if (settings.forests <= 0) MapGenerator.AddTrees(Map, random);
                 if (!ranges) MapGenerator.AddHills(Map, settings.seed, settings.hillHeight, settings.smoothness, settings.variety);
                 if (settings.forests > 0) MapGenerator.AddForests(Map, settings.seed, settings.forests, TreeLine);
                 MapGenerator.AddRivers(Map, settings.seed, settings.rivers, peak);
                 CreateZonedIndustries();
 
-                if (!settings.editing)
+                if (!settings.editing && road != null)
                 {
                     var westStop = AddStop(road.Find(t => Map.IsStraightRoad(t)));
                     var eastStop = AddStop(road.FindLast(t => Map.IsStraightRoad(t)));
