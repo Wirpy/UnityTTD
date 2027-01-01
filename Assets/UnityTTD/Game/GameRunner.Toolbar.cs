@@ -85,7 +85,8 @@ namespace UnityTTD.Game
             {
                 // Only the host of a shared game sets its speed.
                 buttons.Add(Button("pause", Joined ? "The host sets the speed." : "Pause", _ => speed = speed == 0f ? 1f : 0f, speed == 0f, Joined));
-                buttons.Add(Button("fast", "Fast forward", _ => speed = speed > 1f ? 1f : 4f, speed > 1f, Joined));
+                buttons.Add(Button("fast", "Fast forward", at => Drop("speed", at,
+                    Array.ConvertAll(Speeds, one => Item($"{one}x speed", () => speed = one))), speed > 1f, Joined));
             }
             buttons.Add(Button("menu", "Options", at => Drop("options", at,
                 Item("Game options", () => Show(Screens.Options)),

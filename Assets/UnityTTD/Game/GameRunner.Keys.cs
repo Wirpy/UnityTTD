@@ -187,7 +187,7 @@ namespace UnityTTD.Game
             yield return new Shortcut(KeyCode.Delete, "Close pinned windows too", () => CloseAll(true), true);
             yield return new Shortcut(KeyCode.Backspace, "Close pinned windows too", () => CloseAll(true), true);
             yield return new Shortcut(KeyCode.Pause, "Pause", TogglePause);
-            yield return new Shortcut(KeyCode.Tab, "Fast forward", () => { if (!Joined) speed = speed > 1f ? 1f : 4f; });
+            yield return new Shortcut(KeyCode.Tab, "Fast forward", () => { if (!Joined) speed = NextSpeed(speed); });
             yield return new Shortcut(KeyCode.S, "Screenshot", () => TakeScreenshot(withPanels: true), ctrl: true);
             yield return new Shortcut(KeyCode.S, "Screenshot without panels", () => TakeScreenshot(withPanels: false), true, true);
             yield return new Shortcut(KeyCode.M, ReportName, AskForReport, ctrl: true);
