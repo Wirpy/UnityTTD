@@ -16,6 +16,9 @@ namespace UnityTTD.Game
         private const int StraightRoad = 1333, RoadMiddle = 1334, RoadBend = 1339, RoadArm = 1347;
         private const int DiagonalStraight = Own + 1333, TurnRight = Own + 1339, TurnLeft = Own + 1340, DiagonalBend = Own + 1341;
         private const int DiagonalArm = Own + 1347, Paving = 1313, StreetLamp = 1406;
+        // Pavement shaped to go round a bend, and the markings of a junction.
+        private const int BendPaving = Own + 1313, RightPaving = Own + 1314, LeftPaving = Own + 1315;
+        private const int DiagonalBendPaving = Own + 1316, DiagonalPaving = Own + 1317, ThroughLine = Own + 1334, GiveWay = Own + 1348;
         private const int StraightTrack = 1012, TrackLength = 1005;
         private const int OpenPlatforms = 1069, StationHouse = 1073, PlatformArches = 1075;
         private const int BusStopModel = 2700, BusSign = 2704, TruckStopModel = 2716, TruckSign = 2720;
@@ -73,13 +76,9 @@ namespace UnityTTD.Game
         {
             if (!HasModel(StraightRoad)) return false;
             bool town = ByHouses(tile);
-            bool paved = town;
-            if (!paved && !StraightThrough(tile, out _))
-            {
-                // Where the roads leading in have pavements, the corner between them is paved too.
-                foreach (var next in RoadArms(tile)) paved |= ByHouses(next);
-            }
-            if (paved) Put(Paving, at, Vector3.forward);
+            bool paved = Paved(tile);
+            if (paved) pavedRoads.Add(tile);
+            else pavedRoads.Remove(tile);
             foreach (var next in simulation.Map.Neighbours(tile))
             {
                 if (simulation.Map[next] != TileType.RoadDepot || !simulation.RoadDepotEntrance(next, out var road) || !road.Equals(tile)) continue;
@@ -88,6 +87,7 @@ namespace UnityTTD.Game
 
             if (StraightThrough(tile, out var along))
             {
+                if (paved) Put(Paving, at, Vector3.forward);
                 Put(StraightRoad, at, along);
                 bool stop = simulation.StopAt(tile) != null || simulation.TruckStopAt(tile) != null;
                 bool crossing = simulation.Map.TrackAt(tile) != TrackPieces.None;
@@ -108,11 +108,15 @@ namespace UnityTTD.Game
                 // The bend joins the way it faces to the one on its right.
                 bool turned = Vector3.Dot(Vector3.Cross(Vector3.up, ways[0]), ways[1]) < 0f;
                 Put(RoadBend, at, turned ? ways[1] : ways[0]);
+                if (paved) Put(BendPaving, at, turned ? ways[1] : ways[0]);
                 return true;
             }
             // Squared arms would stick out past each other where a diagonal bends.
-            if (ways.Count == 2 && diagonal && DrawDiagonalRoad(at, ways[0], ways[1])) return true;
+            if (ways.Count == 2 && diagonal && DrawDiagonalRoad(at, ways[0], ways[1], paved)) return true;
+            if (paved) Put(Paving, at, Vector3.forward);
             Put(RoadMiddle, at, Vector3.forward);
+            if (ways.Count > 2 && !diagonal && simulation.StopAt(tile) == null && simulation.TruckStopAt(tile) == null
+                && simulation.Map.TrackAt(tile) == TrackPieces.None) DrawJunctionLines(at, ways);
             for (int i = 0; i < ways.Count; i++)
             {
                 // Diagonal arms lie partly over the others, so each a hair higher.
@@ -126,14 +130,14 @@ namespace UnityTTD.Game
         /// One piece for road that runs straight over a tile cornerwise, or bends by an eighth of a
         /// turn or between two diagonals. False for the sharper bends.
         /// </summary>
-        private bool DrawDiagonalRoad(Vector3 at, Vector3 first, Vector3 second)
+        private bool DrawDiagonalRoad(Vector3 at, Vector3 first, Vector3 second, bool paved)
         {
             bool cornerwise = first.x != 0f && first.z != 0f, other = second.x != 0f && second.z != 0f;
             float turn = Vector3.Dot(first.normalized, second.normalized);
             if (cornerwise && other)
             {
-                if (turn < -0.9f) Put(DiagonalStraight, at, first);
-                else if (Mathf.Abs(turn) < 0.1f) Put(DiagonalBend, at, first.normalized + second.normalized);
+                if (turn < -0.9f) Piece(DiagonalStraight, DiagonalPaving, first);
+                else if (Mathf.Abs(turn) < 0.1f) Piece(DiagonalBend, DiagonalBendPaving, first.normalized + second.normalized);
                 else return false;
                 return true;
             }
@@ -141,8 +145,89 @@ namespace UnityTTD.Game
             var along = cornerwise ? second : first;
             var off = cornerwise ? first : second;
             bool right = Vector3.Dot(Vector3.Cross(Vector3.up, along), off) > 0f;
-            Put(right ? TurnRight : TurnLeft, at, along);
+            Piece(right ? TurnRight : TurnLeft, right ? RightPaving : LeftPaving, along);
             return true;
+
+            void Piece(int road, int pavement, Vector3 facing)
+            {
+                Put(road, at, facing);
+                if (paved) Put(pavement, at, facing);
+            }
+        }
+
+        /// <summary>
+        /// Where three roads meet, the centre line of the one that runs through carries on and the
+        /// side road gives way. Where four meet, all of them give way.
+        /// </summary>
+        private void DrawJunctionLines(Vector3 at, List<Vector3> ways)
+        {
+            foreach (var way in ways)
+            {
+                if (ways.Count == 3 && ways.Exists(other => Vector3.Dot(way.normalized, other.normalized) < -0.9f))
+                {
+                    // The two ends of the through road share one line.
+                    if (way.x > 0f || way.z > 0f) Put(ThroughLine, at, way);
+                    continue;
+                }
+                var line = Put(GiveWay, at, way);
+                if (simulation.Settings.leftHandTraffic) line.localScale = new Vector3(-1f, 1f, 1f);
+            }
+        }
+
+        /// <summary>How far along the road a gap between houses is still paved from both sides.</summary>
+        private const int PavedReach = 4;
+
+        /// <summary>The road tiles last drawn with a pavement.</summary>
+        private readonly HashSet<TileCoord> pavedRoads = new HashSet<TileCoord>();
+
+        /// <summary>
+        /// Road is paved beside houses, and along a short stretch without any between two such
+        /// places, so that a town's pavements do not start and stop in patches.
+        /// </summary>
+        private bool Paved(TileCoord tile)
+        {
+            if (ByHouses(tile)) return true;
+            int sides = 0;
+            foreach (var next in RoadArms(tile))
+            {
+                if (LeadsToHouses(tile, next, PavedReach)) sides++;
+            }
+            return sides >= 2;
+        }
+
+        private bool LeadsToHouses(TileCoord from, TileCoord tile, int steps)
+        {
+            if (ByHouses(tile)) return true;
+            if (steps <= 1) return false;
+            foreach (var next in RoadArms(tile))
+            {
+                if (!next.Equals(from) && LeadsToHouses(tile, next, steps - 1)) return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// A house or road built or removed can pave or unpave road some way off. Draws those
+        /// tiles again.
+        /// </summary>
+        private void RepaveAround(HashSet<TileCoord> changed)
+        {
+            if (!HasModel(StraightRoad) || changed.Count == 0) return;
+            const int reach = PavedReach + 1;
+            var near = new HashSet<TileCoord>();
+            foreach (var tile in changed)
+            {
+                for (int dy = -reach; dy <= reach; dy++)
+                {
+                    for (int dx = -reach; dx <= reach; dx++) near.Add(tile.Offset(dx, dy));
+                }
+            }
+            var map = simulation.Map;
+            foreach (var tile in near)
+            {
+                if (!map.Contains(tile) || map[tile] != TileType.Road || map.SpanAt(tile) != null || !IsDrawn(tile)) continue;
+                if (Paved(tile) != pavedRoads.Contains(tile)) DrawTile(tile);
+            }
         }
 
         private bool ByHouses(TileCoord tile)

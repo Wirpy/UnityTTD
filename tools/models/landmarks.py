@@ -81,8 +81,8 @@ def shell():
 def church():
     """1436 on the graveyard of 1437: three gabled wings and a tower with a steeple."""
     m = Model()
-    m.box(.5, TILE - .5, .5, TILE - .5, 0, .5, LAWN)
-    m.box(TILE * .45, TILE - .5, TILE * .4, TILE * .56, .5, .7, SOOT)
+    # No ground of its own: the game's grass lies under the churchyard as it does around it.
+    m.box(TILE * .45, TILE - .5, TILE * .4, TILE * .56, 0, .2, SOOT)
     fence(m, 1, TILE - 1, 1, TILE - 1, '#6c3814')
     for x, y in ((.12, .2), (.12, .34), (.82, .12), (.82, .24), (.9, .75), (.78, .88), (.66, .88), (.14, .84)):
         m.box(x * TILE - .5, x * TILE + .5, y * TILE - 1.1, y * TILE + 1.1, 0, up(3.2), GREY)

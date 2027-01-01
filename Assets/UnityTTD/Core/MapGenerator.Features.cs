@@ -317,9 +317,11 @@ namespace UnityTTD.Core
             }
         }
 
-        /// <summary>Bare rock on the tops of the ranges, and rough ground just below it.</summary>
+        /// <summary>Bare rock on the tops of the ranges.</summary>
         public static void AddRockyTops(GameMap map, int seed, int peak)
         {
+            // The land does not always come up to the height that was aimed for.
+            peak = Math.Min(peak, map.HighestPoint);
             var ragged = new Noise(unchecked(seed * 197 + 67), 7);
             for (int y = 0; y < map.Height; y++)
             {
@@ -328,8 +330,7 @@ namespace UnityTTD.Core
                     var tile = new TileCoord(x, y);
                     if (map[tile] != TileType.Grass) continue;
                     double high = map.TileHeight(tile) + (ragged.At(x, y) - 0.5) * peak * 0.2;
-                    if (high > peak * 0.62) map.SetCover(tile, GroundCover.Rocks);
-                    else if (high > peak * 0.54) map.SetCover(tile, GroundCover.Rough);
+                    if (high > peak * 0.58) map.SetCover(tile, GroundCover.Crag);
                 }
             }
         }

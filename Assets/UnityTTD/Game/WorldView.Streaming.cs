@@ -42,6 +42,10 @@ namespace UnityTTD.Game
         private float backdropPainted;
         private int backdropStep;
         private Color32[] backdropColours;
+        /// <summary>The corners of the far land's sheet, and the tiles between two of them.</summary>
+        private Vector3[] backdropCorners;
+        private int backdropSpacing;
+        private bool backdropMoved;
         /// <summary>The row of the picture to be painted next.</summary>
         private int backdropRow;
 
@@ -175,6 +179,7 @@ namespace UnityTTD.Game
                         Destroy(mesh);
                         groundMeshes.Remove(tile);
                     }
+                    Uproot(tile);
                     lamps.Remove(tile);
                     freeLamps.Remove(tile);
                     spanLamps.Remove(tile);
@@ -285,6 +290,8 @@ namespace UnityTTD.Game
                     foreach (int corner in new[] { at, at + across + 1, at + across + 2, at, at + across + 2, at + 1 }) triangles[next++] = corner;
                 }
             }
+            backdropCorners = vertices;
+            backdropSpacing = step;
             backdropMesh = new Mesh { vertices = vertices, uv = uv, triangles = triangles };
             backdropMesh.RecalculateNormals();
 
@@ -300,6 +307,41 @@ namespace UnityTTD.Game
             backdrop.AddComponent<MeshRenderer>().sharedMaterial = backdropMaterial;
             backdrop.transform.SetParent(transform, false);
             PaintBackdrop(high);
+        }
+
+        /// <summary>Takes the sheet down with land that has been lowered, which would else be hidden under it.</summary>
+        private void LowerBackdrop(TileCoord tile)
+        {
+            if (backdropMesh == null) return;
+            var map = simulation.Map;
+            int step = backdropSpacing;
+            int across = (map.Width + step - 1) / step, up = (map.Height + step - 1) / step;
+            for (int y = tile.Y; y <= tile.Y + 1; y++)
+            {
+                for (int x = tile.X; x <= tile.X + 1; x++)
+                {
+                    float height = map.CornerHeight(x, y) * LevelHeight - 0.2f;
+                    for (int j = y / step; j <= Mathf.Min(up, (y + step - 1) / step); j++)
+                    {
+                        for (int i = x / step; i <= Mathf.Min(across, (x + step - 1) / step); i++)
+                        {
+                            int at = j * (across + 1) + i;
+                            if (backdropCorners[at].y <= height) continue;
+                            backdropCorners[at].y = height;
+                            backdropMoved = true;
+                        }
+                    }
+                }
+            }
+        }
+
+        private void UpdateBackdrop()
+        {
+            if (!backdropMoved) return;
+            backdropMoved = false;
+            backdropMesh.vertices = backdropCorners;
+            backdropMesh.RecalculateNormals();
+            backdropMesh.RecalculateBounds();
         }
 
         /// <summary>The average colour of the grass and water pictures.</summary>

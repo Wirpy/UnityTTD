@@ -73,19 +73,25 @@ namespace UnityTTD.Core
             else return CommandResult.Fail("You can only lay track on open ground.");
 
             if (crossing && !Map.IsFlat(tile)) return CommandResult.Fail(NeedsFlat);
-            bool founded = false;
-            if (!TrackFitsSlope(tile, piece))
+            var changed = new List<(TileCoord tile, Bed was)>();
+            if (OnCurve(tile))
             {
-                if (OnCurve(tile) || !TryFound(tile)) return CommandResult.Fail(WrongSlope);
-                founded = true;
-                cost += Settings.foundationCost;
+                if (!TrackFitsSlope(tile, piece)) return CommandResult.Fail(WrongSlope);
+            }
+            else
+            {
+                if (!(TrackBed(tile, existing | piece) is Bed bed)) return CommandResult.Fail(WrongSlope);
+                if (bed.Founded && !BedAt(tile).Same(bed)) cost += Settings.foundationCost;
+                Reshape(tile, bed, changed);
+                MeetTrack(tile, piece, changed);
             }
             var result = TrackMeetsCliff(tile, piece) ? CommandResult.Fail(Cliff) : Pay(cost);
             if (!result.Ok)
             {
-                if (founded) Map.SetFoundation(tile, false);
+                Unreshape(changed);
                 return result;
             }
+            foreach (var change in changed) changedTiles.Add(change.tile);
             if (type == TileType.Trees) TreesCleared(tile);
             Map.SetTrack(tile, existing | piece);
             Map.SetRailType(tile, railType);

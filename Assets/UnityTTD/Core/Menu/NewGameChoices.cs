@@ -151,7 +151,7 @@ namespace UnityTTD.Core
                 ? CustomTerrain : Closest(HillHeights, settings.hillHeight),
             Sea = Math.Max(0, Math.Min(SeaNames.Length - 1, settings.seaCoasts)),
             Rivers = Math.Max(0, Array.IndexOf(RiverAmounts, settings.rivers)),
-            Landscape = IsNatural(settings) ? NaturalLandscape : 0,
+            Landscape = settings.NaturalLand ? NaturalLandscape : 0,
             Ranges = Feature(settings, settings.mountainRanges),
             Lakes = Feature(settings, settings.largeLakes),
             Forests = Feature(settings, settings.forests),
@@ -242,12 +242,9 @@ namespace UnityTTD.Core
             }
         }
 
-        private static bool IsNatural(GameSettings settings) =>
-            settings.mountainRanges > 0 || settings.largeLakes > 0 || settings.forests > 0 || settings.fjords > 0;
-
         /// <summary>What the file says, or "Some" to start from if it asks for a classic landscape.</summary>
         private static int Feature(GameSettings settings, int amount) =>
-            IsNatural(settings) ? Math.Max(0, Math.Min(FeatureNames.Length - 1, amount)) : 2;
+            settings.NaturalLand ? Math.Max(0, Math.Min(FeatureNames.Length - 1, amount)) : 2;
 
         private static int[] Years()
         {

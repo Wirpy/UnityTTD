@@ -86,3 +86,11 @@ To bring a model into the game:
 
 Palettes, sprite offsets, bounding boxes, redraw flicker, junction overlay order, GRF building and
 BaNaNaS releases all belong to OpenTTD's 2D drawing.
+
+## Rendering
+
+The game uses Unity's Universal Render Pipeline (URP) with Forward+ and the GPU Resident Drawer. Its
+shaders are written for URP: `Models/Painted`, `Plain/Plain`, `OpenGFX/Cutout` and `OpenGFX/Billboard` under `Assets/Resources`.
+The sun's light and shadows are in `Assets/UnityTTD/Shaders`. A new shader needs `ShadowCaster` and
+`DepthOnly` passes that cut away the same pixels as its colour pass, and the DOTS instancing pragmas.
+The colour space stays Gamma.

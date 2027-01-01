@@ -145,15 +145,22 @@ namespace UnityTTD.Game
             return new Vector3((quarter % 2 == 0 ? -0.23f : 0.23f) + Nudge(10), 0f, (quarter < 2 ? -0.23f : 0.23f) + Nudge(20));
         }
 
+        /// <summary>Which model the i-th of a tile's trees is.</summary>
+        private int TreeModelAt(TileCoord tile, int i)
+        {
+            int chosen = simulation.Map.SpeciesAt(tile);
+            int mix = Mix(tile.X, tile.Y, 3 + i), conifers = simulation.ConifersIn100(tile);
+            var kinds = conifers < 0 || chosen >= 0 ? TreeKinds : Mix(tile.X, tile.Y, 70 + i) % 100 < conifers ? Conifers : LeafTrees;
+            return kinds[(chosen >= 0 ? chosen : mix) % kinds.Length];
+        }
+
         private bool DrawTreeModels(TileCoord tile, Vector3 at)
         {
             if (models == null) return false;
+            if (CanPlant(tile) && Plant(tile)) return true;
             for (int i = 0; i < 3; i++)
             {
-                int chosen = simulation.Map.SpeciesAt(tile);
-                int mix = Mix(tile.X, tile.Y, 3 + i), conifers = simulation.ConifersIn100(tile);
-                var kinds = conifers < 0 || chosen >= 0 ? TreeKinds : Mix(tile.X, tile.Y, 70 + i) % 100 < conifers ? Conifers : LeafTrees;
-                int number = kinds[(chosen >= 0 ? chosen : mix) % kinds.Length];
+                int number = TreeModelAt(tile, i);
                 if (!models.Has(number)) return false;
                 var tree = models.Add(number, parent, at + TreeSpot(tile, i));
                 tree.gameObject.AddComponent<Standing>();
