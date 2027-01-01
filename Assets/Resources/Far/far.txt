@@ -126,5 +126,5 @@ ground field2 84 60 43
 ground field3 59 77 26
 ground field4 76 78 35
 ground crag 95 94 85
-ground bog 62 92 30
+ground bog 57 89 36
 ground heath 55 83 31

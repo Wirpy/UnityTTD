@@ -124,29 +124,36 @@ def dot(ground, y, x, colour, strength=1.):
     ground[at] = ground[at] * (1 - strength) + np.array(colour, float) * strength
 
 
+def reeds(g,rng,spots,n):
+    ys,xs=np.nonzero(spots)
+    for k in rng.choice(len(ys),min(n,len(ys)),replace=False):
+        y,x=ys[k],xs[k]
+        dot(g,y-1,x+1,(24,44,14),.6); dot(g,y-1,x+2,(24,44,14),.4)
+        for dx,h in ((-1,3),(0,5),(1,4)):
+            if rng.random()<.85:
+                for i in range(h): dot(g,y+i,x+dx,(134,140,64) if dx==0 else (104,120,46))
+                if dx==0: dot(g,y+h,x,(122,86,44)); dot(g,y+h-1,x,(122,86,44))
+def ponds(g,rng,level,cells):
+    f=rough(rng,cells)*.75+noise(rng,cells*3)*.25
+    t=np.quantile(f,level); rim=np.quantile(f,level-.035)
+    paint(g,f>rim,(92,80,48),.85)
+    w=f>t
+    paint(g,w,(52,92,140),1)
+    paint(g,w&~np.roll(w,-2,0),(30,56,96),1)      # shaded northern bank
+    glint=w&(rng.random(f.shape)>.985)
+    paint(g,glint,(140,180,210),1); paint(g,np.roll(glint,1,1)&w,(140,180,210),1)
+    return w, f>rim
 def bog():
-    """Soft marsh: the grass a little yellower in places, clumps of reed and a few small pools."""
-    rng = np.random.default_rng(5)
-    ground = grassy()
-    damp, pools = rough(rng, 9), rough(rng, 14)
-    paint(ground, damp > .45, (82, 104, 36), .3)
-    paint(ground, damp > .75, (104, 116, 44), .3)
-    paint(ground, damp < .18, (46, 74, 26), .3)
-    # A few small pools with a damp rim and a little of the sky on their northern side.
-    paint(ground, pools > .955, (48, 66, 30), .6)
-    water = pools > .975
-    paint(ground, water, (46, 74, 92), .85)
-    paint(ground, water & ~np.roll(water, -1, 0), (96, 128, 146), .7)
-    # Reeds, thickest round the pools. Row 0 is to the south, so they stand towards higher rows.
-    reeds = np.clip((pools - .8) * 5, 0, 1) * ~water + .12 * (damp > .6) * ~water
-    for y, x in tufts(ground, rng, 520, reeds):
-        dot(ground, y - 1, x + 1, (28, 52, 16), .5)
-        tall = int(rng.integers(2, 4))
-        for i in range(tall):
-            dot(ground, y + i, x, (116, 128, 52) if i < tall - 1 else (150, 142, 74))
-        dot(ground, y, x - 1, (88, 112, 38))
-        dot(ground, y, x + 1, (74, 100, 32))
-    sheet('bog', ground, rng, .6)
+    """Wet grass with clear pools, and reeds round their shores."""
+    rng=np.random.default_rng(5); g=grassy()
+    d=rough(rng,9); paint(g,d>.6,(70,96,30),.35)
+    w,rim=ponds(g,rng,.91,7)
+    near=(noise(rng,12)>.45)
+    around=np.zeros_like(w)
+    for dy in (-7,0,7):
+        for dx in (-7,0,7): around|=np.roll(np.roll(rim,dy,0),dx,1)
+    reeds(g,rng,around&~rim&near,90); reeds(g,rng,(d>.8)&~rim,35)
+    sheet('bog',g,rng,.35)
 
 
 def heath():
