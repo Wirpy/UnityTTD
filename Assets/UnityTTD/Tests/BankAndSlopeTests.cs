@@ -92,7 +92,7 @@ namespace UnityTTD.Tests
         }
 
         [Test]
-        public void ABendOnACornerThatWouldBeACliffLiesOnTheGround()
+        public void ABendOnTheFlatSideOfASlopeLiesOnTheGround()
         {
             var game = Flat();
             var corner = Block(game, 7, 0).Offset(3, 3);
@@ -101,6 +101,7 @@ namespace UnityTTD.Tests
             var command = new BuildRoadLineCommand(drag) { Company = game.Company.Id };
 
             Assert.IsTrue(game.Execute(command).Ok);
+            Assert.IsFalse(game.Map.HasFoundation(corner));
             for (int i = 1; i < drag.Count; i++)
             {
                 Assert.AreEqual(TileType.Road, game.Map[drag[i]]);

@@ -73,47 +73,25 @@ namespace UnityTTD.Core
             else return CommandResult.Fail("You can only lay track on open ground.");
 
             if (crossing && !Map.IsFlat(tile)) return CommandResult.Fail(NeedsFlat);
-            bool founded = false;
-            var ramp = Map.RampAt(tile);
-            var reshaped = new List<(TileCoord tile, Side? ramp)>();
-            if (!TrackFitsSlope(tile, piece))
+            var changed = new List<(TileCoord tile, Bed was)>();
+            if (OnCurve(tile))
             {
-                // A ramp where that fits and meets the track beside it, and otherwise level.
-                if (!(existing == TrackPieces.None && RampTrack(tile, piece)))
-                {
-                    if (OnCurve(tile) || !TryFound(tile)) return CommandResult.Fail(WrongSlope);
-                }
-                founded = true;
-                cost += Settings.foundationCost;
+                if (!TrackFitsSlope(tile, piece)) return CommandResult.Fail(WrongSlope);
             }
-            // Track beside it on a foundation may be met by one here.
-            else if (existing == TrackPieces.None && !crossing && !Map.IsFlat(tile) && TrackMeetsCliff(tile, piece) && TryFound(tile))
+            else
             {
-                if (TrackMeetsCliff(tile, piece)) Map.SetFoundation(tile, false);
-                else
-                {
-                    founded = true;
-                    cost += Settings.foundationCost;
-                }
-            }
-            if (TrackMeetsCliff(tile, piece)) RampNeighbours(tile, piece, reshaped);
-            // Sooner than refuse, the piece lies on the ground as it is, tilted if need be.
-            if (founded && !ramp.HasValue && existing == TrackPieces.None && TrackMeetsCliff(tile, piece) && LiesOnGround(tile))
-            {
-                Map.SetFoundation(tile, false);
-                founded = false;
-                cost -= Settings.foundationCost;
-                if (TrackMeetsCliff(tile, piece)) RampNeighbours(tile, piece, reshaped);
+                if (!(TrackBed(tile, existing | piece) is Bed bed)) return CommandResult.Fail(WrongSlope);
+                if (bed.Founded && !BedAt(tile).Same(bed)) cost += Settings.foundationCost;
+                Reshape(tile, bed, changed);
+                MeetTrack(tile, piece, changed);
             }
             var result = TrackMeetsCliff(tile, piece) ? CommandResult.Fail(Cliff) : Pay(cost);
             if (!result.Ok)
             {
-                if (ramp.HasValue) Map.SetRamp(tile, ramp.Value);
-                else if (founded) Map.SetFoundation(tile, false);
-                Unramp(reshaped);
+                Unreshape(changed);
                 return result;
             }
-            changedTiles.AddRange(reshaped.ConvertAll(r => r.tile));
+            foreach (var change in changed) changedTiles.Add(change.tile);
             if (type == TileType.Trees) TreesCleared(tile);
             Map.SetTrack(tile, existing | piece);
             Map.SetRailType(tile, railType);
