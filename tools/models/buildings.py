@@ -39,6 +39,7 @@ class House:
 
     def __init__(self, m, a, b, height, wall, trim, base=0, clear=None, plinth=None):
         self.m, self.wall, self.trim, self.clear = m, wall, trim, clear or {}
+        self.blocked = []                  # (side, u0, u1, height) of wall that another block hides
         self.x0, self.x1, self.y0, self.y1 = a[0] * TILE, a[1] * TILE, b[0] * TILE, b[1] * TILE
         self.base, self.top = base, base + height
         self.z1 = up(base + height)
@@ -78,6 +79,8 @@ class House:
                     if (i, j) in skip or z < self.clear.get(side, 0):
                         continue
                     u = place * long
+                    if any(side == s and u + w / 2 > u0 and u - w / 2 < u1 and z < top for s, u0, u1, top in self.blocked):
+                        continue
                     self.panel(side, u - w / 2, u + w / 2, z, z + h, glass)
                     if split:
                         self.panel(side, u - .13, u + .13, z, z + h, sill or self.trim, .16)
@@ -178,6 +181,29 @@ def rows(start, step, count):
     return [start + step * i for i in range(count)]
 
 
+def clear_of(wing, house):
+    """The wing's footprint cut back to stand against the house where the two overlap, so that
+    neither comes up through the other. It is cut the way that leaves the most of it."""
+    (a0, a1), (b0, b1), (c0, c1), (d0, d1) = wing['a'], wing['b'], house['a'], house['b']
+    if min(a1, c1) <= max(a0, c0) or min(b1, d1) <= max(b0, d0):
+        return (a0, a1), (b0, b1)
+    left = [((a0, c0), (b0, b1)), ((c1, a1), (b0, b1)), ((a0, a1), (b0, d0)), ((a0, a1), (d1, b1))]
+    return max(left, key=lambda p: max(0, p[0][1] - p[0][0]) * max(0, p[1][1] - p[1][0]))
+
+
+def hide(house, other):
+    """Marks the stretches of a house's walls that another block stands against."""
+    for side, mine, theirs, along0, along1, lo, hi in (
+            ('left', house.x1, other.x0, house.y0, house.y1, other.y0, other.y1),
+            ('back right', house.x0, other.x1, house.y0, house.y1, other.y0, other.y1),
+            ('right', house.y1, other.y0, house.x0, house.x1, other.x0, other.x1),
+            ('back left', house.y0, other.y1, house.x0, house.x1, other.x0, other.x1)):
+        u0, u1 = max(along0, lo), min(along1, hi)
+        if abs(mine - theirs) < .01 and u1 > u0:
+            # Up to a little above the other's roof edge.
+            house.blocked.append((side, u0 - along0, u1 - along0, other.top + 1.2))
+
+
 # ---- cottages: everything the sprites differ in, in one table
 
 def cottage(number, wall, trim, tiles, stack, columns, end=None, wing=None, wing_columns=(1, 1), wing_roof=GRAVEL):
@@ -185,6 +211,11 @@ def cottage(number, wall, trim, tiles, stack, columns, end=None, wing=None, wing
     m, blocks = Model(), FOOTPRINTS[str(number)]
     size = blocks[0]
     house = House(m, size['a'], size['b'], size['h'], wall, trim)
+    if len(blocks) > 1:                                           # the wing stands against the house
+        a, b = clear_of(blocks[1], size)
+        part = House(m, a, b, blocks[1]['h'], wall, trim)
+        hide(house, part)
+        hide(part, house)
     along = 'x' if size['roof'] == 'gableA' else 'y'
     ends = ('left', 'back right') if along == 'x' else ('right', 'back left')
     if end:
@@ -204,8 +235,6 @@ def cottage(number, wall, trim, tiles, stack, columns, end=None, wing=None, wing
     middle = house.length(side) * (.5 if columns[0 if along == 'y' else 1] % 2 == 0 else 1 / 3)
     house.slab(side, middle - 1.1, middle + 1.1, 0, 4.6, .15, DOOR)
     if len(blocks) > 1:
-        size = blocks[1]
-        part = House(m, size['a'], size['b'], size['h'], wall, trim)
         part.windows(wing_columns, [2], 2.6, 3.4)
         part.band(0, .7, .25, shade(wall, .75))
         part.flat_roof(wing_roof, trim, 1, .8)

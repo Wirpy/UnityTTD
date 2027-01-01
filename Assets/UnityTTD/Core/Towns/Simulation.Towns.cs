@@ -32,6 +32,17 @@ namespace UnityTTD.Core
             return result;
         }
 
+        /// <summary>
+        /// Tiles where trees grew, spread to plain grass or died of themselves since this was last
+        /// called. Only the trees there look different, and these tiles are not in TakeChangedTiles.
+        /// </summary>
+        public List<TileCoord> TakeChangedWoods()
+        {
+            var result = new List<TileCoord>(Map.changedWoods);
+            Map.changedWoods.Clear();
+            return result;
+        }
+
         private static GameRandom GrowthRandom(int seed) => new GameRandom(unchecked(seed * 71 + 13));
 
         private void StartTowns()

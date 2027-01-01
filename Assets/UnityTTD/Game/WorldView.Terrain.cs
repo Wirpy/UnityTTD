@@ -25,7 +25,7 @@ namespace UnityTTD.Game
             bool wet = water || map[tile] == TileType.ShipDepot;
             float sink = wet ? -0.05f : 0f;
             bool founded = map.HasFoundation(tile);
-            Vector3 Corner(int x, int y) => new Vector3(x, (founded ? map.TileHeight(tile) : map.CornerHeight(x, y)) * LevelHeight + sink, y);
+            Vector3 Corner(int x, int y) => new Vector3(x, map.SurfaceCorner(tile, x, y) * LevelHeight + sink, y);
 
             var southWest = Corner(tile.X, tile.Y);
             var northWest = Corner(tile.X, tile.Y + 1);
@@ -38,6 +38,20 @@ namespace UnityTTD.Game
             var picture = wet ? "water" : GroundPicture(tile);
             mesh.uv = GroundCorners(tile, picture);
             if (founded) AddFoundationWalls(mesh, tile);
+            int banks = wet ? Banks(tile) : 0;
+            if (banks != 0)
+            {
+                var corners = new List<Vector3>(mesh.vertices);
+                var uvs = new List<Vector2>(mesh.uv);
+                var surface = mesh.triangles;
+                var land = new List<int>();
+                AddBanks(tile, banks, corners, uvs, land);
+                mesh.SetVertices(corners);
+                mesh.SetUVs(0, uvs);
+                mesh.subMeshCount = 2;
+                mesh.SetTriangles(surface, 0);
+                mesh.SetTriangles(land, 1);
+            }
             mesh.RecalculateNormals();
             groundMeshes[tile] = mesh;
 
@@ -46,6 +60,7 @@ namespace UnityTTD.Game
             var top = TopMaterial(colour, picture);
             var shown = ground.AddComponent<MeshRenderer>();
             if (founded) shown.sharedMaterials = new[] { top, models?.Ground("stone", GroundMaterial(Color.white)) ?? GroundMaterial(Stone) };
+            else if (banks != 0) shown.sharedMaterials = new[] { top, BankMaterial(tile) };
             else shown.sharedMaterial = top;
             ground.transform.SetParent(holder, true);
         }
@@ -59,8 +74,14 @@ namespace UnityTTD.Game
         private Vector2[] GroundCorners(TileCoord tile, string picture)
         {
             var uv = new[] { new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(1f, 0f) };
-            // Turned one of four ways, so that rough, rocky or wild tiles side by side do not repeat.
-            if (picture != "rough" && picture != "rocks" && picture != "bog" && picture != "heath") return uv;
+            if (picture != null && picture != "water" && IsWild(simulation.Map.CoverAt(tile)))
+            {
+                var place = WildGround.Place(simulation.Map, tile);
+                for (int i = 0; i < 4; i++) uv[i] = place + uv[i] / WildGround.Across;
+                return uv;
+            }
+            // Turned one of four ways, so that rough and rocky tiles side by side do not repeat.
+            if (picture != "rough" && picture != "rocks") return uv;
             int turn = Mix(tile.X, tile.Y, 42) % 4;
             return new[] { uv[turn], uv[(turn + 1) % 4], uv[(turn + 2) % 4], uv[(turn + 3) % 4] };
         }
@@ -79,7 +100,6 @@ namespace UnityTTD.Game
         {
             var map = simulation.Map;
             var around = new[] { (tile.X, tile.Y), (tile.X, tile.Y + 1), (tile.X + 1, tile.Y + 1), (tile.X + 1, tile.Y), (tile.X, tile.Y) };
-            float top = map.TileHeight(tile) * LevelHeight;
             var vertices = new List<Vector3>(mesh.vertices);
             var uv = new List<Vector2>(mesh.uv);
             var triangles = new List<int>();
@@ -90,13 +110,14 @@ namespace UnityTTD.Game
                 int first = vertices.Count;
                 vertices.Add(new Vector3(ax, map.CornerHeight(ax, ay) * LevelHeight, ay));
                 vertices.Add(new Vector3(bx, map.CornerHeight(bx, by) * LevelHeight, by));
-                vertices.Add(new Vector3(bx, top, by));
-                vertices.Add(new Vector3(ax, top, ay));
+                vertices.Add(new Vector3(bx, map.SurfaceCorner(tile, bx, by) * LevelHeight, by));
+                vertices.Add(new Vector3(ax, map.SurfaceCorner(tile, ax, ay) * LevelHeight, ay));
                 // Kept clear of the picture's edges, which the underground view would draw. The rim
                 // of the rock picture lies along the top of the wall.
                 for (int i = 0; i < 4; i++)
                 {
                     var corner = vertices[first + i];
+                    float top = vertices[first + (i == 0 || i == 3 ? 3 : 2)].y;
                     uv.Add(new Vector2(i == 0 || i == 3 ? 0.03f : 0.97f, Mathf.Max(0.03f, 0.97f - (top - corner.y) * 1.3f)));
                 }
                 triangles.AddRange(new[] { first, first + 1, first + 2, first, first + 2, first + 3 });

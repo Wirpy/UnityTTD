@@ -70,7 +70,7 @@ def bend():
     return m
 
 
-def corner(a, b, dashes=(.2, .4, .6, .8)):
+def corner(a, b, dashes=(.2, .4, .6, .8), half=ROAD, z=ROAD_TOP, surface=ASPHALT):
     """A rounded bend from the end of one arm to the end of another, each given as the direction it
     leads in, in degrees to the left of ahead, and its length."""
     m, n = Model(), 12
@@ -85,9 +85,47 @@ def corner(a, b, dashes=(.2, .4, .6, .8)):
 
     for i in range(n):
         t, u = i / n, (i + 1) / n
-        flat(m, [at(t, ROAD), at(u, ROAD), at(u, -ROAD), at(t, -ROAD)], ROAD_TOP, ASPHALT)
+        if half <= ROAD:
+            flat(m, [at(t, half), at(u, half), at(u, -half), at(t, -half)], z, surface)
+            continue
+        # So wide a strip folds over itself inside a sharp bend, so each side is laid in triangles.
+        for s in (1, -1):
+            flat(m, [at(t, 0), at(u, 0), at(u, s * half)], z, surface)
+            flat(m, [at(t, 0), at(u, s * half), at(t, s * half)], z, surface)
     for t in dashes:
         flat(m, [at(t - .04, .55), at(t + .04, .55), at(t + .04, -.55), at(t - .04, -.55)], LINE_TOP, LINE)
+    return m
+
+
+def bend_paving():
+    """The pavement round a bend: a quarter of a disc, so that its edge follows the road."""
+    m, n = Model(), 12
+    at = lambda i: (HALF - TILE * math.sin(math.pi / 2 * i / n), -HALF + TILE * math.cos(math.pi / 2 * i / n))
+    for i in range(n):
+        flat(m, [(HALF, -HALF), at(i), at(i + 1)], PAVING_TOP, PAVING)
+    return m
+
+
+def diagonal_paving():
+    """The pavement of road that crosses a tile cornerwise, as wide as a straight road's."""
+    m = Model()
+    strip(m, -DIAGONAL, DIAGONAL, HALF, PAVING_TOP, PAVING)
+    return m
+
+
+def through_line():
+    """The centre line of a road that runs through a junction."""
+    m = Model()
+    for x in (-5.85, 5.85):
+        dash(m, x)
+    return m
+
+
+def give_way():
+    """A broken line across the near lane of the arm ahead (+x), for traffic coming in on the right."""
+    m = Model()
+    for y in (1.2, 5, 8.8):
+        flat(m, [(ROAD + .7, y), (ROAD + 2, y), (ROAD + 2, y + 2.6), (ROAD + .7, y + 2.6)], LINE_TOP, LINE)
     return m
 
 
@@ -471,6 +509,12 @@ MODELS = {
     OWN + 1333: lambda: road(-DIAGONAL, DIAGONAL, (-24, -8, 8, 24)),
     OWN + 1339: lambda: corner((0, HALF), (-135, DIAGONAL)), OWN + 1340: lambda: corner((0, HALF), (135, DIAGONAL)),
     OWN + 1341: lambda: corner((45, DIAGONAL), (-45, DIAGONAL)),
+    # Pavement for those bends, and the markings of junctions.
+    OWN + 1313: bend_paving, OWN + 1317: diagonal_paving,
+    OWN + 1314: lambda: corner((0, HALF), (-135, DIAGONAL), (), HALF, PAVING_TOP, PAVING),
+    OWN + 1315: lambda: corner((0, HALF), (135, DIAGONAL), (), HALF, PAVING_TOP, PAVING),
+    OWN + 1316: lambda: corner((45, DIAGONAL), (-45, DIAGONAL), (), HALF, PAVING_TOP, PAVING),
+    OWN + 1334: through_line, OWN + 1348: give_way,
     1012: lambda: rails(Model(), -HALF, HALF, 8), 1005: lambda: rails(Model(), -TILE / 8, TILE / 8, 2),
     1069: open_platforms, 1073: station_house, 1075: arches,
     2700: bus_stop, 2716: truck_stop, 2704: lambda: sign_only(BLUE), 2720: lambda: sign_only('#1c7c8c'),

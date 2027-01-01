@@ -25,6 +25,7 @@ namespace UnityTTD.Game
             models = Models.Load();
             // Everything is about to be drawn.
             simulation.TakeChangedTiles();
+            simulation.TakeChangedWoods();
             RememberIndustries();
 
             if (Streamed) BuildBackdrop();
@@ -44,6 +45,7 @@ namespace UnityTTD.Game
             var map = simulation.Map;
             if (!IsDrawn(tile)) return;
             Unmerge(new Vector2Int(tile.X / Chunk, tile.Y / Chunk));
+            Uproot(tile);
             int x = tile.X, y = tile.Y, index = y * map.Width + x;
             if (tiles.TryGetValue(index, out var old)) Destroy(old.gameObject);
             var holder = new GameObject("Tile").transform;
@@ -520,8 +522,12 @@ namespace UnityTTD.Game
         /// <summary>Moves the buses, adding or removing shapes as they are bought and sold.</summary>
         public void Refresh()
         {
+            var changed = new HashSet<TileCoord>();
+            RefreshWoods();
             foreach (var built in simulation.TakeChangedTiles())
             {
+                changed.Add(built);
+                LowerBackdrop(built);
                 DrawAround(built);
                 // Converting and signalling change a bridge or tunnel along its whole length.
                 var span = simulation.Map.SpanAt(built);
@@ -529,6 +535,8 @@ namespace UnityTTD.Game
                 DrawTile(span.Other(built));
                 foreach (var between in span.Between()) DrawTile(between);
             }
+            RepaveAround(changed);
+            UpdateBackdrop();
 
             RefreshSubmarines();
             while (buses.Count < simulation.Buses.Count)

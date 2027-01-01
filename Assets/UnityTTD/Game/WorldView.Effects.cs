@@ -26,7 +26,7 @@ namespace UnityTTD.Game
         private void LoadEffects()
         {
             var list = Resources.Load<TextAsset>("OpenGFX/effects");
-            var shader = Resources.Load<Shader>("OpenGFX/Cutout");
+            var shader = Resources.Load<Shader>("OpenGFX/Billboard");
             var sheet = ModAssets.Texture("OpenGFX/effects");
             if (list == null || shader == null || sheet == null) return;
             sheet.filterMode = FilterMode.Point;
@@ -53,9 +53,9 @@ namespace UnityTTD.Game
             int used = 0;
             if (ShowEffects && effectMaterial != null && camera != null)
             {
+                // The shader turns each to whatever camera draws it, such as a vehicle's view. The
+                // rotation here only keeps its bounds right for the main one.
                 var facing = camera.transform.rotation;
-                // Brought a little towards the camera, so that the ground does not cut an explosion in half.
-                var nearer = facing * Vector3.back * 0.35f;
                 foreach (var puff in effects.Puffs)
                 {
                     int frame = puff.Frame;
@@ -65,7 +65,7 @@ namespace UnityTTD.Game
                     var at = new Vector3(puff.X, 0f, puff.Y);
                     at.y = (float.IsNaN(puff.Level) ? GroundHeight(at) : puff.Level * LevelHeight) + (puff.Lift + puff.Rise) * PixelUp;
                     var (shape, filter, renderer) = EffectShape(used++);
-                    shape.position = at + nearer;
+                    shape.position = at;
                     shape.rotation = facing;
                     filter.sharedMesh = mesh;
                     renderer.enabled = true;
