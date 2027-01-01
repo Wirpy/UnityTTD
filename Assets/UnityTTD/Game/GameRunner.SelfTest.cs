@@ -61,8 +61,41 @@ namespace UnityTTD.Game
                 }
             })
             { IsBackground = true }.Start();
-            StartCoroutine(SelfTest());
+            StartCoroutine(GiveUpOnError(SelfTest()));
             return true;
+        }
+
+        /// <summary>
+        /// Runs the self-test so that an error in it ends the run with a report. Left to Unity, the
+        /// coroutine would only stop, and the game would sit there.
+        /// </summary>
+        private IEnumerator GiveUpOnError(IEnumerator test)
+        {
+            var running = new Stack<IEnumerator>();
+            running.Push(test);
+            while (running.Count > 0)
+            {
+                object wait;
+                try
+                {
+                    if (!running.Peek().MoveNext())
+                    {
+                        running.Pop();
+                        continue;
+                    }
+                    wait = running.Peek().Current;
+                }
+                catch (Exception error)
+                {
+                    Debug.LogException(error);
+                    File.WriteAllText(Path.Combine(testFolder, "report.txt"),
+                        $"RESULT: FAIL{Environment.NewLine}The self-test stopped: {error.GetType().Name}: {error.Message}{Environment.NewLine}");
+                    Application.Quit(1);
+                    yield break;
+                }
+                if (wait is IEnumerator inner) running.Push(inner);
+                else yield return wait;
+            }
         }
 
         private void Beat() => Interlocked.Exchange(ref testBeat, DateTime.UtcNow.Ticks);
@@ -80,7 +113,9 @@ namespace UnityTTD.Game
             bool frames = parts.Contains("frames"), pictures = parts.Contains("pictures"), scenarios = parts.Contains("scenarios");
             QualitySettings.vSyncCount = 0;
             Application.targetFrameRate = -1;
-            yield return null;
+            // The size on the command line is not always taken.
+            Screen.SetResolution(1920, 1080, FullScreenMode.Windowed);
+            for (int i = 0; i < 5; i++) yield return null;
             SetUpTestLook();
             var before = frames && testBaseline != null && File.Exists(Path.Combine(testBaseline, "frames.txt"))
                 ? FrameResult.Read(File.ReadAllLines(Path.Combine(testBaseline, "frames.txt"))) : new Dictionary<string, FrameResult>();
