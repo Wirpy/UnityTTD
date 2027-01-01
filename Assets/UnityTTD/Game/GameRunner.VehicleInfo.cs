@@ -106,8 +106,18 @@ namespace UnityTTD.Game
             if (mine) DrawVehicleButtons(vehicle, Pressed);
             if (Pressed("details", "Details")) Open(Window.Details, id: id);
 
+            // What is aboard, without opening the details.
+            int room = simulation.CapacityOf(vehicle);
+            if (room > 0 && renaming != vehicle)
+            {
+                var strip = new Rect(inner.x + 3f, inner.yMax - 17f, inner.width - 6f, 16f);
+                Shadowed(strip, $"{T("Cargo")}: {CargoAboard(vehicle)}", Color.white, oneLine, false);
+            }
+
             var foot = new Rect(4f, view.yMax + 2f, current.Area.width - 8f - GripSize, FootHeight);
             string doing = DoingNow(vehicle);
+            // As in OpenTTD, a vehicle under way says how fast it goes.
+            if (Runs(vehicle) && !Inside(vehicle)) doing = $"{Units.Speed(simulation.SpeedKmhOf(vehicle), playerOptions.speedUnit)} - {doing}";
             if (!mine)
             {
                 GUI.Box(foot, $"{simulation.Companies[vehicle.Owner].Name}: {doing}", style);
@@ -176,7 +186,56 @@ namespace UnityTTD.Game
             return order.Kind == OrderKind.Conditional ? T("On its way") : $"{T("Heading for")} {PlaceName(vehicle, order)}";
         }
 
-        /// <summary>The figures of a vehicle, and whatever is changed too seldom for a button of its own.</summary>
+        /// <summary>The load over the room for each cargo a vehicle can carry, in a few words.</summary>
+        private string CargoAboard(IVehicle vehicle)
+        {
+            var parts = new List<string>();
+            foreach (var (cargo, load, room) in Holds(vehicle))
+            {
+                parts.Add($"{load}/{room} {cargo}");
+            }
+            return string.Join(", ", parts);
+        }
+
+        /// <summary>What a vehicle has aboard and has room for, a cargo at a time.</summary>
+        private List<(string cargo, int load, int room)> Holds(IVehicle vehicle)
+        {
+            var holds = new List<(string, int, int)>();
+            var people = T("Passengers").ToLowerInvariant();
+            if (vehicle is Train train)
+            {
+                int seats = simulation.Seats(train);
+                if (seats > 0) holds.Add((people, train.Passengers, seats));
+                foreach (var type in simulation.Cargo.Content.cargo)
+                {
+                    int load = type.id == "mail" ? train.EngineMailLoad : 0, room = type.id == "mail" ? train.EngineMailRoom : 0;
+                    foreach (var wagon in train.Wagons)
+                    {
+                        if (wagon.IsCarriage || wagon.CargoId != type.id) continue;
+                        load += wagon.Load;
+                        room += simulation.WagonCapacity(wagon, train.RailType);
+                    }
+                    if (room > 0) holds.Add((CargoWord(type.id), load, room));
+                }
+                return holds;
+            }
+            var facts = simulation.FactsOf(vehicle);
+            if (vehicle is Truck truck) holds.Add((CargoWord(truck.CargoId), truck.Load, facts.Capacity));
+            else if (vehicle is Craft craft)
+            {
+                holds.Add((craft.CargoId == null ? people : CargoWord(craft.CargoId), craft.Load, craft.Capacity));
+                if (craft.MailCapacity > 0) holds.Add((CargoWord("mail"), craft.MailLoad, craft.MailCapacity));
+            }
+            else holds.Add((people, facts.Load, facts.Capacity));
+            return holds;
+        }
+
+        private static readonly string[] DetailTabs = { "Cargo", "Information", "Totals" };
+
+        /// <summary>
+        /// The figures of a vehicle, laid out as OpenTTD's details window: a few close lines on
+        /// top, then each part of a train with what it carries, and the servicing at the foot.
+        /// </summary>
         private void DrawDetails()
         {
             var vehicle = SubjectVehicle();
@@ -186,37 +245,83 @@ namespace UnityTTD.Game
                 return;
             }
             var facts = simulation.FactsOf(vehicle);
-            DrawVehicleStrip(GUILayoutUtility.GetRect(10f, 40f, GUILayout.ExpandWidth(true)), vehicle);
-            if (facts.Model != "") GUILayout.Label(ModelName(facts.Model));
-            Figure("Age", $"{facts.AgeYears} {T("years")}");
-            Figure("Reliability", $"{facts.Reliability}%");
-            Figure("Top speed", Units.Speed(facts.TopSpeedKmh, playerOptions.speedUnit));
-            if (vehicle is Train)
+            var train = vehicle as Train;
+            Figures(("Age", $"{facts.AgeYears} {T("years")}"), ("Running cost", $"{Money(facts.RunningCostPerYear)}/{T("year")}"));
+            if (train != null)
+                Figures(("Weight", Units.Weight(facts.Weight, playerOptions.weightUnit)), ("Power", Units.Power(facts.Horsepower, playerOptions.speedUnit)),
+                    ("Max. speed", Units.Speed(facts.TopSpeedKmh, playerOptions.speedUnit)));
+            else Figures(("Max. speed", Units.Speed(facts.TopSpeedKmh, playerOptions.speedUnit)));
+            Figures(("Profit this year", $"{Money(vehicle.ProfitThisYear)} ({T("last year")}: {Money(vehicle.ProfitLastYear)})"));
+            Figures(("Reliability", $"{facts.Reliability}%"), ("Value", Money(facts.Value)));
+            GUILayout.Space(4f);
+
+            if (train == null)
             {
-                Figure("Power", Units.Power(facts.Horsepower, playerOptions.speedUnit));
-                Figure("Weight", Units.Weight(facts.Weight, playerOptions.weightUnit));
+                if (facts.Model != "") GUILayout.Label(ModelName(facts.Model));
+                DrawVehicleStrip(GUILayoutUtility.GetRect(10f, 30f, GUILayout.ExpandWidth(true)), vehicle);
+                foreach (var (cargo, load, room) in Holds(vehicle))
+                {
+                    Figures(("Capacity", $"{room} {cargo}"));
+                    Figures(("Cargo", load == 0 ? T("Nothing") : $"{load} {cargo}"));
+                }
             }
-            Figure("Aboard", $"{facts.Load} / {facts.Capacity}");
-            Figure("Running cost a year", Money(facts.RunningCostPerYear));
-            Figure("Value", Money(facts.Value));
-            Figure("Profit this year", Money(vehicle.ProfitThisYear));
-            Figure("Profit last year", Money(vehicle.ProfitLastYear));
-            if (vehicle is Train loaded) DrawLoads(loaded);
-            if (Small("Sound horn")) Honk(vehicle);
+            else
+            {
+                current.Sort = GUILayout.Toolbar(Mathf.Clamp(current.Sort, 0, 2), Translated(DetailTabs));
+                if (current.Sort == 2)
+                {
+                    foreach (var (cargo, load, room) in Holds(train)) Figures((cargo, $"{load} / {room}"));
+                }
+                else DrawTrainParts(train, current.Sort == 1);
+            }
+
             // Another company's vehicle can be looked at, and no more.
             if (vehicle.Owner != localCompany) return;
-
+            GUILayout.Space(4f);
             DrawNameAndService(vehicle);
             var group = simulation.Group(vehicle.GroupId);
             GUILayout.BeginHorizontal();
             if (Small("Move to next group")) Do(new SetGroupCommand(vehicle, NextGroup(vehicle)), r => Report(r, "Moved."));
             GUILayout.Label(group != null ? group.Name : T("In no group"));
-            GUILayout.EndHorizontal();
-            GUILayout.BeginHorizontal();
-            if (Small("Clone")) Do(new CloneVehicleCommand(vehicle), r => Report(r, "Cloned."));
-            if (Small("Clone sharing orders")) Do(new CloneVehicleCommand(vehicle, true), r => Report(r, "Cloned."));
             if (Small("Sell")) Do(new SellVehicleCommand(vehicle), r => Report(r, "Sold, or on its way to be."));
             GUILayout.EndHorizontal();
+        }
+
+        /// <summary>A line of figures side by side, their names in black and they in colour.</summary>
+        private void Figures(params (string name, string value)[] figures)
+        {
+            var line = GUILayoutUtility.GetRect(100f, 16f, GUILayout.ExpandWidth(true));
+            float x = line.x;
+            foreach (var (name, value) in figures)
+            {
+                var label = T(name);
+                float wide = oneLine.CalcSize(new GUIContent($"{label}: {value}")).x + 10f;
+                Figure(new Rect(x, line.y, Mathf.Max(0f, Mathf.Min(wide, line.xMax - x)), line.height), label, value);
+                x += wide;
+            }
+        }
+
+        /// <summary>A line for each engine and wagon: its picture, then its load or what it is.</summary>
+        private void DrawTrainParts(Train train, bool information)
+        {
+            var pictures = new List<int>(PicturesOf(train));
+            var livery = LiveryOf(train.Owner, train.Kind);
+            for (int i = 0; i < train.Cars; i++)
+            {
+                var wagon = i == 0 ? null : train.Wagons[i - 1];
+                var engine = i == 0 ? train.Engine : wagon.Engine;
+                var line = GUILayoutUtility.GetRect(100f, 20f, GUILayout.ExpandWidth(true));
+                if (Event.current.type == EventType.Repaint && i < pictures.Count)
+                    DrawVehiclePicture(line.x, line.yMax - 2f, pictures[i], livery, Turned(train, i));
+                var words = new Rect(line.x + 46f, line.y + 2f, line.width - 46f, 18f);
+                string text;
+                if (information)
+                    text = engine != null ? ModelName(engine.name) : T(WagonName(wagon.CargoId));
+                else if (engine != null) text = "";
+                else if (wagon.IsCarriage) text = T("Passengers");
+                else text = wagon.Load == 0 ? $"{T("Empty")} ({CargoWord(wagon.CargoId)})" : $"{wagon.Load} {CargoWord(wagon.CargoId)}";
+                GUI.Label(words, text, oneLine);
+            }
         }
 
         private void DrawRefitWindow()

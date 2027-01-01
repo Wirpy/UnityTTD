@@ -134,5 +134,18 @@ namespace UnityTTD.Tests
             Assert.AreEqual(Distribution.Symmetric, game.SharingOf("mail"));
             Assert.AreEqual(Distribution.Manual, game.SharingOf(Delivery.Passengers));
         }
+
+        [Test]
+        public void ATownAndAPlaceSayWhatTheyAccept()
+        {
+            var game = new Simulation(new GameSettings());
+            var stop = game.Stops[0].Tile;
+            Assert.IsTrue(game.AcceptedInTown(game.Towns[0]).Passengers);
+            var low = stop.Offset(-3, -3);
+            var high = stop.Offset(3, 3);
+            Assert.IsTrue(game.AcceptedBetween(low, high).Passengers);
+            // The plain content has no mail to carry; people are supplied wherever there are houses.
+            Assert.IsTrue(game.SuppliedBetween(low, high).Passengers);
+        }
     }
 }

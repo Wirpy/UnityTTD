@@ -104,7 +104,7 @@ namespace UnityTTD.Game
             // A shared game that catches up keeps what the player had open.
             if (!keepView)
             {
-                bar = game.Editing ? Bar.Editor : Bar.None;
+                ShowOnlyBar(game.Editing ? Bar.Editor : Bar.None);
                 tool = Tool.Look;
                 CloseWindows(w => w.Kind == Window.Editor || w.Kind == Window.Goals);
             }
@@ -260,8 +260,9 @@ namespace UnityTTD.Game
             DrawPlan();
             if (!simulation.Editing)
             {
-                DrawPreview();
+                // The measure first, as the price goes under it.
                 DrawMeasure();
+                DrawPreview();
                 DrawChat();
             }
             NoteTooltip();

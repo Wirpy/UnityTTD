@@ -227,7 +227,7 @@ namespace UnityTTD.Game
         /// <summary>A figure in OpenTTD's manner: its name in black, then what it is in colour.</summary>
         private void Figure(Rect area, string name, string value)
         {
-            var label = $"{name}: ";
+            var label = name.Length > 0 ? $"{name}: " : "";
             GUI.Label(area, label, oneLine);
             float used = oneLine.CalcSize(new GUIContent(label)).x - oneLine.padding.right;
             Shadowed(new Rect(area.x + used, area.y, Mathf.Max(0f, area.width - used), area.height), value, ValueColour, oneLine, false);

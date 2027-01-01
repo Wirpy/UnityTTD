@@ -61,7 +61,15 @@ namespace UnityTTD.Game
         {
             // Windows draw after everything else, so what they name is shown a frame later.
             if (Event.current.type == EventType.Layout) shownTip = tip;
-            if (Event.current.type == EventType.Repaint) tip = "";
+            if (Event.current.type != EventType.Repaint) return;
+            tip = "";
+            ForgetTooltip();
+        }
+
+        /// <summary>Unity goes on holding the last name, so it is cleared before the buttons are drawn anew.</summary>
+        private static void ForgetTooltip()
+        {
+            if (Event.current.type == EventType.Repaint) GUI.tooltip = "";
         }
 
         private void NoteTooltip()
@@ -72,7 +80,8 @@ namespace UnityTTD.Game
         /// <summary>Drawn as a window, so that it lies over the others.</summary>
         private void DrawTooltip()
         {
-            if (string.IsNullOrEmpty(shownTip)) return;
+            // Nothing is named out over the map.
+            if (string.IsNullOrEmpty(shownTip) || !OverUi(Event.current.mousePosition)) return;
             var style = panels[(int)Tint.Cream];
             var words = new GUIContent(shownTip);
             var size = nameStyle.CalcSize(words);

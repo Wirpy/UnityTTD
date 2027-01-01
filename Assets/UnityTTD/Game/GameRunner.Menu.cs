@@ -406,7 +406,7 @@ namespace UnityTTD.Game
             speed = 1f;
             pending = 0f;
             tool = Tool.Look;
-            bar = simulation.Editing ? Bar.Editor : Bar.None;
+            ShowOnlyBar(simulation.Editing ? Bar.Editor : Bar.None);
             if (simulation.Editing) Open(Window.Editor);
             else if (simulation.Settings.goals.Length > 0) Open(Window.Goals);
             Show(Screens.None);

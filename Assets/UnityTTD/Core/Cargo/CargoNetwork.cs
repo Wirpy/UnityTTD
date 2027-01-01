@@ -513,6 +513,16 @@ namespace UnityTTD.Core
         private bool Takes(CargoStation station, Industry industry, string cargoId) =>
             station.IsFirst && MayReceive(station) && station.Serves(cargoId) && station.Rating(cargoId) > 0 && station.Reaches(industry);
 
+        /// <summary>Whether an industry on any of these tiles, or the houses on them, accept cargo.</summary>
+        internal bool AcceptsAmong(IReadOnlyList<TileCoord> tiles, string cargoId)
+        {
+            foreach (var tile in tiles)
+            {
+                if (At(tile)?.Accepts(cargoId) == true) return true;
+            }
+            return TownAccepts(tiles, cargoId);
+        }
+
         private bool TownAccepts(CargoStation station, string cargoId) => TownAccepts(station.Catchment, cargoId);
 
         private bool TownAccepts(TileCoord tile, int reach, string cargoId) => TownAccepts(Square(tile, reach), cargoId);

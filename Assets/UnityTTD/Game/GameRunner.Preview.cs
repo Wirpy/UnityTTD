@@ -180,6 +180,7 @@ namespace UnityTTD.Game
             }
             if (!priced) return;
             ShowBlocked();
+            float below = Mathf.Max(mouse.y + 18f, measureBottom + 2f);
 
             if (groundFix != null && groundFix.Ok)
             {
@@ -187,7 +188,7 @@ namespace UnityTTD.Game
                 if (groundFix.Cost > MyCompany.Money) levelled += $" ({T("not enough money")})";
                 var fixStyle = new GUIStyle(GUI.skin.box) { alignment = TextAnchor.UpperLeft, wordWrap = true };
                 float tall = fixStyle.CalcHeight(new GUIContent(levelled), 260f);
-                GUI.Box(new Rect(Mathf.Min(mouse.x + 18f, ScreenW - 260f), Mathf.Min(mouse.y + 18f, ScreenH - tall), 260f, tall), levelled, fixStyle);
+                GUI.Box(new Rect(Mathf.Min(mouse.x + 18f, ScreenW - 260f), Mathf.Min(below, ScreenH - tall), 260f, tall), levelled, fixStyle);
                 return;
             }
 
@@ -201,7 +202,7 @@ namespace UnityTTD.Game
             var style = new GUIStyle(GUI.skin.box) { alignment = TextAnchor.UpperLeft, wordWrap = true };
             const float width = 260f;
             float height = style.CalcHeight(new GUIContent(text), width);
-            GUI.Box(new Rect(Mathf.Min(mouse.x + 18f, ScreenW - width), Mathf.Min(mouse.y + 18f, ScreenH - height), width, height), text, style);
+            GUI.Box(new Rect(Mathf.Min(mouse.x + 18f, ScreenW - width), Mathf.Min(below, ScreenH - height), width, height), text, style);
         }
 
         private void ForgetGroundFix()

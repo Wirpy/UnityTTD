@@ -13,13 +13,14 @@ namespace UnityTTD.Game
     {
         private string CargoWord(string id) => T(simulation.Cargo.Content.Cargo(id).name).ToLowerInvariant();
 
-        private void DrawAccepts(TileCoord tile)
+        private void DrawAccepts(TileCoord tile) => GUILayout.Label($"{T("Accepts")}: {CargoList(simulation.AcceptedAt(tile))}");
+
+        private string CargoList(StationAcceptance what)
         {
-            var accepted = simulation.AcceptedAt(tile);
             var names = new List<string>();
-            if (accepted.Passengers) names.Add(T("Passengers").ToLowerInvariant());
-            foreach (var id in accepted.Cargo) names.Add(CargoWord(id));
-            GUILayout.Label($"{T("Accepts")}: {(names.Count == 0 ? T("nothing") : string.Join(", ", names))}");
+            if (what.Passengers) names.Add(T("Passengers").ToLowerInvariant());
+            foreach (var id in what.Cargo) names.Add(CargoWord(id));
+            return names.Count == 0 ? T("nothing") : string.Join(", ", names);
         }
 
         /// <summary>The button that opens the history graphs of what a window is about.</summary>
@@ -205,7 +206,8 @@ namespace UnityTTD.Game
                 for (int m = 0; m < log.Months; m++) values[months - log.Months + m] = log.At(m, column);
                 lines.Add(new GraphLine { Colour = CargoColour(i), Values = values });
             }
-            Chart(lines, months == 1 ? "1 month ago" : $"{months} months ago", "last month", value => value.ToString("N0"));
+            // How many months ago, the last one at the right.
+            Chart(lines, months, i => i == months - 1 ? T("last") : $"-{months - i}", 1, value => value.ToString("N0"), ChartHeight);
             for (int i = 0; i < series.Count; i++)
             {
                 Key(hiddenHistory, i, CargoColour(i), $"{series[i].name}: {series[i].log.Last(series[i].column):N0}");

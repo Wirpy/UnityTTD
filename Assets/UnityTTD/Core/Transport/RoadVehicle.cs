@@ -90,6 +90,8 @@ namespace UnityTTD.Core
         internal Func<TileCoord, TileCoord, bool> Uphill { get; set; }
         /// <summary>The share of its speed it is making: it starts from 0, and climbs take it down.</summary>
         private float pace;
+        /// <summary>How much of its top speed it has gathered, from 0 to 1.</summary>
+        internal float Share => pace;
         /// <summary>Set from a standstill until it is up to speed. Those behind wait for it.</summary>
         private bool pullingAway = true;
         /// <summary>Speed lost going uphill empty, and the more a full load costs.</summary>

@@ -125,7 +125,7 @@ namespace UnityTTD.Game
             new Shortcut(KeyCode.F5, "Towns", () => Toggle(Window.Towns)),
             new Shortcut(KeyCode.F6, "Subsidies", () => Toggle(Window.Subsidies)),
             new Shortcut(KeyCode.F7, "Stations", () => Toggle(Window.Stations)),
-            new Shortcut(KeyCode.F8, "Finances", () => Toggle(Window.Finances)),
+            new Shortcut(KeyCode.F8, "Finances", () => ToggleCompanyWindow(Window.Finances, localCompany)),
             new Shortcut(KeyCode.F9, "Your company", () => ShowCompanyPage(CompanyPage.Yours)),
             new Shortcut(KeyCode.F10, "Graphs", () => Toggle(Window.Graphs)),
             new Shortcut(KeyCode.F11, "League", () => ShowCompanyPage(CompanyPage.League)),
@@ -158,8 +158,8 @@ namespace UnityTTD.Game
             new Shortcut(KeyCode.F5, "Towns", () => Toggle(Window.Towns)),
             new Shortcut(KeyCode.F6, "Subsidies", () => Toggle(Window.Subsidies)),
             new Shortcut(KeyCode.F7, "Stations", () => Toggle(Window.Stations)),
-            new Shortcut(KeyCode.F8, "Finances", () => Toggle(Window.Finances)),
-            new Shortcut(KeyCode.F9, "Finances", () => Toggle(Window.Finances)),
+            new Shortcut(KeyCode.F8, "Finances", () => ToggleCompanyWindow(Window.Finances, localCompany)),
+            new Shortcut(KeyCode.F9, "Finances", () => ToggleCompanyWindow(Window.Finances, localCompany)),
             new Shortcut(KeyCode.F10, "Graphs", () => Toggle(Window.Graphs)),
             new Shortcut(KeyCode.F11, "Companies", () => Toggle(Window.Companies)),
             new Shortcut(KeyCode.F12, "Industries", () => Toggle(Window.Industries)),
@@ -206,7 +206,9 @@ namespace UnityTTD.Game
         {
             CloseWindows(w => pinnedToo || !w.Pinned);
             papers.Clear();
-            if (Find(Window.Build) == null) bar = Bar.None;
+            // Pinned toolbars stay.
+            openBars.RemoveAll(which => Find(Window.Build, id: (int)which) == null);
+            bar = openBars.Count > 0 ? openBars[openBars.Count - 1] : Bar.None;
             PickTool(Tool.Look);
         }
 

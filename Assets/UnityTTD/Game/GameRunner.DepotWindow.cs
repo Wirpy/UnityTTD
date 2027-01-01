@@ -87,7 +87,8 @@ namespace UnityTTD.Game
                     spots.Add(new Spot { Area = new Rect(x, top + height - 4f - size.y, size.x, size.y), Vehicle = id, Index = index++, Picture = picture, Kind = vehicle.Kind });
                     x += size.x + 1f;
                 }
-                if (kind == DepotKind.Rail) widest = Mathf.Max(widest, x + 8f);
+                // Room past the end of a train for its length.
+                if (kind == DepotKind.Rail) widest = Mathf.Max(widest, x + LengthRoom);
                 spots.Add(new Spot { Area = new Rect(left, top, cell, height), Vehicle = id, Index = RowSpot, Kind = vehicle.Kind });
                 y = top + height;
             }
@@ -160,6 +161,7 @@ namespace UnityTTD.Game
             current.Scroll = GUI.BeginScrollView(view, current.Scroll, new Rect(0f, 0f, whole.x, whole.y));
             DrawDepotGrid(kind, view.width - 18f, Mathf.Max(whole.y, current.Scroll.y + view.height));
             DrawDepotRows(kind);
+            if (kind == DepotKind.Rail) DrawTrainLengths(Mathf.Max(whole.x, view.width - 18f));
             GUI.EndScrollView();
             if (spots.Count == 0) GUI.Label(new Rect(view.x + 6f, view.y + 4f, view.width - 12f, 40f), T("Empty. Buy something with New vehicles."));
 
@@ -194,6 +196,21 @@ namespace UnityTTD.Game
                     DrawVehiclePicture(spot.Area.x, spot.Area.yMax, spot.Picture, LiveryOf(localCompany, spot.Kind), Turned(VehicleOf(spot.Vehicle), spot.Index));
                     GUI.color = was;
                 }
+            }
+        }
+
+        private const float LengthRoom = 34f;
+
+        /// <summary>How many tiles each train takes, at the right of its row, as in OpenTTD.</summary>
+        private void DrawTrainLengths(float width)
+        {
+            foreach (var spot in spots)
+            {
+                if (spot.Index != RowSpot || !(VehicleOf(spot.Vehicle) is Train train)) continue;
+                // Rounded up to tenths, so that a train said to fit a platform does.
+                float length = Mathf.Ceil(train.Length * 10f - 0.001f) / 10f;
+                GUI.Label(new Rect(width - LengthRoom, spot.Area.center.y - 9f, LengthRoom - 2f, 18f),
+                    new GUIContent(length.ToString("0.0"), T("Length in tiles")), oneLine);
             }
         }
 

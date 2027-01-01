@@ -9,7 +9,7 @@ namespace UnityTTD.Game
     /// <summary>The windows for running a big company: vehicles, stations, towns, industries, subsidies and news.</summary>
     public partial class GameRunner
     {
-        private enum Window { None, Vehicles, Stations, Towns, Industries, Subsidies, Graphs, News, Orders, Info, Chain, Keys, Finances, Companies, Goals, Map, Editor, Build, Options, Vehicle, Details, Refit, Replace, Depot, Buy, Music, CargoHistory, SeeThrough, Signs, ExtraView, Performance }
+        private enum Window { None, Vehicles, Stations, Towns, Industries, Subsidies, Graphs, News, Orders, Info, Chain, Keys, Finances, Companies, Goals, Map, Editor, Build, Options, Vehicle, Details, Refit, Replace, Depot, Buy, Music, CargoHistory, SeeThrough, Signs, ExtraView, Performance, Company, Infrastructure }
 
         private VehicleKind listKind { get => current.ListKind; set => current.ListKind = value; }
         /// <summary>The group whose vehicles are listed, or 0 for all.</summary>
@@ -37,16 +37,16 @@ namespace UnityTTD.Game
             if (vehicle is Bus bus)
             {
                 var model = vehicle is Tram ? "" : $"{ModelName(bus.Type.name)}, ";
-                return model + (bus.BrokenDown ? "broken down" : $"{bus.Passengers} aboard, {Route(bus)}") + Told(bus);
+                return model + (bus.BrokenDown ? "broken down" : $"{bus.Passengers} {T("aboard")}, {Route(bus)}") + Told(bus);
             }
             if (vehicle is Truck truck)
             {
-                var cargo = simulation.Cargo.Content.Cargo(truck.CargoId).name.ToLowerInvariant();
+                var cargo = CargoWord(truck.CargoId);
                 return $"{ModelName(truck.Type.name)}, " + (truck.BrokenDown ? "broken down" : $"{truck.Load} {cargo}{(truck.RefitTo != null ? ", refitting" : "")}") + Told(truck);
             }
             if (vehicle is Craft craft)
             {
-                var carried = craft.CargoId == null ? "people" : simulation.Cargo.Content.Cargo(craft.CargoId).name.ToLowerInvariant();
+                var carried = craft.CargoId == null ? T("Passengers").ToLowerInvariant() : CargoWord(craft.CargoId);
                 var mail = craft.MailCapacity > 0 ? $", {craft.MailLoad} of {craft.MailCapacity} mail" : "";
                 return $"{ModelName(craft.Type.name)}, {Doing(craft)}, {craft.Load} {carried}{mail}";
             }
@@ -93,7 +93,7 @@ namespace UnityTTD.Game
             var rules = simulation.Settings;
             int days = own > 0 ? own : rules.serviceIntervalDays <= 0 ? 0 : vehicle is Ship ? rules.shipServiceDays
                 : vehicle is Aircraft ? rules.aircraftServiceDays : rules.serviceIntervalDays;
-            GUILayout.Label($"Service every {simulation.Duration(days)}{(own > 0 ? "" : " (as the game)")}", GUILayout.ExpandWidth(false));
+            GUILayout.Label($"{T("Service every")} {simulation.Duration(days).Replace("days", T("days"))}{(own > 0 ? "" : $" ({T("as the game")})")}", GUILayout.ExpandWidth(false));
             int step = 0;
             if (Small("-")) step = -30;
             if (Small("+")) step = 30;
@@ -185,11 +185,45 @@ namespace UnityTTD.Game
             int sort = current.Sort;
             var rows = Listing.Apply(listed, e => e.name, current.Filter,
                 e => sort == 1 ? e.waiting : sort == 2 ? e.rating : sort == 3 ? (e.station?.GetType().Name ?? "TruckStop") + e.name : (IComparable)e.name, current.Descending);
-            stationList.Draw(rows, e => e.station != null ? e.station.Whole : e.stop, e =>
+            stationList.Draw(rows, e => e.station != null ? e.station.Whole : e.stop,
+                e => DrawStationRow(e.name, e.waiting, e.station, e.stop), current.Scroll.y, Screen.height / uiScale);
+            if (rows.Count == 0) GUILayout.Label(T("- None -"));
+        }
+
+        /// <summary>
+        /// A station in a line, as in OpenTTD's list: its name, what waits there, and a bar for
+        /// each cargo that shows how it is rated.
+        /// </summary>
+        private void DrawStationRow(string name, int waiting, Station station, TruckStop stop)
+        {
+            var tile = station != null ? station.Tile : stop.Tile;
+            var cargo = CargoAt(station, stop);
+            var kinds = new List<(string name, int waiting, int rating)>();
+            if (station != null && station.Served) kinds.Add((T("Passengers"), station.Waiting, station.Rating * 100 / StationRating.Maximum));
+            if (cargo != null)
             {
-                if (e.station != null) DrawStation(e.station, e.name);
-                else DrawTruckStop(e.stop, e.name);
-            }, current.Scroll.y, Screen.height / uiScale);
+                foreach (var id in cargo.ServedCargo) kinds.Add((T(simulation.Cargo.Content.Cargo(id).name), cargo.Waiting(id), cargo.Rating(id) * 100 / StationRating.Maximum));
+            }
+            var tip = new System.Text.StringBuilder(T("Click to go there; with Ctrl, in a view of its own"));
+            foreach (var kind in kinds) tip.Append($"\n{kind.name}: {kind.waiting:N0} ({kind.rating}%)");
+            bool clicked = ClickLine(name, TownColour, $"  ({waiting:N0} {T("waiting")})", tip.ToString());
+            var line = GUILayoutUtility.GetLastRect();
+            if (Event.current.type == EventType.Repaint)
+            {
+                var was = GUI.color;
+                float x = line.xMax - 8f * kinds.Count - 2f;
+                foreach (var kind in kinds)
+                {
+                    GUI.color = new Color(0f, 0f, 0f, 0.5f);
+                    GUI.DrawTexture(new Rect(x, line.y + 2f, 6f, 12f), Texture2D.whiteTexture);
+                    float tall = Mathf.Max(1f, 12f * kind.rating / 100f);
+                    GUI.color = kind.rating < 30 ? StoppedColour : kind.rating < 60 ? ValueColour : new Color(0.3f, 0.75f, 0.25f);
+                    GUI.DrawTexture(new Rect(x, line.y + 14f - tall, 6f, tall), Texture2D.whiteTexture);
+                    x += 8f;
+                }
+                GUI.color = was;
+            }
+            if (clicked) GoTo(station != null ? Subject.Station : Subject.TruckStop, tile);
         }
 
         private static readonly (Facilities Kind, string Name)[] FacilityNames =
@@ -245,58 +279,60 @@ namespace UnityTTD.Game
             }
         }
 
-        private void DrawStation(Station station, string title = null)
-        {
-            // The list has worked the name out already.
-            title ??= simulation.StationName(station);
-            GUILayout.BeginHorizontal();
-            GUILayout.Label($"{title}: {station.Waiting} waiting, " +
-                (station.Served ? $"rating {station.Rating * 100 / StationRating.Maximum}%" : "not visited"));
-            if (Small("Show")) Look(station.Tile);
-            if (current != null && current.Kind == Window.Stations && Small("Open")) OpenInfo(Subject.Station, station.Tile);
-            DrawRenameButton(station.Tile, title);
-            GUILayout.EndHorizontal();
-            DrawRenameField(station.Tile);
-            if (current != null && current.Kind == Window.Info)
-            {
-                DrawAccepts(station.Tile);
-                DrawHistoryButton(Subject.Station, station.Tile);
-            }
-            DrawBoundFor("People", simulation.PassengersBoundFor(station));
-            var cargo = station is RailStation rail ? rail.Cargo : (station as HubStation)?.Cargo;
-            if (cargo == null) return;
-            foreach (var cargoId in cargo.ServedCargo)
-            {
-                var name = simulation.Cargo.Content.Cargo(cargoId).name;
-                GUILayout.Label($"  {cargo.Waiting(cargoId)} {name.ToLowerInvariant()} ({cargo.Rating(cargoId) * 100 / StationRating.Maximum}%)");
-                DrawBoundFor(name, simulation.CargoBoundFor(cargo, cargoId));
-            }
-        }
+        private void DrawStation(Station station) =>
+            DrawStationView(station.Tile, station, null, simulation.StationName(station));
 
-        private void DrawTruckStop(TruckStop truckStop, string title = null)
+        private void DrawTruckStop(TruckStop truckStop) =>
+            DrawStationView(truckStop.Tile, null, truckStop, simulation.TruckStopName(truckStop));
+
+        private bool showRatings;
+
+        /// <summary>
+        /// A station's window, as in OpenTTD: what waits there, a cargo to a line, or how each is
+        /// rated, and what it accepts along the bottom.
+        /// </summary>
+        private void DrawStationView(TileCoord tile, Station station, TruckStop stop, string name)
         {
-            title ??= simulation.TruckStopName(truckStop);
-            var text = title + ":";
-            foreach (var cargoId in truckStop.Cargo.ServedCargo)
+            var cargo = CargoAt(station, stop);
+            bool people = station != null;
+            GUILayout.Label(T(showRatings ? "Local rating of transport service:" : "Waiting:"));
+            bool any = false;
+            if (people)
             {
-                var name = simulation.Cargo.Content.Cargo(cargoId).name.ToLowerInvariant();
-                text += $" {truckStop.Cargo.Waiting(cargoId)} {name} ({truckStop.Cargo.Rating(cargoId) * 100 / StationRating.Maximum}%)";
+                any = true;
+                if (showRatings)
+                    FigureRow(T("Passengers"), station.Served ? $"{station.Rating * 100 / StationRating.Maximum}%" : T("not visited"));
+                else
+                {
+                    FigureRow(T("Passengers"), station.Waiting.ToString("N0"));
+                    DrawBoundFor("People", simulation.PassengersBoundFor(station));
+                }
             }
+            if (cargo != null)
+            {
+                foreach (var id in cargo.ServedCargo)
+                {
+                    any = true;
+                    var type = simulation.Cargo.Content.Cargo(id).name;
+                    if (showRatings) FigureRow(T(type), $"{cargo.Rating(id) * 100 / StationRating.Maximum}%");
+                    else
+                    {
+                        FigureRow(T(type), cargo.Waiting(id).ToString("N0"));
+                        DrawBoundFor(type, simulation.CargoBoundFor(cargo, id));
+                    }
+                }
+            }
+            if (!any) GUILayout.Label(T("- None -"));
+
+            GUILayout.Space(8f);
+            DrawAccepts(tile);
             GUILayout.BeginHorizontal();
-            GUILayout.Label(text);
-            if (Small("Show")) Look(truckStop.Tile);
-            DrawRenameButton(truckStop.Tile, title);
+            showRatings = GUILayout.Toggle(showRatings, T("Ratings"), GUI.skin.button, GUILayout.ExpandWidth(false));
+            DrawHistoryButton(stop != null ? Subject.TruckStop : Subject.Station, tile);
+            if (Small("Show")) Look(tile);
+            DrawRenameButton(tile, name);
             GUILayout.EndHorizontal();
-            DrawRenameField(truckStop.Tile);
-            if (current != null && current.Kind == Window.Info)
-            {
-                DrawAccepts(truckStop.Tile);
-                DrawHistoryButton(Subject.TruckStop, truckStop.Tile);
-            }
-            foreach (var cargoId in truckStop.Cargo.ServedCargo)
-            {
-                DrawBoundFor(simulation.Cargo.Content.Cargo(cargoId).name, simulation.CargoBoundFor(truckStop.Cargo, cargoId));
-            }
+            DrawRenameField(tile);
         }
 
         /// <summary>One line naming the few places most of those waiting are going.</summary>
@@ -320,10 +356,14 @@ namespace UnityTTD.Game
             TownAction.Statue, TownAction.NewBuildings, TownAction.ExclusiveRights, TownAction.Bribe,
         };
 
-        private int openTown = -1;
+        private int townsListed;
 
         private readonly LongList stationList = new LongList(), townList = new LongList();
 
+        /// <summary>
+        /// The town directory, laid out as OpenTTD's: a line a town with how its council sees you,
+        /// its name, its people and a mark for a city.
+        /// </summary>
         private void DrawTowns()
         {
             DrawSortAndFilter("Name", "Houses", "Rating", "Population");
@@ -335,11 +375,88 @@ namespace UnityTTD.Game
             var rows = Listing.Apply(order, t => simulation.Towns[t].Name, current.Filter,
                 t => sort == 3 ? simulation.Towns[t].Population : sort == 1 ? simulation.Towns[t].Houses : sort == 2 ? simulation.Towns[t].RatingOf(localCompany) : (IComparable)simulation.Towns[t].Name,
                 current.Descending);
-            townList.Draw(rows, t => simulation.Towns[t], DrawTown, current.Scroll.y, Screen.height / uiScale);
+            if (Event.current.type == EventType.Layout) townsListed = rows.Count;
+            townList.Draw(rows, t => simulation.Towns[t], DrawTownRow, current.Scroll.y, Screen.height / uiScale);
+            if (rows.Count == 0) GUILayout.Label(T("- None -"));
+
+            long people = 0;
+            foreach (var town in simulation.Towns) people += town.Population;
+            FigureRow(T("World population"), people.ToString("N0"));
 
             if (!simulation.Settings.foundingTowns) return;
             DrawFounding();
         }
+
+        private static readonly Color TownColour = new Color(1f, 0.6f, 0.15f);
+
+        private void DrawTownRow(int t)
+        {
+            var town = simulation.Towns[t];
+            var line = GUILayoutUtility.GetRect(100f, 18f, GUILayout.ExpandWidth(true));
+            var tip = $"{T("Council")}: {T(Town.NameOfRating(town.RatingOf(localCompany)))}. {T("Click to go there; with Ctrl, in a view of its own")}";
+            if (GUI.Button(line, new GUIContent("", tip), shopRow))
+            {
+                // Looking with Ctrl opens a view, as in OpenTTD.
+                bool view = Event.current.control || Event.current.command;
+                Look(town.Centre);
+                if (!view) OpenInfo(Subject.Town, default, t);
+            }
+            if (Event.current.type == EventType.Repaint) GUI.DrawTexture(new Rect(line.x + 2f, line.y + 3f, 11f, 11f), TownFace(town.RatingOf(localCompany)));
+            float x = line.x + 18f;
+            var name = new GUIContent(town.Name);
+            float width = oneLine.CalcSize(name).x;
+            Shadowed(new Rect(x, line.y, width, line.height), town.Name, TownColour, oneLine, false);
+            x += width + 2f;
+            var count = new GUIContent($"({town.Population:N0})");
+            width = oneLine.CalcSize(count).x;
+            GUI.Label(new Rect(x, line.y, width, line.height), count, oneLine);
+            if (town.City && Event.current.type == EventType.Repaint) GUI.DrawTexture(new Rect(x + width + 4f, line.y + 3f, 11f, 11f), CityMark);
+        }
+
+        private Texture2D[] townFaces;
+        private Texture2D cityMark;
+
+        /// <summary>
+        /// A face for a council's view of you, with OpenTTD's bounds: none while it has yet to
+        /// change its mind, red, yellow, or green above 400.
+        /// </summary>
+        private Texture2D TownFace(int rating)
+        {
+            if (townFaces == null)
+            {
+                var colours = new[]
+                {
+                    new Color32(168, 168, 168, 255), new Color32(228, 60, 48, 255),
+                    new Color32(240, 200, 40, 255), new Color32(80, 190, 60, 255),
+                };
+                townFaces = new Texture2D[colours.Length];
+                for (int i = 0; i < colours.Length; i++)
+                {
+                    var face = colours[i];
+                    int mood = i;
+                    townFaces[i] = Picture(11, 11, (x, y) =>
+                    {
+                        int dx = x - 5, dy = y - 5, from = dx * dx + dy * dy;
+                        if (from > 30) return new Color32(0, 0, 0, 0);
+                        bool eye = y == 3 && (x == 3 || x == 7);
+                        // A mouth turned down, straight or up.
+                        int bend = Mathf.Abs(dx) == 3 ? 1 : 0;
+                        bool mouth = Mathf.Abs(dx) <= 3 && y == (mood == 1 ? 7 + bend : mood == 3 ? 8 - bend : 7);
+                        return from > 22 || eye || mouth ? Ink : face;
+                    });
+                }
+            }
+            return townFaces[rating == Town.InitialRating ? 0 : rating > 400 ? 3 : rating > -200 ? 2 : 1];
+        }
+
+        /// <summary>Two tall buildings, drawn beside a city's name.</summary>
+        private Texture2D CityMark => cityMark != null ? cityMark : cityMark = Picture(11, 11, (x, y) =>
+        {
+            bool tall = x >= 1 && x <= 5 && y >= 1, low = x >= 6 && x <= 9 && y >= 5;
+            if (!tall && !low) return new Color32(0, 0, 0, 0);
+            bool window = y % 2 == 0 && y < 10 && (x == 2 || x == 4 || x == 7);
+            return window ? Ink : new Color32(255, 220, 60, 255);
+        });
 
         private static readonly string[] TownSizes = { "Small", "Large", "Random" };
         private static readonly string[] TownStreets = { "As set", "Original", "Better roads", "2x2 grid", "3x3 grid" };
@@ -370,6 +487,23 @@ namespace UnityTTD.Game
             GUI.enabled = true;
         }
 
+        private Town acceptingTown;
+        private StationAcceptance townAccepts;
+        private float townAcceptsAt;
+
+        /// <summary>What the town takes as a whole; a station there takes what its own reach does.</summary>
+        private void DrawTownAccepts(Town town)
+        {
+            // Looking at every house takes a while on a large town, so it is not done for every event.
+            if (Event.current.type == EventType.Layout && (acceptingTown != town || Time.unscaledTime - townAcceptsAt > 3f))
+            {
+                townAccepts = simulation.AcceptedInTown(town);
+                acceptingTown = town;
+                townAcceptsAt = Time.unscaledTime;
+            }
+            if (townAccepts != null && acceptingTown == town) FigureRow(T("Accepts"), CargoList(townAccepts));
+        }
+
         private void DrawTownZone(int t)
         {
             if (Small(shownZone == t ? "Hide area" : "Show area")) shownZone = shownZone == t ? -1 : t;
@@ -382,25 +516,14 @@ namespace UnityTTD.Game
 
         /// <summary>A large map has thousands of industries, too many to list.</summary>
         private const int MostListed = 100;
-        /// <summary>Up to this many towns, each shows its actions without being opened.</summary>
-        private const int MostTownsInPanel = 3;
-
+        /// <summary>A town's own window.</summary>
         private void DrawTown(int t)
         {
             var town = simulation.Towns[t];
-            GUILayout.BeginVertical(GUI.skin.box);
-            GUILayout.BeginHorizontal();
-            GUILayout.Label($"{town.Name}{(town.City ? " (city)" : "")}: {town.Population:N0} people in {town.Houses} houses. Council: {Town.NameOfRating(town.RatingOf(localCompany))}{(town.HasStatue(localCompany) ? ". Has your statue" : "")}");
-            if (Small("Show")) Look(town.Centre);
-            // With many towns, each one's actions stay folded away until asked for.
-            bool few = simulation.Towns.Count <= MostTownsInPanel;
-            if (!few && Small(openTown == t ? "Close" : "Open")) openTown = openTown == t ? -1 : t;
-            GUILayout.EndHorizontal();
-            if (!few && openTown != t)
-            {
-                GUILayout.EndVertical();
-                return;
-            }
+            FigureRow(T("Population"), $"{town.Population:N0}{(town.City ? $" ({T("city")})" : "")}");
+            FigureRow(T("Houses"), town.Houses.ToString("N0"));
+            FigureRow(T("Council"), T(Town.NameOfRating(town.RatingOf(localCompany))) + (town.HasStatue(localCompany) ? $". {T("Has your statue")}" : ""));
+            DrawTownAccepts(town);
             DrawTownFigures(t);
             DrawTownZone(t);
             if (town.ExclusiveMonths > 0) GUILayout.Label($"{simulation.Companies[town.ExclusiveCompany].Name} has exclusive transport rights for {town.ExclusiveMonths} more months.");
@@ -415,7 +538,6 @@ namespace UnityTTD.Game
                 GUI.enabled = true;
             }
             if (town.UnwantedMonths(localCompany) > 0) GUILayout.Label($"They will not deal with you for {town.UnwantedMonths(localCompany)} months.");
-            GUILayout.EndVertical();
         }
 
         private void DrawIndustries()
@@ -441,14 +563,23 @@ namespace UnityTTD.Game
                 GUILayout.Label($"The {MostListed} nearest to where you are looking, of {listed.Count}:");
                 listed = Shown(listed.OrderBy(i => i.Tile.ManhattanDistance(here)).Take(MostListed).ToList());
             }
+            // As in OpenTTD's directory: a line each, with what it made and how much was taken away.
             foreach (var industry in listed)
             {
-                GUILayout.BeginHorizontal();
-                GUILayout.Label(industry.Rate > 0 ? $"{IndustryName(industry)}: makes {industry.Rate}, {industry.Transported:P0} carried" : IndustryName(industry));
-                if (Small("Show")) Look(industry.Tile);
-                if (Small("Open")) OpenInfo(Subject.Industry, industry.Tile);
-                GUILayout.EndHorizontal();
+                string made = "";
+                if (industry.Figures.Months > 0)
+                {
+                    int column = Industry.Made;
+                    foreach (var id in industry.Type.Outputs)
+                    {
+                        int amount = industry.Figures.Last(column), carried = industry.Figures.Last(column + 1);
+                        made += $"  ({amount:N0} {CargoWord(id)}, {Mathf.Min(100, amount == 0 ? 0 : carried * 100 / amount)}%)";
+                        column = Industry.MadeAlso;
+                    }
+                }
+                if (ClickLine(IndustryName(industry), TownColour, made)) GoTo(Subject.Industry, industry.Tile);
             }
+            if (listed.Count == 0) GUILayout.Label(T("- None -"));
 
             GUILayout.Space(8f);
             GUILayout.Label(T("Pay for a new one:"));
@@ -471,21 +602,50 @@ namespace UnityTTD.Game
             }
         }
 
+        /// <summary>
+        /// A line of a list that is clicked as a whole: a name in its colour and what goes with it.
+        /// </summary>
+        private bool ClickLine(string name, Color colour, string rest, string tip = null)
+        {
+            var line = GUILayoutUtility.GetRect(100f, 17f, GUILayout.ExpandWidth(true));
+            bool clicked = GUI.Button(line, new GUIContent("", tip ?? T("Click to go there; with Ctrl, in a view of its own")), shopRow);
+            float width = Mathf.Min(oneLine.CalcSize(new GUIContent(name)).x, line.width);
+            Shadowed(new Rect(line.x, line.y, width, line.height), name, colour, oneLine, false);
+            GUI.Label(new Rect(line.x + width, line.y, Mathf.Max(0f, line.width - width), line.height), rest, oneLine);
+            return clicked;
+        }
+
+        /// <summary>Looks at what a list's line is about and opens its window; with Ctrl, only a view.</summary>
+        private void GoTo(Subject about, TileCoord tile)
+        {
+            bool view = Event.current.control || Event.current.command;
+            Look(tile);
+            if (!view) OpenInfo(about, tile);
+        }
+
+        /// <summary>The offers and the routes already paid for, as OpenTTD's subsidy window sets them apart.</summary>
         private void DrawSubsidies()
         {
-            if (simulation.Settings.subsidyYears == 0) GUILayout.Label("Subsidies are turned off.");
-            else if (simulation.Subsidies.Count == 0) GUILayout.Label("No subsidies on offer. They turn up from time to time.");
-            foreach (var subsidy in simulation.Subsidies)
+            if (simulation.Settings.subsidyYears == 0)
             {
-                GUILayout.BeginVertical(GUI.skin.box);
-                GUILayout.Label(!subsidy.Awarded ? $"Offered: {simulation.SubsidyText(subsidy)}"
-                    : $"{(subsidy.Winner == localCompany ? "Yours" : simulation.Companies[subsidy.Winner].Name)}: {simulation.SubsidyText(subsidy)}");
-                GUILayout.BeginHorizontal();
-                GUILayout.Label($"{subsidy.MonthsLeft} months left, pays {simulation.SubsidyMultiplier}x");
-                if (Small("From")) Look(simulation.PlaceTile(subsidy.From));
-                if (Small("To")) Look(simulation.PlaceTile(subsidy.To));
-                GUILayout.EndHorizontal();
-                GUILayout.EndVertical();
+                GUILayout.Label(T("Subsidies are turned off."));
+                return;
+            }
+            foreach (bool awarded in new[] { false, true })
+            {
+                if (awarded) GUILayout.Space(8f);
+                GUILayout.Label(T(awarded ? "Services already subsidised:" : "Subsidies on offer:"));
+                bool any = false;
+                foreach (var subsidy in simulation.Subsidies)
+                {
+                    if (subsidy.Awarded != awarded) continue;
+                    any = true;
+                    string by = !awarded ? "" : subsidy.Winner == localCompany ? T("Yours") + ": " : simulation.Companies[subsidy.Winner].Name + ": ";
+                    var tip = T("Click for where it starts; with Ctrl, for where it ends");
+                    if (ClickLine(by + simulation.SubsidyText(subsidy), TownColour, $"  ({subsidy.MonthsLeft} {T("months left")}, {simulation.SubsidyMultiplier}x)", tip))
+                        Look(simulation.PlaceTile(Event.current.control || Event.current.command ? subsidy.To : subsidy.From));
+                }
+                if (!any) GUILayout.Label(T("- None -"));
             }
         }
 
@@ -506,10 +666,11 @@ namespace UnityTTD.Game
             {
                 var item = simulation.News[i];
                 if (!Shows(item)) continue;
-                GUILayout.BeginHorizontal();
-                GUILayout.Label($"{item.Date:d MMM yyyy}: {item.Text}");
-                if (item.Tile.HasValue && Small("Show")) Look(item.Tile.Value);
-                GUILayout.EndHorizontal();
+                // The whole line goes there, as in OpenTTD's message history.
+                var words = new GUIContent($"{item.Date:d MMM yyyy}   {Units.Sums(item.Text, currency)}", item.Tile.HasValue ? T("Click to go there") : "");
+                var line = GUILayoutUtility.GetRect(words, GUI.skin.label, GUILayout.ExpandWidth(true));
+                if (item.Tile.HasValue && GUI.Button(line, new GUIContent("", words.tooltip), shopRow)) Look(item.Tile.Value);
+                GUI.Label(line, words.text);
             }
         }
 
