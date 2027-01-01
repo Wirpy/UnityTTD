@@ -297,7 +297,7 @@ namespace UnityTTD.Tests
             { "HouseCount", "Town Finished Population Mail InReach" },
             { "TownTotals", "Population Mail Tiles" },
             { "ModelOffer", "Model Company DaysLeft Accepted Asked" },
-            { "GameMap", "houseYears BuildYear Width Height houseTiles trackTiles buildingCorners tiles track owner roadOwner changedTiles heights layers spans ends railTypes oneWay tram canal tramOwner foundations roadWorks buildings bays cover saplings freeTrack freeRoad roadRoutes changedHouses species StopPenalty" },
+            { "GameMap", "houseYears BuildYear Width Height houseTiles trackTiles buildingCorners tiles track owner roadOwner changedTiles heights layers spans ends railTypes oneWay tram canal tramOwner foundations ramps roadWorks buildings bays cover saplings freeTrack freeRoad roadRoutes changedHouses species StopPenalty" },
             { "Building", "Tile Kind Width Depth Rebuilt Age" },
             { "Submarine", "From To Progress HeadingX HeadingY DaysLeft Big" },
             { "Span", "A B Tunnel Road Water Level Bridge" },

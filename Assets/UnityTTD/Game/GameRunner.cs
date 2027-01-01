@@ -16,6 +16,17 @@ namespace UnityTTD.Game
         private WorldView world;
         private float pending;
         private float speed = 1f;
+        /// <summary>The speeds a game can be run at; Tab goes round them.</summary>
+        private static readonly int[] Speeds = { 1, 2, 4, 8, 16 };
+
+        private static float NextSpeed(float now)
+        {
+            foreach (int one in Speeds)
+            {
+                if (one > now) return one;
+            }
+            return Speeds[0];
+        }
 
         private enum Tool { Look, Road, Remove, Stop, Bus, Rail, Station, Signal, Depot, Train, TruckStop, Truck, RoadDepot, Curve, Raise, Lower, RoadBridge, RailBridge, RoadTunnel, RailTunnel, Waypoint, OneWay, Convert, Orders, Tramway, TramDepot, Tram, Canal, Lock, Dock, ShipDepot, Buoy, Ship, Airport, Aircraft, Level, Trees, BuyLand, Sign, Headquarters, Query, JoinStations, Aqueduct, Demolish, Water, House, Industry }
         private static readonly string[] ToolNames = { "Look", "Road", "Remove", "Bus stop", "Bus", "Rail", "Station", "Signal", "Rail depot", "Train", "Truck stop", "Truck", "Road depot", "Curve", "Raise land", "Lower land", "Road bridge", "Rail bridge", "Road tunnel", "Rail tunnel", "Waypoint", "One-way", "Convert rail", "Orders", "Tramway", "Tram depot", "Tram", "Canal", "Lock", "Dock", "Ship depot", "Buoy", "Ship", "Airport", "Aircraft", "Level land", "Plant trees", "Buy land", "Sign", "HQ, colour", "Query", "Join stations", "Aqueduct", "Demolish", "Water", "House", "Industry" };
@@ -62,6 +73,8 @@ namespace UnityTTD.Game
             AddModScripts(settings);
             picked?.Apply(settings, content);
             settings.editing = editing;
+            // A game that was chosen starts with nothing built; the demo keeps its bus.
+            settings.emptyStart = picked != null;
 
             Begin(new Simulation(settings, content, heightmap));
             message = contentProblem;
@@ -278,8 +291,6 @@ namespace UnityTTD.Game
         {
             railLock = roadLock = DragLock.None;
             byPoints = false;
-            straightWay = (0, 0);
-            straightSettled = false;
             if (picked != tool) removeOn = false;
             // A newly loaded game may be from before the chosen kind of rail.
             if (!simulation.Available(railType)) railType = RailType.Rail;
@@ -566,12 +577,9 @@ namespace UnityTTD.Game
         /// <summary>Track and platforms are built from where the button went down to where it came up.</summary>
         private void HandleDrag(Event e)
         {
-            HoldStraight(e.shift);
             if (e.type == EventType.MouseDown)
             {
                 drag.Clear();
-                straightWay = (0, 0);
-                straightSettled = false;
                 // A click on a bridge replaces it with the kind chosen.
                 if (!OverUi(e.mousePosition) && BridgeUnder(e.mousePosition) is Span old)
                 {
@@ -593,8 +601,8 @@ namespace UnityTTD.Game
             {
                 if (tool == Tool.Road || tool == Tool.Tramway)
                 {
-                    // Roads may run diagonally; the edges of tiles are ignored so corners are not caught.
-                    if (TileUnder(e.mousePosition, out var on, out var fromCentre) && fromCentre <= 0.4f) ExtendRoadDrag(on);
+                    // The road runs straight to wherever the mouse is, so every part of a tile counts.
+                    if (TileUnder(e.mousePosition, out var on)) ExtendRoadDrag(on);
                 }
                 else if (TileUnder(e.mousePosition, out var tile)) ExtendDrag(tile);
             }
@@ -605,20 +613,20 @@ namespace UnityTTD.Game
                 var used = tool;
                 TileCoord first = tiles[0], last = tiles[tiles.Count - 1];
                 drag.Clear();
-                bool takes = Removing || (e.control || e.command) && (used == Tool.Rail || used == Tool.Signal || used == Tool.Road || used == Tool.Tramway);
+                bool takes = TakesAway(e.control || e.command);
                 if (takes)
                 {
                     RemoveDrag(tiles, used);
                     return;
                 }
-                if (used == Tool.Road && !LevelFirst(tiles, RailHeld)) return;
+                if (used == Tool.Road && !LevelFirst(tiles, RailHeld(tiles))) return;
                 if (used == Tool.Road || used == Tool.Tramway)
                 {
                     BuildRoadDrag(RoadTiles(tiles), used == Tool.Tramway);
                     return;
                 }
-                if (used == Tool.Rail && !LevelFirst(tiles, RailHeld)) return;
-                if (used == Tool.Rail && (RailHeld != DragLock.None || tiles.Count == 1))
+                if (used == Tool.Rail && !LevelFirst(tiles, RailHeld(tiles))) return;
+                if (used == Tool.Rail)
                 {
                     var run = RailPieces(tiles, dragFrom);
                     var laid = BuildSound();
@@ -637,8 +645,7 @@ namespace UnityTTD.Game
                 }
                 bool joinLater = used == Tool.Station && (e.control || e.command);
                 Command command;
-                if (used == Tool.Rail) command = new BuildRailLineCommand(tiles, railType);
-                else if (used == Tool.Curve) command = new BuildCurveByDragCommand(tiles, railType);
+                if (used == Tool.Curve) command = new BuildCurveByDragCommand(tiles, railType);
                 else if (used == Tool.Station)
                 {
                     var (from, to, axis) = StationCorners(first, last);
@@ -691,7 +698,7 @@ namespace UnityTTD.Game
         /// <summary>Takes away what the chosen tool would have built along a drag.</summary>
         private void RemoveDrag(List<TileCoord> tiles, Tool used)
         {
-            if (used == Tool.Rail && RailHeld != DragLock.None)
+            if (used == Tool.Rail && RailHeld(tiles) != DragLock.None)
             {
                 foreach (var piece in RailPieces(tiles, dragFrom))
                 {

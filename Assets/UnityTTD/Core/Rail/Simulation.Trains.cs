@@ -39,6 +39,21 @@ namespace UnityTTD.Core
             if (!Map.IsFlat(tile)) return CommandResult.Fail(NeedsFlat);
 
             var door = wanted ?? DepotDoor(tile);
+            if (founded && wanted == null && !ReachesTop(tile, door))
+            {
+                foreach (var side in Track.Sides)
+                {
+                    if (!ReachesTop(tile, side)) continue;
+                    door = side;
+                    break;
+                }
+            }
+            // The way out of a depot on a foundation has to be from its high side, as in OpenTTD.
+            if (founded && !ReachesTop(tile, door))
+            {
+                Map.SetFoundation(tile, false);
+                return CommandResult.Fail(WrongSlope);
+            }
 
             var result = Pay(Settings.depotCost + (founded ? Settings.foundationCost : 0)
                 + (type == TileType.Trees ? Settings.clearTreesCost : GrassCost(tile)));

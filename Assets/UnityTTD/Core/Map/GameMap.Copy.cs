@@ -31,6 +31,7 @@ namespace UnityTTD.Core
             bays.Clear();
             oneWay.Clear();
             foundations.Clear();
+            ramps.Clear();
             spans.Clear();
             ends.Clear();
             layers.Clear();
@@ -82,6 +83,7 @@ namespace UnityTTD.Core
             foreach (var pair in bays) copy.bays.Add(pair.Key, pair.Value);
             foreach (var pair in oneWay) copy.oneWay.Add(pair.Key, pair.Value);
             copy.foundations.UnionWith(foundations);
+            foreach (var pair in ramps) copy.ramps.Add(pair.Key, pair.Value);
 
             // A bridge can be rebuilt as another kind, and both its ends must lead to the same one.
             foreach (var old in spans)
