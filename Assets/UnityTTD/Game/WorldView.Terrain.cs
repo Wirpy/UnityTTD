@@ -9,6 +9,7 @@ namespace UnityTTD.Game
     {
         /// <summary>How tall one level of land is drawn. A tile is 1 across.</summary>
         public const float LevelHeight = 0.35f;
+        private static readonly Color WaterGround = new Color(0.2f, 0.45f, 0.75f);
 
         private readonly Dictionary<TileCoord, Mesh> groundMeshes = new Dictionary<TileCoord, Mesh>();
         private Material groundTemplate;

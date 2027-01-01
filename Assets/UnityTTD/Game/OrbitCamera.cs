@@ -15,6 +15,7 @@ namespace UnityTTD.Game
         private float distance = 40f;
         private float yaw = 30f;
         private float pitch = 50f;
+        private Camera view;
         /// <summary>True while a button that moves or turns the view is held, having gone down on the map.</summary>
         private bool dragging;
 
@@ -111,7 +112,7 @@ namespace UnityTTD.Game
         private bool GroundAt(Vector2 point, out Vector3 ground)
         {
             ground = target;
-            var view = GetComponent<Camera>();
+            if (view == null) view = GetComponent<Camera>();
             if (view == null) return false;
             var ray = view.ScreenPointToRay(new Vector3(point.x, Screen.height - point.y, 0f));
             if (!new Plane(Vector3.up, target).Raycast(ray, out float along)) return false;
@@ -163,6 +164,9 @@ namespace UnityTTD.Game
         {
             var rotation = Quaternion.Euler(pitch, yaw, 0f);
             transform.SetPositionAndRotation(target - rotation * Vector3.forward * distance, rotation);
+            // From high up, nothing is near, and depth is then told apart far better.
+            if (view == null) view = GetComponent<Camera>();
+            if (view != null) view.nearClipPlane = Mathf.Clamp(distance * 0.02f, 0.3f, 10f);
         }
     }
 }

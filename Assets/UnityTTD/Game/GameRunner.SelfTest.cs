@@ -133,7 +133,7 @@ namespace UnityTTD.Game
                     var middle = new Vector3(map.Width / 2f, 0f, map.Height / 2f);
                     var town = simulation.Towns.Count > 0 ? simulation.Towns[0].Centre : new TileCoord(map.Width / 2, map.Height / 2);
                     var centre = new Vector3(town.X + 0.5f, 0f, town.Y + 0.5f);
-                    foreach (var (name, at, distance) in new[] { ("near", centre, 14f), ("middle", centre, 40f), ("far", middle, 110f) })
+                    foreach (var (name, at, distance) in new[] { ("near", centre, 14f), ("middle", centre, 40f), ("far", middle, 110f), ("wide", middle, 400f), ("whole", middle, map.Width * 1.3f) })
                     {
                         yield return Look(at, distance);
                         if (frames) yield return TimeView($"{size}-{name}", null, before, measured);

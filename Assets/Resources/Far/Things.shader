@@ -1,0 +1,126 @@
+// The simple trees and houses that stand beyond where tiles are drawn in full: a tree is a flat
+// picture turned to the camera, a house a box with a roof. A vertex colour with no alpha marks a
+// tree. It is in Resources so that builds include it.
+Shader "UnityTTD/Far things"
+{
+    Properties
+    {
+        _MainTex ("Pictures of trees", 2D) = "white" {}
+    }
+    SubShader
+    {
+        Tags { "RenderPipeline" = "UniversalPipeline" "RenderType" = "TransparentCutout" "Queue" = "AlphaTest" "DisableBatching" = "True" }
+        Cull Off
+
+        HLSLINCLUDE
+        #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+        #include "Assets/Resources/Far/Far.hlsl"
+
+        TEXTURE2D(_MainTex);
+        SAMPLER(sampler_MainTex);
+
+        // Set by the game: 1 for trees, houses and industries that are shown, 0 for those hidden.
+        float4 _FarShown;
+
+        struct Attributes
+        {
+            float4 positionOS : POSITION;
+            half4 colour : COLOR;
+            float2 uv : TEXCOORD0;
+            // How far a tree's corner lies from its foot, across and up the screen.
+            float2 offset : TEXCOORD1;
+            // The middle of the tile it stands on.
+            float2 foot : TEXCOORD2;
+        };
+
+        struct Varyings
+        {
+            float4 positionCS : SV_POSITION;
+            half4 colour : COLOR;
+            float2 uv : TEXCOORD0;
+            float3 positionWS : TEXCOORD1;
+            float2 foot : TEXCOORD2;
+        };
+
+        Varyings Vertex(Attributes input)
+        {
+            Varyings output = (Varyings)0;
+            float3 at = TransformObjectToWorld(input.positionOS.xyz);
+            bool tree = input.colour.a < 0.5;
+            // Each goes at a distance of its own, so that they thin out and end in no line.
+            float3 foot = float3(input.foot.x, at.y, input.foot.y);
+            bool gone = Farness(foot) > Hash(input.foot + (tree ? input.positionOS.xz : 0)) * 0.999
+                || (tree ? _FarShown.x : _FarShown.y) < 0.5;
+            if (tree)
+            {
+                at += UNITY_MATRIX_V[0].xyz * input.offset.x + UNITY_MATRIX_V[1].xyz * input.offset.y;
+                // Brought towards the camera, so that the ground does not cut off its foot.
+                at += normalize(_WorldSpaceCameraPos - at) * 0.4;
+            }
+            output.positionWS = at;
+            output.positionCS = gone ? float4(0, 0, 0, 0) : TransformWorldToHClip(at);
+            output.colour = input.colour;
+            output.uv = input.uv;
+            output.foot = input.foot;
+            return output;
+        }
+
+        half4 Surface(Varyings input)
+        {
+            CutDrawn(input.positionCS.xy, input.foot);
+            if (input.colour.a > 0.5) return input.colour;
+            half4 colour = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, input.uv);
+            clip(colour.a - 0.4);
+            return colour;
+        }
+        ENDHLSL
+
+        Pass
+        {
+            Name "Forward"
+            Tags { "LightMode" = "UniversalForward" }
+
+            HLSLPROGRAM
+            #pragma vertex Vertex
+            #pragma fragment Fragment
+            #pragma target 3.5
+            #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
+            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
+            #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
+            #include "Assets/UnityTTD/Shaders/SunLight.hlsl"
+
+            half4 Fragment(Varyings input) : SV_Target
+            {
+                half4 colour = Surface(input);
+                // A tree's picture has its light and shade painted in.
+                float3 normal = float3(0, 1, 0);
+                if (input.colour.a > 0.5)
+                {
+                    normal = normalize(cross(ddy(input.positionWS), ddx(input.positionWS)));
+                    if (dot(normal, _WorldSpaceCameraPos - input.positionWS) < 0) normal = -normal;
+                }
+                // The little fill is as the models near by have.
+                return half4(SunLit(colour.rgb, input.positionWS, normal) + colour.rgb * 0.12, 1);
+            }
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "DepthOnly"
+            Tags { "LightMode" = "DepthOnly" }
+            ColorMask R
+
+            HLSLPROGRAM
+            #pragma vertex Vertex
+            #pragma fragment Fragment
+
+            half4 Fragment(Varyings input) : SV_Target
+            {
+                Surface(input);
+                return input.positionCS.z;
+            }
+            ENDHLSL
+        }
+    }
+}

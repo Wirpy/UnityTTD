@@ -34,7 +34,7 @@ namespace UnityTTD.Game
             simulation.TakeChangedTiles();
             RememberIndustries();
 
-            if (Streamed) BuildBackdrop();
+            if (Streamed) BuildFar();
             else
             {
                 for (int y = 0; y < map.Height; y++)
@@ -532,7 +532,7 @@ namespace UnityTTD.Game
             foreach (var built in simulation.TakeChangedTiles())
             {
                 changed.Add(built);
-                LowerBackdrop(built);
+                FarChanged(built);
                 for (int dy = -1; dy <= 1; dy++)
                 {
                     for (int dx = -1; dx <= 1; dx++) Await(built.Offset(dx, dy));
@@ -545,7 +545,6 @@ namespace UnityTTD.Game
             }
             DrawWaiting();
             RepaveAround(changed);
-            UpdateBackdrop();
 
             RefreshSubmarines();
             while (buses.Count < simulation.Buses.Count)
@@ -660,8 +659,7 @@ namespace UnityTTD.Game
             if (groundTemplate != null) Destroy(groundTemplate);
             foreach (var mesh in groundMeshes.Values) Destroy(mesh);
             DestroyMerged();
-            DropAllRough();
-            DestroyBackdrop();
+            DestroyFar();
             DestroyEffects();
             models?.Destroy();
         }

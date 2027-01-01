@@ -94,3 +94,10 @@ shaders are written for URP: `Models/Painted`, `Plain/Plain`, `OpenGFX/Cutout` a
 The sun's light and shadows are in `Assets/UnityTTD/Shaders`. A new shader needs `ShadowCaster` and
 `DepthOnly` passes that cut away the same pixels as its colour pass, and the DOTS instancing pragmas.
 The colour space stays Gamma.
+
+## Large maps from far off
+
+Beyond the squares of tiles drawn in full, a large map is shown by one sheet with the real hills
+(`WorldView.Far.cs`), with trees as pictures and houses as boxes (`WorldView.FarThings.cs`). Their
+pictures, sizes and colours are made from the models and ground textures by `tools/gfx/far.py`:
+run it again after `tools/models/build.py` or a change to a ground picture.
