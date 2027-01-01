@@ -112,39 +112,64 @@ def crag():
     sheet('crag', ground, rng, .1)
 
 
+def tufts(ground, rng, how_many, field):
+    """Small clumps, each a few pixels with a shadow under it, thickest where the field is high."""
+    y, x = np.nonzero(field > rng.uniform(0, 1, field.shape))
+    picked = rng.choice(len(y), min(how_many, len(y)), replace=False)
+    return list(zip(y[picked], x[picked]))
+
+
+def dot(ground, y, x, colour, strength=1.):
+    at = y % SIDE, x % SIDE
+    ground[at] = ground[at] * (1 - strength) + np.array(colour, float) * strength
+
+
+def reeds(g,rng,spots,n):
+    ys,xs=np.nonzero(spots)
+    for k in rng.choice(len(ys),min(n,len(ys)),replace=False):
+        y,x=ys[k],xs[k]
+        dot(g,y-1,x+1,(24,44,14),.6); dot(g,y-1,x+2,(24,44,14),.4)
+        for dx,h in ((-1,3),(0,5),(1,4)):
+            if rng.random()<.85:
+                for i in range(h): dot(g,y+i,x+dx,(134,140,64) if dx==0 else (104,120,46))
+                if dx==0: dot(g,y+h,x,(122,86,44)); dot(g,y+h-1,x,(122,86,44))
+def ponds(g,rng,level,cells):
+    f=rough(rng,cells)*.75+noise(rng,cells*3)*.25
+    t=np.quantile(f,level); rim=np.quantile(f,level-.035)
+    paint(g,f>rim,(92,80,48),.85)
+    w=f>t
+    paint(g,w,(52,92,140),1)
+    paint(g,w&~np.roll(w,-2,0),(30,56,96),1)      # shaded northern bank
+    glint=w&(rng.random(f.shape)>.985)
+    paint(g,glint,(140,180,210),1); paint(g,np.roll(glint,1,1)&w,(140,180,210),1)
+    return w, f>rim
 def bog():
-    """Brown sedge, paler hummocks of moss, and a few dark pools."""
-    rng = np.random.default_rng(5)
-    ground = grassy()
-    paint(ground, np.s_[:], (84, 76, 38), .7)
-    moss, pools = rough(rng, 11), rough(rng, 13)
-    paint(ground, moss > .6, (98, 104, 48), .55)
-    paint(ground, moss > .82, (116, 118, 58), .5)
-    paint(ground, moss < .2, (70, 56, 32), .5)
-    # A dark wet rim round each pool, and light from the sky on its northern side.
-    paint(ground, pools > .9, (52, 50, 30), .7)
-    water = pools > .93
-    paint(ground, water, (34, 48, 58), .95)
-    paint(ground, water & ~np.roll(water, -1, 0), (66, 86, 96), .8)
-    ground *= rng.uniform(.92, 1.08, (SIDE, SIDE, 1))
-    sheet('bog', ground, rng, .3)
+    """Wet grass with clear pools, and reeds round their shores."""
+    rng=np.random.default_rng(5); g=grassy()
+    d=rough(rng,9); paint(g,d>.6,(70,96,30),.35)
+    w,rim=ponds(g,rng,.91,7)
+    near=(noise(rng,12)>.45)
+    around=np.zeros_like(w)
+    for dy in (-7,0,7):
+        for dx in (-7,0,7): around|=np.roll(np.roll(rim,dy,0),dx,1)
+    reeds(g,rng,around&~rim&near,90); reeds(g,rng,(d>.8)&~rim,35)
+    sheet('bog',g,rng,.35)
 
 
 def heath():
-    """Grass with low dark tufts of heather, and here and there some of them in bloom."""
+    """Loose clumps of heather on the grass as it is, some of them in bloom."""
     rng = np.random.default_rng(12)
     ground = grassy()
-    paint(ground, np.s_[:], (78, 80, 40), .35)
-    sweep, tuft = rough(rng, 8), rough(rng, 32)
-    heather = sweep * .35 + tuft * .65
-    paint(ground, heather > .55, (62, 66, 38), .65)
-    paint(ground, heather > .68, (82, 66, 54), .6)
-    paint(ground, heather > .77, (104, 76, 92), .55)
-    # Each tuft lies in its own small shadow.
-    low = np.roll(tuft, (1, -1), (0, 1)) - tuft
-    ground *= (1 - np.clip(low * 1.3, -.1, .15))[..., None]
-    ground *= rng.uniform(.95, 1.05, (SIDE, SIDE, 1))
-    sheet('heath', ground, rng, .3)
+    sweep = rough(rng, 10)
+    for y, x in tufts(ground, rng, 950, np.clip((sweep - .25) * 1.4, 0, 1)):
+        bloom = rng.random() < .6
+        low, high = ((92, 66, 82), (128, 90, 116)) if bloom else ((50, 70, 30), (78, 96, 40))
+        for dy, dx in ((0, 0), (0, 1), (1, 0), (1, 1), (0, -1), (-1, 0)):
+            if rng.random() < .75:
+                dot(ground, y + dy, x + dx, low, .85)
+        dot(ground, y + 1, x, high)
+        dot(ground, y - 1, x + 1, (28, 52, 16), .55)
+    sheet('heath', ground, rng, .6)
 
 
 if __name__ == '__main__':
