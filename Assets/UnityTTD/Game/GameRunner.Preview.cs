@@ -132,7 +132,7 @@ namespace UnityTTD.Game
             bool laid = routed || drag.Count > 0;
             var from = laid ? tiles[0] : areaStart ?? hovered;
             var to = laid ? tiles[tiles.Count - 1] : bridge != null ? bridge.B : hovered;
-            string key = $"{tool} {from} {to} {tiles.Count} {railType} {signalType} {bridgeKind} {airportType} {shaped} {Climb} {underground} {RailHeld(tiles)} {roadLock} {stationByDrag} {stationWestEast} {stationTracks} {stationLength} {depotDoor}";
+            string key = $"{tool} {from} {to} {tiles.Count} {railType} {signalType} {bridgeKind} {airportType} {shaped} {Climb} {underground} {RailHeld(tiles)} {(tool == Tool.Rail && laid && !routed ? RailPieces(tiles, dragFrom)[0].Piece : TrackPieces.None)} {roadLock} {stationByDrag} {stationWestEast} {stationTracks} {stationLength} {depotDoor}";
             if (routed) key += " " + string.Join(";", points);
             if (key != previewKey)
             {

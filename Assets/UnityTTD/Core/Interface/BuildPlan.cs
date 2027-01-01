@@ -112,10 +112,53 @@ namespace UnityTTD.Core
             : way.y == 0 ? DragLock.WestEast : way.x == 0 ? DragLock.SouthNorth : way.x == way.y ? DragLock.Rising : DragLock.Falling;
 
         /// <summary>
-        /// The way autorail is held for a drag between two tiles: straight or diagonal, towards the
-        /// mouse, as in OpenTTD. None for a single tile.
+        /// The way autorail snaps for a drag between two tiles, as in OpenTTD: along an axis once
+        /// it runs more than twice as far that way as the other, counting both end tiles, and
+        /// otherwise diagonally. None for a single tile.
         /// </summary>
-        public static DragLock Towards(TileCoord start, TileCoord end) => Holding(Heading(start, end));
+        public static DragLock Towards(TileCoord start, TileCoord end, float fx = 0.5f, float fy = 0.5f)
+        {
+            int dx = end.X - start.X, dy = end.Y - start.Y, wide = Math.Abs(dx), tall = Math.Abs(dy);
+            if (wide == 0 && tall == 0) return DragLock.None;
+            if (wide > 2 * tall + 1) return DragLock.WestEast;
+            if (tall > 2 * wide + 1) return DragLock.SouthNorth;
+            // Two tiles side by side say nothing of which way the bend goes; the mouse does.
+            int sx = dx != 0 ? Math.Sign(dx) : fx >= 0.5f ? 1 : -1;
+            int sy = dy != 0 ? Math.Sign(dy) : fy >= 0.5f ? 1 : -1;
+            return sx == sy ? DragLock.Rising : DragLock.Falling;
+        }
+
+        /// <summary>
+        /// The pieces autorail lays from the tile the drag began on towards the mouse, which is at
+        /// <paramref name="fx"/> and <paramref name="fy"/> within the tile <paramref name="end"/>.
+        /// A diagonal reaches as far as the shorter of the two ways, and starts along the longer.
+        /// Nothing for a single tile.
+        /// </summary>
+        public static List<PlanPiece> Autorail(TileCoord start, TileCoord end, float fx, float fy)
+        {
+            var held = Towards(start, end, fx, fy);
+            if (held != DragLock.Rising && held != DragLock.Falling) return Run(start, end, held, fx, fy);
+
+            int dx = end.X - start.X, dy = end.Y - start.Y, wide = Math.Abs(dx), tall = Math.Abs(dy);
+            Side east = (dx != 0 ? dx > 0 : fx >= 0.5f) ? Side.East : Side.West;
+            Side north = (dy != 0 ? dy > 0 : fy >= 0.5f) ? Side.North : Side.South;
+            // Level both ways, the side of the tile the mouse is on says which way to step first.
+            bool alongX = wide != tall ? wide > tall : (east == Side.East) == (north == Side.North) ? fx > fy : fx + fy > 1f == (east == Side.East);
+            int count = Math.Min(2 * Math.Min(wide, tall) + (wide == tall ? 1 : 2), Longest);
+
+            var pieces = new List<PlanPiece>();
+            Side exit = alongX ? east : north, other = alongX ? north : east;
+            Side entry = Track.Opposite(other);
+            var tile = start;
+            for (int i = 0; i < count; i++)
+            {
+                pieces.Add(new PlanPiece(tile, Track.Joining(entry, exit)));
+                tile = Track.Next(tile, exit);
+                entry = Track.Opposite(exit);
+                (exit, other) = (other, exit);
+            }
+            return pieces;
+        }
 
         /// <summary>The tiles of the straight or diagonal road that autoroad lays towards the mouse.</summary>
         public static List<TileCoord> Toward(TileCoord start, TileCoord end) => Along(start, end, Heading(start, end));

@@ -52,8 +52,13 @@ namespace UnityTTD.Game
         /// <summary>The track that dragging the rail tool over these tiles would lay.</summary>
         private List<PlanPiece> RailPieces(List<TileCoord> tiles, Vector2 from)
         {
-            var held = RailHeld(tiles);
-            if (held != DragLock.None) return BuildPlan.Run(tiles[0], tiles[tiles.Count - 1], held, from.x, from.y);
+            TileCoord first = tiles[0], last = tiles[tiles.Count - 1];
+            if (railLock != DragLock.None) return BuildPlan.Run(first, last, railLock, from.x, from.y);
+            if (!first.Equals(last))
+            {
+                var at = Fraction(last);
+                return BuildPlan.Autorail(first, last, at.x, at.y);
+            }
             // A click with autorail takes the piece nearest the mouse.
             var all = TrackPieces.None;
             foreach (var piece in Track.All) all |= piece;

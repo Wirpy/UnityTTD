@@ -39,8 +39,25 @@ namespace UnityTTD.Game
             }
             else return;
 
+            int? length = null;
+            // A line is measured to where it snaps to, not to the mouse.
+            if (!area && drag.Count > 0 && tool == Tool.Rail)
+            {
+                var pieces = RailPieces(drag, dragFrom);
+                var piece = pieces[0].Piece;
+                to = pieces[pieces.Count - 1].Tile;
+                bool straight = piece == TrackPieces.WestEast || piece == TrackPieces.SouthNorth;
+                length = straight ? pieces.Count : (pieces.Count + 1) / 2;
+            }
+            else if (!area && drag.Count > 0 && (tool == Tool.Road || tool == Tool.Tramway))
+            {
+                var line = RoadTiles(drag);
+                to = line[line.Count - 1];
+            }
+
             var map = simulation.Map;
-            var text = Measure.Text(from, to, area, map.TileHeight(to) - map.TileHeight(from), T, playerOptions.heightInFeet);
+            if (!map.Contains(from) || !map.Contains(to)) return;
+            var text = Measure.Text(from, to, area, map.TileHeight(to) - map.TileHeight(from), T, playerOptions.heightInFeet, length);
             if (text == null) return;
             if (measureStyle == null || measureStyle.font != GUI.skin.label.font)
             {
