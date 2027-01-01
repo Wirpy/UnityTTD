@@ -152,13 +152,19 @@ namespace UnityTTD.Game
                 // As much of a square's trees is left out as of the rest of it. Where that is the same
                 // for all four squares, as it mostly is, they are drawn in one go.
                 bool together = true;
+                float shared = -1f;
                 for (int square = 0; square < 4; square++)
                 {
                     var chunk = new Vector2Int(at.Key.x * 2 + square % 2, at.Key.y * 2 + square / 2);
-                    standGone[square] = !Streamed || Underground ? 0f
-                        : chunk.x >= farSquaresAcross || chunk.y >= farSquaresUp ? standGone[0]
-                        : drawing == chunk ? 1f : 1f - FarDrawnShare(chunk);
-                    together &= standGone[square] == standGone[0];
+                    // A square that is not drawn has no trees listed, whatever is said for it.
+                    if (Streamed && !chunks.Contains(chunk))
+                    {
+                        standGone[square] = 1f;
+                        continue;
+                    }
+                    standGone[square] = !Streamed || Underground ? 0f : drawing == chunk ? 1f : 1f - FarDrawnShare(chunk);
+                    if (shared < 0f) shared = standGone[square];
+                    together &= standGone[square] == shared;
                 }
                 foreach (var pair in stand.ByModel)
                 {
@@ -169,7 +175,7 @@ namespace UnityTTD.Game
                         int end = together ? pair.Value.Places.Count : pair.Value.Ends[square];
                         int first = start;
                         start = end;
-                        float gone = standGone[square];
+                        float gone = together ? shared : standGone[square];
                         if (gone >= 1f || end == first) continue;
                         treeValues.SetFloat(Fade, through);
                         treeValues.SetFloat(Gone, gone);
