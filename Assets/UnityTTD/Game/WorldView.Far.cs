@@ -20,7 +20,9 @@ namespace UnityTTD.Game
         /// <summary>The edges of a block hang down this far, to close the cracks beside a coarser one.</summary>
         private const float FarSkirt = 1.5f;
         private const int CoarsestStep = 8;
-        private const double FarMeshMilliseconds = 3.0, FarPaintMilliseconds = 0.5;
+        private const double FarMeshMilliseconds = 3.0, FarPaintMilliseconds = 0.1;
+        /// <summary>Tiles painted before the clock is looked at again. A whole row of a large map is too many.</summary>
+        private const int FarPaintRun = 128;
         /// <summary>Seconds for a square drawn in full to take the sheet's place.</summary>
         private const float FadeSeconds = 0.5f;
 
@@ -50,7 +52,7 @@ namespace UnityTTD.Game
         private byte[] farShown;
         private int farSquaresAcross, farSquaresUp;
         private bool farShownChanged;
-        private int farRow;
+        private int farRow, farColumn;
         private bool farPaintedOnce;
         /// <summary>Track and road on bridges, on the tiles they pass over: road bits and rail bits.</summary>
         private readonly Dictionary<int, (byte Road, byte Rail)> farBridges = new Dictionary<int, (byte, byte)>();
@@ -236,8 +238,11 @@ namespace UnityTTD.Game
             var map = simulation.Map;
             do
             {
-                if (farRow == 0) FindFarBridges();
-                for (int x = 0; x < map.Width; x++) PaintFar(x, farRow);
+                if (farRow == 0 && farColumn == 0) FindFarBridges();
+                int end = Mathf.Min(map.Width, farColumn + FarPaintRun);
+                for (; farColumn < end; farColumn++) PaintFar(farColumn, farRow);
+                if (farColumn < map.Width) continue;
+                farColumn = 0;
                 farRow = (farRow + 1) % map.Height;
             }
             while (painting.Elapsed.TotalMilliseconds < FarPaintMilliseconds);

@@ -36,6 +36,9 @@ namespace UnityTTD.Game
 
         private static GUIStyle SignStyle() => nameStyle;
 
+        /// <summary>The most town names looked at for one frame.</summary>
+        private const int MostTownNames = 120;
+
         private readonly List<MapSign> signsNow = new List<MapSign>();
         private int signsFrame = -1;
         private Simulation signsOf;
@@ -129,6 +132,13 @@ namespace UnityTTD.Game
                 {
                     var point = Seen(simulation.Towns[i].Centre, 1.6f);
                     if (NearScreen(point) && point.z < gone) inView.Add((point.z, i));
+                }
+                // From high up a large map has over a thousand towns in view, far more than can be
+                // read or written each frame: the largest are the ones named.
+                if (inView.Count > MostTownNames)
+                {
+                    inView.Sort((a, b) => simulation.Towns[b.Index].Population.CompareTo(simulation.Towns[a.Index].Population));
+                    inView.RemoveRange(MostTownNames, inView.Count - MostTownNames);
                 }
                 inView.Sort((a, b) => a.Depth.CompareTo(b.Depth));
                 var kept = new List<MapSign>();
