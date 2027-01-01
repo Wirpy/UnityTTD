@@ -518,5 +518,6 @@ Some=Quelques-uns
 Many=Beaucoup
 Few=Peu
 Fjords, bays and islands=Fjords, baies et îles
+Broad river valleys=Larges vallées fluviales
 Scattered trees=Arbres épars
 Report a bug=Signaler un bogue

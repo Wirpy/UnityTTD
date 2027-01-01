@@ -518,5 +518,6 @@ Some=Några
 Many=Många
 Few=Få
 Fjords, bays and islands=Fjordar, vikar och öar
+Broad river valleys=Breda floddalar
 Scattered trees=Utspridda träd
 Report a bug=Rapportera ett fel
