@@ -131,9 +131,11 @@ namespace UnityTTD.Core
         /// <summary>
         /// Shapes the whole land around what water there is: gentle hills, and ranges with
         /// valleys between them. Land lies at least one level above the water. The strip between
-        /// the first towns stays level, for them and their road. Fjords lie between steep walls.
+        /// the first towns stays level, for them and their road. Fjords lie
+        /// between steep walls. The valleys of the great rivers
+        /// get a flat plain with a terrace above it.
         /// </summary>
-        public static void ShapeRanges(GameMap map, GameSettings settings, TileCoord west, TileCoord east, List<int> fjords)
+        public static void ShapeRanges(GameMap map, GameSettings settings, TileCoord west, TileCoord east, List<int> fjords, List<int> valleys)
         {
             int seed = settings.seed, peak = PeakHeight(map.ShorterSide, settings.hillHeight);
             int hills = Math.Min(8, Math.Max(0, settings.hillHeight));
@@ -162,6 +164,15 @@ namespace UnityTTD.Core
                 if (map[new TileCoord(index % map.Width, index / map.Width)] == TileType.Water) water.Add(index);
             }
             var inland = StepsFrom(map, water);
+            var fromRiver = valleys.Count > 0 ? StepsFrom(map, new List<int>(valleys)) : null;
+            double plainWidth = Math.Min(26, 5 + map.ShorterSide / 80.0);
+            double ValleyFloor(int x, int y)
+            {
+                if (fromRiver == null) return peak;
+                int away = fromRiver[Math.Min(y, map.Height - 1) * map.Width + Math.Min(x, map.Width - 1)];
+                double plainEnd = plainWidth * (0.5 + plain.At(x * 4, y * 4));
+                return away < plainEnd ? 1 : away < plainEnd * 1.7 ? 2 : 2 + (away - plainEnd * 1.7) * 0.5;
+            }
             // The walls of a fjord are at their highest a little way back from the water.
             var fromFjord = fjords.Count > 0 ? StepsFrom(map, new List<int>(fjords)) : null;
             double wallWidth = peak * 1.3;
@@ -174,7 +185,7 @@ namespace UnityTTD.Core
             double Room(int x, int y)
             {
                 int steps = inland[y * map.Width + x];
-                return Math.Min(steps < 0 ? peak : steps, FromNeck(x, y, west, east) - TownReach - 2);
+                return Math.Min(ValleyFloor(x, y), Math.Min(steps < 0 ? peak : steps, FromNeck(x, y, west, east) - TownReach - 2));
             }
             double Highest(bool anywhere)
             {
@@ -213,6 +224,7 @@ namespace UnityTTD.Core
                     }
                     level = Math.Max(level, FjordWall(x, y));
                     level = Math.Min(level, 1 + Math.Max(0, FromNeck(x, y, west, east) - TownReach - 2));
+                    level = Math.Min(level, ValleyFloor(x, y));
                     height[x, y] = Math.Max(1, Math.Min(peak, (int)Math.Round(level)));
                 }
             }

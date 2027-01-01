@@ -119,12 +119,6 @@ namespace UnityTTD.Core
             }
             if (shore.Count == 0) return;
 
-            int StepsAt(double x, double y)
-            {
-                int tx = (int)x, ty = (int)y;
-                return x < 0 || y < 0 || tx >= map.Width || ty >= map.Height ? -1 : steps[ty * map.Width + tx];
-            }
-
             double apart = reach * (1.9 - 0.4 * amount);
             int wanted = Math.Max(1, (int)(shore.Count / (apart * 2.5)));
             var mouths = new List<TileCoord>();
@@ -132,23 +126,10 @@ namespace UnityTTD.Core
             {
                 var mouth = shore[random.Next(shore.Count)];
                 if (mouths.Exists(other => Apart(other, mouth) < apart)) continue;
-                // Straight in from the shore is the way the land gets deepest.
-                double wayX = 0, wayY = 0;
-                int look = Math.Max(3, (int)(reach / 4));
-                for (int dy = -look; dy <= look; dy++)
-                {
-                    for (int dx = -look; dx <= look; dx++)
-                    {
-                        int inland = Math.Max(0, StepsAt(mouth.X + dx, mouth.Y + dy));
-                        wayX += dx * (double)inland;
-                        wayY += dy * (double)inland;
-                    }
-                }
-                double length = Math.Sqrt(wayX * wayX + wayY * wayY);
-                if (length < 1) continue;
+                if (!WayInland(map, steps, mouth, Math.Max(3, (int)(reach / 4)), out double wayX, out double wayY)) continue;
                 double far = reach * (1 + random.NextDouble());
                 double width = Math.Min(8, 1.2 + reach / 18) * (0.8 + 0.4 * random.NextDouble());
-                if (CutFjord(map, random, mouth.X + 0.5, mouth.Y + 0.5, wayX / length, wayY / length, far, width, true, middles, mayFlood)) mouths.Add(mouth);
+                if (CutFjord(map, random, mouth.X + 0.5, mouth.Y + 0.5, wayX, wayY, far, width, true, middles, mayFlood)) mouths.Add(mouth);
             }
         }
 

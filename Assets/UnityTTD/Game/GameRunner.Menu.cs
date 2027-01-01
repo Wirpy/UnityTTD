@@ -369,6 +369,7 @@ namespace UnityTTD.Game
             {
                 choices.Ranges = Choice("Mountain ranges", choices.Ranges, NewGameChoices.FeatureNames);
                 choices.Lakes = Choice("Large lakes", choices.Lakes, NewGameChoices.FeatureNames);
+                choices.Valleys = Choice("Broad river valleys", choices.Valleys, NewGameChoices.FeatureNames);
                 choices.Forests = Choice("Forests", choices.Forests, NewGameChoices.ForestNames);
                 // Without a sea there is no coast for them.
                 if (choices.Sea > 0) choices.Fjords = Choice("Fjords, bays and islands", choices.Fjords, NewGameChoices.FeatureNames);

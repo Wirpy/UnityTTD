@@ -44,8 +44,13 @@ namespace UnityTTD.Core
         /// They add water on top of seaPercent.
         /// </summary>
         public int fjords = 0;
+        /// <summary>
+        /// Great rivers on a new map that wind through broad flat valleys: 0 none, 1 few, 2 some,
+        /// 3 many. The valleys are flat only on a map with mountain ranges.
+        /// </summary>
+        public int valleys = 0;
         /// <summary>Whether the map is a natural landscape and not one in OpenTTD's manner.</summary>
-        public bool NaturalLand => mountainRanges > 0 || largeLakes > 0 || forests > 0 || fjords > 0;
+        public bool NaturalLand => mountainRanges > 0 || largeLakes > 0 || forests > 0 || fjords > 0 || valleys > 0;
         /// <summary>Quarter turns clockwise that a heightmap's picture is given, 0 to 3.</summary>
         public int heightmapTurn;
         /// <summary>

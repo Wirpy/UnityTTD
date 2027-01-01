@@ -304,7 +304,7 @@ Still different:
 
 ## Landscape
 
-The new game screen has two kinds of **Landscape**. **Classic (OpenTTD)** is the default and makes land as OpenTTD does. **Natural** adds mountain ranges, large lakes and forests, and rivers that run down from the mountains. If the map has a sea, it also gets fjords, bays and islands. How much of each is set under **More land options**. In `settings.json` these are `mountainRanges`, `largeLakes`, `forests` and `fjords` (0 none to 3 many); with all four at 0 the landscape is classic.
+The new game screen has two kinds of **Landscape**. **Classic (OpenTTD)** is the default and makes land as OpenTTD does. **Natural** adds mountain ranges, large lakes and forests, and rivers that run down from the mountains. If the map has a sea, it also gets fjords, bays and islands. Great rivers wind through broad valleys, with deltas and cut-off bends; the valleys are flat when the map has mountain ranges. How much of each is set under **More land options**. In `settings.json` these are `mountainRanges`, `largeLakes`, `forests`, `fjords` and `valleys` (0 none to 3 many); with all five at 0 the landscape is classic.
 
 ## Seas, rivers and heightmaps
 
