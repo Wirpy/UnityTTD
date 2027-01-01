@@ -13,6 +13,10 @@ namespace UnityTTD.Game
         /// <summary>How far a bank reaches along the sides of a tile, and where there are two or more of them.</summary>
         private const float BankReach = 0.85f, ShortBankReach = 0.45f;
 
+        /// <summary>How far towards the corner a bank's shore bends, and in how many pieces it is drawn.</summary>
+        private const float BankBow = 0.6f;
+        private const int BankSteps = 5;
+
         /// <summary>South-west, north-west, north-east and south-east, in the order of a tile's corners.</summary>
         private static readonly Vector2Int[] BankCorners = { new Vector2Int(0, 0), new Vector2Int(0, 1), new Vector2Int(1, 1), new Vector2Int(1, 0) };
 
@@ -45,11 +49,21 @@ namespace UnityTTD.Game
             {
                 if ((cut & 1 << i) == 0) continue;
                 Vector2 corner = BankCorners[i], after = BankCorners[(i + 1) % 4], before = BankCorners[(i + 3) % 4];
-                foreach (var spot in new[] { corner, Vector2.Lerp(corner, after, reach), Vector2.Lerp(corner, before, reach) })
+                // The shore curves from one side of the tile to the other, bowed towards the corner.
+                Vector2 from = Vector2.Lerp(corner, after, reach), to = Vector2.Lerp(corner, before, reach);
+                Vector2 bow = Vector2.Lerp((from + to) / 2, corner, BankBow);
+                Vector2 last = from;
+                for (int step = 1; step <= BankSteps; step++)
                 {
-                    triangles.Add(corners.Count);
-                    corners.Add(new Vector3(tile.X + spot.x, height, tile.Y + spot.y));
-                    uvs.Add(spot);
+                    float t = step / (float)BankSteps;
+                    var next = Vector2.Lerp(Vector2.Lerp(from, bow, t), Vector2.Lerp(bow, to, t), t);
+                    foreach (var spot in new[] { corner, last, next })
+                    {
+                        triangles.Add(corners.Count);
+                        corners.Add(new Vector3(tile.X + spot.x, height, tile.Y + spot.y));
+                        uvs.Add(spot);
+                    }
+                    last = next;
                 }
             }
         }

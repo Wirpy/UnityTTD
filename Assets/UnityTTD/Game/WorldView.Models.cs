@@ -145,6 +145,12 @@ namespace UnityTTD.Game
             return new Vector3((quarter % 2 == 0 ? -0.23f : 0.23f) + Nudge(10), 0f, (quarter < 2 ? -0.23f : 0.23f) + Nudge(20));
         }
 
+        /// <summary>Three to a tile; in a natural landscape from one to four, so that woods look uneven.</summary>
+        private int TreesOn(TileCoord tile) => simulation.Settings.NaturalLand ? 1 + Mix(tile.X, tile.Y, 80) % 4 : 3;
+
+        /// <summary>How large the i-th tree is beside the others. Natural woods mix young and tall ones.</summary>
+        private float TreeStature(TileCoord tile, int i) => simulation.Settings.NaturalLand ? 0.65f + Mix(tile.X, tile.Y, 90 + i) % 100 / 160f : 1f;
+
         /// <summary>Which model the i-th of a tile's trees is.</summary>
         private int TreeModelAt(TileCoord tile, int i)
         {
@@ -158,13 +164,13 @@ namespace UnityTTD.Game
         {
             if (models == null) return false;
             if (CanPlant(tile) && Plant(tile)) return true;
-            for (int i = 0; i < 3; i++)
+            for (int i = 0; i < TreesOn(tile); i++)
             {
                 int number = TreeModelAt(tile, i);
                 if (!models.Has(number)) return false;
                 var tree = models.Add(number, parent, at + TreeSpot(tile, i));
                 tree.gameObject.AddComponent<Standing>();
-                tree.localScale *= 0.85f;
+                tree.localScale *= 0.85f * TreeStature(tile, i);
                 // Young trees are small.
                 int young = simulation.Map.TreeMonthsToGrow(tile);
                 if (young > 0) tree.localScale *= 1f - 0.2f * Mathf.Min(young, 3);

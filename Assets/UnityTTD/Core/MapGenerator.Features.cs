@@ -163,29 +163,45 @@ namespace UnityTTD.Core
             {
                 if (map[new TileCoord(index % map.Width, index / map.Width)] == TileType.Water) water.Add(index);
             }
-            var inland = StepsFrom(map, water);
-            var fromRiver = valleys.Count > 0 ? StepsFrom(map, new List<int>(valleys)) : null;
+            var inland = DistanceFrom(map, water);
+            // Distances are looked up a little aside, and the land climbs from them faster in one place
+            // than in another: otherwise its contours run in long straight lines and even steps.
+            Noise asideX = new Noise(unchecked(seed * 269 + 127), 17), asideY = new Noise(unchecked(seed * 271 + 131), 17),
+                steepness = new Noise(unchecked(seed * 277 + 137), 26), detail = new Noise(unchecked(seed * 281 + 139), 6);
+            double Away(float[] from, int x, int y)
+            {
+                int ax = (int)Math.Round(x + (asideX.At(x, y) - 0.5) * 14), ay = (int)Math.Round(y + (asideY.At(x, y) - 0.5) * 14);
+                return from[Math.Max(0, Math.Min(map.Height - 1, ay)) * map.Width + Math.Max(0, Math.Min(map.Width - 1, ax))];
+            }
+            double Ease(int x, int y) => 0.25 + 0.75 * Ramp((steepness.At(x, y) - 0.25) * 2);
+            // The highest the land may be beside the strip between the first towns, which stays level.
+            double ByNeck(int x, int y)
+            {
+                double beyond = NeckDistance(x, y, west, east) - TownReach - 2;
+                return 1 + Math.Max(0, beyond - 12 * asideX.At(y, x)) * Ease(y, x);
+            }
+            var fromRiver = valleys.Count > 0 ? DistanceFrom(map, valleys) : null;
             double plainWidth = Math.Min(26, 5 + map.ShorterSide / 80.0);
             double ValleyFloor(int x, int y)
             {
                 if (fromRiver == null) return peak;
-                int away = fromRiver[Math.Min(y, map.Height - 1) * map.Width + Math.Min(x, map.Width - 1)];
-                double plainEnd = plainWidth * (0.5 + plain.At(x * 4, y * 4));
-                return away < plainEnd ? 1 : away < plainEnd * 1.7 ? 2 : 2 + (away - plainEnd * 1.7) * 0.5;
+                double away = Away(fromRiver, x, y);
+                double plainEnd = plainWidth * (0.3 + 1.4 * plain.At(x * 4, y * 4));
+                return away < plainEnd ? 1 : 1.6 + (away - plainEnd) * (0.15 + 0.4 * Ease(x, y));
             }
             // The walls of a fjord are at their highest a little way back from the water.
-            var fromFjord = fjords.Count > 0 ? StepsFrom(map, new List<int>(fjords)) : null;
+            var fromFjord = fjords.Count > 0 ? DistanceFrom(map, fjords) : null;
             double wallWidth = peak * 1.3;
             double FjordWall(int x, int y)
             {
                 if (fromFjord == null) return 0;
-                int away = fromFjord[Math.Min(y, map.Height - 1) * map.Width + Math.Min(x, map.Width - 1)];
+                double away = Away(fromFjord, x, y);
                 return away >= wallWidth ? 0 : Ramp(1.35 * (1 - away / wallWidth)) * (0.35 + 0.45 * crest.At(x, y)) * (0.8 + 0.4 * knob.At(x, y)) * peak;
             }
             double Room(int x, int y)
             {
-                int steps = inland[y * map.Width + x];
-                return Math.Min(ValleyFloor(x, y), Math.Min(steps < 0 ? peak : steps, FromNeck(x, y, west, east) - TownReach - 2));
+                double shore = inland[y * map.Width + x] >= float.MaxValue ? peak : 1 + Math.Max(0, Away(inland, x, y) - 1) * Ease(x, y);
+                return Math.Min(ValleyFloor(x, y), Math.Min(shore, ByNeck(x, y) - 1));
             }
             double Highest(bool anywhere)
             {
@@ -223,7 +239,12 @@ namespace UnityTTD.Core
                         level += inRange * Math.Max(0, rise - cut) * (0.8 + 0.4 * knob.At(x, y)) * peak;
                     }
                     level = Math.Max(level, FjordWall(x, y));
-                    level = Math.Min(level, 1 + Math.Max(0, FromNeck(x, y, west, east) - TownReach - 2));
+                    // Small unevenness breaks up the bands of the hillsides.
+                    level += (detail.At(x, y) - 0.5) * 2.2 * Ramp((level - 2) / 4);
+                    level = Math.Min(level, ByNeck(x, y));
+                    // Near water the slopes follow the shore, but not in step with it.
+                    int cx = Math.Min(x, map.Width - 1), cy = Math.Min(y, map.Height - 1);
+                    if (inland[cy * map.Width + cx] < float.MaxValue) level = Math.Min(level, 1 + Away(inland, cx, cy) * Ease(cx, cy));
                     level = Math.Min(level, ValleyFloor(x, y));
                     height[x, y] = Math.Max(1, Math.Min(peak, (int)Math.Round(level)));
                 }
@@ -310,7 +331,8 @@ namespace UnityTTD.Core
         {
             double cell = Math.Max(14, Math.Min(90, map.ShorterSide / 12.0));
             Noise broad = new Noise(unchecked(seed * 173 + 43), cell), edge = new Noise(unchecked(seed * 179 + 47), cell / 3),
-                fine = new Noise(unchecked(seed * 181 + 53), 5), clearing = new Noise(unchecked(seed * 191 + 59), 9);
+                fine = new Noise(unchecked(seed * 181 + 53), 5), clearing = new Noise(unchecked(seed * 191 + 59), 9),
+                stocking = new Noise(unchecked(seed * 283 + 149), 11);
             var random = new GameRandom(unchecked(seed * 193 + 61));
             var wood = new float[map.Area];
             for (int y = 0; y < map.Height; y++)
@@ -334,6 +356,8 @@ namespace UnityTTD.Core
                     double chance = within < 0 ? 0.02 : 0.3 + 0.65 * Math.Min(1, within / 0.12);
                     if (within >= 0 && clearing.At(x, y) < 0.2) chance = 0.05;
                     chance *= Math.Max(0, Math.Min(1, (treeLine - map.TileHeight(tile)) / (treeLine * 0.2 + 1)));
+                    // Inside a wood the trees stand close in places and far apart in others.
+                    if (within >= 0) chance *= 0.3 + 0.75 * Ramp((stocking.At(x, y) - 0.3) * 2.5);
                     if (random.Next(1000) < chance * 1000) map[tile] = TileType.Trees;
                 }
             }

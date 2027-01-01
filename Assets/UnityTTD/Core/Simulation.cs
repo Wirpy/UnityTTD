@@ -44,7 +44,8 @@ namespace UnityTTD.Core
             else if (heightmap == null)
             {
                 MapGenerator.AddSea(Map, settings.seed, settings.seaCoasts, settings.waterEdges, westCentre, eastCentre);
-                MapGenerator.AddLake(Map, random);
+                if (settings.NaturalLand) MapGenerator.AddRaggedLake(Map, settings.seed);
+                else MapGenerator.AddLake(Map, random);
             }
             else
             {
@@ -91,7 +92,7 @@ namespace UnityTTD.Core
                 if (settings.forests <= 0) MapGenerator.AddTrees(Map, random);
                 if (!ranges) MapGenerator.AddHills(Map, settings.seed, settings.hillHeight, settings.smoothness, settings.variety);
                 if (settings.forests > 0) MapGenerator.AddForests(Map, settings.seed, settings.forests, TreeLine);
-                MapGenerator.AddRivers(Map, settings.seed, settings.rivers, peak, settings.roughAndRocks);
+                MapGenerator.AddRivers(Map, settings.seed, settings.rivers, peak, settings.roughAndRocks, settings.NaturalLand);
                 CreateZonedIndustries();
 
                 if (!settings.editing && road != null)
