@@ -93,6 +93,27 @@ namespace UnityTTD.Tests
             AssertNoKinks(tiles);
         }
 
+        [TestCase(16, 13, 8, 14, 13)]
+        [TestCase(13, 16, 8, 13, 14)]
+        [TestCase(6, 7, 8, 6, 7)]
+        [TestCase(13, 13, 7, 13, 13)]
+        [TestCase(11, 10, 2, 11, 10)]
+        [TestCase(18, 13, 9, 18, 10)]
+        public void AutorailSnapsAsOpenTtdDoes(int x, int y, int pieces, int lastX, int lastY)
+        {
+            var run = BuildPlan.Autorail(new TileCoord(10, 10), new TileCoord(x, y), 0.5f, 0.5f);
+            Assert.AreEqual(pieces, run.Count);
+            Assert.AreEqual(new TileCoord(10, 10), run[0].Tile);
+            Assert.AreEqual(new TileCoord(lastX, lastY), run[run.Count - 1].Tile);
+            // Each piece joins the next across the side they share.
+            for (int i = 1; i < run.Count; i++)
+            {
+                var side = Track.Toward(run[i - 1].Tile, run[i].Tile);
+                Assert.IsTrue(Track.Touches(run[i - 1].Piece, side));
+                Assert.IsTrue(Track.Touches(run[i].Piece, Track.Opposite(side)));
+            }
+        }
+
         [Test]
         public void AutorailAndAutoroadRunStraightTowardsTheMouse()
         {
