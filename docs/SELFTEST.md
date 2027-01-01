@@ -9,7 +9,7 @@ powershell -ExecutionPolicy Bypass -File tools\selftest.ps1
 It does five things:
 
 1. **Builds** a Windows player from a copy of the project, so an open editor is left alone, and lists only the errors.
-2. **Times frames** on a fixed 256 and 2048 map: near, middle, far and panning. A view is `SLOW` if the middle frame is a tenth (and 0.5 ms) slower than the baseline, or the slowest 1% a third (and 2 ms).
+2. **Times frames** on a fixed 256 and 2048 map: near, middle, far, wide, the whole map and panning. A view is `SLOW` if the middle frame is a tenth (and 0.5 ms) slower than the baseline, or the slowest 1% a third (and 2 ms).
 3. **Takes the same pictures** each time and marks the ones that changed. Before, after and marked pictures are put in `changed`.
 4. **Plays scenarios**: rail and road dragged over a hill, a train between two stations, a bus between two stops, and saving and loading. They use the commands the tools use; no mouse is moved, so clicking and the toolbars are not tested.
 5. **Stops itself** if it hangs: the game after 5 minutes without progress, the build after 40 minutes, the run after 20.

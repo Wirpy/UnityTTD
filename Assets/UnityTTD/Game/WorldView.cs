@@ -35,7 +35,7 @@ namespace UnityTTD.Game
             simulation.TakeChangedWoods();
             RememberIndustries();
 
-            if (Streamed) BuildBackdrop();
+            if (Streamed) BuildFar();
             else
             {
                 for (int y = 0; y < map.Height; y++)
@@ -147,6 +147,8 @@ namespace UnityTTD.Game
                 DrawTunnels(tile, holder);
                 DrawOnFreeTrack(tile, holder, buried: true);
             }
+            // A square is not shown until all of it is there.
+            if (drawing == new Vector2Int(x / Chunk, y / Chunk)) holder.gameObject.SetActive(false);
         }
 
         /// <summary>A heap of earth behind two striped barriers.</summary>
@@ -535,7 +537,7 @@ namespace UnityTTD.Game
             foreach (var built in simulation.TakeChangedTiles())
             {
                 changed.Add(built);
-                LowerBackdrop(built);
+                FarChanged(built);
                 for (int dy = -1; dy <= 1; dy++)
                 {
                     for (int dx = -1; dx <= 1; dx++) Await(built.Offset(dx, dy));
@@ -548,7 +550,6 @@ namespace UnityTTD.Game
             }
             DrawWaiting();
             RepaveAround(changed);
-            UpdateBackdrop();
 
             RefreshSubmarines();
             while (buses.Count < simulation.Buses.Count)
@@ -585,6 +586,9 @@ namespace UnityTTD.Game
             RefreshEffects();
             RefreshAlive();
             MergeWaiting();
+            // Industries and merged shapes made just now would otherwise be drawn whole for one
+            // frame, on a square that is still fading in.
+            if (Streamed) SyncFades();
         }
 
         private void Await(TileCoord tile)
@@ -662,9 +666,9 @@ namespace UnityTTD.Game
             foreach (var material in materials.Values) Destroy(material);
             if (groundTemplate != null) Destroy(groundTemplate);
             foreach (var mesh in groundMeshes.Values) Destroy(mesh);
+            foreach (var mesh in sharedGrounds.Values) Destroy(mesh);
             DestroyMerged();
-            DropAllRough();
-            DestroyBackdrop();
+            DestroyFar();
             DestroyEffects();
             models?.Destroy();
         }

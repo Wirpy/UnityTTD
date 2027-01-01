@@ -11,6 +11,7 @@ Shader "UnityTTD/Painted"
         _Size ("Pixels along a texture", Float) = 32
         _Fill ("Light on shaded sides", Range(0, 1)) = 0.12
         _Fade ("See-through", Float) = 0
+        _Gone ("Faded out", Float) = 0
     }
     SubShader
     {
@@ -20,6 +21,7 @@ Shader "UnityTTD/Painted"
 
         HLSLINCLUDE
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+        #include "Assets/UnityTTD/Shaders/Dissolve.hlsl"
 
         TEXTURE2D(_MainTex);
         SAMPLER(sampler_MainTex);
@@ -31,6 +33,8 @@ Shader "UnityTTD/Painted"
             half _Fill;
             // Set for single renderers, to see through them.
             half _Fade;
+            // Set for single renderers, while their square comes or goes.
+            float _Gone;
         CBUFFER_END
 
         // Set by the game, for all materials or for single renderers, so not among the material's own.
@@ -69,6 +73,7 @@ Shader "UnityTTD/Painted"
         // The colour of the surface here, cutting away what is see-through.
         half4 Surface(Varyings input)
         {
+            Dissolve(input.positionCS.xy, _Gone);
             if (_Fade > 0.5)
             {
                 // Keeps one screen pixel in four, which needs no sorting as glass would.

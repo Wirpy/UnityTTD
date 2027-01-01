@@ -9,8 +9,15 @@ namespace UnityTTD.Game
     {
         /// <summary>How tall one level of land is drawn. A tile is 1 across.</summary>
         public const float LevelHeight = 0.35f;
+        private static readonly Color WaterGround = new Color(0.2f, 0.45f, 0.75f);
 
         private readonly Dictionary<TileCoord, Mesh> groundMeshes = new Dictionary<TileCoord, Mesh>();
+        /// <summary>
+        /// The shapes of plain tiles, each made once and used by every tile of that shape and picture.
+        /// Making a shape for every tile was a large part of the time a square took to draw.
+        /// </summary>
+        private readonly Dictionary<(int Heights, Vector2 First, Vector2 Second), Mesh> sharedGrounds =
+            new Dictionary<(int, Vector2, Vector2), Mesh>();
         private Material groundTemplate;
 
         /// <summary>The height of the ground under a point of the world.</summary>
@@ -32,13 +39,39 @@ namespace UnityTTD.Game
             var northEast = Corner(tile.X + 1, tile.Y + 1);
             var southEast = Corner(tile.X + 1, tile.Y);
 
-            if (groundMeshes.TryGetValue(tile, out var old)) Destroy(old);
-            var mesh = new Mesh { vertices = new[] { southWest, northWest, northEast, southEast } };
-            mesh.triangles = Split(southWest, northEast);
+            if (groundMeshes.TryGetValue(tile, out var old))
+            {
+                Destroy(old);
+                groundMeshes.Remove(tile);
+            }
             var picture = wet ? "water" : GroundPicture(tile);
-            mesh.uv = GroundCorners(tile, picture);
-            if (founded) AddFoundationWalls(mesh, tile);
+            var uv = GroundCorners(tile, picture);
             int banks = wet ? Banks(tile) : 0;
+            bool shared = !founded && banks == 0;
+            var foot = Vector3.zero;
+            Mesh mesh = null;
+            var shape = (Heights: 0, First: uv[0], Second: uv[1]);
+            if (shared)
+            {
+                // Made around its own corner of the map, at the height of the south-west one.
+                foot = southWest - Vector3.up * sink;
+                southWest -= foot;
+                northWest -= foot;
+                northEast -= foot;
+                southEast -= foot;
+                int Level(float height) => Mathf.RoundToInt(height / LevelHeight * 4f) + 512;
+                shape.Heights = Level(northWest.y - sink) | Level(northEast.y - sink) << 10 | Level(southEast.y - sink) << 20
+                    | (wet ? 1 << 30 : 0);
+                sharedGrounds.TryGetValue(shape, out mesh);
+            }
+            bool made = mesh == null;
+            if (made)
+            {
+                mesh = new Mesh { vertices = new[] { southWest, northWest, northEast, southEast } };
+                mesh.triangles = Split(southWest, northEast);
+                mesh.uv = uv;
+            }
+            if (founded) AddFoundationWalls(mesh, tile);
             if (banks != 0)
             {
                 var corners = new List<Vector3>(mesh.vertices);
@@ -52,8 +85,9 @@ namespace UnityTTD.Game
                 mesh.SetTriangles(surface, 0);
                 mesh.SetTriangles(land, 1);
             }
-            mesh.RecalculateNormals();
-            groundMeshes[tile] = mesh;
+            if (made) mesh.RecalculateNormals();
+            if (!shared) groundMeshes[tile] = mesh;
+            else if (made) sharedGrounds.Add(shape, mesh);
 
             var ground = new GameObject(GroundName);
             ground.AddComponent<MeshFilter>().sharedMesh = mesh;
@@ -62,6 +96,7 @@ namespace UnityTTD.Game
             if (founded) shown.sharedMaterials = new[] { top, models?.Ground("stone", GroundMaterial(Color.white)) ?? GroundMaterial(Stone) };
             else if (banks != 0) shown.sharedMaterials = new[] { top, BankMaterial(tile) };
             else shown.sharedMaterial = top;
+            ground.transform.position = foot;
             ground.transform.SetParent(holder, true);
         }
 

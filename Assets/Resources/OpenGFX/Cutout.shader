@@ -6,6 +6,7 @@ Shader "UnityTTD/Cutout"
     {
         _MainTex ("Texture", 2D) = "white" {}
         _Fade ("See-through", Float) = 0
+        _Gone ("Faded out", Float) = 0
     }
     SubShader
     {
@@ -14,6 +15,7 @@ Shader "UnityTTD/Cutout"
 
         HLSLINCLUDE
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+        #include "Assets/UnityTTD/Shaders/Dissolve.hlsl"
 
         TEXTURE2D(_MainTex);
         SAMPLER(sampler_MainTex);
@@ -21,6 +23,8 @@ Shader "UnityTTD/Cutout"
         CBUFFER_START(UnityPerMaterial)
             // Set for single renderers, to see through them.
             half _Fade;
+            // Set for single renderers, while their square comes or goes.
+            float _Gone;
         CBUFFER_END
 
         struct Attributes
@@ -39,6 +43,7 @@ Shader "UnityTTD/Cutout"
 
         half4 Surface(Varyings input)
         {
+            Dissolve(input.positionCS.xy, _Gone);
             if (_Fade > 0.5)
             {
                 // Keeps one screen pixel in four.

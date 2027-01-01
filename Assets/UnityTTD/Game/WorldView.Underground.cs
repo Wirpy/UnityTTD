@@ -29,8 +29,6 @@ namespace UnityTTD.Game
             if (on)
             {
                 DiscardAll();
-                // Bare ground standing in for squares to come would hide the tunnels.
-                DropAllRough();
             }
             var map = simulation.Map;
             foreach (var pair in tiles)
@@ -52,9 +50,8 @@ namespace UnityTTD.Game
             foreach (var curve in curves.Values) Ghost(curve);
             foreach (var industry in industryShapes.Values) Ghost(industry);
             foreach (var pile in piles.Values) Ghost(pile.Holder);
-            // The rough picture under a large map would hide the tunnels.
-            var backdrop = transform.Find("Backdrop");
-            if (backdrop != null) backdrop.gameObject.SetActive(!on);
+            // The far land of a large map would hide the tunnels.
+            if (farRoot != null) farRoot.gameObject.SetActive(!on);
             // What was solid before goes back to the way it was chosen to be seen.
             if (!on) Show(see);
         }

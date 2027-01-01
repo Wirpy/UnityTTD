@@ -13,8 +13,9 @@ namespace UnityTTD.Game
     /// </summary>
     public partial class WorldView
     {
-        /// <summary>Tiles along a side of the blocks whose trees are drawn, or left out of sight, together.</summary>
-        private const int StandTiles = 32;
+        /// <summary>Tiles along a side of the blocks whose trees are drawn, or left out of sight, together:
+        /// two squares of the map each way.</summary>
+        private const int StandTiles = 2 * Chunk;
         /// <summary>The most trees Unity draws in one go.</summary>
         private const int MostInstances = 1023;
         private const int StandsListedEachFrame = 2;
@@ -31,15 +32,27 @@ namespace UnityTTD.Game
         private sealed class Stand
         {
             public readonly HashSet<int> Tiles = new HashSet<int>();
-            public readonly Dictionary<int, List<Matrix4x4>> ByModel = new Dictionary<int, List<Matrix4x4>>();
+            public readonly Dictionary<int, TreeList> ByModel = new Dictionary<int, TreeList>();
             public Bounds Bounds;
             public bool Stale;
         }
 
+        /// <summary>
+        /// The places of one model's trees, square by square, so that a square can be drawn apart
+        /// from the others while it comes or goes.
+        /// </summary>
+        private sealed class TreeList
+        {
+            public readonly List<Matrix4x4> Places = new List<Matrix4x4>();
+            /// <summary>Where each of the four squares' trees end in the list.</summary>
+            public readonly int[] Ends = new int[4];
+        }
+
+        private readonly float[] standGone = new float[4];
         private readonly Dictionary<int, PlantedTree[]> planted = new Dictionary<int, PlantedTree[]>();
         private readonly Dictionary<Vector2Int, Stand> stands = new Dictionary<Vector2Int, Stand>();
         private readonly List<Vector2Int> emptyStands = new List<Vector2Int>();
-        private MaterialPropertyBlock seenThrough;
+        private MaterialPropertyBlock treeValues;
 
         private static Vector2Int StandOf(TileCoord tile) => new Vector2Int(tile.X / StandTiles, tile.Y / StandTiles);
 
@@ -91,6 +104,11 @@ namespace UnityTTD.Game
                 bool had = Uproot(tile);
                 bool done = simulation.Map[tile] == TileType.Trees ? CanPlant(tile) && Plant(tile) : had;
                 if (!done) DrawTile(tile);
+                if (farRoot != null)
+                {
+                    PaintFar(tile.X, tile.Y);
+                    FarThingsStale(tile.X, tile.Y);
+                }
             }
         }
 
@@ -98,6 +116,12 @@ namespace UnityTTD.Game
         private bool CanPlant(TileCoord tile) => models != null && !Toyland && simulation.ZoneAt(tile) == Zone.Normal;
 
         private void LateUpdate() => DrawWoods(false);
+
+        /// <summary>The trees of a square that has just been drawn are listed at once, to come with it.</summary>
+        private void ListWoodsOf(Vector2Int chunk)
+        {
+            if (stands.TryGetValue(new Vector2Int(chunk.x / 2, chunk.y / 2), out var stand) && stand.Stale && stand.Tiles.Count > 0) ListTrees(stand);
+        }
 
         /// <summary>
         /// Hands this frame's trees to the graphics card. It lasts for one frame, so a picture taken
@@ -120,29 +144,54 @@ namespace UnityTTD.Game
 
             var mode = see[SeeKind.Trees];
             if (mode == SeeMode.Hidden) return;
-            if (seenThrough == null)
+            if (treeValues == null) treeValues = new MaterialPropertyBlock();
+            float through = mode == SeeMode.SeeThrough || Underground ? 1f : 0f;
+            foreach (var at in stands)
             {
-                seenThrough = new MaterialPropertyBlock();
-                seenThrough.SetFloat(Fade, 1f);
-            }
-            foreach (var stand in stands.Values)
-            {
+                var stand = at.Value;
+                // As much of a square's trees is left out as of the rest of it. Where that is the same
+                // for all four squares, as it mostly is, they are drawn in one go.
+                bool together = true;
+                float shared = -1f;
+                for (int square = 0; square < 4; square++)
+                {
+                    var chunk = new Vector2Int(at.Key.x * 2 + square % 2, at.Key.y * 2 + square / 2);
+                    // A square that is not drawn has no trees listed, whatever is said for it.
+                    if (Streamed && !chunks.Contains(chunk))
+                    {
+                        standGone[square] = 1f;
+                        continue;
+                    }
+                    standGone[square] = !Streamed || Underground ? 0f : drawing == chunk ? 1f : 1f - FarDrawnShare(chunk);
+                    if (shared < 0f) shared = standGone[square];
+                    together &= standGone[square] == shared;
+                }
                 foreach (var pair in stand.ByModel)
                 {
-                    if (pair.Value.Count == 0) continue;
+                    if (pair.Value.Places.Count == 0) continue;
                     models.ToRepeat(pair.Key, out var mesh, out var material);
-                    var how = new RenderParams(material)
+                    for (int square = 0, start = 0; square < (together ? 1 : 4); square++)
                     {
-                        worldBounds = stand.Bounds,
-                        layer = gameObject.layer,
-                        receiveShadows = true,
-                        // Land that is not there must not leave the tunnels in its shadow.
-                        shadowCastingMode = Underground ? ShadowCastingMode.Off : ShadowCastingMode.On,
-                        matProps = mode == SeeMode.SeeThrough || Underground ? seenThrough : null,
-                    };
-                    for (int from = 0; from < pair.Value.Count; from += MostInstances)
-                    {
-                        Graphics.RenderMeshInstanced(how, mesh, 0, pair.Value, Mathf.Min(MostInstances, pair.Value.Count - from), from);
+                        int end = together ? pair.Value.Places.Count : pair.Value.Ends[square];
+                        int first = start;
+                        start = end;
+                        float gone = together ? shared : standGone[square];
+                        if (gone >= 1f || end == first) continue;
+                        treeValues.SetFloat(Fade, through);
+                        treeValues.SetFloat(Gone, gone);
+                        var how = new RenderParams(material)
+                        {
+                            worldBounds = stand.Bounds,
+                            layer = gameObject.layer,
+                            receiveShadows = true,
+                            // Land that is not there must not leave the tunnels in its shadow.
+                            shadowCastingMode = Underground ? ShadowCastingMode.Off : ShadowCastingMode.On,
+                            matProps = through > 0f || gone > 0f ? treeValues : null,
+                        };
+                        for (int from = first; from < end; from += MostInstances)
+                        {
+                            Graphics.RenderMeshInstanced(how, mesh, 0, pair.Value.Places, Mathf.Min(MostInstances, end - from), from);
+                        }
                     }
                 }
             }
@@ -151,18 +200,25 @@ namespace UnityTTD.Game
         private void ListTrees(Stand stand)
         {
             stand.Stale = false;
-            foreach (var places in stand.ByModel.Values) places.Clear();
+            foreach (var list in stand.ByModel.Values) list.Places.Clear();
             Vector3 low = Vector3.one * float.MaxValue, high = Vector3.one * float.MinValue;
-            foreach (int index in stand.Tiles)
+            int width = simulation.Map.Width;
+            foreach (var list in stand.ByModel.Values) System.Array.Clear(list.Ends, 0, 4);
+            for (int square = 0; square < 4; square++)
             {
-                foreach (var tree in planted[index])
+                foreach (int index in stand.Tiles)
                 {
-                    if (!stand.ByModel.TryGetValue(tree.Model, out var places)) stand.ByModel.Add(tree.Model, places = new List<Matrix4x4>());
-                    places.Add(tree.Place);
-                    var foot = new Vector3(tree.Place.m03, tree.Place.m13, tree.Place.m23);
-                    low = Vector3.Min(low, foot);
-                    high = Vector3.Max(high, foot);
+                    if (index % width / Chunk % 2 + index / width / Chunk % 2 * 2 != square) continue;
+                    foreach (var tree in planted[index])
+                    {
+                        if (!stand.ByModel.TryGetValue(tree.Model, out var list)) stand.ByModel.Add(tree.Model, list = new TreeList());
+                        list.Places.Add(tree.Place);
+                        var foot = new Vector3(tree.Place.m03, tree.Place.m13, tree.Place.m23);
+                        low = Vector3.Min(low, foot);
+                        high = Vector3.Max(high, foot);
+                    }
                 }
+                foreach (var list in stand.ByModel.Values) list.Ends[square] = list.Places.Count;
             }
             stand.Bounds.SetMinMax(low - Vector3.one * TreeRoom, high + Vector3.one * TreeRoom);
         }

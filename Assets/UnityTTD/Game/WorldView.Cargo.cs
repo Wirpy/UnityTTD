@@ -19,6 +19,7 @@ namespace UnityTTD.Game
             var holder = new GameObject(industry.Type.name).transform;
             holder.SetParent(transform, false);
             industryShapes.Add(industry, holder);
+            Relist(new Vector2Int(industry.Tile.X / Chunk, industry.Tile.Y / Chunk));
             parent = holder;
             if (DrawIndustryModels(industry))
             {
@@ -59,6 +60,8 @@ namespace UnityTTD.Game
             foreach (var industry in simulation.Cargo.Industries)
             {
                 if (industryShapes.ContainsKey(industry) || !IsDrawn(industry.Tile)) continue;
+                // One on a square that is still being drawn comes with the square.
+                if (drawing == new Vector2Int(industry.Tile.X / Chunk, industry.Tile.Y / Chunk)) continue;
                 foreach (var cell in industry.Cells) DrawTile(cell);
                 BuildIndustry(industry);
             }

@@ -140,11 +140,11 @@ namespace UnityTTD.Game
             var middle = new Vector3(size.Width / 2f, 0f, size.Height / 2f);
             if (!keepView)
             {
-                // A large map is looked at from no farther than what is drawn of it reaches.
-                if (world.Streamed) orbit.Frame(middle, 64f, 110f);
+                // A large map opens close up, and can be left until all of it is in sight.
+                if (world.Streamed) orbit.Frame(middle, 64f, Mathf.Max(size.Width, size.Height) * 1.3f);
                 else orbit.Frame(middle, Mathf.Max(size.Width, size.Height));
             }
-            camera.farClipPlane = 2000f;
+            camera.farClipPlane = Mathf.Max(2000f, Mathf.Max(size.Width, size.Height) * 3f);
             world.Stream(orbit.Target, orbit.Distance, allAtOnce: true);
 
             // Without this the sides turned from the sun are all but black: the scene the game

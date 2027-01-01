@@ -36,6 +36,17 @@ namespace UnityTTD.Game
 
         private static GUIStyle SignStyle() => nameStyle;
 
+        /// <summary>The most town names looked at for one frame.</summary>
+        private const int MostTownNames = 120;
+
+        /// <summary>
+        /// The towns named in the last frame. They keep their names ahead of others, as names
+        /// that traded places whenever the camera turned were seen to flicker.
+        /// </summary>
+        private HashSet<int> townsNamed = new HashSet<int>(), townsNamedNow = new HashSet<int>();
+        /// <summary>The room a name needs about it to be written where it was not before.</summary>
+        private const float NewNameClearance = 8f;
+
         private readonly List<MapSign> signsNow = new List<MapSign>();
         private int signsFrame = -1;
         private Simulation signsOf;
@@ -117,8 +128,9 @@ namespace UnityTTD.Game
                 foreach (var name in TownSigns()) yield return name;
             }
 
-            // Names near enough to be read. Far ones are smaller, then left out, and where two
-            // would lie on top of each other only the nearer is written.
+            // Names near enough to be read. Far ones are smaller, then left out. Where two would
+            // lie on top of each other, the one already written stays, or else the larger town's,
+            // so that moving the camera does not swap them.
             List<MapSign> TownSigns()
             {
                 var orbit = Orbit();
@@ -128,25 +140,47 @@ namespace UnityTTD.Game
                 for (int i = 0; i < simulation.Towns.Count; i++)
                 {
                     var point = Seen(simulation.Towns[i].Centre, 1.6f);
-                    if (NearScreen(point) && point.z < gone) inView.Add((point.z, i));
+                    // One already named is let a little farther off before it is left out.
+                    if (NearScreen(point) && point.z < (townsNamed.Contains(i) ? gone * 1.1f : gone)) inView.Add((point.z, i));
                 }
-                inView.Sort((a, b) => a.Depth.CompareTo(b.Depth));
-                var kept = new List<MapSign>();
+                // From high up a large map has over a thousand towns in view, far more than can be
+                // read or written each frame: the largest are the ones named.
+                inView.Sort((a, b) =>
+                {
+                    int held = townsNamed.Contains(b.Index).CompareTo(townsNamed.Contains(a.Index));
+                    if (held != 0) return held;
+                    int larger = simulation.Towns[b.Index].Population.CompareTo(simulation.Towns[a.Index].Population);
+                    return larger != 0 ? larger : a.Index.CompareTo(b.Index);
+                });
+                if (inView.Count > MostTownNames) inView.RemoveRange(MostTownNames, inView.Count - MostTownNames);
+                townsNamedNow.Clear();
+                var kept = new List<(float Depth, MapSign Sign)>();
                 foreach (var (depth, index) in inView)
                 {
                     var town = simulation.Towns[index];
-                    var written = depth > small ? townFar : townNear;
+                    bool named = townsNamed.Contains(index);
+                    // The smaller writing likewise comes a little later to one written large.
+                    var written = depth > (named ? small * 1.05f : small) ? townFar : townNear;
                     var text = $"{town.Name} ({town.Population.ToString("N0", CultureInfo.InvariantCulture)})";
                     var shown = At(town.Centre, 1.6f, false, text, () => OpenInfo(Subject.Town, default, index), written);
-                    if (!shown.HasValue || kept.Exists(k => k.Area.Overlaps(shown.Value.Area))) continue;
+                    if (!shown.HasValue) continue;
                     var sign = shown.Value;
+                    var room = sign.Area;
+                    if (!named)
+                    {
+                        room.min -= Vector2.one * NewNameClearance;
+                        room.max += Vector2.one * NewNameClearance;
+                    }
+                    if (kept.Exists(k => k.Sign.Area.Overlaps(room))) continue;
                     sign.Plain = written;
                     sign.Shadow = written == townFar ? townFarShadow : townNearShadow;
-                    kept.Add(sign);
+                    kept.Add((depth, sign));
+                    townsNamedNow.Add(index);
                 }
+                (townsNamed, townsNamedNow) = (townsNamedNow, townsNamed);
                 // The nearest last, so that it wins a click.
-                kept.Reverse();
-                return kept;
+                kept.Sort((a, b) => b.Depth.CompareTo(a.Depth));
+                return kept.ConvertAll(k => k.Sign);
             }
 
             foreach (var tile in WaypointsAndBuoys())
