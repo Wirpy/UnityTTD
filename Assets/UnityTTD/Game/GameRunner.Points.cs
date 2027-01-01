@@ -15,6 +15,8 @@ namespace UnityTTD.Game
         /// <summary>Kept when the tool is put down, so that a plan is not lost by a slip.</summary>
         private readonly List<TileCoord> points = new List<TileCoord>();
         private Tool pointsFor;
+        /// <summary>All the points are set: the line stays put, and a click off it does nothing.</summary>
+        private bool pointsSet;
         /// <summary>The point the mouse is holding, or -1.</summary>
         private int movingPoint = -1;
 
@@ -28,12 +30,14 @@ namespace UnityTTD.Game
             movingPoint = -1;
             // A plan for road is no plan for track.
             if (pointsFor != kind) points.Clear();
+            if (points.Count == 0) pointsSet = false;
             pointsFor = kind;
-            message = T("Click to set points, drag to move them, right click one to remove it. Enter builds.");
+            message = T("Click to set points, drag to move them, right click one to remove it. Double click stops adding, Enter builds.");
         }
 
         private void HandlePoints(Event e)
         {
+            if (points.Count == 0) pointsSet = false;
             if (e.type == EventType.KeyDown)
             {
                 if ((e.keyCode != KeyCode.Return && e.keyCode != KeyCode.KeypadEnter) || Typing) return;
@@ -45,9 +49,16 @@ namespace UnityTTD.Game
                 movingPoint = -1;
                 if (OverUi(e.mousePosition) || !TileUnder(e.mousePosition, out var tile)) return;
                 movingPoint = points.IndexOf(tile);
+                // A double click sets the last point and stops adding.
+                if (movingPoint >= 0 && e.clickCount == 2 && movingPoint == points.Count - 1) pointsSet = true;
                 if (movingPoint >= 0) return;
                 // On the line it goes between the two points there, otherwise at the end.
                 int at = RoutePlan.StretchAt(points, tile, tool != Tool.Rail);
+                if (at < 0 && pointsSet)
+                {
+                    movingPoint = -1;
+                    return;
+                }
                 movingPoint = at < 0 ? points.Count : at;
                 points.Insert(movingPoint, tile);
             }
@@ -81,7 +92,7 @@ namespace UnityTTD.Game
         private void PlanPoints(TileCoord? hovered)
         {
             var shown = new List<TileCoord>(points);
-            if (hovered is TileCoord over && movingPoint < 0 && points.Count > 0 && !points.Contains(over)
+            if (!pointsSet && hovered is TileCoord over && movingPoint < 0 && points.Count > 0 && !points.Contains(over)
                 && RoutePlan.StretchAt(points, over, tool != Tool.Rail) < 0) shown.Add(over);
             var route = RoutePlan.Through(shown, tool != Tool.Rail);
             if (route.Count > 1)
@@ -142,6 +153,7 @@ namespace UnityTTD.Game
             if (GUILayout.Button(T("Undo point")) && points.Count > 0) points.RemoveAt(points.Count - 1);
             if (GUILayout.Button(T("Clear"))) points.Clear();
             GUILayout.EndHorizontal();
+            if (points.Count > 0) pointsSet = GUILayout.Toggle(pointsSet, T("Only move points"), GUI.skin.button);
         }
     }
 }

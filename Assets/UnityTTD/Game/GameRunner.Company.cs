@@ -77,7 +77,7 @@ namespace UnityTTD.Game
             GUILayout.BeginHorizontal();
             if (renaming == vehicle)
             {
-                newName = GUILayout.TextField(newName, Simulation.MaxVehicleName, GUILayout.Width(150f));
+                newName = TextBox("vehicle name", newName, Simulation.MaxVehicleName, GUILayout.Width(150f));
                 if (Small("Save name"))
                 {
                     Do(new RenameVehicleCommand(vehicle, newName), r => Report(r, "Renamed."));

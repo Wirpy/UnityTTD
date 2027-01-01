@@ -56,7 +56,7 @@ namespace UnityTTD.Game
             if (railLock != DragLock.None) return BuildPlan.Run(first, last, railLock, at.x, at.y);
             if (!first.Equals(last))
             {
-                return BuildPlan.Autorail(first, last, at.x, at.y);
+                return simulation.Autorail(first, last, at.x, at.y);
             }
             // A click with autorail takes the piece nearest the mouse.
             var all = TrackPieces.None;

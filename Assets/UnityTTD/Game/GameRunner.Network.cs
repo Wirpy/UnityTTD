@@ -412,7 +412,7 @@ namespace UnityTTD.Game
             chatTo %= targets.Count;
             if (GUILayout.Button("To: " + targets[chatTo].name, GUILayout.Width(120f))) chatTo = (chatTo + 1) % targets.Count;
             GUI.SetNextControlName("chat");
-            chatText = GUILayout.TextField(chatText, GameSession.LongestChat);
+            chatText = TextBox("chat", chatText, GameSession.LongestChat);
             if (GUILayout.Button("Send", GUILayout.Width(50f)) || (enter && typing))
             {
                 session.Say(chatText, targets[chatTo].to, targets[chatTo].player);

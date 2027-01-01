@@ -183,6 +183,59 @@ namespace UnityTTD.Core
 
     public partial class Simulation
     {
+        /// <summary>
+        /// Autorail that starts beside the loose end of a line bends to meet it: a diagonal starts
+        /// with the step that takes the line in, and a straight run with the corner that turns it.
+        /// </summary>
+        public List<PlanPiece> Autorail(TileCoord start, TileCoord end, float fx, float fy)
+        {
+            var pieces = BuildPlan.Autorail(start, end, fx, fy);
+            if (pieces.Count < 2 || !Map.Contains(start) || Map.TrackAt(start) != TrackPieces.None) return pieces;
+
+            // The one side track comes in by. With none, or several, there is nothing to choose.
+            int found = 0;
+            var from = Side.East;
+            foreach (var side in Track.Sides)
+            {
+                var near = Track.Next(start, side);
+                if (!Map.Contains(near) || !Track.Touches(Map.TrackAt(near), Track.Opposite(side))) continue;
+                from = side;
+                found++;
+            }
+            if (found != 1) return pieces;
+
+            var exit = Track.Toward(start, pieces[1].Tile);
+            if (from == exit || Track.Touches(pieces[0].Piece, from)) return pieces;
+            if (pieces[0].Tile.Equals(pieces[1].Tile)) return pieces;
+
+            var held = BuildPlan.Towards(start, end, fx, fy);
+            if (held == DragLock.WestEast || held == DragLock.SouthNorth)
+            {
+                pieces[0] = new PlanPiece(start, Track.Joining(from, exit));
+                return pieces;
+            }
+
+            // A diagonal: the same line stepping the other way first, if that is the one that meets.
+            var other = Track.Opposite(from);
+            bool wanted = other == Side.East || other == Side.West
+                ? end.X != start.X ? (end.X > start.X) == (other == Side.East) : true
+                : end.Y != start.Y ? (end.Y > start.Y) == (other == Side.North) : true;
+            if (!wanted || other == exit) return pieces;
+
+            var turned = new List<PlanPiece>();
+            Side across = exit, next = other;
+            var entry = from;
+            var tile = start;
+            for (int i = 0; i < pieces.Count; i++)
+            {
+                turned.Add(new PlanPiece(tile, Track.Joining(entry, next)));
+                tile = Track.Next(tile, next);
+                entry = Track.Opposite(next);
+                (next, across) = (across, next);
+            }
+            return turned;
+        }
+
         /// <summary>The pieces that dragging rail along these neighbouring tiles would lay.</summary>
         public List<PlanPiece> PlanRailLine(IReadOnlyList<TileCoord> tiles)
         {
