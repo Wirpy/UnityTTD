@@ -112,6 +112,15 @@ namespace UnityTTD.Core
             : way.y == 0 ? DragLock.WestEast : way.x == 0 ? DragLock.SouthNorth : way.x == way.y ? DragLock.Rising : DragLock.Falling;
 
         /// <summary>
+        /// The way autorail is held for a drag between two tiles: straight or diagonal, towards the
+        /// mouse, as in OpenTTD. None for a single tile.
+        /// </summary>
+        public static DragLock Towards(TileCoord start, TileCoord end) => Holding(Heading(start, end));
+
+        /// <summary>The tiles of the straight or diagonal road that autoroad lays towards the mouse.</summary>
+        public static List<TileCoord> Toward(TileCoord start, TileCoord end) => Along(start, end, Heading(start, end));
+
+        /// <summary>
         /// The tiles from <paramref name="start"/> along a heading, as far as brings them nearest to
         /// <paramref name="end"/>.
         /// </summary>

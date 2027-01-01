@@ -34,7 +34,7 @@ namespace UnityTTD.Game
 
         private bool Builds => !simulation.Editing && placing == null && tool != Tool.Look && tool != Tool.Query
             && tool != Tool.Orders && tool != Tool.Bus && tool != Tool.Truck && tool != Tool.Tram
-            && tool != Tool.Sign && tool != Tool.Remove && !Removing;
+            && tool != Tool.Sign && tool != Tool.Remove && !TakesAway(CtrlHeld);
 
         /// <summary>The command this tool would give for a click on a tile, or a drag to it.</summary>
         private Command CommandFor(TileCoord from, TileCoord to, List<TileCoord> tiles)
@@ -63,7 +63,6 @@ namespace UnityTTD.Game
                     if (shaped) return drag.Count > 0 ? new BuildFreeTrackCommand(tiles, Climb, railType) : null;
                     return new BuildTunnelCommand(to, false, railType);
                 case Tool.Rail:
-                    if (RailHeld == DragLock.None && tiles.Count > 1) return new BuildRailLineCommand(tiles, railType);
                     return new BuildRailRunCommand(RailPieces(tiles, dragFrom), railType);
                 case Tool.Curve: return new BuildCurveByDragCommand(tiles, railType);
                 case Tool.Station:
@@ -120,7 +119,7 @@ namespace UnityTTD.Game
             if (bridge != null) waiting = false;
             bool onMap = TileUnder(mouse, out var hovered);
             if (bridge != null) (hovered, onMap) = (bridge.A, true);
-            if (!playerOptions.buildEstimates || !Builds || waiting || OverUi(mouse) || !onMap)
+            if (!Builds || waiting || OverUi(mouse) || !onMap)
             {
                 previewKey = "";
                 previewReach = null;
@@ -133,7 +132,7 @@ namespace UnityTTD.Game
             bool laid = routed || drag.Count > 0;
             var from = laid ? tiles[0] : areaStart ?? hovered;
             var to = laid ? tiles[tiles.Count - 1] : bridge != null ? bridge.B : hovered;
-            string key = $"{tool} {from} {to} {tiles.Count} {railType} {signalType} {bridgeKind} {airportType} {shaped} {Climb} {underground} {RailHeld} {roadLock} {straightWay} {stationByDrag} {stationWestEast} {stationTracks} {stationLength} {depotDoor}";
+            string key = $"{tool} {from} {to} {tiles.Count} {railType} {signalType} {bridgeKind} {airportType} {shaped} {Climb} {underground} {RailHeld(tiles)} {roadLock} {stationByDrag} {stationWestEast} {stationTracks} {stationLength} {depotDoor}";
             if (routed) key += " " + string.Join(";", points);
             if (key != previewKey)
             {
@@ -145,6 +144,13 @@ namespace UnityTTD.Game
                 previewReach = ReachFor(from, to);
             }
             ShowReach();
+            // The coverage area has its own switch, and is shown with or without prices.
+            if (!playerOptions.buildEstimates)
+            {
+                ForgetGroundFix();
+                priced = false;
+                return;
+            }
             TakePrice();
             // One price at a time: a newer one waits for the last to be done.
             if (!previewDone && pricing == null && Time.unscaledTime - previewSince >= PreviewRest)
@@ -162,7 +168,7 @@ namespace UnityTTD.Game
                 pricingKey = key;
                 bool level = playerOptions.levelForTrack && (tool == Tool.Rail || tool == Tool.Road) && laid;
                 pricingTiles = new List<TileCoord>(tiles);
-                pricingHeld = routed ? DragLock.None : RailHeld;
+                pricingHeld = routed ? DragLock.None : RailHeld(tiles);
                 pricing = Task.Run(() =>
                 {
                     var copy = snapshot();

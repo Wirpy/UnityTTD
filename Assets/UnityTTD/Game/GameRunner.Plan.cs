@@ -14,10 +14,6 @@ namespace UnityTTD.Game
         private DragLock railLock;
         /// <summary>The direction the road and tramway tools are held to; None is autoroad.</summary>
         private DragLock roadLock;
-        /// <summary>The way a drag with Shift held is kept to, and whether that is settled.</summary>
-        private (int x, int y) straightWay;
-        private bool straightSettled;
-
         /// <summary>The toolbar's Remove button is down, so the chosen tool takes away instead.</summary>
         private bool removeOn;
         /// <summary>Where in its first tile the drag began, 0 to 1 from the south-west corner.</summary>
@@ -42,45 +38,32 @@ namespace UnityTTD.Game
 
         private Vector2 Fraction(TileCoord tile) => new Vector2(lastHit.x - tile.X, lastHit.z - tile.Y);
 
-        /// <summary>The direction rail is held to, by its button or by Shift.</summary>
-        private DragLock RailHeld => railLock == DragLock.None && tool == Tool.Rail ? BuildPlan.Holding(straightWay) : railLock;
+        /// <summary>
+        /// The direction a drag of rail is held to: that of its button, or with autorail the
+        /// straight or diagonal way towards the mouse. None for a click with autorail.
+        /// </summary>
+        private DragLock RailHeld(List<TileCoord> tiles) => railLock != DragLock.None || tiles.Count == 0 ? railLock
+            : BuildPlan.Towards(tiles[0], tiles[tiles.Count - 1]);
 
-        /// <summary>With Shift, autorail and autoroad keep straight on the way the drag set out.</summary>
-        private void HoldStraight(bool shift)
-        {
-            bool follows = tool == Tool.Rail && railLock == DragLock.None || (tool == Tool.Road || tool == Tool.Tramway) && roadLock == DragLock.None;
-            if (!shift || !follows || drag.Count < 2)
-            {
-                straightWay = (0, 0);
-                straightSettled = false;
-                return;
-            }
-            if (straightSettled) return;
-            TileCoord first = drag[0], last = drag[drag.Count - 1];
-            straightWay = BuildPlan.Heading(first, last);
-            // The first tile or two cannot tell a diagonal from a straight line.
-            straightSettled = Mathf.Max(Mathf.Abs(last.X - first.X), Mathf.Abs(last.Y - first.Y)) >= 3;
-        }
+        /// <summary>Whether the tool takes away: by the Remove button, or with Ctrl held.</summary>
+        private bool TakesAway(bool ctrl) => Removing || ctrl && (tool == Tool.Rail || tool == Tool.Signal
+            || tool == Tool.Road || tool == Tool.Tramway);
 
         /// <summary>The track that dragging the rail tool over these tiles would lay.</summary>
         private List<PlanPiece> RailPieces(List<TileCoord> tiles, Vector2 from)
         {
-            if (RailHeld != DragLock.None) return BuildPlan.Run(tiles[0], tiles[tiles.Count - 1], RailHeld, from.x, from.y);
+            var held = RailHeld(tiles);
+            if (held != DragLock.None) return BuildPlan.Run(tiles[0], tiles[tiles.Count - 1], held, from.x, from.y);
             // A click with autorail takes the piece nearest the mouse.
-            if (tiles.Count == 1)
-            {
-                var all = TrackPieces.None;
-                foreach (var piece in Track.All) all |= piece;
-                return new List<PlanPiece> { new PlanPiece(tiles[0], Track.Nearest(all, from.x, from.y)) };
-            }
-            return simulation.PlanRailLine(tiles);
+            var all = TrackPieces.None;
+            foreach (var piece in Track.All) all |= piece;
+            return new List<PlanPiece> { new PlanPiece(tiles[0], Track.Nearest(all, from.x, from.y)) };
         }
 
         private List<TileCoord> RoadTiles(List<TileCoord> tiles)
         {
             if (roadLock != DragLock.None) return BuildPlan.Straight(tiles[0], tiles[tiles.Count - 1], roadLock);
-            if (straightWay == (0, 0)) return tiles;
-            var line = BuildPlan.Along(tiles[0], tiles[tiles.Count - 1], straightWay);
+            var line = BuildPlan.Toward(tiles[0], tiles[tiles.Count - 1]);
             line.RemoveAll(tile => !simulation.Map.Contains(tile));
             return line;
         }
@@ -136,7 +119,6 @@ namespace UnityTTD.Game
             var mouse = Event.current.mousePosition;
             planLines.Clear();
             planRefused = false;
-            HoldStraight(Event.current.shift);
             bool shows = placing == null && tool != Tool.Look && tool != Tool.Query && tool != Tool.Orders
                 && tool != Tool.Bus && tool != Tool.Truck && tool != Tool.Tram;
             bool over = TileUnder(mouse, out var hovered) && !OverUi(mouse);
@@ -159,7 +141,7 @@ namespace UnityTTD.Game
             else Plan(hovered);
             // What the trial run refused is shown red too.
             if (!simulation.Editing && priced && !estimate.Ok && previewKey.Length > 0) planRefused = true;
-            world.ShowPlan(planLines, planRefused || Removing || tool == Tool.Remove || tool == Tool.Demolish);
+            world.ShowPlan(planLines, planRefused || TakesAway(CtrlHeld) || tool == Tool.Remove || tool == Tool.Demolish);
         }
 
         private void Plan(TileCoord hovered)

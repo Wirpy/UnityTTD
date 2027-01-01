@@ -58,5 +58,50 @@ namespace UnityTTD.Tests
             Assert.AreEqual(2, RoutePlan.StretchAt(points, new TileCoord(16, 13), true));
             Assert.AreEqual(-1, RoutePlan.StretchAt(points, new TileCoord(30, 30), true));
         }
+    
+        /// <summary>The pieces a train would run over, and that no two bends are sharper than it can take.</summary>
+        private static void AssertNoKinks(List<TileCoord> tiles)
+        {
+            for (int i = 1; i < tiles.Count; i++)
+            {
+                Assert.AreEqual(1, tiles[i].ManhattanDistance(tiles[i - 1]));
+                if (i > 1) Assert.AreNotEqual(tiles[i - 2], tiles[i], "doubles back");
+            }
+            // Two steps one way and then two across is a quarter turn within one tile.
+            for (int i = 4; i < tiles.Count; i++)
+            {
+                var a = (tiles[i - 3].X - tiles[i - 4].X, tiles[i - 3].Y - tiles[i - 4].Y);
+                var b = (tiles[i - 2].X - tiles[i - 3].X, tiles[i - 2].Y - tiles[i - 3].Y);
+                var c = (tiles[i - 1].X - tiles[i - 2].X, tiles[i - 1].Y - tiles[i - 2].Y);
+                var d = (tiles[i].X - tiles[i - 1].X, tiles[i].Y - tiles[i - 1].Y);
+                Assert.IsFalse(a == b && c == d && b != c, $"sharp corner at {tiles[i - 2]}");
+            }
+        }
+
+        [TestCase(10, 30, 30, 30, 30, 50)]
+        [TestCase(20, 20, 30, 30, 22, 14)]
+        [TestCase(30, 40, 30, 20, 30, 45)]
+        [TestCase(20, 40, 20, 20, 14, 10)]
+        public void TrackThroughPointsReachesThemAllWithoutSharpCorners(int ax, int ay, int bx, int by, int cx, int cy)
+        {
+            var points = Points((ax, ay), (bx, by), (cx, cy));
+            var tiles = RoutePlan.Through(points, false);
+            int first = tiles.IndexOf(points[0]), second = tiles.IndexOf(points[1]);
+            Assert.AreEqual(0, first);
+            Assert.Greater(second, 0);
+            Assert.AreEqual(points[2], tiles[tiles.Count - 1]);
+            AssertNoKinks(tiles);
+        }
+
+        [Test]
+        public void AutorailAndAutoroadRunStraightTowardsTheMouse()
+        {
+            var start = new TileCoord(10, 10);
+            Assert.AreEqual(DragLock.WestEast, BuildPlan.Towards(start, new TileCoord(18, 12)));
+            Assert.AreEqual(DragLock.SouthNorth, BuildPlan.Towards(start, new TileCoord(9, 3)));
+            Assert.AreEqual(DragLock.Rising, BuildPlan.Towards(start, new TileCoord(16, 15)));
+            Assert.AreEqual(DragLock.None, BuildPlan.Towards(start, start));
+            CollectionAssert.AreEqual(Points((10, 10), (11, 11), (12, 12)), BuildPlan.Toward(start, new TileCoord(12, 12)));
+        }
     }
 }
