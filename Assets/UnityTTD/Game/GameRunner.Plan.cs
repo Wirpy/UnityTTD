@@ -334,8 +334,44 @@ namespace UnityTTD.Game
             depotDoor = GUILayout.SelectionGrid(depotDoor + 1, names, 3) - 1;
         }
 
+        private StationReach coverageReach;
+        private (TileCoord, TileCoord)? coverageFor;
+        private string coverageAccepts, coverageSupplies;
+        private float coverageAt;
+
+        /// <summary>
+        /// What a station built where the pointer last was would accept and be given, as OpenTTD's
+        /// station window says under its switch.
+        /// </summary>
+        private void DrawCoverageCargo()
+        {
+            if (Event.current.type == EventType.Layout)
+            {
+                // The pointer leaves the map to read this, so the last place is kept.
+                if (previewReach != null) coverageReach = previewReach;
+                var wanted = coverageReach == null ? ((TileCoord, TileCoord)?)null : (coverageReach.Low, coverageReach.High);
+                if (wanted.HasValue && (!wanted.Equals(coverageFor) || Time.unscaledTime - coverageAt > 2f))
+                {
+                    coverageAccepts = CargoList(simulation.AcceptedBetween(coverageReach.Low, coverageReach.High));
+                    coverageSupplies = CargoList(simulation.SuppliedBetween(coverageReach.Low, coverageReach.High));
+                    coverageAt = Time.unscaledTime;
+                }
+                coverageFor = wanted;
+            }
+            if (!coverageFor.HasValue)
+            {
+                GUILayout.Label(T("Point at the map to see what a station there would accept."));
+                return;
+            }
+            FigureRow(T("Accepts"), "");
+            GUILayout.Label(coverageAccepts);
+            FigureRow(T("Supplies"), "");
+            GUILayout.Label(coverageSupplies);
+        }
+
         private void DrawCoverageChoice()
         {
+            DrawCoverageCargo();
             GUILayout.Label(T("Coverage area highlight"));
             int now = playerOptions.coverageHighlight ? 1 : 0;
             int picked = GUILayout.SelectionGrid(now, new[] { T("Off"), T("On") }, 2);

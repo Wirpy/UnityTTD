@@ -24,7 +24,7 @@ namespace UnityTTD.Game
             financesYear = year;
             // Someone only watching has no books to look at.
             if (ended && inGame && !simulation.Editing && playerOptions.yearEndFinances && !Watching)
-                Open(Window.Finances);
+                Open(Window.Finances, id: localCompany);
         }
 
         /// <summary>Plays what has happened in the game. The demo behind the title screen is silent.</summary>

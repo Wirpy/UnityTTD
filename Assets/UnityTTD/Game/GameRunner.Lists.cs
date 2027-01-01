@@ -254,7 +254,7 @@ namespace UnityTTD.Game
             rivalPage = GUILayout.Toolbar(rivalPage, Translated(RivalPages));
             if (rivalPage == 0)
             {
-                FinancePanel.Draw(simulation, rival, _ => { }, Money, T, loans: false);
+                FinancePanel.Draw(simulation, rival, _ => { }, Money, T, () => Open(Window.Infrastructure, id: rival.Id), loans: false);
             }
             else if (rivalPage == 1)
             {

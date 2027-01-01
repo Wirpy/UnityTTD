@@ -9,7 +9,7 @@ namespace UnityTTD.Game
     /// <summary>The windows for running a big company: vehicles, stations, towns, industries, subsidies and news.</summary>
     public partial class GameRunner
     {
-        private enum Window { None, Vehicles, Stations, Towns, Industries, Subsidies, Graphs, News, Orders, Info, Chain, Keys, Finances, Companies, Goals, Map, Editor, Build, Options, Vehicle, Details, Refit, Replace, Depot, Buy, Music, CargoHistory, SeeThrough, Signs, ExtraView, Performance }
+        private enum Window { None, Vehicles, Stations, Towns, Industries, Subsidies, Graphs, News, Orders, Info, Chain, Keys, Finances, Companies, Goals, Map, Editor, Build, Options, Vehicle, Details, Refit, Replace, Depot, Buy, Music, CargoHistory, SeeThrough, Signs, ExtraView, Performance, Company, Infrastructure }
 
         private VehicleKind listKind { get => current.ListKind; set => current.ListKind = value; }
         /// <summary>The group whose vehicles are listed, or 0 for all.</summary>
@@ -320,10 +320,14 @@ namespace UnityTTD.Game
             TownAction.Statue, TownAction.NewBuildings, TownAction.ExclusiveRights, TownAction.Bribe,
         };
 
-        private int openTown = -1;
+        private int townsListed;
 
         private readonly LongList stationList = new LongList(), townList = new LongList();
 
+        /// <summary>
+        /// The town directory, laid out as OpenTTD's: a line a town with how its council sees you,
+        /// its name, its people and a mark for a city.
+        /// </summary>
         private void DrawTowns()
         {
             DrawSortAndFilter("Name", "Houses", "Rating", "Population");
@@ -335,11 +339,88 @@ namespace UnityTTD.Game
             var rows = Listing.Apply(order, t => simulation.Towns[t].Name, current.Filter,
                 t => sort == 3 ? simulation.Towns[t].Population : sort == 1 ? simulation.Towns[t].Houses : sort == 2 ? simulation.Towns[t].RatingOf(localCompany) : (IComparable)simulation.Towns[t].Name,
                 current.Descending);
-            townList.Draw(rows, t => simulation.Towns[t], DrawTown, current.Scroll.y, Screen.height / uiScale);
+            if (Event.current.type == EventType.Layout) townsListed = rows.Count;
+            townList.Draw(rows, t => simulation.Towns[t], DrawTownRow, current.Scroll.y, Screen.height / uiScale);
+            if (rows.Count == 0) GUILayout.Label(T("- None -"));
+
+            long people = 0;
+            foreach (var town in simulation.Towns) people += town.Population;
+            FigureRow(T("World population"), people.ToString("N0"));
 
             if (!simulation.Settings.foundingTowns) return;
             DrawFounding();
         }
+
+        private static readonly Color TownColour = new Color(1f, 0.6f, 0.15f);
+
+        private void DrawTownRow(int t)
+        {
+            var town = simulation.Towns[t];
+            var line = GUILayoutUtility.GetRect(100f, 18f, GUILayout.ExpandWidth(true));
+            var tip = $"{T("Council")}: {T(Town.NameOfRating(town.RatingOf(localCompany)))}. {T("Click to go there; with Ctrl, in a view of its own")}";
+            if (GUI.Button(line, new GUIContent("", tip), shopRow))
+            {
+                // Looking with Ctrl opens a view, as in OpenTTD.
+                bool view = Event.current.control || Event.current.command;
+                Look(town.Centre);
+                if (!view) OpenInfo(Subject.Town, default, t);
+            }
+            if (Event.current.type == EventType.Repaint) GUI.DrawTexture(new Rect(line.x + 2f, line.y + 3f, 11f, 11f), TownFace(town.RatingOf(localCompany)));
+            float x = line.x + 18f;
+            var name = new GUIContent(town.Name);
+            float width = oneLine.CalcSize(name).x;
+            Shadowed(new Rect(x, line.y, width, line.height), town.Name, TownColour, oneLine, false);
+            x += width + 2f;
+            var count = new GUIContent($"({town.Population:N0})");
+            width = oneLine.CalcSize(count).x;
+            GUI.Label(new Rect(x, line.y, width, line.height), count, oneLine);
+            if (town.City && Event.current.type == EventType.Repaint) GUI.DrawTexture(new Rect(x + width + 4f, line.y + 3f, 11f, 11f), CityMark);
+        }
+
+        private Texture2D[] townFaces;
+        private Texture2D cityMark;
+
+        /// <summary>
+        /// A face for a council's view of you, with OpenTTD's bounds: none while it has yet to
+        /// change its mind, red, yellow, or green above 400.
+        /// </summary>
+        private Texture2D TownFace(int rating)
+        {
+            if (townFaces == null)
+            {
+                var colours = new[]
+                {
+                    new Color32(168, 168, 168, 255), new Color32(228, 60, 48, 255),
+                    new Color32(240, 200, 40, 255), new Color32(80, 190, 60, 255),
+                };
+                townFaces = new Texture2D[colours.Length];
+                for (int i = 0; i < colours.Length; i++)
+                {
+                    var face = colours[i];
+                    int mood = i;
+                    townFaces[i] = Picture(11, 11, (x, y) =>
+                    {
+                        int dx = x - 5, dy = y - 5, from = dx * dx + dy * dy;
+                        if (from > 30) return new Color32(0, 0, 0, 0);
+                        bool eye = y == 3 && (x == 3 || x == 7);
+                        // A mouth turned down, straight or up.
+                        int bend = Mathf.Abs(dx) == 3 ? 1 : 0;
+                        bool mouth = Mathf.Abs(dx) <= 3 && y == (mood == 1 ? 7 + bend : mood == 3 ? 8 - bend : 7);
+                        return from > 22 || eye || mouth ? Ink : face;
+                    });
+                }
+            }
+            return townFaces[rating == Town.InitialRating ? 0 : rating > 400 ? 3 : rating > -200 ? 2 : 1];
+        }
+
+        /// <summary>Two tall buildings, drawn beside a city's name.</summary>
+        private Texture2D CityMark => cityMark != null ? cityMark : cityMark = Picture(11, 11, (x, y) =>
+        {
+            bool tall = x >= 1 && x <= 5 && y >= 1, low = x >= 6 && x <= 9 && y >= 5;
+            if (!tall && !low) return new Color32(0, 0, 0, 0);
+            bool window = y % 2 == 0 && y < 10 && (x == 2 || x == 4 || x == 7);
+            return window ? Ink : new Color32(255, 220, 60, 255);
+        });
 
         private static readonly string[] TownSizes = { "Small", "Large", "Random" };
         private static readonly string[] TownStreets = { "As set", "Original", "Better roads", "2x2 grid", "3x3 grid" };
@@ -370,6 +451,23 @@ namespace UnityTTD.Game
             GUI.enabled = true;
         }
 
+        private Town acceptingTown;
+        private StationAcceptance townAccepts;
+        private float townAcceptsAt;
+
+        /// <summary>What the town takes as a whole; a station there takes what its own reach does.</summary>
+        private void DrawTownAccepts(Town town)
+        {
+            // Looking at every house takes a while on a large town, so it is not done for every event.
+            if (Event.current.type == EventType.Layout && (acceptingTown != town || Time.unscaledTime - townAcceptsAt > 3f))
+            {
+                townAccepts = simulation.AcceptedInTown(town);
+                acceptingTown = town;
+                townAcceptsAt = Time.unscaledTime;
+            }
+            if (townAccepts != null && acceptingTown == town) FigureRow(T("Accepts"), CargoList(townAccepts));
+        }
+
         private void DrawTownZone(int t)
         {
             if (Small(shownZone == t ? "Hide area" : "Show area")) shownZone = shownZone == t ? -1 : t;
@@ -382,25 +480,14 @@ namespace UnityTTD.Game
 
         /// <summary>A large map has thousands of industries, too many to list.</summary>
         private const int MostListed = 100;
-        /// <summary>Up to this many towns, each shows its actions without being opened.</summary>
-        private const int MostTownsInPanel = 3;
-
+        /// <summary>A town's own window.</summary>
         private void DrawTown(int t)
         {
             var town = simulation.Towns[t];
-            GUILayout.BeginVertical(GUI.skin.box);
-            GUILayout.BeginHorizontal();
-            GUILayout.Label($"{town.Name}{(town.City ? " (city)" : "")}: {town.Population:N0} people in {town.Houses} houses. Council: {Town.NameOfRating(town.RatingOf(localCompany))}{(town.HasStatue(localCompany) ? ". Has your statue" : "")}");
-            if (Small("Show")) Look(town.Centre);
-            // With many towns, each one's actions stay folded away until asked for.
-            bool few = simulation.Towns.Count <= MostTownsInPanel;
-            if (!few && Small(openTown == t ? "Close" : "Open")) openTown = openTown == t ? -1 : t;
-            GUILayout.EndHorizontal();
-            if (!few && openTown != t)
-            {
-                GUILayout.EndVertical();
-                return;
-            }
+            FigureRow(T("Population"), $"{town.Population:N0}{(town.City ? $" ({T("city")})" : "")}");
+            FigureRow(T("Houses"), town.Houses.ToString("N0"));
+            FigureRow(T("Council"), T(Town.NameOfRating(town.RatingOf(localCompany))) + (town.HasStatue(localCompany) ? $". {T("Has your statue")}" : ""));
+            DrawTownAccepts(town);
             DrawTownFigures(t);
             DrawTownZone(t);
             if (town.ExclusiveMonths > 0) GUILayout.Label($"{simulation.Companies[town.ExclusiveCompany].Name} has exclusive transport rights for {town.ExclusiveMonths} more months.");
@@ -415,7 +502,6 @@ namespace UnityTTD.Game
                 GUI.enabled = true;
             }
             if (town.UnwantedMonths(localCompany) > 0) GUILayout.Label($"They will not deal with you for {town.UnwantedMonths(localCompany)} months.");
-            GUILayout.EndVertical();
         }
 
         private void DrawIndustries()

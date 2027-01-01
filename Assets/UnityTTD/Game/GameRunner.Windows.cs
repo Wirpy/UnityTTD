@@ -92,8 +92,10 @@ namespace UnityTTD.Game
             float top = toolbarBottom + 2f;
             // The tools stand at the right, as in OpenTTD, and the rest cascade from the left.
             var area = new Rect(10f + step * 36f, top + 8f + step * 28f, size.x, Mathf.Min(size.y, ScreenH - top - StatusHeight));
-            if (kind == Window.Build) area = new Rect(ScreenW - size.x - 2f, top, size.x, size.y);
-            else if (kind == Window.Options) area = new Rect(ScreenW - size.x - 2f, top + CaptionHeight + ToolButton + 9f, size.x, size.y);
+            // Each further toolbar stands under the ones already there.
+            int bars = windows.FindAll(w => !w.Closed && w.Kind == Window.Build).Count;
+            if (kind == Window.Build) area = new Rect(ScreenW - size.x - 2f, top + bars * (BuildBarHeight + 2f), size.x, size.y);
+            else if (kind == Window.Options) area = new Rect(ScreenW - size.x - 2f, top + Mathf.Max(1, bars) * (BuildBarHeight + 2f), size.x, size.y);
             else if (kind == Window.Editor) area = new Rect(10f, top + 8f, size.x, area.height);
             else if (kind == Window.Map) area = new Rect(ScreenW - size.x - 2f, Mathf.Max(top, ScreenH - size.y - StatusHeight), size.x,
                 Mathf.Min(size.y, ScreenH - top - StatusHeight));
@@ -135,7 +137,9 @@ namespace UnityTTD.Game
                 case Window.SeeThrough: return new Vector2(380f, 330f);
                 case Window.Signs: return new Vector2(380f, 360f);
                 case Window.ExtraView: return new Vector2(360f, 300f);
-                case Window.Finances: return new Vector2(380f, 560f);
+                case Window.Finances: return new Vector2(440f, 450f);
+                case Window.Company: return new Vector2(400f, 240f);
+                case Window.Infrastructure: return new Vector2(340f, 300f);
                 case Window.Goals: return new Vector2(360f, 200f);
                 case Window.Music: return new Vector2(380f, 420f);
                 case Window.Map: return new Vector2(640f, 500f);
@@ -201,8 +205,7 @@ namespace UnityTTD.Game
             open.Closed = true;
             if (open.Kind == Window.Build)
             {
-                bar = Bar.None;
-                PickTool(Tool.Look);
+                CloseBar((Bar)open.Id);
             }
             else if (open.Kind == Window.Options)
             {
@@ -374,8 +377,10 @@ namespace UnityTTD.Game
                 case Window.Orders:
                 case Window.Vehicles:
                 case Window.Replace:
-                case Window.Buy:
-                case Window.Finances: return localCompany;
+                case Window.Buy: return localCompany;
+                case Window.Finances:
+                case Window.Company:
+                case Window.Infrastructure: return open.Id;
                 case Window.Info:
                     // A stop on a town street belongs to who built it, not to who owns the road.
                     if (open.Subject == Subject.Station) return simulation.StationAt(open.Tile)?.Owner ?? -1;
@@ -466,7 +471,13 @@ namespace UnityTTD.Game
 
         private string TitleOf(GameWindow open)
         {
+            if (open.Kind == Window.Finances || open.Kind == Window.Company || open.Kind == Window.Infrastructure)
+            {
+                string name = open.Id >= 0 && open.Id < simulation.Companies.Count ? simulation.Companies[open.Id].Name : "";
+                return open.Kind == Window.Finances ? $"{name} {T("Finances")}" : open.Kind == Window.Company ? name : $"{T("Infrastructure of")} {name}";
+            }
             if (open.Kind == Window.CargoHistory) return $"{T(HistoryTitle())}: {T("Cargo history")}";
+            if (open.Kind == Window.Towns) return $"{T("Towns")} ({townsListed:N0} {T("of")} {simulation.Towns.Count:N0})";
             if (open.Kind == Window.Info || open.Kind == Window.Depot) return T(InfoTitle());
             if (open.Kind == Window.Vehicle || open.Kind == Window.Details || open.Kind == Window.Refit)
             {
@@ -478,7 +489,7 @@ namespace UnityTTD.Game
             if (open.Kind == Window.ExtraView) return $"{T("Viewport")} {open.Id}";
             if (open.Kind == Window.Replace) return $"{T("Replace")}: {T(ListName(open.ListKind))}";
             if (open.Kind == Window.Buy) return T(open.Shop != null && open.Shop.Depot.HasValue ? "New vehicles" : "Available vehicles");
-            if (open.Kind == Window.Build) return T(BarName(bar));
+            if (open.Kind == Window.Build) return T(BarName((Bar)open.Id));
             if (open.Kind == Window.Options) return OptionsTitle();
             if (open.Kind == Window.Orders)
             {
@@ -540,10 +551,9 @@ namespace UnityTTD.Game
                     case Window.Performance: DrawPerformance(); break;
                     case Window.SeeThrough: DrawSeeOptions(); break;
                     case Window.Signs: DrawSignList(); break;
-                    case Window.Finances:
-                        if (simulation.Economy.InRecession) GUILayout.Label(T("Recession: industries send out half as much."));
-                        FinancePanel.Draw(simulation, MyCompany, command => Do(command, r => message = r.Error ?? (command is BorrowCommand ? "Money borrowed." : "Loan repaid.")), Money, T);
-                        break;
+                    case Window.Finances: DrawFinances(); break;
+                    case Window.Company: DrawCompanyView(); break;
+                    case Window.Infrastructure: DrawInfrastructure(); break;
                     case Window.Companies: DrawLeague(); break;
                     case Window.Goals: DrawGoals(); break;
                     case Window.Music: DrawMusic(); break;

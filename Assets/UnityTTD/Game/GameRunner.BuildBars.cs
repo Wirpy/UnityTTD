@@ -13,8 +13,33 @@ namespace UnityTTD.Game
     {
         private enum Bar { None, Rail, Road, Tram, Water, Air, Land, Editor }
 
-        /// <summary>The toolbar that is open.</summary>
+        /// <summary>The toolbar that the tool in hand, and the shortcut keys, belong to.</summary>
         private Bar bar;
+
+        /// <summary>The toolbars that are open; as in OpenTTD there can be several, one under another.</summary>
+        private readonly List<Bar> openBars = new List<Bar>();
+
+        private void ShowOnlyBar(Bar which)
+        {
+            openBars.Clear();
+            if (which != Bar.None) openBars.Add(which);
+            bar = which;
+        }
+
+        private void CloseBar(Bar which)
+        {
+            openBars.Remove(which);
+            if (bar == which) bar = openBars.Count > 0 ? openBars[openBars.Count - 1] : Bar.None;
+            // A tool goes with its toolbar, unless another open one has it too.
+            if (tool == Tool.Look || tool == Tool.Query) return;
+            foreach (var other in openBars)
+            {
+                if (Array.IndexOf(ToolsOn(other), tool) < 0) continue;
+                bar = other;
+                return;
+            }
+            if (Array.IndexOf(ToolsOn(which), tool) >= 0) PickTool(Tool.Look);
+        }
 
         private static readonly (Bar bar, string icon)[] BuildBarButtons =
         {
@@ -65,31 +90,41 @@ namespace UnityTTD.Game
 
         private void ToggleBar(Bar which)
         {
-            bar = bar == which ? Bar.None : which;
-            if (tool != Tool.Look && Array.IndexOf(ToolsOn(bar), tool) < 0) PickTool(Tool.Look);
+            if (openBars.Contains(which)) CloseBar(which);
+            else
+            {
+                openBars.Add(which);
+                bar = which;
+                if (tool != Tool.Look && Array.IndexOf(ToolsOn(bar), tool) < 0) PickTool(Tool.Look);
+            }
         }
 
         /// <summary>A tool picked with its key brings its toolbar with it.</summary>
         private void OpenBarOf(Tool picked)
         {
             if (picked == Tool.Look || picked == Tool.Query || Array.IndexOf(ToolsOn(bar), picked) >= 0) return;
-            if (simulation.Editing)
+            foreach (var open in openBars)
             {
-                bar = Bar.Editor;
+                if (Array.IndexOf(ToolsOn(open), picked) < 0) continue;
+                bar = open;
                 return;
             }
+            var wanted = Bar.None;
+            if (simulation.Editing) wanted = Bar.Editor;
             // Demolish is on several toolbars, but belongs to the land's.
-            if (picked == Tool.Demolish)
+            else if (picked == Tool.Demolish) wanted = Bar.Land;
+            else
             {
-                bar = Bar.Land;
-                return;
+                foreach (var (which, _) in BuildBarButtons)
+                {
+                    if (Array.IndexOf(ToolsOn(which), picked) < 0) continue;
+                    wanted = which;
+                    break;
+                }
             }
-            foreach (var (which, _) in BuildBarButtons)
-            {
-                if (Array.IndexOf(ToolsOn(which), picked) < 0) continue;
-                bar = which;
-                return;
-            }
+            if (wanted == Bar.None) return;
+            if (!openBars.Contains(wanted)) openBars.Add(wanted);
+            bar = wanted;
         }
 
         private bool HasToolOptions => signTile.HasValue || HasBuildOptions || tool == Tool.Depot || tool == Tool.Station
@@ -104,13 +139,13 @@ namespace UnityTTD.Game
             switch (tool)
             {
                 case Tool.Orders: return new Vector2(360f, 540f);
-                case Tool.Airport: return new Vector2(340f, 380f);
+                case Tool.Airport: return new Vector2(340f, 470f);
                 case Tool.Headquarters: return new Vector2(340f, 320f);
-                case Tool.Station: return new Vector2(340f, MoreThanOneRail ? 340f : 270f);
+                case Tool.Station: return new Vector2(340f, MoreThanOneRail ? 430f : 360f);
                 case Tool.Depot: return new Vector2(340f, MoreThanOneRail ? 170f : 110f);
                 case Tool.Stop:
                 case Tool.TruckStop:
-                case Tool.Dock: return new Vector2(300f, 80f);
+                case Tool.Dock: return new Vector2(300f, 190f);
                 case Tool.RoadBridge: return new Vector2(380f, shaped ? 190f : 460f);
                 case Tool.RailBridge: return new Vector2(380f, shaped ? 190f : 510f);
                 case Tool.RoadTunnel:
@@ -161,21 +196,24 @@ namespace UnityTTD.Game
         private void SyncToolWindows()
         {
             if (Event.current.type != EventType.Layout) return;
-            var building = Find(Window.Build);
-            if (bar == Bar.None && building != null) building.Closed = true;
-            else if (bar != Bar.None)
+            foreach (var open in windows)
             {
+                if (open.Kind == Window.Build && !openBars.Contains((Bar)open.Id)) open.Closed = true;
+            }
+            foreach (var which in openBars)
+            {
+                var building = Find(Window.Build, id: (int)which);
                 if (building == null)
                 {
-                    Open(Window.Build);
-                    building = Find(Window.Build);
+                    Open(Window.Build, id: (int)which);
+                    building = Find(Window.Build, id: (int)which);
                 }
                 // Its width goes with its tools, and it keeps to where it was dragged.
                 float width = 8f;
-                foreach (var item in ItemsOn(bar)) width += item.Kind == Tool.Look ? ToolGap : ToolButton;
+                foreach (var item in ItemsOn(which)) width += item.Kind == Tool.Look ? ToolGap : ToolButton;
                 width = Mathf.Max(width, 190f);
                 var area = building.Area;
-                if (area.width != width) building.Area = new Rect(area.xMax - width, area.y, width, CaptionHeight + ToolButton + 7f);
+                if (area.width != width) building.Area = new Rect(area.xMax - width, area.y, width, BuildBarHeight);
             }
 
             var options = Find(Window.Options);
@@ -238,10 +276,13 @@ namespace UnityTTD.Game
             return items;
         }
 
+        private const float BuildBarHeight = CaptionHeight + ToolButton + 7f;
+
         private void DrawBuildBar()
         {
+            var shown = (Bar)current.Id;
             float x = 4f;
-            foreach (var item in ItemsOn(bar))
+            foreach (var item in ItemsOn(shown))
             {
                 var kind = item.Kind;
                 if (kind == Tool.Look)
@@ -251,7 +292,8 @@ namespace UnityTTD.Game
                 }
                 var area = new Rect(x, CaptionHeight + 3f, ToolButton, ToolButton);
                 bool track = kind == Tool.Rail || kind == Tool.Road || kind == Tool.Tramway;
-                bool down = kind == tool && (!track || item.Held == (kind == Tool.Rail ? railLock : roadLock) && item.Points == byPoints);
+                // Several toolbars share some tools; the button is down on the one that was used.
+                bool down = shown == bar && kind == tool && (!track || item.Held == (kind == Tool.Rail ? railLock : roadLock) && item.Points == byPoints);
                 if (kind == Tool.Remove) down |= Removing;
                 var detail = item.Points ? "Set points, move or remove them, then build the line through them." : TipDetail(kind, item.Held);
                 bool pressed = IconButtonAt(area, item.Icon, item.Points ? " " : T(item.Name), down, barButtons[(int)Tint.Green],
@@ -260,6 +302,7 @@ namespace UnityTTD.Game
                 if (pressed)
                 {
                     placing = null;
+                    bar = shown;
                     // With a building tool in hand, Remove turns it to taking away, as in OpenTTD.
                     if (kind == Tool.Remove && CanRemoveWith(tool)) removeOn = !removeOn;
                     else

@@ -13,13 +13,14 @@ namespace UnityTTD.Game
     {
         private string CargoWord(string id) => T(simulation.Cargo.Content.Cargo(id).name).ToLowerInvariant();
 
-        private void DrawAccepts(TileCoord tile)
+        private void DrawAccepts(TileCoord tile) => GUILayout.Label($"{T("Accepts")}: {CargoList(simulation.AcceptedAt(tile))}");
+
+        private string CargoList(StationAcceptance what)
         {
-            var accepted = simulation.AcceptedAt(tile);
             var names = new List<string>();
-            if (accepted.Passengers) names.Add(T("Passengers").ToLowerInvariant());
-            foreach (var id in accepted.Cargo) names.Add(CargoWord(id));
-            GUILayout.Label($"{T("Accepts")}: {(names.Count == 0 ? T("nothing") : string.Join(", ", names))}");
+            if (what.Passengers) names.Add(T("Passengers").ToLowerInvariant());
+            foreach (var id in what.Cargo) names.Add(CargoWord(id));
+            return names.Count == 0 ? T("nothing") : string.Join(", ", names);
         }
 
         /// <summary>The button that opens the history graphs of what a window is about.</summary>

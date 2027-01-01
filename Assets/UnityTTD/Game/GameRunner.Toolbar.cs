@@ -118,11 +118,10 @@ namespace UnityTTD.Game
                 buttons.Add(Button("subsidies", "Subsidies", _ => Toggle(Window.Subsidies)));
                 buttons.Add(Button("stations", "Stations", _ => Toggle(Window.Stations)));
                 buttons.Add(null);
-                buttons.Add(Button("finances", "Finances", _ => Toggle(Window.Finances)));
-                buttons.Add(Button("companies", "Companies", at => Drop("companies", at,
+                buttons.Add(Button("finances", "Finances (right click: other companies)", at => PressCompanyButton(Window.Finances, at)));
+                buttons.Add(Button("companies", "Your company (right click: all companies)", at => PressCompanyButton(Window.Company, at,
                     Item("League", () => ShowCompanyPage(CompanyPage.League)),
                     Item("Performance", () => ShowCompanyPage(CompanyPage.Rating)),
-                    Item("Your company", () => ShowCompanyPage(CompanyPage.Yours)),
                     Item("Goals", () => Open(Window.Goals)))));
                 buttons.Add(Button("graphs", "Graphs", _ => Toggle(Window.Graphs)));
                 buttons.Add(Button("industries", "Industries", at => Drop("industries", at,
@@ -141,14 +140,14 @@ namespace UnityTTD.Game
             if (editing)
             {
                 buttons.Add(Button("landscaping", "Scenario editor", _ => Toggle(Window.Editor), Find(Window.Editor) != null));
-                buttons.Add(Button("build_road", "Editing tools", _ => ToggleBar(Bar.Editor), bar == Bar.Editor));
+                buttons.Add(Button("build_road", "Editing tools", _ => ToggleBar(Bar.Editor), openBars.Contains(Bar.Editor)));
             }
             else
             {
                 foreach (var (kind, icon) in BuildBarButtons)
                 {
                     var which = kind;
-                    buttons.Add(Button(icon, BarName(which), _ => ToggleBar(which), bar == which));
+                    buttons.Add(Button(icon, BarName(which), _ => ToggleBar(which), openBars.Contains(which)));
                 }
             }
             buttons.Add(null);
@@ -296,7 +295,7 @@ namespace UnityTTD.Game
             string words = speed == 0f && !Joined ? T("Paused") : Watching ? T("You are watching.")
                 : LatestNews() ?? (simulation.Economy.InRecession ? T("Recession: industries send out half as much.") : "");
             if (GUI.Button(middle, words, style) && !simulation.Editing) Toggle(Window.News);
-            if (GUI.Button(money, Money(MyCompany.Money), style) && !simulation.Editing) Toggle(Window.Finances);
+            if (GUI.Button(money, Money(MyCompany.Money), style) && !simulation.Editing) ToggleCompanyWindow(Window.Finances, localCompany);
 
             DrawMessage(whole.y);
         }
