@@ -17,7 +17,6 @@ namespace UnityTTD.Game
         /// <summary>The toolbar's Remove button is down, so the chosen tool takes away instead.</summary>
         private bool removeOn;
         /// <summary>Where in its first tile the drag began, 0 to 1 from the south-west corner.</summary>
-        private Vector2 dragFrom;
 
         private bool stationByDrag = true;
         private bool stationWestEast = true;
@@ -50,19 +49,19 @@ namespace UnityTTD.Game
             || tool == Tool.Road || tool == Tool.Tramway);
 
         /// <summary>The track that dragging the rail tool over these tiles would lay.</summary>
-        private List<PlanPiece> RailPieces(List<TileCoord> tiles, Vector2 from)
+        private List<PlanPiece> RailPieces(List<TileCoord> tiles)
         {
             TileCoord first = tiles[0], last = tiles[tiles.Count - 1];
-            if (railLock != DragLock.None) return BuildPlan.Run(first, last, railLock, from.x, from.y);
+            var at = Fraction(last);
+            if (railLock != DragLock.None) return BuildPlan.Run(first, last, railLock, at.x, at.y);
             if (!first.Equals(last))
             {
-                var at = Fraction(last);
                 return BuildPlan.Autorail(first, last, at.x, at.y);
             }
             // A click with autorail takes the piece nearest the mouse.
             var all = TrackPieces.None;
             foreach (var piece in Track.All) all |= piece;
-            return new List<PlanPiece> { new PlanPiece(tiles[0], Track.Nearest(all, from.x, from.y)) };
+            return new List<PlanPiece> { new PlanPiece(tiles[0], Track.Nearest(all, at.x, at.y)) };
         }
 
         private List<TileCoord> RoadTiles(List<TileCoord> tiles)
@@ -153,7 +152,6 @@ namespace UnityTTD.Game
         {
             var tiles = drag.Count > 0 ? drag : new List<TileCoord> { hovered };
             TileCoord first = tiles[0], last = tiles[tiles.Count - 1];
-            var from = drag.Count > 0 ? dragFrom : Fraction(hovered);
             if (areaStart.HasValue)
             {
                 if (CtrlHeld) foreach (var tile in Simulation.Area(areaStart.Value, areaEnd, true)) PlanBox(tile, tile);
@@ -164,7 +162,7 @@ namespace UnityTTD.Game
             switch (tool)
             {
                 case Tool.Rail:
-                    foreach (var piece in RailPieces(tiles, from)) PlanTrack(piece.Tile, piece.Piece);
+                    foreach (var piece in RailPieces(tiles)) PlanTrack(piece.Tile, piece.Piece);
                     return;
                 case Tool.Curve:
                     var curve = simulation.PlanCurveByDrag(tiles, out _);

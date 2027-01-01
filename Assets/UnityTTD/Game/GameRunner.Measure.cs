@@ -43,7 +43,7 @@ namespace UnityTTD.Game
             // A line is measured to where it snaps to, not to the mouse.
             if (!area && drag.Count > 0 && tool == Tool.Rail)
             {
-                var pieces = RailPieces(drag, dragFrom);
+                var pieces = RailPieces(drag);
                 var piece = pieces[0].Piece;
                 to = pieces[pieces.Count - 1].Tile;
                 bool straight = piece == TrackPieces.WestEast || piece == TrackPieces.SouthNorth;

@@ -40,9 +40,10 @@ namespace UnityTTD.Core
 
         /// <summary>
         /// The pieces of a line held to one direction, from the tile the drag began on as far as
-        /// level with the tile it has got to. For a diagonal, <paramref name="fx"/> and
-        /// <paramref name="fy"/> say where in the first tile the drag began, 0 to 1 from its
-        /// south-west corner, which picks the side of the tile the line runs along.
+        /// level with the tile it has got to. A diagonal is one of two zigzags through the first
+        /// tile, and as in OpenTTD it is the one on the mouse's side. With the mouse right on the
+        /// diagonal, <paramref name="fx"/> and <paramref name="fy"/>, where it is within the tile
+        /// <paramref name="end"/> from 0 to 1 from its south-west corner, decide.
         /// </summary>
         public static List<PlanPiece> Run(TileCoord start, TileCoord end, DragLock held, float fx, float fy)
         {
@@ -68,8 +69,9 @@ namespace UnityTTD.Core
             bool forward = along >= 0;
             int length = Math.Min(Math.Abs(along), Longest - 1) + 1;
             // A diagonal takes turns between two corner pieces, each leaving by one of two sides.
-            var first = rising ? (fx >= fy ? TrackPieces.SouthEast : TrackPieces.NorthWest)
-                : (fx + fy >= 1f ? TrackPieces.NorthEast : TrackPieces.SouthWest);
+            int aside = rising ? dx - dy : dx + dy;
+            var first = rising ? (aside > 0 || aside == 0 && fx >= fy ? TrackPieces.SouthEast : TrackPieces.NorthWest)
+                : (aside > 0 || aside == 0 && fx + fy >= 1f ? TrackPieces.NorthEast : TrackPieces.SouthWest);
             Side across = forward ? Side.East : Side.West;
             Side upright = forward == rising ? Side.North : Side.South;
             Track.Ends(first, out var a, out var b);

@@ -163,6 +163,11 @@ def main():
     for name in ['grass', 'water', 'rough', 'rocks', 'field1', 'field2', 'field3', 'field4']:
         ground = np.array(Image.open(os.path.join(RESOURCES, 'OpenGFX/%s.png' % name)).convert('RGB'), float)
         lines.append('ground %s %d %d %d' % ((name,) + tuple(ground.reshape(-1, 3).mean(0).round())))
+    # Wild ground comes in sheets of outlines; the last sixteen tiles are the whole pattern, with no grass.
+    for name in ['crag', 'bog', 'heath']:
+        sheet_ = np.array(Image.open(os.path.join(RESOURCES, 'OpenGFX/%s.png' % name)).convert('RGB'), float)
+        row = sheet_.shape[0] - 24 * 32  # tiles 736 to 751, rows counted from the bottom
+        lines.append('ground %s %d %d %d' % ((name,) + tuple(sheet_[row:row + 32, :16 * 32].reshape(-1, 3).mean(0).round())))
     with open(os.path.join(OUT, 'far.txt'), 'w', newline='\n') as f:
         f.write('\n'.join(lines) + '\n')
     print(len(lines), 'lines')

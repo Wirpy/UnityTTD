@@ -100,7 +100,22 @@ Shader "UnityTTD/Far land"
                 float farness = Farness(input.positionWS);
                 half3 colour = flat_;
                 if (kind == 0) colour = grass;
-                else if (kind == 2) colour = SAMPLE_TEXTURE2D_GRAD(_Water, sampler_Water, spot, across, down).rgb;
+                else if (kind == 2)
+                {
+                    colour = SAMPLE_TEXTURE2D_GRAD(_Water, sampler_Water, spot, across, down).rgb;
+                    // Banks across the corners, south-west round by north: see WorldView.Banks.cs.
+                    int banks = (int)(info.a * 255 + 0.5);
+                    if (banks != 0)
+                    {
+                        float reach = (banks & (banks - 1)) == 0 ? 0.85 : 0.45;
+                        const float2 corners_[4] = { float2(0, 0), float2(0, 1), float2(1, 1), float2(1, 0) };
+                        [loop] for (int i = 0; i < 4; i++)
+                        {
+                            float2 off = abs(spot - corners_[i]);
+                            if ((banks & (1 << i)) && off.x + off.y < reach * 0.9) colour = grass;
+                        }
+                    }
+                }
                 else if (kind == 3)
                 {
                     // Where the trees themselves are left out, their colour lies on the ground.

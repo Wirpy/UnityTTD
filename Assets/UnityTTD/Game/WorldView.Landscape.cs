@@ -3,7 +3,7 @@ using UnityTTD.Core;
 
 namespace UnityTTD.Game
 {
-    /// <summary>Rocks, rough ground, farm fields, lighthouses and transmitters.</summary>
+    /// <summary>Rocks, rough ground, bogs, heath, farm fields, lighthouses and transmitters.</summary>
     public partial class WorldView
     {
         private const int TransmitterModel = 2601;
@@ -16,6 +16,10 @@ namespace UnityTTD.Game
             {
                 case GroundCover.Rough: colour = new Color(0.4f, 0.5f, 0.22f); break;
                 case GroundCover.Rocks: colour = new Color(0.45f, 0.45f, 0.36f); break;
+                // The averages of their pictures, for where they are seen from far off.
+                case GroundCover.Crag: colour = new Color(0.376f, 0.369f, 0.334f); break;
+                case GroundCover.Bog: colour = new Color(0.305f, 0.321f, 0.156f); break;
+                case GroundCover.Heath: colour = new Color(0.297f, 0.275f, 0.216f); break;
                 case GroundCover.Field: colour = new Color(0.41f, 0.36f, 0.25f); break;
                 case GroundCover.FieldTwo: colour = new Color(0.33f, 0.23f, 0.17f); break;
                 case GroundCover.FieldThree: colour = new Color(0.23f, 0.3f, 0.1f); break;
@@ -35,7 +39,12 @@ namespace UnityTTD.Game
             if (type != TileType.Grass || simulation.Map.SpanAt(tile) != null) return;
 
             var cover = simulation.Map.CoverAt(tile);
-            if (cover == GroundCover.Rocks || cover == GroundCover.Rough)
+            if (cover == GroundCover.Crag)
+            {
+                // A boulder here and there.
+                if (Mix(tile.X, tile.Y, 44) % 9 == 0) DrawCoverModel(tile, at, true, 0.65f);
+            }
+            else if (cover == GroundCover.Rocks || cover == GroundCover.Rough)
             {
                 bool rocks = cover == GroundCover.Rocks;
                 // Where the ground has its own picture, rough land needs nothing standing on it.

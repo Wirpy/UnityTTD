@@ -10,6 +10,7 @@ Shader "UnityTTD/Plain"
         _Fade ("See-through", Float) = 0
         _Gone ("Faded out", Float) = 0
         _Grid ("Only the edges", Float) = 0
+        _Tiles ("Tiles across the picture", Float) = 1
     }
     SubShader
     {
@@ -29,6 +30,8 @@ Shader "UnityTTD/Plain"
             half _Fade;
             // Set for the ground in the underground view: only the edges of each tile are left.
             half _Grid;
+            // Set for a picture that is a sheet of many tiles.
+            float _Tiles;
             // Set for single renderers, while their square comes or goes.
             float _Gone;
         CBUFFER_END
@@ -55,7 +58,8 @@ Shader "UnityTTD/Plain"
             Dissolve(input.positionCS.xy, _Gone);
             if (_Grid > 0.5)
             {
-                float2 edge = min(input.uv, 1 - input.uv);
+                float2 spot = frac(input.uv * _Tiles);
+                float2 edge = min(spot, 1 - spot);
                 clip(0.025 - min(edge.x, edge.y));
             }
             if (_Fade > 0.5)

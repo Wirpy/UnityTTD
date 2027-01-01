@@ -151,6 +151,7 @@ namespace UnityTTD.Game
 
                 var middle = new Vector3(shot.Left + (left + shot.Side / 2f) / shot.Scale, shot.Bottom + (bottom + shot.Side / 2f) / shot.Scale, shot.Near);
                 shot.Camera.transform.position = shot.Camera.transform.rotation * middle;
+                world.DrawWoods(true);
                 Draw(shot.Camera, shot.Target);
                 var was = RenderTexture.active;
                 RenderTexture.active = shot.Target;

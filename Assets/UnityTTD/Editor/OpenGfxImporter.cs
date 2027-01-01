@@ -10,7 +10,8 @@ public class OpenGfxImporter : AssetPostprocessor
         var importer = (TextureImporter)assetImporter;
         importer.filterMode = UnityEngine.FilterMode.Point;
         importer.mipmapEnabled = assetPath.EndsWith("/grass.png") || assetPath.EndsWith("/water.png")
-            || assetPath.EndsWith("/rough.png") || assetPath.EndsWith("/rocks.png") || assetPath.EndsWith("/stone.png");
+            || assetPath.EndsWith("/rough.png") || assetPath.EndsWith("/rocks.png") || assetPath.EndsWith("/stone.png")
+            || assetPath.EndsWith("/crag.png") || assetPath.EndsWith("/bog.png") || assetPath.EndsWith("/heath.png");
         importer.npotScale = TextureImporterNPOTScale.None;
         importer.textureCompression = TextureImporterCompression.Uncompressed;
         importer.maxTextureSize = 4096;

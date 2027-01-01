@@ -63,6 +63,22 @@ namespace UnityTTD.Tests
             Assert.IsTrue(built.Ok, built.Error);
         }
 
+        // The mouse is a tile to one side of the diagonal through the first tile.
+        [TestCase(DragLock.Rising, 5, 4)]
+        [TestCase(DragLock.Rising, 4, 5)]
+        [TestCase(DragLock.Rising, -5, -4)]
+        [TestCase(DragLock.Rising, -4, -5)]
+        [TestCase(DragLock.Falling, 5, -4)]
+        [TestCase(DragLock.Falling, 4, -5)]
+        [TestCase(DragLock.Falling, -5, 4)]
+        [TestCase(DragLock.Falling, -4, 5)]
+        public void ADiagonalDragRunsAlongTheMouseSide(DragLock held, int dx, int dy)
+        {
+            var run = BuildPlan.Run(At(10, 10), At(10 + dx, 10 + dy), held, 0.5f, 0.5f);
+            AssertJoined(run);
+            Assert.AreEqual(At(10 + dx, 10 + dy), run[run.Count - 1].Tile);
+        }
+
         [Test]
         public void AStraightDragKeepsToItsDirection()
         {

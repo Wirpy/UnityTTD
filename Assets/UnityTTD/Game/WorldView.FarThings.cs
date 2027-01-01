@@ -20,8 +20,7 @@ namespace UnityTTD.Game
         private const float FarThingsFrom = 320f, FarThingsTo = 430f;
         private const float MakeThingsWithin = FarThingsTo + 25f, DropThingsBeyond = FarThingsTo + 90f;
         private const double FarThingsMilliseconds = 3.0;
-        /// <summary>As many trees, and as large, as on a tile drawn in full, so that one takes the other's place unseen.</summary>
-        private const int FarTreesOnATile = 3;
+        /// <summary>As large as on a tile drawn in full, so that one takes the other's place unseen.</summary>
         private const float FarTreeSize = 0.85f;
 
         private struct FarTree
@@ -245,18 +244,18 @@ namespace UnityTTD.Game
         {
             var map = simulation.Map;
             var foot = new Vector2(tile.X + 0.5f, tile.Y + 0.5f);
-            int chosen = map.SpeciesAt(tile);
             int young = map.TreeMonthsToGrow(tile);
             float size = FarTreeSize * (1f - 0.2f * Mathf.Min(young, 3));
             var none = new Color32(255, 255, 255, 0);
-            for (int i = 0; i < FarTreesOnATile; i++)
+            for (int i = 0; i < TreesOn(tile); i++)
             {
-                // The same kinds in the same places as when the tile is drawn in full.
-                int number = TreeKinds[chosen >= 0 ? chosen % TreeKinds.Length : Mix(tile.X, tile.Y, 3 + i) % TreeKinds.Length];
+                // The same trees in the same places as when the tile is drawn in full.
+                int number = TreeModelAt(tile, i);
                 if (!farTrees.TryGetValue(number, out var tree)) continue;
                 var spot = Centre(tile) + TreeSpot(tile, i);
                 spot.y = GroundHeight(spot);
-                float wide = tree.Wide * size / 2f, high = tree.High * size, low = -tree.Below * high;
+                float stature = TreeStature(tile, i);
+                float wide = tree.Wide * size * stature / 2f, high = tree.High * size * stature, low = -tree.Below * high;
                 var uv = tree.Picture;
                 int first = thingCorners.Count;
                 AddThingCorner(spot, none, new Vector2(uv.xMin, uv.yMin), new Vector2(-wide, low), foot);

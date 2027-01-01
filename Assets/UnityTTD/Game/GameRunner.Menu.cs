@@ -240,7 +240,8 @@ namespace UnityTTD.Game
                 choices.TownCount = NumberField("Number of towns", choices.TownCount, 2, NewGameChoices.MostTowns);
             }
             GUILayout.Label(T("Town names"));
-            choices.TownNameLanguage = GUILayout.SelectionGrid(choices.TownNameLanguage, Translated(TownNames.LanguageNames), 5);
+            choices.TownNameLanguage = Grid(choices.TownNameLanguage, TownNames.LanguageNames, 5);
+            if (heightmapFile == null) choices.Landscape = Choice("Landscape", choices.Landscape, NewGameChoices.LandscapeNames);
             choices.Terrain = Choice("Terrain", choices.Terrain, NewGameChoices.TerrainNames);
             if (choices.Terrain == NewGameChoices.CustomTerrain)
             {
@@ -364,6 +365,17 @@ namespace UnityTTD.Game
                 GUILayout.Label(T("The heightmap decides the land."));
                 return;
             }
+            if (choices.Landscape == NewGameChoices.NaturalLandscape)
+            {
+                choices.Ranges = Choice("Mountain ranges", choices.Ranges, NewGameChoices.FeatureNames);
+                choices.Lakes = Choice("Large lakes", choices.Lakes, NewGameChoices.FeatureNames);
+                choices.Valleys = Choice("Broad river valleys", choices.Valleys, NewGameChoices.FeatureNames);
+                choices.Forests = Choice("Forests", choices.Forests, NewGameChoices.ForestNames);
+                // The climate is an index into NewGameChoices.Climates: deserts and Toyland have neither.
+                if (choices.Climate < 2) choices.Moors = Choice("Bogs and heath", choices.Moors, NewGameChoices.FeatureNames);
+                // Without a sea there is no coast for them.
+                if (choices.Sea > 0) choices.Fjords = Choice("Fjords, bays and islands", choices.Fjords, NewGameChoices.FeatureNames);
+            }
             choices.Smoothness = Choice("Smoothness of hills", choices.Smoothness, NewGameChoices.SmoothnessNames);
             choices.Variety = Choice("Variety (plains and mountains)", choices.Variety, NewGameChoices.VarietyNames);
             choices.SeaLevel = Choice("Sea level (share of the map that is water)", choices.SeaLevel, NewGameChoices.SeaLevelNames);
@@ -449,7 +461,41 @@ namespace UnityTTD.Game
         private static int Choice(string label, int current, string[] names)
         {
             GUILayout.Label(T(label));
-            return GUILayout.SelectionGrid(current, Translated(names), names.Length, GUILayout.Height(28f));
+            return Grid(current, names, names.Length);
+        }
+
+        /// <summary>
+        /// Buttons side by side to pick one of, no wider together than a column. Long words are
+        /// written smaller, and where that would be too small to read there are fewer to a row.
+        /// </summary>
+        private static int Grid(int current, string[] names, int perRow)
+        {
+            var words = Translated(names);
+            var style = new GUIStyle(GUI.skin.button);
+            if (style.fontSize == 0) style.fontSize = style.font != null ? style.font.fontSize : 13;
+            int usual = style.fontSize;
+            while (perRow > 1 && !Fits(words, style, ColumnWidth / perRow - style.margin.horizontal))
+            {
+                if (style.fontSize > SmallestWords) style.fontSize--;
+                else
+                {
+                    perRow = (perRow + 1) / 2;
+                    style.fontSize = usual;
+                }
+            }
+            int rows = (words.Length + perRow - 1) / perRow;
+            return GUILayout.SelectionGrid(current, words, perRow, style, GUILayout.Height(28f * rows + 4f * (rows - 1)));
+        }
+
+        private const int SmallestWords = 10;
+
+        private static bool Fits(string[] words, GUIStyle style, float width)
+        {
+            foreach (var word in words)
+            {
+                if (style.CalcSize(new GUIContent(word)).x > width) return false;
+            }
+            return true;
         }
 
         private bool MenuButton(string text, string icon = null)

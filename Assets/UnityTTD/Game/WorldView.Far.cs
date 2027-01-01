@@ -359,10 +359,12 @@ namespace UnityTTD.Game
 
             var page = farPages[x / FarPageTiles, y / FarPageTiles];
             int at = y % FarPageTiles * FarPageTiles + x % FarPageTiles;
-            var mark = new Color32(kind, road, rail, 255);
+            // The corners of water that banks cut off, as on a tile drawn in full.
+            byte banks = kind == KindWater ? (byte)Banks(tile) : (byte)0;
+            var mark = new Color32(kind, road, rail, banks);
             Color32 was = page.Colours[at], had = page.Marks[at];
             if (was.r == colour.r && was.g == colour.g && was.b == colour.b && was.a == colour.a
-                && had.r == mark.r && had.g == mark.g && had.b == mark.b) return;
+                && had.r == mark.r && had.g == mark.g && had.b == mark.b && had.a == mark.a) return;
             page.Colours[at] = colour;
             page.Marks[at] = mark;
             page.Changed = true;

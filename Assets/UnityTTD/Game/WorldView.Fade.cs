@@ -117,6 +117,7 @@ namespace UnityTTD.Game
                     if (tiles.TryGetValue(y * map.Width + x, out var tile)) tile.gameObject.SetActive(true);
                 }
             }
+            ListWoodsOf(chunk);
             if (!Underground)
             {
                 Merge(chunk);
