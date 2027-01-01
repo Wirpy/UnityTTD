@@ -30,9 +30,12 @@ namespace UnityTTD.Game
                 map = new Texture2D(width, height, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point };
                 mapDrawn = 0f;
             }
-            if (Event.current.type == EventType.Repaint && Time.unscaledTime - mapDrawn > 0.5f)
+            // A kind of industry the pointer rests on blinks, so the picture is redrawn as it turns.
+            bool lit = highlighted != null && (int)(Time.unscaledTime / BlinkSeconds) % 2 == 0;
+            if (Event.current.type == EventType.Repaint && (Time.unscaledTime - mapDrawn > 0.5f || lit != paintedLit))
             {
                 mapDrawn = Time.unscaledTime;
+                paintedLit = lit;
                 PaintMap();
             }
 
@@ -97,11 +100,13 @@ namespace UnityTTD.Game
             }
             GUI.EndGroup();
 
+            string under = null;
             for (int i = 0; i < legend.Count && i < rows * columns; i++)
             {
                 float x = room.x + (i % columns) * across / columns, y = area.yMax + 2f + (i / columns) * 18f;
                 // A click in the legend leaves that colour out of the picture, or puts it back.
                 var key = new Rect(x, y, across / columns, 18f);
+                if (mapView == MapView.Industries && key.Contains(Event.current.mousePosition)) under = simulation.Cargo.Content.industries[i].name;
                 bool off = leftOut.Contains(legend[i].name);
                 if (GUI.Button(key, "", GUIStyle.none))
                 {
@@ -115,6 +120,7 @@ namespace UnityTTD.Game
             }
 
             var e = Event.current;
+            if (e.type == EventType.Repaint) highlighted = under;
             if (e.rawType == EventType.MouseUp) mapHeld = null;
             if (!area.Contains(e.mousePosition)) return;
             if (e.type == EventType.ScrollWheel)
@@ -154,6 +160,10 @@ namespace UnityTTD.Game
         /// <summary>Where the picture lay when a drag on it began.</summary>
         private Vector2? mapHeld;
         private readonly HashSet<string> leftOut = new HashSet<string>();
+        /// <summary>The kind of industry the pointer rests on in the legend, as in OpenTTD.</summary>
+        private string highlighted;
+        private bool paintedLit;
+        private const float BlinkSeconds = 0.45f;
 
         /// <summary>The ground the main view shows, drawn as an outline.</summary>
         private void DrawViewOutline(Rect area, System.Func<float, float, Vector2> onPicture)
@@ -250,9 +260,31 @@ namespace UnityTTD.Game
                 if (hidden.Exists(entry => entry.colour.R == shade.R && entry.colour.G == shade.G && entry.colour.B == shade.B)) shade = plain;
                 colours[i] = new Color32(shade.R, shade.G, shade.B, 255);
             }
+            if (paintedLit) PaintHighlighted(colours, map.width, TilesPerPoint);
             map.SetPixels32(colours);
             map.Apply();
             if (mapView == MapView.CargoFlow) flows = simulation.Flows(localCompany);
+        }
+
+        /// <summary>Every industry of one kind in white, a little larger than it is so that it is found.</summary>
+        private void PaintHighlighted(Color32[] colours, int width, int step)
+        {
+            int height = colours.Length / width;
+            foreach (var industry in simulation.Cargo.Industries)
+            {
+                if (industry.Type.name != highlighted) continue;
+                foreach (var cell in industry.Cells)
+                {
+                    for (int dy = -1; dy <= 1; dy++)
+                    {
+                        for (int dx = -1; dx <= 1; dx++)
+                        {
+                            int x = cell.X / step + dx, y = cell.Y / step + dy;
+                            if (x >= 0 && y >= 0 && x < width && y < height) colours[y * width + x] = new Color32(255, 255, 255, 255);
+                        }
+                    }
+                }
+            }
         }
 
         /// <summary>A line for each leg vehicles run, thicker the more they carry and redder the fuller they are.</summary>
