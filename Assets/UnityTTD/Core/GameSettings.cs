@@ -39,6 +39,11 @@ namespace UnityTTD.Core
         public int largeLakes = 0;
         /// <summary>Forests on a new map: 0 for trees scattered all over, 1 few, 2 some, 3 many.</summary>
         public int forests = 0;
+        /// <summary>
+        /// Fjords, bays and islands along the sea of a new map: 0 none, 1 few, 2 some, 3 many.
+        /// They add water on top of seaPercent.
+        /// </summary>
+        public int fjords = 0;
         /// <summary>Quarter turns clockwise that a heightmap's picture is given, 0 to 3.</summary>
         public int heightmapTurn;
         /// <summary>

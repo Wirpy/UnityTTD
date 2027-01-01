@@ -188,7 +188,7 @@ namespace UnityTTD.Core
                     mouth = MakeRiverMouth(map, spring.Value, shortest, random);
                     if (mouth != null) course = CourseToWater(map, spring.Value, random);
                 }
-                if (course != null && course.Count > shortest && TryCarve(map, course))
+                if (course != null && course.Count > shortest && !(peak > 0 && HugsBuildings(map, course)) && TryCarve(map, course))
                 {
                     wanted--;
                     if (map.TileHeight(course[course.Count - 1]) == 0) mainRivers.Add(course);

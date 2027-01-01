@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using NUnit.Framework;
 using UnityTTD.Core;
 
@@ -8,12 +9,12 @@ namespace UnityTTD.Tests
     /// <summary>Mountain ranges, large lakes and forests on new maps.</summary>
     public class MapFeatureTests
     {
-        private static Simulation Make(int seed, int side = 128, int ranges = 0, int lakes = 0, int forests = 0, Action<GameSettings> also = null)
+        private static Simulation Make(int seed, int side = 128, int ranges = 0, int lakes = 0, int forests = 0, int fjords = 0, Action<GameSettings> also = null)
         {
             var settings = new GameSettings
             {
                 seed = seed, mapSize = side, hillHeight = 4, townNumber = 2, rivers = 1,
-                mountainRanges = ranges, largeLakes = lakes, forests = forests,
+                mountainRanges = ranges, largeLakes = lakes, forests = forests, fjords = fjords,
             };
             also?.Invoke(settings);
             return new Simulation(settings, CargoTests.TestContent());
@@ -37,7 +38,7 @@ namespace UnityTTD.Tests
         {
             for (int seed = 1; seed <= 12; seed++)
             {
-                var simulation = Make(seed, side, 1 + seed % 3, seed % 4, 3 - seed % 4, s =>
+                var simulation = Make(seed, side, 1 + seed % 3, seed % 4, 3 - seed % 4, seed % 4, s =>
                 {
                     s.seaCoasts = sea;
                     s.seaPercent = percent;
@@ -78,8 +79,9 @@ namespace UnityTTD.Tests
             int fromHigh = 0;
             for (int seed = 1; seed <= 6; seed++)
             {
-                var map = Make(seed, 256, 2, 2, 1, s => { s.seaCoasts = seed % 3; s.rivers = rivers; }).Map;
-                int high = map.HighestPoint * 2 / 5;
+                var map = Make(seed, 256, 2, 2, 1, 0, s => { s.seaCoasts = seed % 3; s.rivers = rivers; }).Map;
+                // Springs of other rivers lie no higher than 5 on a map this size.
+                int high = Math.Max(6, map.HighestPoint * 2 / 5);
                 Assert.That(map.HighestPoint, Is.GreaterThanOrEqualTo(10), $"seed {seed} has no range");
                 var seen = new HashSet<TileCoord>();
                 for (int y = 0; y < map.Height; y++)
@@ -109,6 +111,56 @@ namespace UnityTTD.Tests
                 }
             }
             Assert.That(fromHigh, Is.GreaterThanOrEqualTo(6));
+        }
+
+        [Test]
+        public void FjordsMakeTheShoreLongerAndLeaveIslands([Values(1, 2, 3, 5)] int sea)
+        {
+            int plainShore = 0, raggedShore = 0, islands = 0;
+            for (int seed = 1; seed <= 6; seed++)
+            {
+                void Coast(GameSettings s)
+                {
+                    s.seaCoasts = sea;
+                    s.waterEdges = 6;
+                    s.rivers = 0;
+                }
+                var plain = Make(seed, 256, also: Coast).Map;
+                var ragged = Make(seed, 256, fjords: 2, also: Coast).Map;
+                plainShore += Shore(plain);
+                raggedShore += Shore(ragged);
+                islands += Pieces(ragged, water: false) - 1;
+            }
+            Assert.That(raggedShore, Is.GreaterThan(plainShore * 3 / 2));
+            Assert.That(islands, Is.GreaterThanOrEqualTo(6));
+        }
+
+        [Test]
+        public void FjordsNeedASea()
+        {
+            GameMap none = Make(4).Map, many = Make(4, fjords: 3).Map;
+            Assert.AreEqual(0, Count(none, t => none[t] != many[t] || none.CornerHeight(t.X, t.Y) != many.CornerHeight(t.X, t.Y)));
+        }
+
+        private static int Shore(GameMap map) => Count(map, t => map[t] == TileType.Water && map.Neighbours(t).Any(n => map[n] != TileType.Water));
+
+        private static int Pieces(GameMap map, bool water)
+        {
+            var seen = new HashSet<TileCoord>();
+            return Count(map, start =>
+            {
+                if (map[start] == TileType.Water != water || !seen.Add(start)) return false;
+                var open = new Queue<TileCoord>();
+                open.Enqueue(start);
+                while (open.Count > 0)
+                {
+                    foreach (var next in map.Neighbours(open.Dequeue()))
+                    {
+                        if (map[next] == TileType.Water == water && seen.Add(next)) open.Enqueue(next);
+                    }
+                }
+                return true;
+            });
         }
 
         [Test]
@@ -150,7 +202,7 @@ namespace UnityTTD.Tests
         [Test]
         public void ArcticRangesAreWhiteOnTopAndGreenBelow()
         {
-            var simulation = Make(2, 256, 3, 0, 1, s => s.climate = "arctic");
+            var simulation = Make(2, 256, 3, 0, 1, 0, s => s.climate = "arctic");
             int snow = Count(simulation.Map, t => simulation.ZoneAt(t) == Zone.Snow);
             Assert.That(snow, Is.InRange(1, simulation.Map.Area / 2));
         }
@@ -172,14 +224,14 @@ namespace UnityTTD.Tests
 
             choices.Landscape = NewGameChoices.NaturalLandscape;
             choices.Apply(settings, CargoTests.TestContent());
-            Assert.AreEqual((2, 2, 2), (settings.mountainRanges, settings.largeLakes, settings.forests));
+            Assert.AreEqual((2, 2, 2, 2), (settings.mountainRanges, settings.largeLakes, settings.forests, settings.fjords));
 
-            (choices.Ranges, choices.Lakes, choices.Forests) = (1, 2, 3);
+            (choices.Ranges, choices.Lakes, choices.Forests, choices.Fjords) = (1, 2, 3, 1);
             choices.Apply(settings, CargoTests.TestContent());
             Assert.AreEqual((1, 2, 3), (settings.mountainRanges, settings.largeLakes, settings.forests));
             var again = NewGameChoices.From(settings);
             Assert.AreEqual(NewGameChoices.NaturalLandscape, again.Landscape);
-            Assert.AreEqual((1, 2, 3), (again.Ranges, again.Lakes, again.Forests));
+            Assert.AreEqual((1, 2, 3, 1), (again.Ranges, again.Lakes, again.Forests, again.Fjords));
         }
     }
 }

@@ -517,5 +517,6 @@ Forests=Wälder
 Some=Einige
 Many=Viele
 Few=Wenige
+Fjords, bays and islands=Fjorde, Buchten und Inseln
 Scattered trees=Verstreute Bäume
 Report a bug=Fehler melden

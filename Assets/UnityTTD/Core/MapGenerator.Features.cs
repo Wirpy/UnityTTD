@@ -155,7 +155,19 @@ namespace UnityTTD.Core
                 return Ramp(1 - Math.Abs(ridge.At(bentX, bentY) - 0.5) * 4) * (0.55 + 0.45 * crest.At(x, y));
             }
             double InRange(int x, int y) => Ramp((region.At(x, y) - start) * 5);
-            double Highest()
+            // Land can rise one level a tile from the water, and from the strip between the first towns.
+            var water = new List<int>();
+            for (int index = 0; index < map.Area; index++)
+            {
+                if (map[new TileCoord(index % map.Width, index / map.Width)] == TileType.Water) water.Add(index);
+            }
+            var inland = StepsFrom(map, water);
+            double Room(int x, int y)
+            {
+                int steps = inland[y * map.Width + x];
+                return Math.Min(steps < 0 ? peak : steps, FromNeck(x, y, west, east) - TownReach - 2);
+            }
+            double Highest(bool anywhere)
             {
                 double highest = 0;
                 for (int x = 2; x < map.Width; x += 4)
@@ -163,13 +175,14 @@ namespace UnityTTD.Core
                     for (int y = 2; y < map.Height; y += 4)
                     {
                         if (map[new TileCoord(x, y)] == TileType.Water) continue;
-                        highest = Math.Max(highest, Math.Min(InRange(x, y) * Rise(x, y) * peak, FromNeck(x, y, west, east) - TownReach - 2));
+                        highest = Math.Max(highest, Math.Min(anywhere ? peak : InRange(x, y) * Rise(x, y) * peak, Room(x, y)));
                     }
                 }
                 return highest;
             }
             // On a small map the noise can miss it altogether: let more of the land in until a range fits.
-            for (int more = 0; more < 8 && Highest() < peak * 0.6; more++) start -= 0.08;
+            double wanted = Math.Min(peak * 0.6, Highest(anywhere: true) * 0.75);
+            for (int more = 0; more < 8 && Highest(anywhere: false) < wanted; more++) start -= 0.08;
 
             var height = new int[map.Width + 1, map.Height + 1];
             for (int x = 0; x <= map.Width; x++)

@@ -54,6 +54,7 @@ namespace UnityTTD.Core
             }
             bool ranges = heightmap == null && settings.mountainRanges > 0;
             int peak = ranges ? MapGenerator.PeakHeight(Map.ShorterSide, settings.hillHeight) : 0;
+            if (heightmap == null) MapGenerator.AddFjordsAndIslands(Map, settings.seed, settings.fjords, westCentre, eastCentre);
             if (heightmap == null) MapGenerator.AddLargeLakes(Map, settings.seed, settings.largeLakes, westCentre, eastCentre);
             if (ranges) MapGenerator.ShapeRanges(Map, settings, westCentre, eastCentre);
             var west = MapGenerator.AddTown(Map, random, "Westby", westCentre, settings.housesPerTown);
