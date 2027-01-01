@@ -362,6 +362,9 @@ namespace UnityTTD.Core
         {
             x = inwardX;
             y = inwardY;
+            // Straight track stays straight, and it is the bend beside it that gives way.
+            // Leaning a straight piece into a bend made it sway the other way first.
+            if (leg.Out == Track.Opposite(leg.In)) return;
             var tile = leg.Tile;
             var next = Track.Next(tile, side);
             if (!Map.Contains(next)) return;
@@ -373,6 +376,16 @@ namespace UnityTTD.Core
             }
             else if (!Only(tile, side, out _) || !Only(next, Track.Opposite(side), out far)) return;
 
+            // Beside straight track, or the end of a wide curve, which both cross the side squarely,
+            // a bend starts off squarely too.
+            if (far == side || leg.Free == null && IsCurveTrack(next, Track.Joining(Track.Opposite(side), far)))
+            {
+                Track.Offset(side, out int outX, out int outY);
+                x = -outX;
+                y = -outY;
+                return;
+            }
+
             // The neighbour's track, followed towards this tile.
             Heading(far, Track.Opposite(side), out float nx, out float ny);
             if (nx * inwardX + ny * inwardY <= 0.1f) return;
@@ -380,6 +393,24 @@ namespace UnityTTD.Core
             float length = (float)Math.Sqrt(sx * sx + sy * sy);
             x = sx / length;
             y = sy / length;
+        }
+
+        /// <summary>
+        /// Whether track on the next tile reaches this end of a piece, but only by turning a right
+        /// angle, which no train can. The two are drawn apart, so that they do not look joined.
+        /// </summary>
+        public bool TrackEndsApart(RailLeg leg, Side side)
+        {
+            var next = Track.Next(leg.Tile, side);
+            if (leg.Free != null || !Map.Contains(next)) return false;
+            var from = side == leg.Out ? leg.In : leg.Out;
+            bool met = false;
+            foreach (var exit in Track.Exits(Map.TrackAt(next), Track.Opposite(side)))
+            {
+                if (!Track.IsRightAngle(new RailLeg(leg.Tile, from, side), new RailLeg(next, Track.Opposite(side), exit))) return false;
+                met = true;
+            }
+            return met;
         }
 
         /// <summary>The same for track at one height, on the ground or off it.</summary>

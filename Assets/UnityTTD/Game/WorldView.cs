@@ -196,11 +196,13 @@ namespace UnityTTD.Game
                 var leg = new RailLeg(tile, a, b);
                 var kind = simulation.Map.RailTypeAt(tile);
                 if (kind == RailType.Rail && DrawStraightTrack(tile, leg, at)) continue;
+                float from = simulation.TrackEndsApart(leg, leg.In) ? ApartBy : 0f;
+                float to = simulation.TrackEndsApart(leg, leg.Out) ? 1f - ApartBy : 1f;
                 DrawRun(kind, t =>
                 {
-                    simulation.TrackPoint(leg, t, out float x, out float y, out _, out _);
+                    simulation.TrackPoint(leg, Mathf.Lerp(from, to, t), out float x, out float y, out _, out _);
                     return new Vector3(x + 0.5f, 0f, y + 0.5f);
-                }, 3);
+                }, 6);
             }
         }
 
@@ -246,12 +248,22 @@ namespace UnityTTD.Game
 
         private RailType KindOf(TrackCurve curve) => simulation.Map.RailTypeAt(curve.Legs[0].Tile);
 
-        /// <summary>Lays one kind of rail in short straight steps along a line.</summary>
+        /// <summary>How much of a piece is left off at an end that trains cannot pass.</summary>
+        private const float ApartBy = 0.12f;
+
+        /// <summary>Lays one kind of rail along a line: models bent to it, or else short straight bars.</summary>
         private void DrawRun(RailType kind, System.Func<float, Vector3> point, int steps)
         {
             var sleeper = new Color(0.35f, 0.25f, 0.18f);
             var steel = new Color(0.72f, 0.72f, 0.76f);
             bool modelled = models != null && models.Has(TrackLength);
+            // Each modelled length is bent to the line, so only as many are laid as it takes.
+            if (modelled && (kind == RailType.Rail || kind == RailType.Electric))
+            {
+                float length = 0f;
+                for (int i = 0; i < steps; i++) length += Vector3.Distance(point(i / (float)steps), point((i + 1) / (float)steps));
+                steps = Mathf.Max(1, Mathf.RoundToInt(length / TrackLengthTiles));
+            }
             for (int i = 0; i < steps; i++)
             {
                 var start = point(i / (float)steps);
@@ -262,8 +274,7 @@ namespace UnityTTD.Game
 
                 if (modelled && (kind == RailType.Rail || kind == RailType.Electric))
                 {
-                    // Slightly long, so that bends have no gaps, and every other one a hair higher.
-                    Put(TrackLength, middle + Vector3.up * (i % 2 * 0.0008f), along, along.magnitude * 1.06f / TrackLengthTiles);
+                    PutBentTrack(point, i / (float)steps, (i + 1) / (float)steps);
                     if (kind != RailType.Electric) continue;
                     // Electric rail has a mast beside each run and a wire above.
                     int wired = parent.childCount;

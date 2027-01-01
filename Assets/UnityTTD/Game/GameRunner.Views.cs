@@ -111,7 +111,7 @@ namespace UnityTTD.Game
 
             var foot = new Rect(room.x, room.yMax + 2f, 28f, ViewFoot);
             var style = barButtons[(int)Tint.Grey];
-            if (IconButtonAt(foot, "zoom_in", T("Zoom in"), false, style)) shown.Distance = Mathf.Max(5f, shown.Distance * 0.8f);
+            if (IconButtonAt(foot, "zoom_in", T("Zoom in"), false, style)) shown.Distance = Mathf.Max(OrbitCamera.Nearest, shown.Distance * 0.8f);
             foot.x += foot.width;
             if (IconButtonAt(foot, "zoom_out", T("Zoom out"), false, style)) shown.Distance = Mathf.Min(120f, shown.Distance * 1.25f);
             float half = (room.width - 2f * foot.width) / 2f;
@@ -155,7 +155,7 @@ namespace UnityTTD.Game
             }
             else if (e.type == EventType.ScrollWheel && over)
             {
-                shown.Distance = Mathf.Clamp(shown.Distance * (e.delta.y > 0 != playerOptions.invertZoom ? 1.1f : 0.9f), 5f, 120f);
+                shown.Distance = Mathf.Clamp(shown.Distance * (e.delta.y > 0 != playerOptions.invertZoom ? 1.1f : 0.9f), OrbitCamera.Nearest, 120f);
                 e.Use();
             }
         }

@@ -508,3 +508,4 @@ Undo point=Punkt zurück
 No setting matches.=Keine Einstellung passt.
 Will level tiles=Zu ebnende Felder
 Level the ground for track that needs it=Boden für Gleise ebnen, die es brauchen
+Report a bug=Fehler melden
