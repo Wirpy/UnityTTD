@@ -13,6 +13,9 @@ namespace UnityTTD.Core
         FieldTwo,
         FieldThree,
         FieldFour,
+        /// <summary>These two come last, so that older saved games still read right.</summary>
+        Bog,
+        Heath,
     }
 
     public partial class GameMap
@@ -38,7 +41,7 @@ namespace UnityTTD.Core
 
         public GroundCover CoverAt(TileCoord c) => (GroundCover)cover[c.Y * Width + c.X];
 
-        public bool IsField(TileCoord c) => CoverAt(c) >= GroundCover.Field;
+        public bool IsField(TileCoord c) => CoverAt(c) >= GroundCover.Field && CoverAt(c) <= GroundCover.FieldFour;
 
         /// <summary>Only open grass takes a cover.</summary>
         internal void SetCover(TileCoord c, GroundCover what)

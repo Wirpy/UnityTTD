@@ -28,7 +28,7 @@ namespace UnityTTD.Core
         /// <summary>Classic is land as OpenTTD makes it. Natural adds the features below.</summary>
         public static readonly string[] LandscapeNames = { "Classic (OpenTTD)", "Natural" };
         public const int NaturalLandscape = 1;
-        /// <summary>For mountain ranges, large lakes, forests, fjords and valleys.</summary>
+        /// <summary>For mountain ranges, large lakes, forests, fjords, valleys and moors.</summary>
         public static readonly string[] FeatureNames = { "None", "Few", "Some", "Many" };
         public static readonly string[] ForestNames = { "Scattered trees", "Few", "Some", "Many" };
         public static readonly string[] HeightmapTurnNames = { "Not turned", "Quarter right", "Half turn", "Quarter left" };
@@ -79,7 +79,7 @@ namespace UnityTTD.Core
         /// Indexes into FeatureNames, and ForestNames for the forests. They count only for a natural
         /// landscape, so the player can switch to classic and back without losing them.
         /// </summary>
-        public int Ranges = 2, Lakes = 2, Forests = 2, Fjords = 2, Valleys = 2;
+        public int Ranges = 2, Lakes = 2, Forests = 2, Fjords = 2, Valleys = 2, Moors = 2;
         /// <summary>Quarter turns clockwise for a heightmap.</summary>
         public int HeightmapTurn;
         /// <summary>Index into EconomyNames.</summary>
@@ -157,6 +157,7 @@ namespace UnityTTD.Core
             Forests = Feature(settings, settings.forests),
             Fjords = Feature(settings, settings.fjords),
             Valleys = Feature(settings, settings.valleys),
+            Moors = Feature(settings, settings.moors),
             HeightmapTurn = settings.heightmapTurn & 3,
             Economy = Math.Max(0, Array.IndexOf(EconomyTypes, settings.economyType)),
             TimeInMinutes = settings.timeInMinutes,
@@ -203,6 +204,7 @@ namespace UnityTTD.Core
             settings.forests = natural ? Forests : 0;
             settings.fjords = natural ? Fjords : 0;
             settings.valleys = natural ? Valleys : 0;
+            settings.moors = natural ? Moors : 0;
             settings.heightmapTurn = HeightmapTurn;
             settings.economyType = EconomyTypes[Economy];
             settings.timeInMinutes = TimeInMinutes;
@@ -245,7 +247,8 @@ namespace UnityTTD.Core
         }
 
         private static bool IsNatural(GameSettings settings) =>
-            settings.mountainRanges > 0 || settings.largeLakes > 0 || settings.forests > 0 || settings.fjords > 0 || settings.valleys > 0;
+            settings.mountainRanges > 0 || settings.largeLakes > 0 || settings.forests > 0 || settings.fjords > 0
+            || settings.valleys > 0 || settings.moors > 0;
 
         /// <summary>What the file says, or "Some" to start from if it asks for a classic landscape.</summary>
         private static int Feature(GameSettings settings, int amount) =>

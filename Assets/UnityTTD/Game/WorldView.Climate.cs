@@ -16,7 +16,14 @@ namespace UnityTTD.Game
             if (PlainGrass(tile)) return "grass";
             if (Toyland || simulation.Map[tile] != TileType.Grass || simulation.ZoneAt(tile) != Zone.Normal) return null;
             var cover = simulation.Map.CoverAt(tile);
-            return cover == GroundCover.Rough ? "rough" : cover == GroundCover.Rocks ? "rocks" : null;
+            switch (cover)
+            {
+                case GroundCover.Rough: return "rough";
+                case GroundCover.Rocks: return "rocks";
+                case GroundCover.Bog: return "bog";
+                case GroundCover.Heath: return "heath";
+                default: return null;
+            }
         }
 
         private Color ClimateGround(TileCoord tile)

@@ -59,8 +59,8 @@ namespace UnityTTD.Game
         private Vector2[] GroundCorners(TileCoord tile, string picture)
         {
             var uv = new[] { new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(1f, 0f) };
-            // Turned one of four ways, so that rough and rocky tiles side by side do not repeat.
-            if (picture != "rough" && picture != "rocks") return uv;
+            // Turned one of four ways, so that rough, rocky or wild tiles side by side do not repeat.
+            if (picture != "rough" && picture != "rocks" && picture != "bog" && picture != "heath") return uv;
             int turn = Mix(tile.X, tile.Y, 42) % 4;
             return new[] { uv[turn], uv[(turn + 1) % 4], uv[(turn + 2) % 4], uv[(turn + 3) % 4] };
         }

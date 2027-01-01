@@ -1,0 +1,76 @@
+using System;
+using System.Collections.Generic;
+
+namespace UnityTTD.Core
+{
+    // Wild open ground of a natural landscape: bogs where water gathers, and heath on dry slopes.
+    internal static partial class MapGenerator
+    {
+        /// <summary>By the setting: how much of the open grass each of the two is to cover.</summary>
+        private static readonly double[] MoorShares = { 0, 0.02, 0.045, 0.08 };
+        /// <summary>How far from water the ground is still wet.</summary>
+        private const int WetReach = 10;
+
+        /// <summary>
+        /// Lays bogs on low flat grass, mostly near water, and heath on hills and slopes below the
+        /// given height. Call it when everything else is in place: it changes only open grass.
+        /// </summary>
+        public static void AddBogsAndHeath(GameMap map, int seed, int amount, int below)
+        {
+            double share = MoorShares[Level(amount)];
+            if (share <= 0) return;
+            var water = new List<int>();
+            for (int index = 0; index < map.Area; index++)
+            {
+                if (map[new TileCoord(index % map.Width, index / map.Width)] == TileType.Water) water.Add(index);
+            }
+            var toWater = StepsFrom(map, water);
+            double cell = Math.Max(10, Math.Min(40, map.ShorterSide / 16.0));
+            Noise damp = new Noise(unchecked(seed * 251 + 107), cell), dry = new Noise(unchecked(seed * 257 + 109), cell),
+                edge = new Noise(unchecked(seed * 263 + 113), 5);
+
+            // The higher a tile scores, the sooner it is covered. Below 0 it never is.
+            var bog = new float[map.Area];
+            var heath = new float[map.Area];
+            int grass = 0;
+            // On a small arctic map the snow starts low, and heath has to make do with what is below it.
+            int hills = Math.Max(1, Math.Min(3, below - 1));
+            for (int index = 0; index < map.Area; index++)
+            {
+                var tile = new TileCoord(index % map.Width, index / map.Width);
+                bog[index] = heath[index] = -1;
+                if (map[tile] != TileType.Grass || map.CoverAt(tile) != GroundCover.None || map.UnderBridge(tile)) continue;
+                grass++;
+                int height = map.TileHeight(tile);
+                if (height >= below) continue;
+                double ragged = 0.25 * edge.At(tile.X, tile.Y);
+                int steps = toWater[index];
+                double wet = steps < 0 ? 0 : Math.Max(0, 1 - steps / (double)WetReach);
+                if (map.IsFlat(tile)) bog[index] = (float)(damp.At(tile.X, tile.Y) + ragged + 0.35 * wet);
+                if (height >= hills) heath[index] = (float)(dry.At(tile.X, tile.Y) + ragged + (map.IsFlat(tile) ? 0 : 0.1));
+            }
+            CoverBest(map, bog, (int)(grass * share), GroundCover.Bog);
+            CoverBest(map, heath, (int)(grass * share), GroundCover.Heath);
+        }
+
+        /// <summary>Covers the tiles that score highest, but no more than a third of those that could be.</summary>
+        private static void CoverBest(GameMap map, float[] score, int wanted, GroundCover cover)
+        {
+            var open = new List<float>();
+            foreach (float value in score)
+            {
+                if (value >= 0) open.Add(value);
+            }
+            wanted = Math.Min(wanted, open.Count / 3);
+            if (wanted <= 0) return;
+            open.Sort();
+            float level = open[open.Count - wanted];
+            for (int index = 0; index < score.Length; index++)
+            {
+                if (score[index] < level) continue;
+                var tile = new TileCoord(index % map.Width, index / map.Width);
+                if (map.CoverAt(tile) == GroundCover.None) map.SetCover(tile, cover);
+            }
+        }
+    }
+}

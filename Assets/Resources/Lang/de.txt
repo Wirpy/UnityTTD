@@ -519,5 +519,6 @@ Many=Viele
 Few=Wenige
 Fjords, bays and islands=Fjorde, Buchten und Inseln
 Broad river valleys=Breite Flusstäler
+Bogs and heath=Moore und Heide
 Scattered trees=Verstreute Bäume
 Report a bug=Fehler melden

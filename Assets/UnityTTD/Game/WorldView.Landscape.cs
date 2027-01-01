@@ -3,7 +3,7 @@ using UnityTTD.Core;
 
 namespace UnityTTD.Game
 {
-    /// <summary>Rocks, rough ground, farm fields, lighthouses and transmitters.</summary>
+    /// <summary>Rocks, rough ground, bogs, heath, farm fields, lighthouses and transmitters.</summary>
     public partial class WorldView
     {
         private const int TransmitterModel = 2601;
@@ -18,6 +18,9 @@ namespace UnityTTD.Game
                 case GroundCover.Rocks: colour = new Color(0.45f, 0.45f, 0.36f); break;
                 case GroundCover.Field: colour = new Color(0.78f, 0.66f, 0.28f); break;
                 case GroundCover.FieldTwo: colour = new Color(0.52f, 0.36f, 0.2f); break;
+                // The averages of their pictures, for where they are seen from far off.
+                case GroundCover.Bog: colour = new Color(0.268f, 0.314f, 0.135f); break;
+                case GroundCover.Heath: colour = new Color(0.307f, 0.302f, 0.204f); break;
                 case GroundCover.FieldThree: colour = new Color(0.5f, 0.64f, 0.2f); break;
                 default: colour = new Color(0.68f, 0.56f, 0.32f); break;
             }

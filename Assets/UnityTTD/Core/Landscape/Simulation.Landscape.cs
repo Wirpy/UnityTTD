@@ -120,7 +120,7 @@ namespace UnityTTD.Core
             var open = new List<TileCoord>();
             foreach (var tile in Area(corner, corner.Offset(width - 1, depth - 1)))
             {
-                if (IsGrassland(tile) && Map.CoverAt(tile) != GroundCover.Rocks && !Map.IsField(tile)) open.Add(tile);
+                if (IsGrassland(tile) && Map.CoverAt(tile) != GroundCover.Rocks && Map.CoverAt(tile) != GroundCover.Bog && !Map.IsField(tile)) open.Add(tile);
             }
             if (open.Count * 2 < width * depth) return;
             foreach (var tile in open) Map.SetCover(tile, kind);
@@ -212,7 +212,9 @@ namespace UnityTTD.Core
         {
             switch (Map.CoverAt(tile))
             {
-                case GroundCover.Rough: return Settings.clearRoughCost;
+                case GroundCover.Rough:
+                case GroundCover.Bog:
+                case GroundCover.Heath: return Settings.clearRoughCost;
                 case GroundCover.Rocks: return Settings.clearRocksCost;
                 default: return Settings.clearGrassCost;
             }

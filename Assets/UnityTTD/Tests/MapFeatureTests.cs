@@ -41,6 +41,7 @@ namespace UnityTTD.Tests
                 var simulation = Make(seed, side, 1 + seed % 3, seed % 4, 3 - seed % 4, seed % 4, s =>
                 {
                     s.valleys = (seed + 1) % 4;
+                    s.moors = (seed + 2) % 4;
                     s.seaCoasts = sea;
                     s.seaPercent = percent;
                 });
@@ -159,6 +160,25 @@ namespace UnityTTD.Tests
         }
 
         [Test]
+        public void BogsLieLowAndFlatAndHeathOnTheHills([Values("temperate", "arctic", "tropic", "toyland")] string climate)
+        {
+            int bogs = 0, heaths = 0;
+            for (int seed = 1; seed <= 4; seed++)
+            {
+                var simulation = Make(seed, 128, 2, 1, 1, also: s => { s.moors = 2; s.climate = climate; });
+                var map = simulation.Map;
+                bogs += Count(map, t => map.CoverAt(t) == GroundCover.Bog);
+                heaths += Count(map, t => map.CoverAt(t) == GroundCover.Heath);
+                Assert.AreEqual(0, Count(map, t => map.CoverAt(t) == GroundCover.Bog && !map.IsFlat(t)));
+                Assert.AreEqual(0, Count(map, t => map.CoverAt(t) == GroundCover.Heath && map.TileHeight(t) < (climate == "arctic" ? 2 : 3)));
+                Assert.AreEqual(0, Count(map, t => map.CoverAt(t) >= GroundCover.Bog && (map.IsField(t) || simulation.ZoneAt(t) != Zone.Normal)));
+            }
+            bool wild = climate == "temperate" || climate == "arctic";
+            Assert.AreEqual(wild, bogs > 100, $"{bogs} tiles of bog");
+            Assert.AreEqual(wild, heaths > 100, $"{heaths} tiles of heath");
+        }
+
+        [Test]
         public void FjordsNeedASea()
         {
             GameMap none = Make(4).Map, many = Make(4, fjords: 3).Map;
@@ -247,14 +267,14 @@ namespace UnityTTD.Tests
 
             choices.Landscape = NewGameChoices.NaturalLandscape;
             choices.Apply(settings, CargoTests.TestContent());
-            Assert.AreEqual((2, 2, 2, 2, 2), (settings.mountainRanges, settings.largeLakes, settings.forests, settings.fjords, settings.valleys));
+            Assert.AreEqual((2, 2, 2, 2, 2, 2), (settings.mountainRanges, settings.largeLakes, settings.forests, settings.fjords, settings.valleys, settings.moors));
 
-            (choices.Ranges, choices.Lakes, choices.Forests, choices.Fjords, choices.Valleys) = (1, 2, 3, 1, 3);
+            (choices.Ranges, choices.Lakes, choices.Forests, choices.Fjords, choices.Valleys, choices.Moors) = (1, 2, 3, 1, 3, 2);
             choices.Apply(settings, CargoTests.TestContent());
             Assert.AreEqual((1, 2, 3), (settings.mountainRanges, settings.largeLakes, settings.forests));
             var again = NewGameChoices.From(settings);
             Assert.AreEqual(NewGameChoices.NaturalLandscape, again.Landscape);
-            Assert.AreEqual((1, 2, 3, 1, 3), (again.Ranges, again.Lakes, again.Forests, again.Fjords, again.Valleys));
+            Assert.AreEqual((1, 2, 3, 1, 3, 2), (again.Ranges, again.Lakes, again.Forests, again.Fjords, again.Valleys, again.Moors));
         }
     }
 }

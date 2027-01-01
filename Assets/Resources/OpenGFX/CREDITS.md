@@ -15,3 +15,5 @@ as grey pictures of their own), with its list `vehicles.txt`. Where two
 buttons would look alike, a second OpenGFX picture is laid in the corner of one.
 
 `stone.png` (the rock on the sides of foundations) is our own pattern, made by `tools/gfx/stone.py`.
+
+`bog.png` and `heath.png` are our own too, drawn over OpenGFX's grass by `tools/gfx/moor.py`.
