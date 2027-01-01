@@ -61,6 +61,11 @@ namespace UnityTTD.Core
         /// 1 original (output doubles or halves, rarely), 2 frozen (no changes and no closures).
         /// </summary>
         public int economyType;
+        /// <summary>
+        /// A new map with nothing built by the company: no road between the first two towns, no road
+        /// depot, stops or bus, as in OpenTTD. The game sets it; the demo behind the title screen does not.
+        /// </summary>
+        public bool emptyStart;
         /// <summary>What the cargo in a freight wagon weighs against its usual weight, 1 to 255.</summary>
         public int freightWeight = 1;
         /// <summary>The most vehicles of a kind a company may have. 0 allows none.</summary>
