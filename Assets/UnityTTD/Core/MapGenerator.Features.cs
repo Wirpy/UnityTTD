@@ -131,9 +131,9 @@ namespace UnityTTD.Core
         /// <summary>
         /// Shapes the whole land around what water there is: gentle hills, and ranges with
         /// valleys between them. Land lies at least one level above the water. The strip between
-        /// the first towns stays level, for them and their road.
+        /// the first towns stays level, for them and their road. Fjords lie between steep walls.
         /// </summary>
-        public static void ShapeRanges(GameMap map, GameSettings settings, TileCoord west, TileCoord east)
+        public static void ShapeRanges(GameMap map, GameSettings settings, TileCoord west, TileCoord east, List<int> fjords)
         {
             int seed = settings.seed, peak = PeakHeight(map.ShorterSide, settings.hillHeight);
             int hills = Math.Min(8, Math.Max(0, settings.hillHeight));
@@ -162,6 +162,15 @@ namespace UnityTTD.Core
                 if (map[new TileCoord(index % map.Width, index / map.Width)] == TileType.Water) water.Add(index);
             }
             var inland = StepsFrom(map, water);
+            // The walls of a fjord are at their highest a little way back from the water.
+            var fromFjord = fjords.Count > 0 ? StepsFrom(map, new List<int>(fjords)) : null;
+            double wallWidth = peak * 1.3;
+            double FjordWall(int x, int y)
+            {
+                if (fromFjord == null) return 0;
+                int away = fromFjord[Math.Min(y, map.Height - 1) * map.Width + Math.Min(x, map.Width - 1)];
+                return away >= wallWidth ? 0 : Ramp(1.35 * (1 - away / wallWidth)) * (0.35 + 0.45 * crest.At(x, y)) * (0.8 + 0.4 * knob.At(x, y)) * peak;
+            }
             double Room(int x, int y)
             {
                 int steps = inland[y * map.Width + x];
@@ -202,6 +211,7 @@ namespace UnityTTD.Core
                         double cut = Ramp(1 - Math.Abs(spur.At(bentX, bentY) - 0.5) * 5) * rise * (1 - rise) * 1.6;
                         level += inRange * Math.Max(0, rise - cut) * (0.8 + 0.4 * knob.At(x, y)) * peak;
                     }
+                    level = Math.Max(level, FjordWall(x, y));
                     level = Math.Min(level, 1 + Math.Max(0, FromNeck(x, y, west, east) - TownReach - 2));
                     height[x, y] = Math.Max(1, Math.Min(peak, (int)Math.Round(level)));
                 }

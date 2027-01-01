@@ -12,13 +12,15 @@ namespace UnityTTD.Core
         /// <summary>
         /// Breaks up the shore of a sea that touches the edge of the map. Land comes and goes only
         /// away from the first towns and the strip between them. A map without a sea stays as it is.
+        /// Returns the tiles along the middle of the fjords, apart from their mouths.
         /// </summary>
-        public static void AddFjordsAndIslands(GameMap map, int seed, int amount, TileCoord west, TileCoord east)
+        public static List<int> AddFjordsAndIslands(GameMap map, int seed, int amount, TileCoord west, TileCoord east)
         {
+            var fjords = new List<int>();
             amount = Level(amount);
-            if (amount == 0) return;
+            if (amount == 0) return fjords;
             var sea = SeaFromTheEdges(map);
-            if (sea.Count == 0) return;
+            if (sea.Count == 0) return fjords;
             var random = new Random(unchecked(seed * 223 + 79));
             // How far the sea reaches in. A bay goes about half as far as a fjord.
             double reach = Math.Max(6, Math.Min(130, map.ShorterSide / 10.0)) * (0.5 + 0.25 * amount);
@@ -28,8 +30,9 @@ namespace UnityTTD.Core
                 && map[tile] == TileType.Grass && FromNeck(tile.X, tile.Y, west, east) > TownReach + 5;
 
             AddBays(map, seed, reach, sea, MayFlood);
-            AddFjords(map, random, amount, reach, MayFlood);
+            AddFjords(map, random, amount, reach, fjords, MayFlood);
             AddIslands(map, seed, random, amount);
+            return fjords;
         }
 
         private static List<int> SeaFromTheEdges(GameMap map)
@@ -99,7 +102,7 @@ namespace UnityTTD.Core
         }
 
         /// <summary>Long narrow arms of the sea that wind inland, some with a side arm.</summary>
-        private static void AddFjords(GameMap map, Random random, int amount, double reach, Predicate<TileCoord> mayFlood)
+        private static void AddFjords(GameMap map, Random random, int amount, double reach, List<int> middles, Predicate<TileCoord> mayFlood)
         {
             var sea = SeaFromTheEdges(map);
             var steps = StepsFrom(map, new List<int>(sea));
@@ -144,13 +147,13 @@ namespace UnityTTD.Core
                 double length = Math.Sqrt(wayX * wayX + wayY * wayY);
                 if (length < 1) continue;
                 double far = reach * (1 + random.NextDouble());
-                double width = Math.Min(5, 1.2 + reach / 25) * (0.8 + 0.4 * random.NextDouble());
-                if (CutFjord(map, random, mouth.X + 0.5, mouth.Y + 0.5, wayX / length, wayY / length, far, width, true, mayFlood)) mouths.Add(mouth);
+                double width = Math.Min(8, 1.2 + reach / 18) * (0.8 + 0.4 * random.NextDouble());
+                if (CutFjord(map, random, mouth.X + 0.5, mouth.Y + 0.5, wayX / length, wayY / length, far, width, true, middles, mayFlood)) mouths.Add(mouth);
             }
         }
 
         private static bool CutFjord(GameMap map, Random random, double x, double y, double wayX, double wayY, double far, double width,
-            bool mayBranch, Predicate<TileCoord> mayFlood)
+            bool mayBranch, List<int> middles, Predicate<TileCoord> mayFlood)
         {
             double turn = 0, startX = wayX, startY = wayY;
             int flooded = 0;
@@ -178,12 +181,15 @@ namespace UnityTTD.Core
                     }
                 }
 
+                var middle = new TileCoord((int)x, (int)y);
+                if ((!mayBranch || gone > far * 0.15) && map.Contains(middle)) middles.Add(middle.Y * map.Width + middle.X);
+
                 if (gone >= branchAt)
                 {
                     branchAt = far * 2;
                     int side = random.Next(2) * 2 - 1;
                     double sideX = wayX - wayY * side, sideY = wayY + wayX * side, size = Math.Sqrt(sideX * sideX + sideY * sideY);
-                    CutFjord(map, random, x, y, sideX / size, sideY / size, (far - gone) * 0.8, half * 0.8, false, mayFlood);
+                    CutFjord(map, random, x, y, sideX / size, sideY / size, (far - gone) * 0.8, half * 0.8, false, middles, mayFlood);
                 }
 
                 // Bends come slowly, and the way in from the shore keeps pulling it back.
