@@ -372,7 +372,11 @@ namespace UnityTTD.Game
                 choices.Valleys = Choice("Broad river valleys", choices.Valleys, NewGameChoices.FeatureNames);
                 choices.Forests = Choice("Forests", choices.Forests, NewGameChoices.ForestNames);
                 // The climate is an index into NewGameChoices.Climates: deserts and Toyland have neither.
-                if (choices.Climate < 2) choices.Moors = Choice("Bogs and heath", choices.Moors, NewGameChoices.FeatureNames);
+                if (choices.Climate < 2)
+                {
+                    choices.Moors = Choice("Bogs", choices.Moors, NewGameChoices.FeatureNames);
+                    choices.Heaths = Choice("Heath", choices.Heaths, NewGameChoices.FeatureNames);
+                }
                 // Without a sea there is no coast for them.
                 if (choices.Sea > 0) choices.Fjords = Choice("Fjords, bays and islands", choices.Fjords, NewGameChoices.FeatureNames);
             }

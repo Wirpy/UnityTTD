@@ -15,10 +15,10 @@ namespace UnityTTD.Core
         /// Lays bogs on low flat grass, mostly near water, and heath on hills and slopes below the
         /// given height. Call it when everything else is in place: it changes only open grass.
         /// </summary>
-        public static void AddBogsAndHeath(GameMap map, int seed, int amount, int below)
+        public static void AddBogsAndHeath(GameMap map, int seed, int bogs, int heaths, int below)
         {
-            double share = MoorShares[Level(amount)];
-            if (share <= 0) return;
+            double bogShare = MoorShares[Level(bogs)], heathShare = MoorShares[Level(heaths)];
+            if (bogShare <= 0 && heathShare <= 0) return;
             var water = new List<int>();
             for (int index = 0; index < map.Area; index++)
             {
@@ -49,8 +49,8 @@ namespace UnityTTD.Core
                 if (map.IsFlat(tile)) bog[index] = (float)(damp.At(tile.X, tile.Y) + ragged + 0.35 * wet);
                 if (height >= hills) heath[index] = (float)(dry.At(tile.X, tile.Y) + ragged + (map.IsFlat(tile) ? 0 : 0.1));
             }
-            CoverBest(map, bog, (int)(grass * share), GroundCover.Bog);
-            CoverBest(map, heath, (int)(grass * share), GroundCover.Heath);
+            CoverBest(map, bog, (int)(grass * bogShare), GroundCover.Bog);
+            CoverBest(map, heath, (int)(grass * heathShare), GroundCover.Heath);
             CloseHoles(map);
         }
 

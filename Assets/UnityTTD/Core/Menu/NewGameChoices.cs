@@ -28,7 +28,7 @@ namespace UnityTTD.Core
         /// <summary>Classic is land as OpenTTD makes it. Natural adds the features below.</summary>
         public static readonly string[] LandscapeNames = { "Classic (OpenTTD)", "Natural" };
         public const int NaturalLandscape = 1;
-        /// <summary>For mountain ranges, large lakes, forests, fjords, valleys and moors.</summary>
+        /// <summary>For mountain ranges, large lakes, forests, fjords, valleys, bogs and heath.</summary>
         public static readonly string[] FeatureNames = { "None", "Few", "Some", "Many" };
         public static readonly string[] ForestNames = { "Scattered trees", "Few", "Some", "Many" };
         public static readonly string[] HeightmapTurnNames = { "Not turned", "Quarter right", "Half turn", "Quarter left" };
@@ -79,7 +79,7 @@ namespace UnityTTD.Core
         /// Indexes into FeatureNames, and ForestNames for the forests. They count only for a natural
         /// landscape, so the player can switch to classic and back without losing them.
         /// </summary>
-        public int Ranges = 2, Lakes = 2, Forests = 2, Fjords = 2, Valleys = 2, Moors = 2;
+        public int Ranges = 2, Lakes = 2, Forests = 2, Fjords = 2, Valleys = 2, Moors = 2, Heaths = 2;
         /// <summary>Quarter turns clockwise for a heightmap.</summary>
         public int HeightmapTurn;
         /// <summary>Index into EconomyNames.</summary>
@@ -158,6 +158,7 @@ namespace UnityTTD.Core
             Fjords = Feature(settings, settings.fjords),
             Valleys = Feature(settings, settings.valleys),
             Moors = Feature(settings, settings.moors),
+            Heaths = Feature(settings, settings.heaths),
             HeightmapTurn = settings.heightmapTurn & 3,
             Economy = Math.Max(0, Array.IndexOf(EconomyTypes, settings.economyType)),
             TimeInMinutes = settings.timeInMinutes,
@@ -205,6 +206,7 @@ namespace UnityTTD.Core
             settings.fjords = natural ? Fjords : 0;
             settings.valleys = natural ? Valleys : 0;
             settings.moors = natural ? Moors : 0;
+            settings.heaths = natural ? Heaths : 0;
             settings.heightmapTurn = HeightmapTurn;
             settings.economyType = EconomyTypes[Economy];
             settings.timeInMinutes = TimeInMinutes;

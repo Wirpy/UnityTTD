@@ -50,12 +50,14 @@ namespace UnityTTD.Core
         /// </summary>
         public int valleys = 0;
         /// <summary>
-        /// Bogs and heath on a new map: 0 none, 1 few, 2 some, 3 many. Only for the temperate and
+        /// Bogs on a new map: 0 none, 1 few, 2 some, 3 many. Only for the temperate and
         /// arctic climates.
         /// </summary>
         public int moors = 0;
+        /// <summary>Heath on a new map, in the same amounts as the bogs.</summary>
+        public int heaths = 0;
         /// <summary>Whether the map is a natural landscape and not one in OpenTTD's manner.</summary>
-        public bool NaturalLand => mountainRanges > 0 || largeLakes > 0 || forests > 0 || fjords > 0 || valleys > 0 || moors > 0;
+        public bool NaturalLand => mountainRanges > 0 || largeLakes > 0 || forests > 0 || fjords > 0 || valleys > 0 || moors > 0 || heaths > 0;
         /// <summary>Quarter turns clockwise that a heightmap's picture is given, 0 to 3.</summary>
         public int heightmapTurn;
         /// <summary>
