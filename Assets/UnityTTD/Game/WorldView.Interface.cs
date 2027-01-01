@@ -14,6 +14,7 @@ namespace UnityTTD.Game
         private SeeOptions see = new SeeOptions();
         private Transform reachShown;
         private (TileCoord, TileCoord) reachBounds;
+        private readonly List<Mesh> reachMeshes = new List<Mesh>();
 
         private static string[] NamesOfKinds()
         {
@@ -71,7 +72,10 @@ namespace UnityTTD.Game
             }
         }
 
-        /// <summary>A white line along the ground around a rectangle of tiles.</summary>
+        /// <summary>
+        /// Marks a station's coverage area on the ground: a white line around it, and a fainter one
+        /// around each tile inside, so that it shows however close the view is.
+        /// </summary>
         public void ShowReach(TileCoord low, TileCoord high)
         {
             if (reachShown != null && reachBounds.Equals((low, high))) return;
@@ -79,38 +83,73 @@ namespace UnityTTD.Game
             reachBounds = (low, high);
             reachShown = new GameObject("Reach").transform;
             reachShown.SetParent(transform, false);
-            var was = parent;
-            parent = reachShown;
             var map = simulation.Map;
             int left = Mathf.Max(0, low.X), right = Mathf.Min(map.Width, high.X + 1);
             int bottom = Mathf.Max(0, low.Y), top = Mathf.Min(map.Height, high.Y + 1);
+            var outline = new List<Vector3>();
+            var inside = new List<Vector3>();
             for (int x = left; x < right; x++)
             {
-                ReachEdge(new Vector3(x, 0f, bottom), new Vector3(x + 1, 0f, bottom));
-                ReachEdge(new Vector3(x, 0f, top), new Vector3(x + 1, 0f, top));
+                for (int z = bottom; z <= top; z++)
+                {
+                    bool edge = z == bottom || z == top;
+                    ReachEdge(edge ? outline : inside, new Vector3(x, 0f, z), new Vector3(x + 1, 0f, z), edge ? 0.08f : 0.025f);
+                }
             }
             for (int z = bottom; z < top; z++)
             {
-                ReachEdge(new Vector3(left, 0f, z), new Vector3(left, 0f, z + 1));
-                ReachEdge(new Vector3(right, 0f, z), new Vector3(right, 0f, z + 1));
+                for (int x = left; x <= right; x++)
+                {
+                    bool edge = x == left || x == right;
+                    ReachEdge(edge ? outline : inside, new Vector3(x, 0f, z), new Vector3(x, 0f, z + 1), edge ? 0.08f : 0.025f);
+                }
             }
-            parent = was;
+            ReachLines(outline, Color.white);
+            ReachLines(inside, new Color(0.72f, 0.84f, 1f));
         }
 
-        private void ReachEdge(Vector3 a, Vector3 b)
+        /// <summary>The four corners of a flat strip along one side of a tile.</summary>
+        private void ReachEdge(List<Vector3> corners, Vector3 a, Vector3 b, float width)
         {
             // A hair inside the edge, where the ground is still this tile's.
             var inwards = (b - a) * 0.02f;
-            a.y = GroundHeight(a + inwards) + 0.08f;
-            b.y = GroundHeight(b - inwards) + 0.08f;
-            var strip = Shape(PrimitiveType.Cube, (a + b) / 2f, new Vector3(0.06f, 0.04f, Vector3.Distance(a, b)), Color.white);
-            strip.rotation = Quaternion.LookRotation(b - a);
+            a.y = GroundHeight(a + inwards) + 0.09f;
+            b.y = GroundHeight(b - inwards) + 0.09f;
+            var side = Vector3.Cross(Vector3.up, b - a).normalized * (width / 2f);
+            corners.Add(a - side);
+            corners.Add(a + side);
+            corners.Add(b + side);
+            corners.Add(b - side);
+        }
+
+        /// <summary>One shape for all the strips of a colour: a large area has far too many to make each alone.</summary>
+        private void ReachLines(List<Vector3> corners, Color colour)
+        {
+            if (corners.Count == 0) return;
+            var triangles = new int[corners.Count / 4 * 6];
+            for (int i = 0, t = 0; i < corners.Count; i += 4)
+            {
+                foreach (int corner in new[] { 0, 3, 2, 0, 2, 1 }) triangles[t++] = i + corner;
+            }
+            var mesh = new Mesh { indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
+            mesh.SetVertices(corners);
+            mesh.triangles = triangles;
+            mesh.RecalculateNormals();
+            reachMeshes.Add(mesh);
+            var lines = new GameObject("Reach lines", typeof(MeshFilter), typeof(MeshRenderer));
+            lines.transform.SetParent(reachShown, false);
+            lines.GetComponent<MeshFilter>().sharedMesh = mesh;
+            var drawn = lines.GetComponent<MeshRenderer>();
+            drawn.sharedMaterial = GroundMaterial(colour);
+            drawn.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         }
 
         public void HideReach()
         {
             if (reachShown != null) Destroy(reachShown.gameObject);
             reachShown = null;
+            foreach (var mesh in reachMeshes) Destroy(mesh);
+            reachMeshes.Clear();
         }
     }
 }

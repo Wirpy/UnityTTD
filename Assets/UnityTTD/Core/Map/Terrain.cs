@@ -69,12 +69,13 @@ namespace UnityTTD.Core
         }
 
         /// <summary>The height of the tile's lowest corner.</summary>
-        public int TileHeight(TileCoord c) => HasFoundation(c) ? HighestCorner(c) : Math.Min(
+        public int TileHeight(TileCoord c) => HasFoundation(c) ? HighestCorner(c) - (ramps.ContainsKey(c) ? 1 : 0) : Math.Min(
             Math.Min(CornerHeight(c.X, c.Y), CornerHeight(c.X + 1, c.Y)),
             Math.Min(CornerHeight(c.X, c.Y + 1), CornerHeight(c.X + 1, c.Y + 1)));
 
         public Slope SlopeAt(TileCoord c)
         {
+            if (ramps.TryGetValue(c, out var high)) return high == Side.East || high == Side.West ? Slope.AlongX : Slope.AlongY;
             if (HasFoundation(c)) return Slope.Flat;
             int sw = CornerHeight(c.X, c.Y), se = CornerHeight(c.X + 1, c.Y);
             int nw = CornerHeight(c.X, c.Y + 1), ne = CornerHeight(c.X + 1, c.Y + 1);
@@ -92,10 +93,9 @@ namespace UnityTTD.Core
             int tx = Math.Max(0, Math.Min(Width - 1, (int)Math.Floor(x)));
             int ty = Math.Max(0, Math.Min(Height - 1, (int)Math.Floor(y)));
             var tile = new TileCoord(tx, ty);
-            if (HasFoundation(tile)) return HighestCorner(tile);
             float fx = Math.Max(0f, Math.Min(1f, x - tx)), fy = Math.Max(0f, Math.Min(1f, y - ty));
-            float south = CornerHeight(tx, ty) * (1 - fx) + CornerHeight(tx + 1, ty) * fx;
-            float north = CornerHeight(tx, ty + 1) * (1 - fx) + CornerHeight(tx + 1, ty + 1) * fx;
+            float south = SurfaceCorner(tile, tx, ty) * (1 - fx) + SurfaceCorner(tile, tx + 1, ty) * fx;
+            float north = SurfaceCorner(tile, tx, ty + 1) * (1 - fx) + SurfaceCorner(tile, tx + 1, ty + 1) * fx;
             return south * (1 - fy) + north * fy;
         }
 

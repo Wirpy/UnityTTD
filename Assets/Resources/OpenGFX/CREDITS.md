@@ -6,7 +6,7 @@ repository). OpenGFX's readme lists the contributors. Do not edit these files by
 rebuild them with `tools/gfx/build.sh`.
 `houses.json` (block shapes for 35 houses) comes from `tools/gfx/houses.py`. The game reads
 `models.bytes`, `houses.png`, `palette.png` and the ground pictures `grass.png`, `water.png`,
-`rough.png` and `rocks.png`, written by `tools/gfx/meshes.py`.
+`rough.png`, `rocks.png` and `field1.png` to `field4.png` (farmland), written by `tools/gfx/meshes.py`.
 
 `effects.png` (smoke, sparks and explosions) and `icons.png` (the game's buttons) are cut from
 OpenGFX by `tools/gfx/interface.py`, with their lists `effects.txt` and `icons.txt`.
@@ -15,3 +15,5 @@ as grey pictures of their own), with its list `vehicles.txt`. Where two
 buttons would look alike, a second OpenGFX picture is laid in the corner of one.
 
 `stone.png` (the rock on the sides of foundations) is our own pattern, made by `tools/gfx/stone.py`.
+`crag.png` (the bare rock of mountain tops) is our own pattern over OpenGFX's grass, made by
+`tools/gfx/wild.py`.

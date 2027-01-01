@@ -131,10 +131,11 @@ namespace UnityTTD.Core
         /// <summary>
         /// Shapes the whole land around what water there is: gentle hills, and ranges with
         /// valleys between them. Land lies at least one level above the water. The strip between
-        /// the first towns stays level, for them and their road. The valleys of the great rivers
+        /// the first towns stays level, for them and their road. Fjords lie
+        /// between steep walls. The valleys of the great rivers
         /// get a flat plain with a terrace above it.
         /// </summary>
-        public static void ShapeRanges(GameMap map, GameSettings settings, TileCoord west, TileCoord east, List<int> valleys)
+        public static void ShapeRanges(GameMap map, GameSettings settings, TileCoord west, TileCoord east, List<int> fjords, List<int> valleys)
         {
             int seed = settings.seed, peak = PeakHeight(map.ShorterSide, settings.hillHeight);
             int hills = Math.Min(8, Math.Max(0, settings.hillHeight));
@@ -164,13 +165,22 @@ namespace UnityTTD.Core
             }
             var inland = StepsFrom(map, water);
             var fromRiver = valleys.Count > 0 ? StepsFrom(map, new List<int>(valleys)) : null;
-            double plainWidth = Math.Min(16, 5 + map.ShorterSide / 120.0);
+            double plainWidth = Math.Min(26, 5 + map.ShorterSide / 80.0);
             double ValleyFloor(int x, int y)
             {
                 if (fromRiver == null) return peak;
                 int away = fromRiver[Math.Min(y, map.Height - 1) * map.Width + Math.Min(x, map.Width - 1)];
                 double plainEnd = plainWidth * (0.5 + plain.At(x * 4, y * 4));
                 return away < plainEnd ? 1 : away < plainEnd * 1.7 ? 2 : 2 + (away - plainEnd * 1.7) * 0.5;
+            }
+            // The walls of a fjord are at their highest a little way back from the water.
+            var fromFjord = fjords.Count > 0 ? StepsFrom(map, new List<int>(fjords)) : null;
+            double wallWidth = peak * 1.3;
+            double FjordWall(int x, int y)
+            {
+                if (fromFjord == null) return 0;
+                int away = fromFjord[Math.Min(y, map.Height - 1) * map.Width + Math.Min(x, map.Width - 1)];
+                return away >= wallWidth ? 0 : Ramp(1.35 * (1 - away / wallWidth)) * (0.35 + 0.45 * crest.At(x, y)) * (0.8 + 0.4 * knob.At(x, y)) * peak;
             }
             double Room(int x, int y)
             {
@@ -212,6 +222,7 @@ namespace UnityTTD.Core
                         double cut = Ramp(1 - Math.Abs(spur.At(bentX, bentY) - 0.5) * 5) * rise * (1 - rise) * 1.6;
                         level += inRange * Math.Max(0, rise - cut) * (0.8 + 0.4 * knob.At(x, y)) * peak;
                     }
+                    level = Math.Max(level, FjordWall(x, y));
                     level = Math.Min(level, 1 + Math.Max(0, FromNeck(x, y, west, east) - TownReach - 2));
                     level = Math.Min(level, ValleyFloor(x, y));
                     height[x, y] = Math.Max(1, Math.Min(peak, (int)Math.Round(level)));
@@ -328,9 +339,11 @@ namespace UnityTTD.Core
             }
         }
 
-        /// <summary>Bare rock on the tops of the ranges, and rough ground just below it.</summary>
+        /// <summary>Bare rock on the tops of the ranges.</summary>
         public static void AddRockyTops(GameMap map, int seed, int peak)
         {
+            // The land does not always come up to the height that was aimed for.
+            peak = Math.Min(peak, map.HighestPoint);
             var ragged = new Noise(unchecked(seed * 197 + 67), 7);
             for (int y = 0; y < map.Height; y++)
             {
@@ -339,8 +352,7 @@ namespace UnityTTD.Core
                     var tile = new TileCoord(x, y);
                     if (map[tile] != TileType.Grass) continue;
                     double high = map.TileHeight(tile) + (ragged.At(x, y) - 0.5) * peak * 0.2;
-                    if (high > peak * 0.62) map.SetCover(tile, GroundCover.Rocks);
-                    else if (high > peak * 0.54) map.SetCover(tile, GroundCover.Rough);
+                    if (high > peak * 0.58) map.SetCover(tile, GroundCover.Crag);
                 }
             }
         }

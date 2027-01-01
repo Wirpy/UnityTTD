@@ -54,10 +54,10 @@ namespace UnityTTD.Core
             }
             bool ranges = heightmap == null && settings.mountainRanges > 0;
             int peak = ranges ? MapGenerator.PeakHeight(Map.ShorterSide, settings.hillHeight) : 0;
-            if (heightmap == null) MapGenerator.AddFjordsAndIslands(Map, settings.seed, settings.fjords, westCentre, eastCentre);
+            var fjords = heightmap != null ? null : MapGenerator.AddFjordsAndIslands(Map, settings.seed, settings.fjords, westCentre, eastCentre);
             if (heightmap == null) MapGenerator.AddLargeLakes(Map, settings.seed, settings.largeLakes, westCentre, eastCentre);
             var valleys = heightmap == null ? MapGenerator.AddGreatRivers(Map, settings.seed, settings.valleys, westCentre, eastCentre) : null;
-            if (ranges) MapGenerator.ShapeRanges(Map, settings, westCentre, eastCentre, valleys);
+            if (ranges) MapGenerator.ShapeRanges(Map, settings, westCentre, eastCentre, fjords, valleys);
             var west = MapGenerator.AddTown(Map, random, "Westby", westCentre, settings.housesPerTown);
             var east = MapGenerator.AddTown(Map, random, "Eastholm", eastCentre, settings.housesPerTown);
             var towns = new List<Town> { west, east };
@@ -91,7 +91,7 @@ namespace UnityTTD.Core
                 if (settings.forests <= 0) MapGenerator.AddTrees(Map, random);
                 if (!ranges) MapGenerator.AddHills(Map, settings.seed, settings.hillHeight, settings.smoothness, settings.variety);
                 if (settings.forests > 0) MapGenerator.AddForests(Map, settings.seed, settings.forests, TreeLine);
-                MapGenerator.AddRivers(Map, settings.seed, settings.rivers, peak);
+                MapGenerator.AddRivers(Map, settings.seed, settings.rivers, peak, settings.roughAndRocks);
                 CreateZonedIndustries();
 
                 if (!settings.editing && road != null)
@@ -247,19 +247,20 @@ namespace UnityTTD.Core
             if (JoinsCrossingAlongTrack(tile)) return CommandResult.Fail("Road cannot run along the track at a level crossing.");
             if (BendsIntoCrossing(tile, added: tile)) return CommandResult.Fail("Road can only cross track straight, not diagonally.");
             if (StopBends(added: tile)) return CommandResult.Fail("A drive-through stop needs straight road.");
-            var founded = new List<TileCoord>();
-            if (!FoundRoad(tile, founded)) return CommandResult.Fail(WrongSlope);
+            var changed = new List<(TileCoord tile, Bed was)>();
+            if (!FoundRoad(tile, changed)) return CommandResult.Fail(WrongSlope);
+            int founded = changed.FindAll(c => Map.HasFoundation(c.tile)).Count;
             var result = RoadMeetsCliff(tile) ? CommandResult.Fail(Cliff)
-                : Pay(Settings.roadCost + founded.Count * Settings.foundationCost
+                : Pay(Settings.roadCost + founded * Settings.foundationCost
                     + (type == TileType.Trees ? Settings.clearTreesCost : type == TileType.Tramway ? 0 : GrassCost(tile)));
             if (!result.Ok)
             {
-                Unfound(founded);
+                Unreshape(changed);
                 return result;
             }
             if (type == TileType.Trees) TreesCleared(tile);
             Map[tile] = TileType.Road;
-            changedTiles.AddRange(founded);
+            foreach (var change in changed) changedTiles.Add(change.tile);
             Map.SetRoadOwner(tile, acting.Id);
             DropBentOneWays(tile);
             if (type == TileType.OwnedLand) Map.SetOwner(tile, Nobody);

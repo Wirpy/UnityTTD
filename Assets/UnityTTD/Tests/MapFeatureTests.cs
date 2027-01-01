@@ -223,6 +223,26 @@ namespace UnityTTD.Tests
         }
 
         [Test]
+        public void TopsAreBareRockThatIsNoFieldAndTakesNoTrees()
+        {
+            var simulation = Make(3, 128, 2, 0, 1, also: s => s.roughAndRocks = true);
+            var map = simulation.Map;
+            int bare = 0;
+            for (int y = 0; y < map.Height; y++)
+            {
+                for (int x = 0; x < map.Width; x++)
+                {
+                    var tile = new TileCoord(x, y);
+                    if (map.CoverAt(tile) != GroundCover.Crag) continue;
+                    bare++;
+                    Assert.IsFalse(map.IsField(tile));
+                    Assert.IsFalse(simulation.PlantTrees(tile, tile).Ok);
+                }
+            }
+            Assert.That(bare, Is.GreaterThan(20));
+        }
+
+        [Test]
         public void ArcticRangesAreWhiteOnTopAndGreenBelow()
         {
             var simulation = Make(2, 256, 3, 0, 1, 0, s => s.climate = "arctic");

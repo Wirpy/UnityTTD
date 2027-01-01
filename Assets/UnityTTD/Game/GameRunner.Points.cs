@@ -104,17 +104,34 @@ namespace UnityTTD.Game
             if ((tool == Tool.Rail || tool == Tool.Road) && !LevelFirst(route, DragLock.None)) return;
             Command command = tool == Tool.Rail ? (Command)new BuildRailLineCommand(route, railType) : new BuildRoadLineCommand(route, tool == Tool.Tramway);
             var sound = BuildSound();
+            bool tram = tool == Tool.Tramway, rail = tool == Tool.Rail;
+            int before = BuiltAlong(route, rail, tram);
             Do(command, result =>
             {
                 message = result.Error ?? "";
                 PlayResult(result, sound);
-                if (result.Ok)
+                // A line refused part of the way leaves what came before it, and then the points go too.
+                if (result.Ok || BuiltAlong(route, rail, tram) != before)
                 {
                     points.Clear();
                     world.Refresh();
                 }
                 foreach (var tile in route) world.DrawAround(tile);
             });
+        }
+
+        /// <summary>How much track, road or tramway there is on these tiles.</summary>
+        private int BuiltAlong(List<TileCoord> tiles, bool rail, bool tram)
+        {
+            var map = simulation.Map;
+            int built = 0;
+            foreach (var tile in tiles)
+            {
+                if (!map.Contains(tile)) continue;
+                if (rail) built += Track.Count(map.TrackAt(tile));
+                else if (tram ? map.HasTram(tile) : map[tile] == TileType.Road) built++;
+            }
+            return built;
         }
 
         private void DrawPointsChoice()

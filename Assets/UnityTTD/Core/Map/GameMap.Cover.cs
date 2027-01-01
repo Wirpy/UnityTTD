@@ -13,6 +13,8 @@ namespace UnityTTD.Core
         FieldTwo,
         FieldThree,
         FieldFour,
+        /// <summary>Bare rock, as on the tops of mountains. New kinds come last, for older saved games.</summary>
+        Crag,
     }
 
     public partial class GameMap
@@ -38,7 +40,7 @@ namespace UnityTTD.Core
 
         public GroundCover CoverAt(TileCoord c) => (GroundCover)cover[c.Y * Width + c.X];
 
-        public bool IsField(TileCoord c) => CoverAt(c) >= GroundCover.Field;
+        public bool IsField(TileCoord c) => CoverAt(c) >= GroundCover.Field && CoverAt(c) <= GroundCover.FieldFour;
 
         /// <summary>Only open grass takes a cover.</summary>
         internal void SetCover(TileCoord c, GroundCover what)
@@ -55,7 +57,7 @@ namespace UnityTTD.Core
         {
             if (months > 0) saplings[c] = months;
             else saplings.Remove(c);
-            changedTiles.Add(c);
+            (onlyWoodsChange ? changedWoods : changedTiles).Add(c);
         }
 
         internal List<TileCoord> Saplings => new List<TileCoord>(saplings.Keys);

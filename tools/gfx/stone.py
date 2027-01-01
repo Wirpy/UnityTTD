@@ -7,7 +7,9 @@ Needs: pip install pillow
 import os, random
 from PIL import Image
 
-SIZE = 32
+# One picture spans a tile, so it is fine enough for stones little bigger than the houses' bricks.
+SIZE = 128
+ACROSS, DOWN = 16, 17
 ROCKS = [(148, 136, 112), (124, 112, 92), (168, 156, 132), (108, 96, 80), (136, 128, 112), (184, 172, 144)]
 GAP = (56, 48, 36)
 RIM, RIM_SHADE = (212, 204, 176), (164, 152, 124)
@@ -16,8 +18,8 @@ RIM, RIM_SHADE = (212, 204, 176), (164, 152, 124)
 def main():
     rnd = random.Random(1995)
     # One point to each cell of a loose grid, so that the rocks are much of a size.
-    points = [((x + rnd.uniform(.15, .85)) * SIZE / 5, (y + rnd.uniform(.15, .85)) * SIZE / 6, rnd.choice(ROCKS))
-              for y in range(6) for x in range(5)]
+    points = [((x + rnd.uniform(.15, .85)) * SIZE / ACROSS, (y + rnd.uniform(.15, .85)) * SIZE / DOWN, rnd.choice(ROCKS))
+              for y in range(DOWN) for x in range(ACROSS)]
     picture = Image.new('RGBA', (SIZE, SIZE))
     for y in range(SIZE):
         for x in range(SIZE):
@@ -27,8 +29,9 @@ def main():
                 near.append(((dx * dx + (y - py) ** 2) ** .5, py, colour))
             near.sort()
             (first, py, colour), second = near[0], near[1][0]
-            if y < 3:
-                colour = RIM if y < 2 else RIM_SHADE
+            # The top few rows lie above the wall's top and are not seen.
+            if y < 9:
+                colour = RIM if y < 8 else RIM_SHADE
             elif second - first < .9:
                 colour = GAP
             else:

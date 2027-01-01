@@ -15,15 +15,28 @@ namespace UnityTTD.Game
         {
             if (PlainGrass(tile)) return "grass";
             if (Toyland || simulation.Map[tile] != TileType.Grass || simulation.ZoneAt(tile) != Zone.Normal) return null;
-            var cover = simulation.Map.CoverAt(tile);
-            return cover == GroundCover.Rough ? "rough" : cover == GroundCover.Rocks ? "rocks" : null;
+            switch (simulation.Map.CoverAt(tile))
+            {
+                case GroundCover.Rough: return "rough";
+                case GroundCover.Rocks: return "rocks";
+                case GroundCover.Crag: return "crag";
+                case GroundCover.Field: return "field1";
+                case GroundCover.FieldTwo: return "field2";
+                case GroundCover.FieldThree: return "field3";
+                case GroundCover.FieldFour: return "field4";
+                default: return null;
+            }
         }
+
+        /// <summary>Whether its picture is a sheet that WildGround reads.</summary>
+        private static bool IsWild(GroundCover cover) => cover >= GroundCover.Crag;
 
         private Color ClimateGround(TileCoord tile)
         {
             bool light = (tile.X + tile.Y) % 2 == 0;
             var cover = simulation.Map.CoverAt(tile);
-            if (cover != GroundCover.None) return CoverColour(cover, light);
+            // Snow and sand lie over bare rock.
+            if (cover != GroundCover.None && !(IsWild(cover) && simulation.ZoneAt(tile) != Zone.Normal)) return CoverColour(cover, light);
             switch (simulation.ZoneAt(tile))
             {
                 case Zone.Snow: return light ? new Color(0.93f, 0.95f, 0.98f) : new Color(0.89f, 0.92f, 0.96f);

@@ -80,6 +80,12 @@ namespace UnityTTD.Core
         private void ScatterRocks()
         {
             int area = Map.Area;
+            if (Settings.NaturalLand)
+            {
+                // Here and there some bare rock. The rest of the wild ground has its own places.
+                for (int i = area / 768; i > 0; i--) Patch(GroundCover.Crag, 2 + landscape.Next(8));
+                return;
+            }
             for (int i = area / 96; i > 0; i--) Patch(GroundCover.Rough, 1 + landscape.Next(8));
             for (int i = area / 384; i > 0; i--) Patch(GroundCover.Rocks, 3 + landscape.Next(10));
         }
@@ -120,7 +126,7 @@ namespace UnityTTD.Core
             var open = new List<TileCoord>();
             foreach (var tile in Area(corner, corner.Offset(width - 1, depth - 1)))
             {
-                if (IsGrassland(tile) && Map.CoverAt(tile) != GroundCover.Rocks && !Map.IsField(tile)) open.Add(tile);
+                if (IsGrassland(tile) && Map.CoverAt(tile) != GroundCover.Rocks && Map.CoverAt(tile) != GroundCover.Crag && !Map.IsField(tile)) open.Add(tile);
             }
             if (open.Count * 2 < width * depth) return;
             foreach (var tile in open) Map.SetCover(tile, kind);
@@ -160,6 +166,7 @@ namespace UnityTTD.Core
         /// </summary>
         private void GrowTrees(int first, int every)
         {
+            Map.onlyWoodsChange = true;
             foreach (var tile in Map.Saplings)
             {
                 if (tile.Y % every == first) Map.SetSapling(tile, Map.TreeMonthsToGrow(tile) - 1);
@@ -187,7 +194,10 @@ namespace UnityTTD.Core
                     if (trees >= Map.Area / TreeRoom || !IsGrassland(next)) continue;
                     var cover = Map.CoverAt(next);
                     if (cover != GroundCover.None && cover != GroundCover.Rough) continue;
+                    // Rough ground looks different once there are trees on it.
+                    Map.onlyWoodsChange = cover == GroundCover.None;
                     PutTrees(next);
+                    Map.onlyWoodsChange = true;
                     trees++;
                 }
                 else if (fate < 7)
@@ -197,6 +207,7 @@ namespace UnityTTD.Core
                     trees--;
                 }
             }
+            Map.onlyWoodsChange = false;
         }
 
         /// <summary>New trees, young if trees grow in this game.</summary>
@@ -213,7 +224,8 @@ namespace UnityTTD.Core
             switch (Map.CoverAt(tile))
             {
                 case GroundCover.Rough: return Settings.clearRoughCost;
-                case GroundCover.Rocks: return Settings.clearRocksCost;
+                case GroundCover.Rocks:
+                case GroundCover.Crag: return Settings.clearRocksCost;
                 default: return Settings.clearGrassCost;
             }
         }
