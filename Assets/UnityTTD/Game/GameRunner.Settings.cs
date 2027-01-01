@@ -130,6 +130,9 @@ namespace UnityTTD.Game
             options.townNames = GUILayout.Toggle(options.townNames, T("Town names"));
             options.stationNames = GUILayout.Toggle(options.stationNames, T("Station names"));
             GUILayout.EndHorizontal();
+            GUILayout.Label(T("Town names that would overlap"));
+            options.allTownNames = GUILayout.SelectionGrid(options.allTownNames ? 1 : 0,
+                new[] { T("Larger town wins"), T("Show them all") }, 2) == 1;
             GUILayout.BeginHorizontal();
             options.waypointNames = GUILayout.Toggle(options.waypointNames, T("Waypoint names"));
             options.rivalSigns = GUILayout.Toggle(options.rivalSigns, T("Rivals' names and signs"));

@@ -40,8 +40,8 @@ namespace UnityTTD.Game
         private const int MostTownNames = 120;
 
         /// <summary>
-        /// The towns named in the last frame. They keep their names ahead of others, as names
-        /// that traded places whenever the camera turned were seen to flicker.
+        /// The towns named in the last frame. They need less room to be named again than the
+        /// others, so that a name just touching another does not blink as the camera moves.
         /// </summary>
         private HashSet<int> townsNamed = new HashSet<int>(), townsNamedNow = new HashSet<int>();
         /// <summary>The room a name needs about it to be written where it was not before.</summary>
@@ -128,31 +128,30 @@ namespace UnityTTD.Game
                 foreach (var name in TownSigns()) yield return name;
             }
 
-            // Names near enough to be read. Far ones are smaller, then left out. Where two would
-            // lie on top of each other, the one already written stays, or else the larger town's,
-            // so that moving the camera does not swap them.
+            // Far names are smaller. Unless all are asked for, the farthest are left out, and
+            // where two would lie on top of each other only the larger town's is written.
             List<MapSign> TownSigns()
             {
                 var orbit = Orbit();
                 float looking = Mathf.Max(40f, orbit != null ? orbit.Distance : 0f);
                 float small = looking * 1.6f, gone = Mathf.Max(120f, looking * 2.5f);
+                bool all = playerOptions.allTownNames;
                 var inView = new List<(float Depth, int Index)>();
                 for (int i = 0; i < simulation.Towns.Count; i++)
                 {
                     var point = Seen(simulation.Towns[i].Centre, 1.6f);
                     // One already named is let a little farther off before it is left out.
-                    if (NearScreen(point) && point.z < (townsNamed.Contains(i) ? gone * 1.1f : gone)) inView.Add((point.z, i));
+                    float farthest = all ? float.MaxValue : townsNamed.Contains(i) ? gone * 1.1f : gone;
+                    if (NearScreen(point) && point.z < farthest) inView.Add((point.z, i));
                 }
                 // From high up a large map has over a thousand towns in view, far more than can be
-                // read or written each frame: the largest are the ones named.
+                // read: the largest are the ones named.
                 inView.Sort((a, b) =>
                 {
-                    int held = townsNamed.Contains(b.Index).CompareTo(townsNamed.Contains(a.Index));
-                    if (held != 0) return held;
                     int larger = simulation.Towns[b.Index].Population.CompareTo(simulation.Towns[a.Index].Population);
                     return larger != 0 ? larger : a.Index.CompareTo(b.Index);
                 });
-                if (inView.Count > MostTownNames) inView.RemoveRange(MostTownNames, inView.Count - MostTownNames);
+                if (!all && inView.Count > MostTownNames) inView.RemoveRange(MostTownNames, inView.Count - MostTownNames);
                 townsNamedNow.Clear();
                 var kept = new List<(float Depth, MapSign Sign)>();
                 foreach (var (depth, index) in inView)
@@ -171,7 +170,7 @@ namespace UnityTTD.Game
                         room.min -= Vector2.one * NewNameClearance;
                         room.max += Vector2.one * NewNameClearance;
                     }
-                    if (kept.Exists(k => k.Sign.Area.Overlaps(room))) continue;
+                    if (!all && kept.Exists(k => k.Sign.Area.Overlaps(room))) continue;
                     sign.Plain = written;
                     sign.Shadow = written == townFar ? townFarShadow : townNearShadow;
                     kept.Add((depth, sign));

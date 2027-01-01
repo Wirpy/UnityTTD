@@ -704,3 +704,6 @@ Reset lateness=Remettre le retard à zéro
 Expected=Prévu
 Scheduled=Planifié
 Clear timetable=Effacer l’horaire
+Town names that would overlap=Noms de villes qui se chevaucheraient
+Larger town wins=La plus grande ville l'emporte
+Show them all=Tous les afficher
