@@ -7,11 +7,17 @@ namespace UnityTTD.Tests
 {
     public class EffectTests
     {
+        /// <summary>
+        /// Rounded, because the Unity editor's runtime divides at a higher precision than .NET does
+        /// and would else come out one step short.
+        /// </summary>
+        private static int Steps(float seconds) => (int)System.Math.Round(seconds / Simulation.StepSeconds);
+
         /// <summary>Plays on, looking after every step, and notes every kind of puff seen.</summary>
         private static HashSet<EffectKind> Watch(Simulation simulation, EffectWatcher watcher, float seconds)
         {
             var seen = new HashSet<EffectKind>();
-            for (int i = 0; i < (int)(seconds / Simulation.StepSeconds); i++)
+            for (int i = 0; i < Steps(seconds); i++)
             {
                 simulation.Step();
                 watcher.Update();
@@ -65,7 +71,7 @@ namespace UnityTTD.Tests
             Assert.IsTrue(watched.StartStopTrain(first).Ok);
             Assert.IsTrue(alone.StartStopTrain(second).Ok);
             Watch(watched, new EffectWatcher(watched), 20f);
-            for (int i = 0; i < (int)(20f / Simulation.StepSeconds); i++) alone.Step();
+            for (int i = 0; i < Steps(20f); i++) alone.Step();
             Assert.AreEqual(StateHash.Of(alone), StateHash.Of(watched));
         }
 

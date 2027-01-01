@@ -29,6 +29,8 @@ namespace UnityTTD.Core
         private readonly List<Player> players = new List<Player>();
         private readonly Dictionary<int, string> companyPasswords = new Dictionary<int, string>();
         private readonly HashSet<string> banned = new HashSet<string>();
+        /// <summary>Connections told why they were turned away, until they have heard it.</summary>
+        private readonly List<NetConnection> leaving = new List<NetConnection>();
         private int stepsSinceCheck, lastId;
         /// <summary>Fingerprinting a large map takes a while, so it is done less often.</summary>
         private int CheckInterval => NetProtocol.StepsBetweenChecks * Math.Max(1, Game.Map.Area / (512 * 512));
@@ -146,6 +148,7 @@ namespace UnityTTD.Core
         public override void Poll()
         {
             if (Ended != null) return;
+            leaving.RemoveAll(connection => connection.Left());
             while (listener.Poll(0, SelectMode.SelectRead))
             {
                 var socket = listener.Accept();
@@ -457,11 +460,11 @@ namespace UnityTTD.Core
             if (++player.WrongGuesses >= MostGuesses) Refuse(player.Connection, "Too many wrong passwords.");
         }
 
-        private static void Refuse(NetConnection connection, string why)
+        private void Refuse(NetConnection connection, string why)
         {
             connection.Send(NetMessage.Refused, w => w.Write(why));
-            connection.Poll();
-            connection.Close(why);
+            connection.Leave(why);
+            leaving.Add(connection);
         }
 
         private static void Line(Player player, string line) => player?.Connection.Send(NetMessage.Chat, w => w.Write(line));
@@ -562,6 +565,8 @@ namespace UnityTTD.Core
                 player.Connection.Dispose();
             }
             players.Clear();
+            foreach (var connection in leaving) connection.Dispose();
+            leaving.Clear();
             listener.Close();
         }
     }

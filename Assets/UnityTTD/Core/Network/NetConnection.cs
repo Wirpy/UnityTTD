@@ -144,6 +144,61 @@ namespace UnityTTD.Core
             socket.Close();
         }
 
-        public void Dispose() => Close("Left the game.");
+        private Socket leaving;
+        private DateTime leaveBy;
+
+        /// <summary>
+        /// Closes after sending what is waiting, without losing it. A socket closed while something
+        /// from the other side is unread resets the connection, which throws away the last message
+        /// on its way to them. Call <see cref="Left"/> until it says they have gone.
+        /// </summary>
+        public void Leave(string why)
+        {
+            Poll();
+            if (Closed != null) return;
+            Closed = why;
+            leaving = socket;
+            leaveBy = DateTime.UtcNow.AddSeconds(2);
+            try
+            {
+                leaving.Shutdown(SocketShutdown.Send);
+            }
+            catch (SocketException)
+            {
+                EndLeaving();
+            }
+        }
+
+        /// <summary>Takes in and drops what still arrives. True once the socket is closed.</summary>
+        public bool Left()
+        {
+            if (leaving == null) return true;
+            var dropped = new byte[4096];
+            while (leaving.Poll(0, SelectMode.SelectRead))
+            {
+                int got = leaving.Receive(dropped, 0, dropped.Length, SocketFlags.None, out var error);
+                if (error == SocketError.WouldBlock) break;
+                if (error != SocketError.Success || got == 0)
+                {
+                    EndLeaving();
+                    return true;
+                }
+                if (DateTime.UtcNow > leaveBy) break;
+            }
+            if (DateTime.UtcNow > leaveBy) EndLeaving();
+            return leaving == null;
+        }
+
+        private void EndLeaving()
+        {
+            leaving?.Close();
+            leaving = null;
+        }
+
+        public void Dispose()
+        {
+            Close("Left the game.");
+            EndLeaving();
+        }
     }
 }
