@@ -596,7 +596,6 @@ namespace UnityTTD.Game
                 if (!OverUi(e.mousePosition) && TileUnder(e.mousePosition, out var start))
                 {
                     drag.Add(start);
-                    dragFrom = Fraction(start);
                 }
             }
             else if (e.type == EventType.MouseDrag && drag.Count > 0)
@@ -630,7 +629,7 @@ namespace UnityTTD.Game
                 if (used == Tool.Rail && !LevelFirst(tiles, RailHeld(tiles))) return;
                 if (used == Tool.Rail)
                 {
-                    var run = RailPieces(tiles, dragFrom);
+                    var run = RailPieces(tiles);
                     var laid = BuildSound();
                     Do(new BuildRailRunCommand(run, railType), result =>
                     {
@@ -702,7 +701,7 @@ namespace UnityTTD.Game
         {
             if (used == Tool.Rail && RailHeld(tiles) != DragLock.None)
             {
-                foreach (var piece in RailPieces(tiles, dragFrom))
+                foreach (var piece in RailPieces(tiles))
                 {
                     if (!simulation.Map.Contains(piece.Tile) || (simulation.Map.TrackAt(piece.Tile) & piece.Piece) == 0) continue;
                     TakeAway(piece.Tile, new RemoveRailPieceCommand(piece.Tile, piece.Piece));
