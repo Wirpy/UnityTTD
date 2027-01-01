@@ -202,7 +202,7 @@ namespace UnityTTD.Tests
         [Test]
         public void TopsAreBareRockThatIsNoFieldAndTakesNoTrees()
         {
-            var simulation = Make(3, 128, 2, 0, 1, s => s.roughAndRocks = true);
+            var simulation = Make(3, 128, 2, 0, 1, also: s => s.roughAndRocks = true);
             var map = simulation.Map;
             int bare = 0;
             for (int y = 0; y < map.Height; y++)
