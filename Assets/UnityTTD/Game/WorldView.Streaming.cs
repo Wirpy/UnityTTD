@@ -179,6 +179,7 @@ namespace UnityTTD.Game
                         Destroy(mesh);
                         groundMeshes.Remove(tile);
                     }
+                    Uproot(tile);
                     lamps.Remove(tile);
                     freeLamps.Remove(tile);
                     spanLamps.Remove(tile);

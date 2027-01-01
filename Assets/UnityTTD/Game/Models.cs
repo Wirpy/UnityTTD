@@ -176,10 +176,31 @@ namespace UnityTTD.Game
 
         public bool Has(int number) => models.ContainsKey(number);
 
+        /// <summary>Whether the graphics card can draw many of a model at once: the painted ones can.</summary>
+        public bool CanRepeat(int number) =>
+            SystemInfo.supportsInstancing && models.TryGetValue(number, out var model) && materials[model.Texture].enableInstancing;
+
+        public void ToRepeat(int number, out Mesh mesh, out Material material)
+        {
+            var model = models[number];
+            mesh = MeshOf(model);
+            material = materials[model.Texture];
+        }
+
         /// <summary>Puts a copy of a model under <paramref name="parent"/>, at a place measured from it.</summary>
         public Transform Add(int number, Transform parent, Vector3 offset)
         {
             var model = models[number];
+            var shape = new GameObject("Model");
+            shape.AddComponent<MeshFilter>().sharedMesh = MeshOf(model);
+            shape.AddComponent<MeshRenderer>().sharedMaterial = materials[model.Texture];
+            shape.transform.SetParent(parent, false);
+            shape.transform.localPosition = offset;
+            return shape.transform;
+        }
+
+        private static Mesh MeshOf(Model model)
+        {
             if (model.Mesh == null)
             {
                 model.Mesh = new Mesh { vertices = model.Corners, uv = model.Uvs, triangles = model.Triangles };
@@ -190,13 +211,7 @@ namespace UnityTTD.Game
                     model.Mesh.RecalculateNormals(); // no corners are shared, so every face stays flat
                 }
             }
-
-            var shape = new GameObject("Model");
-            shape.AddComponent<MeshFilter>().sharedMesh = model.Mesh;
-            shape.AddComponent<MeshRenderer>().sharedMaterial = materials[model.Texture];
-            shape.transform.SetParent(parent, false);
-            shape.transform.localPosition = offset;
-            return shape.transform;
+            return model.Mesh;
         }
 
         public void Destroy()

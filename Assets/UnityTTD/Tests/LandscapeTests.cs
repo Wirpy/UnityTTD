@@ -63,6 +63,27 @@ namespace UnityTTD.Tests
         }
 
         [Test]
+        public void TheViewHearsOfEveryTreeThatChangesAndOnlyRedrawsGroundThatLooksDifferent()
+        {
+            var s = new Simulation(Dressed(), Farming());
+            s.TakeChangedTiles();
+            s.TakeChangedWoods();
+            (TileType, GroundCover, int) Look(TileCoord t) => (s.Map[t], s.Map.CoverAt(t), s.Map.TreeMonthsToGrow(t));
+            var before = Tiles(s).ToDictionary(t => t, Look);
+            RunMonths(s, 24);
+
+            var whole = new HashSet<TileCoord>(s.TakeChangedTiles());
+            var woods = new HashSet<TileCoord>(s.TakeChangedWoods());
+            Assert.IsNotEmpty(woods);
+            foreach (var t in Tiles(s))
+            {
+                if (!Look(t).Equals(before[t])) Assert.IsTrue(whole.Contains(t) || woods.Contains(t), $"{t.X},{t.Y} changed unseen");
+                if (before[t].Item2 == GroundCover.Rough && s.Map[t] == TileType.Trees) Assert.IsTrue(whole.Contains(t), $"{t.X},{t.Y} still looks rough");
+            }
+            Assert.IsEmpty(s.TakeChangedWoods());
+        }
+
+        [Test]
         public void RocksCostMoreToBuildOn()
         {
             var s = new Simulation(Dressed(), Farming());

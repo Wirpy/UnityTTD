@@ -55,7 +55,7 @@ namespace UnityTTD.Core
         {
             if (months > 0) saplings[c] = months;
             else saplings.Remove(c);
-            changedTiles.Add(c);
+            (onlyWoodsChange ? changedWoods : changedTiles).Add(c);
         }
 
         internal List<TileCoord> Saplings => new List<TileCoord>(saplings.Keys);

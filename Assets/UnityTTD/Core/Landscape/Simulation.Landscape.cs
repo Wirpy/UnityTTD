@@ -160,6 +160,7 @@ namespace UnityTTD.Core
         /// </summary>
         private void GrowTrees(int first, int every)
         {
+            Map.onlyWoodsChange = true;
             foreach (var tile in Map.Saplings)
             {
                 if (tile.Y % every == first) Map.SetSapling(tile, Map.TreeMonthsToGrow(tile) - 1);
@@ -187,7 +188,10 @@ namespace UnityTTD.Core
                     if (trees >= Map.Area / TreeRoom || !IsGrassland(next)) continue;
                     var cover = Map.CoverAt(next);
                     if (cover != GroundCover.None && cover != GroundCover.Rough) continue;
+                    // Rough ground looks different once there are trees on it.
+                    Map.onlyWoodsChange = cover == GroundCover.None;
                     PutTrees(next);
+                    Map.onlyWoodsChange = true;
                     trees++;
                 }
                 else if (fate < 7)
@@ -197,6 +201,7 @@ namespace UnityTTD.Core
                     trees--;
                 }
             }
+            Map.onlyWoodsChange = false;
         }
 
         /// <summary>New trees, young if trees grow in this game.</summary>

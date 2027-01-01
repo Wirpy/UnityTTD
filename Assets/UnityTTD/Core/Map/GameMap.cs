@@ -49,6 +49,10 @@ namespace UnityTTD.Core
 
         /// <summary>Tiles changed since the view last asked. It is not part of the game and is not saved.</summary>
         internal readonly HashSet<TileCoord> changedTiles = new HashSet<TileCoord>();
+        /// <summary>Tiles where nothing but the trees changed.</summary>
+        internal readonly HashSet<TileCoord> changedWoods = new HashSet<TileCoord>();
+        /// <summary>Set while only trees on plain grass change, which happens all over a map every day.</summary>
+        internal bool onlyWoodsChange;
 
         /// <summary>The tiles whose house has come, gone or changed, for the game to count again.</summary>
         internal readonly HashSet<int> changedHouses = new HashSet<int>();
@@ -154,7 +158,7 @@ namespace UnityTTD.Core
                 if (value != TileType.House) PullDown(c);
                 if (IsBare(value)) SetFoundation(c, false);
                 ForgetGround(c, value);
-                changedTiles.Add(c);
+                (onlyWoodsChange ? changedWoods : changedTiles).Add(c);
             }
         }
 
