@@ -579,6 +579,15 @@ namespace UnityTTD.Core
                 return saved;
             });
             node.SetTiles("foundations", foundations);
+            foreach (var side in Track.Sides)
+            {
+                var climbing = new List<TileCoord>();
+                foreach (var pair in ramps)
+                {
+                    if (pair.Value == side) climbing.Add(pair.Key);
+                }
+                node.SetTiles("ramps" + side, climbing);
+            }
             node.SetNodes("buildings", Buildings, building =>
             {
                 var saved = new SaveNode();
@@ -681,6 +690,10 @@ namespace UnityTTD.Core
                 foreach (var tile in saved.GetTiles("tiles")) map.houseYears[tile.Y * map.Width + tile.X] = year;
             }
             foreach (var tile in node.GetTiles("foundations")) map.SetFoundation(tile, true);
+            foreach (var side in Track.Sides)
+            {
+                foreach (var tile in node.GetTiles("ramps" + side)) map.SetRamp(tile, side);
+            }
             foreach (var saved in node.GetNodes("buildings"))
             {
                 var building = new Building(saved.GetTile("tile"), saved.GetEnum<BuildingKind>("kind"),

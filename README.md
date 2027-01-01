@@ -20,6 +20,7 @@ Pick a tool, then click the map:
 
 - **Before you build**, lines on the ground show what a click or drag will lay, white if it can be done and red if not or if it takes away. The price is beside the mouse.
 - **Track and road directions**, as in OpenTTD: the rail toolbar has a button for each of the four directions and **Autorail**, which follows the mouse; road and tram have two directions and **Autoroad**. Road is built when you let go. With a building tool picked, **Remove** turns it to taking away.
+- **Slopes**, as in OpenTTD: road and track lie on the ground where that keeps them from tilting sideways, and otherwise get a ramp or a level foundation by themselves. Where neither fits, the tile is refused.
 - Where a drag of rail would meet a cliff or the wrong slope, the tile in the way is outlined red. If levelling gets round it, the tiles to level are outlined yellow with the price of both, and letting go does both. **Options** turns that off. It needs the price preview to be on.
 - **Through points** (the button after **Autorail** and **Autoroad**): click to set points, and the line runs through them, straight and diagonal. Drag a point to move it, drag the line to add one in the middle, right click a point to remove it. **Enter** or **Build** builds it.
 - Hold **Shift** while dragging **Autorail** or **Autoroad** to keep straight on the way you set out.
