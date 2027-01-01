@@ -125,5 +125,20 @@ namespace UnityTTD.Tests
 
             for (int i = 1; i < tiles.Count; i++) Assert.IsTrue(simulation.Map.Joins(tiles[i - 1], tiles[i]));
         }
+
+        [Test]
+        public void ARoadLineEndsAtATileThatWillNotTakeIt()
+        {
+            var (simulation, at) = OneCorner();
+            var stop = at.Offset(6, 0);
+            simulation.Map[stop] = TileType.House;
+            var tiles = new List<TileCoord>();
+            for (int i = 4; i < 10; i++) tiles.Add(at.Offset(i, 0));
+
+            Ok(simulation.Execute(new BuildRoadLineCommand(tiles) { Company = simulation.Company.Id }));
+
+            Assert.AreEqual(TileType.Road, simulation.Map[at.Offset(5, 0)]);
+            Assert.AreEqual(TileType.Grass, simulation.Map[at.Offset(7, 0)]);
+        }
     }
 }
