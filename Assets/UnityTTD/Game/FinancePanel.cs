@@ -7,7 +7,7 @@ namespace UnityTTD.Game
     /// <summary>The yearly finance table and the loan buttons.</summary>
     internal static class FinancePanel
     {
-        private const float LabelWidth = 130f;
+        private const float LabelWidth = 150f;
         private const float ColumnWidth = 86f;
         private const float RowHeight = 15f;
 

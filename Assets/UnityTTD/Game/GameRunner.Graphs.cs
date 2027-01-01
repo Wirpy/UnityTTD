@@ -16,7 +16,7 @@ namespace UnityTTD.Game
             "Operating Profit Graph",
             "Units of cargo delivered",
             "Company Value Graph",
-            "Company performance ratings (maximum rating=1000)",
+            "Company performance ratings (out of 1000)",
             "Cargo Payment Rates",
         };
 
