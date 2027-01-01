@@ -182,7 +182,8 @@ namespace UnityTTD.Tests
         [Test]
         public void FjordsNeedASea()
         {
-            GameMap none = Make(4).Map, many = Make(4, fjords: 3).Map;
+            // Both natural landscapes, which alone have fjords.
+            GameMap none = Make(4, also: s => s.moors = 1).Map, many = Make(4, fjords: 3, also: s => s.moors = 1).Map;
             Assert.AreEqual(0, Count(none, t => none[t] != many[t] || none.CornerHeight(t.X, t.Y) != many.CornerHeight(t.X, t.Y)));
         }
 

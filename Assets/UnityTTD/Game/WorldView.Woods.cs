@@ -46,7 +46,7 @@ namespace UnityTTD.Game
         /// <summary>Lists a tile's trees. False if its models cannot be drawn this way.</summary>
         private bool Plant(TileCoord tile)
         {
-            const int count = 3;
+            int count = TreesOn(tile);
             var trees = new PlantedTree[count];
             bool flat = simulation.Map.IsFlat(tile);
             int young = simulation.Map.TreeMonthsToGrow(tile);
@@ -57,8 +57,9 @@ namespace UnityTTD.Game
                 int number = TreeModelAt(tile, i);
                 if (!models.CanRepeat(number)) return false;
                 var spot = Centre(tile) + TreeSpot(tile, i);
+                float stature = TreeStature(tile, i);
                 spot.y = flat ? GroundHeight(Centre(tile)) : HeightOn(tile, spot.x, spot.z);
-                trees[i] = new PlantedTree { Model = number, Place = Matrix4x4.TRS(spot, Quaternion.identity, Vector3.one * size) };
+                trees[i] = new PlantedTree { Model = number, Place = Matrix4x4.TRS(spot, Quaternion.identity, Vector3.one * (size * stature)) };
             }
 
             int index = tile.Y * simulation.Map.Width + tile.X;

@@ -268,12 +268,14 @@ namespace UnityTTD.Core
             // Mountain ranges have little flat ground near the top, so there the foothills count too.
             int high = Math.Max(2, Map.HighestPoint > 24 ? Map.HighestPoint / 4 : Map.HighestPoint * 2 / 3);
             var built = new List<TileCoord>();
-            int wanted = 1 + Map.Area / 4096;
+            // A natural landscape has few of them, far apart: its high flat ground lies in a few places.
+            int wanted = 1 + Map.Area / (Settings.NaturalLand ? 16384 : 4096);
+            int apart = Settings.NaturalLand ? 48 : TransmittersApart;
             for (int tries = Map.Area; tries > 0 && built.Count < wanted; tries--)
             {
                 var tile = RandomTile();
                 if (!IsGrassland(tile) || !Map.IsFlat(tile) || Map.TileHeight(tile) < high) continue;
-                if (built.Exists(other => other.ManhattanDistance(tile) < TransmittersApart)) continue;
+                if (built.Exists(other => other.ManhattanDistance(tile) < apart)) continue;
                 Map[tile] = TileType.Transmitter;
                 built.Add(tile);
             }

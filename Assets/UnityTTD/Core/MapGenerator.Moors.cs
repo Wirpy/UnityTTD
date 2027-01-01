@@ -51,6 +51,35 @@ namespace UnityTTD.Core
             }
             CoverBest(map, bog, (int)(grass * share), GroundCover.Bog);
             CoverBest(map, heath, (int)(grass * share), GroundCover.Heath);
+            CloseHoles(map);
+        }
+
+        /// <summary>
+        /// A few trees in the middle of a bog or a heath stand on a square of grass that shows from
+        /// far off. Where wild ground lies on three sides of them, it takes their place.
+        /// </summary>
+        private static void CloseHoles(GameMap map)
+        {
+            var holes = new List<(TileCoord, GroundCover)>();
+            for (int index = 0; index < map.Area; index++)
+            {
+                var tile = new TileCoord(index % map.Width, index / map.Width);
+                if (map[tile] != TileType.Trees) continue;
+                int bogs = 0, heaths = 0;
+                foreach (var next in map.Neighbours(tile))
+                {
+                    if (map[next] != TileType.Grass) continue;
+                    if (map.CoverAt(next) == GroundCover.Bog) bogs++;
+                    else if (map.CoverAt(next) == GroundCover.Heath) heaths++;
+                }
+                if (bogs + heaths < 3) continue;
+                holes.Add((tile, bogs > heaths && map.IsFlat(tile) ? GroundCover.Bog : GroundCover.Heath));
+            }
+            foreach (var (tile, cover) in holes)
+            {
+                map[tile] = TileType.Grass;
+                map.SetCover(tile, cover);
+            }
         }
 
         /// <summary>Covers the tiles that score highest, but no more than a third of those that could be.</summary>

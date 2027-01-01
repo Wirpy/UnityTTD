@@ -154,7 +154,7 @@ namespace UnityTTD.Core
         /// and never raises land. With a peak, the land has ranges of about that height: rivers
         /// run down from them first, and the others keep to the low ground.
         /// </summary>
-        public static void AddRivers(GameMap map, int seed, int amount, int peak = 0, bool rocks = false)
+        public static void AddRivers(GameMap map, int seed, int amount, int peak = 0, bool rocks = false, bool natural = false)
         {
             if (amount <= 0) return;
             var random = new Random(unchecked(seed * 89 + 17));
@@ -166,6 +166,8 @@ namespace UnityTTD.Core
             if (peak > 0) AddMountainRivers(map, seed, amount, peak, rocks, mainRivers);
             int highestSpring = peak > 0 ? Math.Max(2, peak / 4) : GameMap.MaxHeight;
             bool large = Math.Max(map.Width, map.Height) > 256;
+            // Strips of soft ground for the rivers of a natural landscape to wind along.
+            Noise? ground = natural ? new Noise(unchecked(seed * 311 + 163), 8) : (Noise?)null;
 
             for (int attempt = 0; attempt < wanted * 30 && wanted > 0; attempt++)
             {
@@ -180,13 +182,13 @@ namespace UnityTTD.Core
                 if (spring == null) continue;
 
                 // On a large map other water is usually too far off to be worth looking for.
-                var course = large && random.Next(4) != 0 ? null : CourseToWater(map, spring.Value, random);
+                var course = large && random.Next(4) != 0 ? null : CourseToWater(map, spring.Value, random, ground);
                 // Now and then, or when there is no way to other water, a river makes its own.
                 List<(TileCoord, TileType)> mouth = null;
                 if (course == null || random.Next(4) == 0)
                 {
-                    mouth = MakeRiverMouth(map, spring.Value, shortest, random);
-                    if (mouth != null) course = CourseToWater(map, spring.Value, random);
+                    mouth = MakeRiverMouth(map, spring.Value, shortest, random, natural);
+                    if (mouth != null) course = CourseToWater(map, spring.Value, random, ground);
                 }
                 if (course != null && course.Count > shortest && !(peak > 0 && HugsBuildings(map, course)) && TryCarve(map, course))
                 {
@@ -210,7 +212,7 @@ namespace UnityTTD.Core
         /// A lake or, twice as often, a wetland on flat ground no higher than the spring, for a
         /// river to end in. Returns what each changed tile was, or null if no place was found.
         /// </summary>
-        private static List<(TileCoord, TileType)> MakeRiverMouth(GameMap map, TileCoord spring, int shortest, Random random)
+        private static List<(TileCoord, TileType)> MakeRiverMouth(GameMap map, TileCoord spring, int shortest, Random random, bool natural)
         {
             for (int attempt = 0; attempt < 40; attempt++)
             {
@@ -234,18 +236,26 @@ namespace UnityTTD.Core
 
                 if (random.Next(3) == 0)
                 {
-                    int reach = (3 + random.Next(8)) / 2;
-                    // Twice over, so that the lake fills out evenly on every side.
-                    for (int pass = 0; pass < 2; pass++)
+                    if (natural) FillRaggedPool(map, centre, random, Fits, Set);
+                    else
                     {
-                        for (int ring = 1; ring <= reach; ring++)
+                        int reach = (3 + random.Next(8)) / 2;
+                        // Twice over, so that the lake fills out evenly on every side.
+                        for (int pass = 0; pass < 2; pass++)
                         {
-                            foreach (var tile in Ring(centre, ring))
+                            for (int ring = 1; ring <= reach; ring++)
                             {
-                                if (Fits(tile) && map.Neighbours(tile).Any(n => map[n] == TileType.Water)) Set(tile, TileType.Water);
+                                foreach (var tile in Ring(centre, ring))
+                                {
+                                    if (Fits(tile) && map.Neighbours(tile).Any(n => map[n] == TileType.Water)) Set(tile, TileType.Water);
+                                }
                             }
                         }
                     }
+                }
+                else if (natural)
+                {
+                    FillWetland(map, centre, random, Math.Max(8, Math.Min(10, centre.ManhattanDistance(spring) / 2)), Fits, Set);
                 }
                 else
                 {
@@ -382,7 +392,7 @@ namespace UnityTTD.Core
         /// The easiest way from a spring to water, the water tile last. Climbing costs much more
         /// than going round, and a little chance makes the course wander.
         /// </summary>
-        private static List<TileCoord> CourseToWater(GameMap map, TileCoord spring, Random random)
+        private static List<TileCoord> CourseToWater(GameMap map, TileCoord spring, Random random, Noise? ground)
         {
             var cost = new Dictionary<TileCoord, int> { { spring, 0 } };
             var cameFrom = new Dictionary<TileCoord, TileCoord>();
@@ -410,7 +420,7 @@ namespace UnityTTD.Core
                 {
                     if (!CanCarryRiver(map, beside) && map[beside] != TileType.Water) continue;
                     int climb = Math.Max(0, map.TileHeight(beside) - map.TileHeight(tile));
-                    int total = next.cost + 4 + random.Next(6) + climb * 40;
+                    int total = next.cost + 4 + random.Next(6) + climb * 40 + (ground == null ? 0 : Hardness(ground.Value, beside));
                     if (cost.TryGetValue(beside, out var known) && known <= total) continue;
                     cost[beside] = total;
                     cameFrom[beside] = tile;

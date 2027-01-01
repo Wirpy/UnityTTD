@@ -131,15 +131,15 @@ def bog():
 
 
 def heath():
-    """Low dark heather in broad sweeps, some of it in bloom, over dry grass."""
+    """Grass with low dark tufts of heather, and here and there some of them in bloom."""
     rng = np.random.default_rng(12)
     ground = grassy()
-    paint(ground, np.s_[:], (74, 82, 38), .5)
-    sweep, tuft = rough(rng, 6), rough(rng, 26)
-    heather = sweep * .55 + tuft * .45
-    paint(ground, heather > .36, (64, 62, 44), .75)
-    paint(ground, heather > .5, (88, 62, 74), .75)
-    paint(ground, heather > .64, (106, 74, 96), .7)
+    paint(ground, np.s_[:], (78, 80, 40), .35)
+    sweep, tuft = rough(rng, 8), rough(rng, 32)
+    heather = sweep * .35 + tuft * .65
+    paint(ground, heather > .55, (62, 66, 38), .65)
+    paint(ground, heather > .68, (82, 66, 54), .6)
+    paint(ground, heather > .77, (104, 76, 92), .55)
     # Each tuft lies in its own small shadow.
     low = np.roll(tuft, (1, -1), (0, 1)) - tuft
     ground *= (1 - np.clip(low * 1.3, -.1, .15))[..., None]
