@@ -213,7 +213,9 @@ def cross_models(by_id):
 
 def ground_textures(by_id, pages):
     """Grass and water as square tiles seen from straight above."""
-    for name, number in (('grass', 3981), ('water', 4061), ('rough', 4000), ('rocks', 4023)):
+    # The four fields are OpenGFX's farmland when ripe, ploughed, green and greening.
+    for name, number in (('grass', 3981), ('water', 4061), ('rough', 4000), ('rocks', 4023),
+                         ('field1', 4240), ('field2', 4126), ('field3', 4183), ('field4', 4202)):
         s = by_id[number]
         x, y, w, h = s['rect']
         picture = filled(pages[s['atlas']].crop((x, y, x + w, y + h)))
@@ -222,6 +224,8 @@ def ground_textures(by_id, pages):
         for col in range(32):
             for line in range(32):
                 a, b = (line + 0.5) / 32, (col + 0.5) / 32
+                if name.startswith('field'):                          # clear of the tile's dark outline
+                    a, b = 0.06 + 0.88 * a, 0.06 + 0.88 * b
                 px = min(w - 1, max(0, int((b - a) * 32 - ox)))
                 py = min(h - 1, max(0, int((a + b) * 16 - oy)))
                 square.putpixel((col, line), picture.getpixel((px, py)))
@@ -229,6 +233,14 @@ def ground_textures(by_id, pages):
             # Seen from straight above and tiled in 3D, the full sprite reads as dark smudges, so
             # it is mixed half and half with the grass beside it.
             square = Image.blend(Image.open(os.path.join(OUT, 'grass.png')).convert('RGBA'), square, 0.5)
+        if name.startswith('field'):
+            # The furrows fade when seen from straight above, so every fourth column is shaded,
+            # and the whole is a little lighter to stand apart from the grass.
+            for col in range(32):
+                for line in range(32):
+                    light = 1.22 * (0.72 if col % 4 == 0 else 1)
+                    r, g, b, alpha = square.getpixel((col, line))
+                    square.putpixel((col, line), (min(255, round(r * light)), min(255, round(g * light)), min(255, round(b * light)), alpha))
         square.save(os.path.join(OUT, name + '.png'))
 
 
