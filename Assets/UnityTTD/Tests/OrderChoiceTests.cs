@@ -13,7 +13,8 @@ namespace UnityTTD.Tests
 
         private static void Run(Simulation simulation, float seconds)
         {
-            for (int i = 0; i < (int)(seconds / Simulation.StepSeconds); i++) simulation.Step();
+            // Rounded, because the Unity editor's runtime would else come out one step short.
+            for (int i = 0; i < (int)System.Math.Round(seconds / Simulation.StepSeconds); i++) simulation.Step();
         }
 
         /// <summary>Steps until something is true, for at most this long.</summary>
