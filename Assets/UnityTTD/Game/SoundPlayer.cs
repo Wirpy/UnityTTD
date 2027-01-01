@@ -1,4 +1,7 @@
+using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using UnityEngine;
 using UnityTTD.Core;
 
@@ -16,6 +19,12 @@ namespace UnityTTD.Game
         private readonly Dictionary<SoundId, AudioClip> clips = new Dictionary<SoundId, AudioClip>();
         private readonly Dictionary<SoundId, float> lastPlayed = new Dictionary<SoundId, float>();
 
+        /// <summary>
+        /// The samples of the made sounds. The longest takes about a tenth of a second to make, so
+        /// they are made in the background before they are wanted.
+        /// </summary>
+        private readonly ConcurrentDictionary<SoundId, float[]> made = new ConcurrentDictionary<SoundId, float[]>();
+
         public SoundOptions Options { get; } = new SoundOptions();
 
         public SoundPlayer(GameObject owner)
@@ -25,6 +34,10 @@ namespace UnityTTD.Game
             source.spatialBlend = 0f;
             var saved = PlayerPrefs.GetString(PrefsKey, "");
             if (saved != "") JsonUtility.FromJsonOverwrite(saved, Options);
+            Task.Run(() =>
+            {
+                foreach (SoundId sound in Enum.GetValues(typeof(SoundId))) made.GetOrAdd(sound, SoundSynth.Make);
+            });
         }
 
         public void SaveOptions()
@@ -50,7 +63,7 @@ namespace UnityTTD.Game
             if (clip == null) clip = Resources.Load<AudioClip>("Sounds/" + sound);
             if (clip == null)
             {
-                var samples = SoundSynth.Make(sound);
+                var samples = made.GetOrAdd(sound, SoundSynth.Make);
                 clip = AudioClip.Create(sound.ToString(), samples.Length, 1, SoundSynth.SampleRate, false);
                 clip.SetData(samples, 0);
             }

@@ -67,6 +67,10 @@ Pick a tool, then click the map:
 
 Trains, buses, trucks and trams gather speed from a standstill. A train with a weak engine or a long load takes longer.
 
+## Self-test
+
+On Windows, `tools\selftest.ps1` builds the game, times frames, compares pictures and plays a few scenarios, then prints one page. See [docs/SELFTEST.md](docs/SELFTEST.md).
+
 ## Menu and sound
 
 The start menu has **New game** (map width and height, how many towns, terrain, sea and which edges have it, how many industries, starting year (any from 1920 to 2090), town road layout, vehicle breakdowns and map number; **Custom** takes an exact number of towns or industries or a mountain height up to 255, and **More land options** has the smoothness and variety of the hills and the share of the map that is water, as OpenTTD does), **Load game**, **Options** (sound volume and which sounds play) and **Quit**. During a game, press **Esc**, or use the menus on the toolbar; the game waits while the menu is open. What you pick on the new game screen replaces those values in `settings.json`.
