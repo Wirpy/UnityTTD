@@ -704,3 +704,6 @@ Reset lateness=Nollställ försening
 Expected=Väntad
 Scheduled=Planerad
 Clear timetable=Rensa tidtabellen
+Town names that would overlap=Ortnamn som skulle överlappa
+Larger town wins=Den större orten vinner
+Show them all=Visa alla

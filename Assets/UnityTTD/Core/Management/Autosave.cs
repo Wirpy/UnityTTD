@@ -26,6 +26,11 @@ namespace UnityTTD.Core
         public SpeedUnit speedUnit = SpeedUnit.Kmh;
         /// <summary>Names written on the map.</summary>
         public bool townNames = true;
+        /// <summary>
+        /// Writes the name of every town in view, over one another where they must, as OpenTTD
+        /// does. Otherwise names that would overlap are left out, the larger town keeping its own.
+        /// </summary>
+        public bool allTownNames;
         public bool stationNames = true;
         public bool waypointNames = true;
         /// <summary>Signs and station names of other companies.</summary>
