@@ -13,7 +13,7 @@ namespace UnityTTD.Core
 
         private static readonly (int dx, int dy)[] FlowSteps = { (1, 0), (-1, 0), (0, 1), (0, -1) };
 
-        private static void AddMountainRivers(GameMap map, int seed, int amount, int peak, List<List<TileCoord>> mainRivers)
+        private static void AddMountainRivers(GameMap map, int seed, int amount, int peak, bool rocks, List<List<TileCoord>> mainRivers)
         {
             int lowest = Math.Max(3, peak * 4 / 10), highest = peak * 7 / 10;
             var places = new List<TileCoord>();
@@ -49,13 +49,14 @@ namespace UnityTTD.Core
                 if (map[end] != TileType.Water || !map.IsFlat(end) || course.Count < 6) continue;
                 if (!TryCarve(map, course)) continue;
                 springs.Add(spring);
+                mainRivers.Add(course);
+                if (!rocks) continue;
                 // It wells up among bare rock.
                 foreach (var (dx, dy) in new[] { (-1, 0), (1, 0), (0, -1), (0, 1), (-1, -1), (1, 1) })
                 {
                     var near = spring.Offset(dx, dy);
                     if (map.Contains(near) && map[near] == TileType.Grass) map.SetCover(near, GroundCover.Crag);
                 }
-                mainRivers.Add(course);
             }
         }
 

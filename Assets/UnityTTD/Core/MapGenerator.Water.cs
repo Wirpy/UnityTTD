@@ -154,7 +154,7 @@ namespace UnityTTD.Core
         /// and never raises land. With a peak, the land has ranges of about that height: rivers
         /// run down from them first, and the others keep to the low ground.
         /// </summary>
-        public static void AddRivers(GameMap map, int seed, int amount, int peak = 0)
+        public static void AddRivers(GameMap map, int seed, int amount, int peak = 0, bool rocks = false)
         {
             if (amount <= 0) return;
             var random = new Random(unchecked(seed * 89 + 17));
@@ -163,7 +163,7 @@ namespace UnityTTD.Core
             int wanted = Math.Max(1, area / 2304) * (amount == 1 ? 2 : amount == 3 ? 3 : 5);
             int shortest = Math.Max(6, Math.Min(map.ShorterSide, LargestCoastSide) / 8);
             var mainRivers = new List<List<TileCoord>>();
-            if (peak > 0) AddMountainRivers(map, seed, amount, peak, mainRivers);
+            if (peak > 0) AddMountainRivers(map, seed, amount, peak, rocks, mainRivers);
             int highestSpring = peak > 0 ? Math.Max(2, peak / 4) : GameMap.MaxHeight;
             bool large = Math.Max(map.Width, map.Height) > 256;
 

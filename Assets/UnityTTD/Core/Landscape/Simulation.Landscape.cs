@@ -80,6 +80,12 @@ namespace UnityTTD.Core
         private void ScatterRocks()
         {
             int area = Map.Area;
+            if (Settings.NaturalLand)
+            {
+                // Here and there some bare rock. The rest of the wild ground has its own places.
+                for (int i = area / 768; i > 0; i--) Patch(GroundCover.Crag, 2 + landscape.Next(8));
+                return;
+            }
             for (int i = area / 96; i > 0; i--) Patch(GroundCover.Rough, 1 + landscape.Next(8));
             for (int i = area / 384; i > 0; i--) Patch(GroundCover.Rocks, 3 + landscape.Next(10));
         }
