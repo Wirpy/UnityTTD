@@ -14,7 +14,7 @@ namespace UnityTTD.Game
         private const float BankReach = 0.85f, ShortBankReach = 0.45f;
 
         /// <summary>How far towards the corner a bank's shore bends, and in how many pieces it is drawn.</summary>
-        private const float BankBow = 0.6f;
+        private const float BankBow = 0.2f;
         private const int BankSteps = 5;
 
         /// <summary>South-west, north-west, north-east and south-east, in the order of a tile's corners.</summary>

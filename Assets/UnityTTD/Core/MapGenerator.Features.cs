@@ -374,9 +374,12 @@ namespace UnityTTD.Core
                 for (int x = 0; x < map.Width; x++)
                 {
                     var tile = new TileCoord(x, y);
-                    if (map[tile] != TileType.Grass) continue;
+                    // Trees would leave squares of grass in the rock, so none grow there.
+                    if (map[tile] != TileType.Grass && map[tile] != TileType.Trees) continue;
                     double high = map.TileHeight(tile) + (ragged.At(x, y) - 0.5) * peak * 0.2;
-                    if (high > peak * 0.58) map.SetCover(tile, GroundCover.Crag);
+                    if (high <= peak * 0.58) continue;
+                    map[tile] = TileType.Grass;
+                    map.SetCover(tile, GroundCover.Crag);
                 }
             }
         }
