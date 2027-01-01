@@ -101,12 +101,12 @@ namespace UnityTTD.Game
 
             GUILayout.BeginHorizontal();
             GUILayout.Label("Company", GUILayout.Width(70f));
-            companyName = GUILayout.TextField(companyName, Simulation.MaxNameLength);
+            companyName = TextBox("company name", companyName, Simulation.MaxNameLength);
             if (Small("Rename")) Do(new SetCompanyNameCommand(companyName), r => Report(r, "Renamed."));
             GUILayout.EndHorizontal();
             GUILayout.BeginHorizontal();
             GUILayout.Label("Manager", GUILayout.Width(70f));
-            managerName = GUILayout.TextField(managerName, Simulation.MaxNameLength);
+            managerName = TextBox("manager name", managerName, Simulation.MaxNameLength);
             if (Small("Rename")) Do(new SetManagerNameCommand(managerName), r => Report(r, "Renamed."));
             GUILayout.EndHorizontal();
 

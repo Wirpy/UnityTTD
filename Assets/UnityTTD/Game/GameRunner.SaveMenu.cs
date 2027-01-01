@@ -96,7 +96,7 @@ namespace UnityTTD.Game
         private void DrawSave()
         {
             GUILayout.Label("Name");
-            saveName = GUILayout.TextField(saveName, 80, GUILayout.Height(28f));
+            saveName = TextBox("save name", saveName, 80, GUILayout.Height(28f));
             bool replaces = false;
             foreach (var save in saves) replaces |= string.Equals(save.Name, saveName.Trim(), System.StringComparison.OrdinalIgnoreCase);
             if (MenuButton(replaces ? "Replace this save" : "Save"))

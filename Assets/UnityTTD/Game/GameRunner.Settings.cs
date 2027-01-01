@@ -215,7 +215,7 @@ namespace UnityTTD.Game
             if (Event.current.type == EventType.Layout) ruleFilterShown = ruleFilter.Trim();
             GUILayout.BeginHorizontal();
             GUILayout.Label(T("Filter"), GUILayout.ExpandWidth(false));
-            ruleFilter = GUILayout.TextField(ruleFilter, 40, GUILayout.Height(28f));
+            ruleFilter = TextBox("settings filter", ruleFilter, 40, GUILayout.Height(28f));
             if (GUILayout.Button("X", GUILayout.Width(28f), GUILayout.Height(28f))) ruleFilter = "";
             GUILayout.EndHorizontal();
         }
