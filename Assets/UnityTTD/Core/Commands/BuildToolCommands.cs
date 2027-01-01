@@ -154,8 +154,9 @@ namespace UnityTTD.Core
     }
 
     /// <summary>
-    /// Builds road, or tramway, on each tile of a drag. What will not take it is left out; the
-    /// command is only refused if nothing at all could be built.
+    /// Builds road, or tramway, along a drag. As in OpenTTD, tiles that will not take it are passed
+    /// over until the road has got going, and after that the first one ends it, so that no road is
+    /// left cut off beyond. The command is only refused if nothing at all could be built.
     /// </summary>
     public sealed class BuildRoadLineCommand : Command
     {
@@ -185,16 +186,21 @@ namespace UnityTTD.Core
             if (Tiles == null || Tiles.Count == 0 || Tiles.Count > BuildPlan.Longest) return CommandResult.Fail("Nothing to build.");
             var refused = CommandResult.Success;
             var left = CommandResult.Success;
-            bool built = false;
+            bool built = false, going = false;
             foreach (var tile in Tiles)
             {
-                if (game.Map.Contains(tile) && (Tram ? game.Map.HasTram(tile) : game.Map[tile] == TileType.Road)) continue;
+                if (game.Map.Contains(tile) && (Tram ? game.Map.HasTram(tile) : game.Map[tile] == TileType.Road))
+                {
+                    going = true;
+                    continue;
+                }
                 var result = Tram ? game.BuildTram(tile) : game.BuildRoad(tile);
-                if (result.Ok) built = true;
+                if (result.Ok) built = going = true;
                 else
                 {
                     if (refused.Ok) refused = result;
                     if (left.Ok && Simulation.GroundRefuses(result.Error)) left = result.Where(tile);
+                    if (going) break;
                 }
             }
             Left = !Tram && left.Ok ? game.StepInRoad(Tiles) : left;
