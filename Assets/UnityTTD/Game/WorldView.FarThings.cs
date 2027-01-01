@@ -20,9 +20,9 @@ namespace UnityTTD.Game
         private const float FarThingsFrom = 320f, FarThingsTo = 430f;
         private const float MakeThingsWithin = FarThingsTo + 25f, DropThingsBeyond = FarThingsTo + 90f;
         private const double FarThingsMilliseconds = 3.0;
-        /// <summary>Fewer trees than stand on a tile drawn in full, each a little larger.</summary>
-        private const int FarTreesOnATile = 2;
-        private const float FarTreeSize = 0.85f * 1.15f;
+        /// <summary>As many trees, and as large, as on a tile drawn in full, so that one takes the other's place unseen.</summary>
+        private const int FarTreesOnATile = 3;
+        private const float FarTreeSize = 0.85f;
 
         private struct FarTree
         {

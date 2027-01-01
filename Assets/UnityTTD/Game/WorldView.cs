@@ -145,6 +145,8 @@ namespace UnityTTD.Game
                 DrawTunnels(tile, holder);
                 DrawOnFreeTrack(tile, holder, buried: true);
             }
+            // A square is not shown until all of it is there.
+            if (drawing == new Vector2Int(x / Chunk, y / Chunk)) holder.gameObject.SetActive(false);
         }
 
         /// <summary>A heap of earth behind two striped barriers.</summary>

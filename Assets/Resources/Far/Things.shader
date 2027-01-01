@@ -40,6 +40,8 @@ Shader "UnityTTD/Far things"
             float2 uv : TEXCOORD0;
             float3 positionWS : TEXCOORD1;
             float2 foot : TEXCOORD2;
+            // 1 where it stands whole, falling to 0 as it is left out.
+            float keep : TEXCOORD3;
         };
 
         Varyings Vertex(Attributes input)
@@ -49,8 +51,9 @@ Shader "UnityTTD/Far things"
             bool tree = input.colour.a < 0.5;
             // Each goes at a distance of its own, so that they thin out and end in no line.
             float3 foot = float3(input.foot.x, at.y, input.foot.y);
-            bool gone = Farness(foot) > Hash(input.foot + (tree ? input.positionOS.xz : 0)) * 0.999
-                || (tree ? _FarShown.x : _FarShown.y) < 0.5;
+            float goes = 0.125 + 0.875 * Hash(input.foot + (tree ? input.positionOS.xz : 0));
+            output.keep = saturate((goes - Farness(foot)) * 8);
+            bool gone = output.keep <= 0 || (tree ? _FarShown.x : _FarShown.y) < 0.5;
             if (tree)
             {
                 at += UNITY_MATRIX_V[0].xyz * input.offset.x + UNITY_MATRIX_V[1].xyz * input.offset.y;
@@ -68,6 +71,7 @@ Shader "UnityTTD/Far things"
         half4 Surface(Varyings input)
         {
             CutDrawn(input.positionCS.xy, input.foot);
+            clip(input.keep - Turn(input.positionCS.xy) - 0.001);
             if (input.colour.a > 0.5) return input.colour;
             half4 colour = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, input.uv);
             clip(colour.a - 0.4);

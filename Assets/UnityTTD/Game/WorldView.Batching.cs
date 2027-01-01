@@ -44,6 +44,7 @@ namespace UnityTTD.Game
         {
             float now = Time.unscaledTime;
             unmerged[chunk] = new Waiting { Since = unmerged.TryGetValue(chunk, out var had) ? had.Since : now, Last = now };
+            Relist(chunk);
             Discard(chunk);
         }
 
@@ -51,6 +52,7 @@ namespace UnityTTD.Game
         private void Discard(Vector2Int chunk)
         {
             if (!merged.TryGetValue(chunk, out var was)) return;
+            Relist(chunk);
             merged.Remove(chunk);
             foreach (var renderer in was.Replaced)
             {
@@ -96,6 +98,8 @@ namespace UnityTTD.Game
 
         private void Merge(Vector2Int chunk)
         {
+            // Listed again after this, with the merged shapes in place of the tiles' own.
+            Relist(chunk);
             Discard(chunk);
             var map = simulation.Map;
             var made = new Merged { Holder = new GameObject("Merged") };

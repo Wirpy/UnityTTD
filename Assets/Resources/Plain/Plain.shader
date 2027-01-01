@@ -8,6 +8,7 @@ Shader "UnityTTD/Plain"
         _Color ("Colour", Color) = (1, 1, 1, 1)
         _MainTex ("Texture", 2D) = "white" {}
         _Fade ("See-through", Float) = 0
+        _Gone ("Faded out", Float) = 0
         _Grid ("Only the edges", Float) = 0
     }
     SubShader
@@ -16,6 +17,7 @@ Shader "UnityTTD/Plain"
 
         HLSLINCLUDE
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+        #include "Assets/UnityTTD/Shaders/Dissolve.hlsl"
 
         TEXTURE2D(_MainTex);
         SAMPLER(sampler_MainTex);
@@ -27,6 +29,8 @@ Shader "UnityTTD/Plain"
             half _Fade;
             // Set for the ground in the underground view: only the edges of each tile are left.
             half _Grid;
+            // Set for single renderers, while their square comes or goes.
+            float _Gone;
         CBUFFER_END
 
         struct Attributes
@@ -48,6 +52,7 @@ Shader "UnityTTD/Plain"
 
         void Cut(Varyings input)
         {
+            Dissolve(input.positionCS.xy, _Gone);
             if (_Grid > 0.5)
             {
                 float2 edge = min(input.uv, 1 - input.uv);

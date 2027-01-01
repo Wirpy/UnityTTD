@@ -127,6 +127,7 @@ namespace UnityTTD.Game
             }
             UpdateFar(focus, detail, allAtOnce);
             UpdateFarThings(focus, allAtOnce);
+            SyncFades();
             TellFarShaders();
         }
 
@@ -139,6 +140,7 @@ namespace UnityTTD.Game
             DrawTile(new TileCoord(chunk.x * Chunk + drawnOfIt % wide, chunk.y * Chunk + drawnOfIt / wide));
             if (++drawnOfIt < wide * high) return;
             drawing = null;
+            FinishSquare(chunk);
         }
 
         private void Draw(Vector2Int chunk)
@@ -154,6 +156,7 @@ namespace UnityTTD.Game
         private void Drop(Vector2Int chunk)
         {
             chunks.Remove(chunk);
+            fading.Remove(chunk);
             FarDrawn(chunk, 0f);
             if (drawing == chunk) drawing = null;
             Discard(chunk);
@@ -209,6 +212,7 @@ namespace UnityTTD.Game
                 Draw(chunk);
             }
             foreach (var chunk in chunks) FarDrawn(chunk, 1f);
+            SyncFades();
             TellFarShaders();
             industriesStale = true;
         }
