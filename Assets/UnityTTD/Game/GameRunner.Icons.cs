@@ -72,7 +72,8 @@ namespace UnityTTD.Game
         /// <summary>Drawn as a window, so that it lies over the others.</summary>
         private void DrawTooltip()
         {
-            if (string.IsNullOrEmpty(shownTip)) return;
+            // Unity keeps naming a button that has the keyboard, so nothing is named out over the map.
+            if (string.IsNullOrEmpty(shownTip) || !OverUi(Event.current.mousePosition)) return;
             var style = panels[(int)Tint.Cream];
             var words = new GUIContent(shownTip);
             var size = nameStyle.CalcSize(words);
