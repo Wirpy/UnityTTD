@@ -1,3 +1,4 @@
+using System.Linq;
 using NUnit.Framework;
 using UnityTTD.Core;
 
@@ -295,12 +296,36 @@ namespace UnityTTD.Tests
 
             int start = mine.Rate;
             bool changed = false;
-            for (int month = 0; month < 200 && !changed && simulation.Cargo.News.Count == 0; month++)
+            for (int month = 0; month < 200 && !changed; month++)
             {
                 Run(simulation, 60f);
                 changed = mine.Rate != start;
             }
-            Assert.Greater(simulation.Cargo.News.Count, 0);
+            Assert.IsTrue(changed);
+            Assert.AreEqual(0, simulation.Cargo.News.Count(line => line.Contains("Production at")), "Nothing serves any of them.");
+        }
+
+        [Test]
+        public void ProductionNewsComesOnlyFromServedIndustries()
+        {
+            var simulation = new Simulation(new GameSettings(), TestContent());
+            Connect(simulation, Named(simulation, "mine"), Named(simulation, "plant"));
+            for (int month = 0; month < 300 && !simulation.Cargo.News.Any(line => line.Contains("Production at")); month++) Run(simulation, 60f);
+            var line = simulation.Cargo.News.First(text => text.Contains("Production at"));
+            StringAssert.Contains("%", line);
+        }
+
+        [Test]
+        public void AnEmptyStartHasNothingOfTheCompanys()
+        {
+            var simulation = new Simulation(new GameSettings { emptyStart = true });
+            Assert.AreEqual(0, simulation.Buses.Count);
+            Assert.AreEqual(0, simulation.Stops.Count);
+            for (int y = 0; y < simulation.Map.Height; y++)
+            {
+                for (int x = 0; x < simulation.Map.Width; x++) Assert.AreNotEqual(TileType.RoadDepot, simulation.Map[new TileCoord(x, y)]);
+            }
+            Run(simulation, 90f);
         }
 
         [Test]
