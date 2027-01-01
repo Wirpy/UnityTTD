@@ -16,6 +16,13 @@ namespace UnityTTD.Game
         private readonly Dictionary<TrackCurve, Transform> curves = new Dictionary<TrackCurve, Transform>();
         private readonly Dictionary<TrackCurve, RailType> curveKinds = new Dictionary<TrackCurve, RailType>();
         private Transform parent;
+        /// <summary>
+        /// Tiles that have changed and wait to be drawn again. A new month changes hundreds at once,
+        /// too many to draw in one frame.
+        /// </summary>
+        private readonly HashSet<TileCoord> stale = new HashSet<TileCoord>();
+        private readonly Queue<TileCoord> waiting = new Queue<TileCoord>();
+        private const double RedrawMillisecondsEachFrame = 8;
 
         public void Build(Simulation source)
         {
@@ -42,6 +49,7 @@ namespace UnityTTD.Game
         public void DrawTile(TileCoord tile)
         {
             var map = simulation.Map;
+            stale.Remove(tile);
             if (!IsDrawn(tile)) return;
             Unmerge(new Vector2Int(tile.X / Chunk, tile.Y / Chunk));
             int x = tile.X, y = tile.Y, index = y * map.Width + x;
@@ -525,13 +533,17 @@ namespace UnityTTD.Game
             {
                 changed.Add(built);
                 LowerBackdrop(built);
-                DrawAround(built);
+                for (int dy = -1; dy <= 1; dy++)
+                {
+                    for (int dx = -1; dx <= 1; dx++) Await(built.Offset(dx, dy));
+                }
                 // Converting and signalling change a bridge or tunnel along its whole length.
                 var span = simulation.Map.SpanAt(built);
                 if (span == null) continue;
-                DrawTile(span.Other(built));
-                foreach (var between in span.Between()) DrawTile(between);
+                Await(span.Other(built));
+                foreach (var between in span.Between()) Await(between);
             }
+            DrawWaiting();
             RepaveAround(changed);
             UpdateBackdrop();
 
@@ -570,6 +582,25 @@ namespace UnityTTD.Game
             RefreshEffects();
             RefreshAlive();
             MergeWaiting();
+        }
+
+        private void Await(TileCoord tile)
+        {
+            if (simulation.Map.Contains(tile) && stale.Add(tile)) waiting.Enqueue(tile);
+        }
+
+        /// <summary>Draws as many of the waiting tiles as fit in a few milliseconds, oldest first.</summary>
+        private void DrawWaiting()
+        {
+            var taken = System.Diagnostics.Stopwatch.StartNew();
+            while (waiting.Count > 0)
+            {
+                var tile = waiting.Dequeue();
+                // One drawn some other way in the meantime is done with.
+                if (!stale.Contains(tile)) continue;
+                DrawTile(tile);
+                if (taken.Elapsed.TotalMilliseconds >= RedrawMillisecondsEachFrame) break;
+            }
         }
 
         private void Place(Transform shape, RoadVehicle vehicle)
