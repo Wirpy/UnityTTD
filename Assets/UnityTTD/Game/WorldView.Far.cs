@@ -24,7 +24,7 @@ namespace UnityTTD.Game
         /// <summary>Tiles painted before the clock is looked at again. A whole row of a large map is too many.</summary>
         private const int FarPaintRun = 128;
         /// <summary>Seconds for a square drawn in full to take the sheet's place.</summary>
-        private const float FadeSeconds = 0.5f;
+        private const float FadeSeconds = 0.25f;
 
         // What the land shader takes a tile to be, beside its colour.
         private const byte KindGrass = 0, KindPlain = 1, KindWater = 2, KindTrees = 3, KindBuilt = 4;
@@ -237,7 +237,9 @@ namespace UnityTTD.Game
                 var nearest = new Vector3(Mathf.Clamp(eye.x, block.X, block.X + block.Wide), 0f,
                     Mathf.Clamp(eye.z, block.Y, block.Y + block.High));
                 float away = Vector3.Distance(eye, nearest);
-                int step = away < 200f ? 1 : away < 450f ? 2 : away < 1000f ? 4 : CoarsestStep;
+                static int StepAt(float distance) => distance < 200f ? 1 : distance < 450f ? 2 : distance < 1000f ? 4 : CoarsestStep;
+                // A block keeps its fineness until well past the distance, as each change is seen.
+                int step = Mathf.Clamp(block.Step, StepAt(away * 0.9f), StepAt(away * 1.1f));
                 // Beside the drawn squares the sheet has to meet them tile for tile.
                 var off = new Vector2(focus.x - Mathf.Clamp(focus.x, block.X, block.X + block.Wide),
                     focus.z - Mathf.Clamp(focus.z, block.Y, block.Y + block.High));
@@ -467,6 +469,7 @@ namespace UnityTTD.Game
                 farDrawn.Apply();
             }
             Shader.SetGlobalTexture("_FarDrawn", farDrawn);
+            Shader.SetGlobalFloat("_FarNow", Time.unscaledTime);
             Shader.SetGlobalVector("_FarSquares", new Vector4(farSquaresAcross, farSquaresUp, Chunk, 0f));
             Shader.SetGlobalVector("_FarRange", new Vector4(FarThingsFrom, FarThingsTo, 0f, 0f));
             Shader.SetGlobalColor("_FarCanopy", (Color)farCanopy);
