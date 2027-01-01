@@ -168,14 +168,21 @@ namespace UnityTTD.Core
             return true;
         }
 
-        /// <summary>
-        /// Monthly change, as OpenTTD behaves. Raw industries sometimes rise or fall, more likely
-        /// rising the more of their output is carried away. Returns false if it closes down.
-        /// </summary>
-        internal bool EndMonth(Random random, bool smooth = true)
+        /// <summary>Closes the books on a month, for every industry at once.</summary>
+        internal void CloseMonth()
         {
-            float transported = Transported = madeThisMonth == 0 ? 0f : (float)sentThisMonth / madeThisMonth;
+            Transported = madeThisMonth == 0 ? 0f : (float)sentThisMonth / madeThisMonth;
             madeThisMonth = sentThisMonth = 0;
+        }
+
+        /// <summary>
+        /// Monthly change, as OpenTTD behaves, on the industry's own day. Raw industries sometimes rise
+        /// or fall, more likely rising the more of their output was carried away last month. Returns
+        /// false if it closes down.
+        /// </summary>
+        internal bool Change(Random random, bool smooth = true)
+        {
+            float transported = Transported;
             if (Wrecked)
             {
                 wreckedMonths--;

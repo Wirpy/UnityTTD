@@ -147,10 +147,9 @@ namespace UnityTTD.Core
             {
                 if (tile.Equals(removed) || (!Map.HasTram(tile) && !tile.Equals(added)) || Map.SpanAt(tile) != null) continue;
                 if (Map.IsFlat(tile)) continue;
-                if (Map.SlopeAt(tile) == Slope.Other) return false;
                 foreach (var next in Map.TramLinks(tile, added, removed))
                 {
-                    if (!SlopeTakes(tile, next.X != tile.X, next.Y != tile.Y)) return false;
+                    if (next.X != tile.X && next.Y != tile.Y || !LevelAsBuilt(tile, Track.Toward(tile, next))) return false;
                 }
             }
             return true;

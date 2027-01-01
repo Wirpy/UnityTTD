@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using NUnit.Framework;
 using UnityTTD.Core;
 
@@ -7,7 +8,10 @@ namespace UnityTTD.Tests
     {
         private static void Ok(CommandResult result) => Assert.IsTrue(result.Ok, result.Error);
 
-        /// <summary>A flat stretch of grass, with the corner at (x+3, y) of the area raised one level.</summary>
+        /// <summary>
+        /// A flat stretch of grass with one corner raised a level: the north east corner of the
+        /// second tile along, which leaves that tile with one corner up.
+        /// </summary>
         private static (Simulation, TileCoord) OneCorner()
         {
             var simulation = new Simulation(new GameSettings { startMoney = 1000000 });
@@ -32,7 +36,6 @@ namespace UnityTTD.Tests
                         for (int dx = -2; dx <= 10; dx++) map[new TileCoord(x + dx, y + dy)] = TileType.Grass;
                     }
                     var at = new TileCoord(x, y);
-                    // The north east corner of the second tile: that tile has one corner up.
                     Ok(simulation.ChangeHeight(at.X + 2, at.Y + 1, 1));
                     return (simulation, at);
                 }
@@ -57,7 +60,7 @@ namespace UnityTTD.Tests
         }
 
         [Test]
-        public void ARampIsKeptBySavingAndCopying()
+        public void ARampIsKeptByCopying()
         {
             var (simulation, at) = OneCorner();
             var slope = at.Offset(1, 0);
@@ -68,53 +71,8 @@ namespace UnityTTD.Tests
             Assert.AreEqual(Side.East, copy.Map.RampAt(slope));
         }
 
-        [TestCase(false)]
-        [TestCase(true)]
-        public void TrackFromALevelFoundationGoesOnToTheGroundByARamp(bool road)
-        {
-            var (simulation, at) = OneCorner();
-            var slope = at.Offset(1, 0);
-            // Founded level, as games saved before ramps have it.
-            simulation.Map.SetFoundation(slope, true);
-            if (road) Ok(simulation.BuildRoad(slope));
-            else Ok(simulation.BuildRail(slope, TrackPieces.WestEast));
-            simulation.Map.SetFoundation(slope, true);
-
-            var west = at;
-            if (road) Ok(simulation.BuildRoad(west));
-            else Ok(simulation.BuildRail(west, TrackPieces.WestEast));
-
-            Assert.AreEqual(Side.East, simulation.Map.RampAt(slope));
-            Assert.IsTrue(simulation.Map.Joins(slope, west));
-        }
-
-        [TestCase(false)]
-        [TestCase(true)]
-        public void ALineDraggedUpOrDownTheSlopeNeedsNoLevelling(bool down)
-        {
-            var (simulation, at) = OneCorner();
-            var tiles = new System.Collections.Generic.List<TileCoord>();
-            for (int i = 0; i < 5; i++) tiles.Add(at.Offset(down ? 4 - i : i, 0));
-
-            Ok(simulation.BuildRailLine(tiles));
-
-            for (int i = 1; i < tiles.Count; i++) Assert.IsTrue(simulation.Map.Joins(tiles[i - 1], tiles[i]));
-        }
-
         [Test]
-        public void ADiagonalLineOverASlopeIsNotRefused()
-        {
-            var (simulation, at) = OneCorner();
-            var tiles = new System.Collections.Generic.List<TileCoord> { at };
-            for (int i = 1; i < 6; i++) tiles.Add(tiles[i - 1].Offset(i % 2, 1 - i % 2));
-
-            Ok(simulation.BuildRailLine(tiles));
-
-            for (int i = 1; i < tiles.Count; i++) Assert.IsTrue(simulation.Map.Joins(tiles[i - 1], tiles[i]));
-        }
-
-        [Test]
-        public void ACornerPieceOnASlopeNeedsNoFoundation()
+        public void TrackOnTheFlatSideOfASlopeNeedsNoFoundation()
         {
             var (simulation, at) = OneCorner();
             var slope = at.Offset(1, 0);
@@ -122,6 +80,50 @@ namespace UnityTTD.Tests
             Ok(simulation.BuildRail(slope, Track.Joining(Side.West, Side.South)));
 
             Assert.IsFalse(simulation.Map.HasFoundation(slope));
+        }
+
+        [Test]
+        public void ACornerPieceThatWouldTiltOrStepIsRefused()
+        {
+            var (simulation, at) = OneCorner();
+            // From the raised corner's side to a side that lies flat at the bottom.
+            var refused = simulation.BuildRail(at.Offset(1, 0), Track.Joining(Side.North, Side.West));
+
+            Assert.IsFalse(refused.Ok);
+            Assert.IsFalse(simulation.Map.HasFoundation(at.Offset(1, 0)));
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void TrackFromAnOldLevelFoundationGoesOnToTheGroundByARamp(bool road)
+        {
+            var (simulation, at) = OneCorner();
+            var slope = at.Offset(1, 0);
+            if (road) Ok(simulation.BuildRoad(slope));
+            else Ok(simulation.BuildRail(slope, TrackPieces.WestEast));
+            // Founded level, as games saved before ramps have it.
+            simulation.Map.SetFoundation(slope, true);
+
+            if (road) Ok(simulation.BuildRoad(at));
+            else Ok(simulation.BuildRail(at, TrackPieces.WestEast));
+
+            Assert.AreEqual(Side.East, simulation.Map.RampAt(slope));
+            Assert.IsTrue(simulation.Map.Joins(slope, at));
+        }
+
+        [TestCase(false, false)]
+        [TestCase(false, true)]
+        [TestCase(true, false)]
+        [TestCase(true, true)]
+        public void ALineUpOrDownTheSlopeJoinsAllTheWay(bool road, bool down)
+        {
+            var (simulation, at) = OneCorner();
+            var tiles = new List<TileCoord>();
+            for (int i = 0; i < 5; i++) tiles.Add(at.Offset(down ? 4 - i : i, 0));
+
+            foreach (var tile in tiles) Ok(road ? simulation.BuildRoad(tile) : simulation.BuildRail(tile, TrackPieces.WestEast));
+
+            for (int i = 1; i < tiles.Count; i++) Assert.IsTrue(simulation.Map.Joins(tiles[i - 1], tiles[i]));
         }
     }
 }

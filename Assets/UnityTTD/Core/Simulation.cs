@@ -75,19 +75,19 @@ namespace UnityTTD.Core
             }
             else
             {
-                var road = PathFinder.Find(Map, west.Centre, east.Centre,
+                var road = settings.emptyStart ? null : PathFinder.Find(Map, west.Centre, east.Centre,
                     t => Map[t] != TileType.Water && Map[t] != TileType.House);
-                if (road == null) throw new InvalidOperationException("No road can be built between the towns.");
-                foreach (var tile in road) Map[tile] = TileType.Road;
+                if (road != null) foreach (var tile in road) Map[tile] = TileType.Road;
+                else if (!settings.emptyStart) throw new InvalidOperationException("No road can be built between the towns.");
                 MapGenerator.AddMoreTowns(Map, settings, towns, level: false);
                 CreateIndustries(content);
-                if (!settings.editing) AddStartingRoadDepot(road);
+                if (!settings.editing && road != null) AddStartingRoadDepot(road);
                 MapGenerator.AddTrees(Map, random);
                 MapGenerator.AddHills(Map, settings.seed, settings.hillHeight, settings.smoothness, settings.variety);
                 MapGenerator.AddRivers(Map, settings.seed, settings.rivers);
                 CreateZonedIndustries();
 
-                if (!settings.editing)
+                if (!settings.editing && road != null)
                 {
                     var westStop = AddStop(road.Find(t => Map.IsStraightRoad(t)));
                     var eastStop = AddStop(road.FindLast(t => Map.IsStraightRoad(t)));
@@ -239,23 +239,20 @@ namespace UnityTTD.Core
             if (JoinsCrossingAlongTrack(tile)) return CommandResult.Fail("Road cannot run along the track at a level crossing.");
             if (BendsIntoCrossing(tile, added: tile)) return CommandResult.Fail("Road can only cross track straight, not diagonally.");
             if (StopBends(added: tile)) return CommandResult.Fail("A drive-through stop needs straight road.");
-            var founded = new List<TileCoord>();
-            var reshaped = new List<(TileCoord tile, Side? ramp)>();
-            if (!FoundRoad(tile, founded, reshaped)) return CommandResult.Fail(WrongSlope);
-            GroundRoad(tile, founded, reshaped);
+            var changed = new List<(TileCoord tile, Bed was)>();
+            if (!FoundRoad(tile, changed)) return CommandResult.Fail(WrongSlope);
+            int founded = changed.FindAll(c => Map.HasFoundation(c.tile)).Count;
             var result = RoadMeetsCliff(tile) ? CommandResult.Fail(Cliff)
-                : Pay(Settings.roadCost + founded.Count * Settings.foundationCost
+                : Pay(Settings.roadCost + founded * Settings.foundationCost
                     + (type == TileType.Trees ? Settings.clearTreesCost : type == TileType.Tramway ? 0 : GrassCost(tile)));
             if (!result.Ok)
             {
-                Unramp(reshaped);
-                Unfound(founded);
+                Unreshape(changed);
                 return result;
             }
             if (type == TileType.Trees) TreesCleared(tile);
             Map[tile] = TileType.Road;
-            changedTiles.AddRange(founded);
-            changedTiles.AddRange(reshaped.ConvertAll(r => r.tile));
+            foreach (var change in changed) changedTiles.Add(change.tile);
             Map.SetRoadOwner(tile, acting.Id);
             DropBentOneWays(tile);
             if (type == TileType.OwnedLand) Map.SetOwner(tile, Nobody);

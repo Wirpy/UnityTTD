@@ -231,18 +231,6 @@ namespace UnityTTD.Core
             && !Map.UnderBridge(tile) && Map.LayersAt(tile).Count == 0 && DockAt(tile) == null && !buoys.Contains(tile)
             && !ships.Exists(s => s.Uses(tile));
 
-        /// <summary>Whether straight road or track running the given way fits the ground.</summary>
-        private bool SlopeTakes(TileCoord tile, bool alongX, bool alongY)
-        {
-            switch (Map.SlopeAt(tile))
-            {
-                case Slope.Flat: return true;
-                case Slope.AlongX: return !alongY;
-                case Slope.AlongY: return !alongX;
-                default: return false;
-            }
-        }
-
         /// <summary>
         /// Whether adding or removing a road tile keeps road on slopes, there and beside it, from
         /// turning or running across the slope.
@@ -255,43 +243,158 @@ namespace UnityTTD.Core
                 {
                     var tile = changed.Offset(dx, dy);
                     if (!Map.Contains(tile) || tile.Equals(removed) || (Map[tile] != TileType.Road && !tile.Equals(added))) continue;
-                    if (!RoadTileFits(tile, added, removed) && !LiesAcross(tile)) return false;
+                    if (!RoadTileFits(tile, added, removed)) return false;
                 }
             }
             return true;
         }
 
+        /// <summary>
+        /// Road fits a tile if every side it leaves by is level as built, so that it never lies tilted
+        /// sideways. Road that runs corner to corner needs a flat top.
+        /// </summary>
         private bool RoadTileFits(TileCoord tile, TileCoord? added, TileCoord? removed)
         {
             if (Map.IsFlat(tile)) return true;
-            if (Map.SlopeAt(tile) == Slope.Other) return false;
+            bool linked = false;
             foreach (var next in Map.RoadLinks(tile, added, removed))
             {
-                if (!SlopeTakes(tile, next.X != tile.X, next.Y != tile.Y)) return false;
+                if (next.X != tile.X && next.Y != tile.Y) return false;
+                if (!LevelAsBuilt(tile, Track.Toward(tile, next))) return false;
+                linked = true;
             }
-            return true;
+            return linked || Map.SlopeAt(tile) != Slope.Other;
         }
 
-        /// <summary>
-        /// A straight piece climbs up its own kind of slope. A piece that cuts a corner lies on any
-        /// slope but a steep one, climbing gently, so that track can bend and run diagonally over
-        /// hills without steps.
-        /// </summary>
+        /// <summary>Track fits the ground as it is built if both sides it joins are level.</summary>
         private bool TrackFitsSlope(TileCoord tile, TrackPieces piece)
         {
             if (Map.IsFlat(tile)) return true;
             if (OnCurve(tile)) return false;
-            if (piece == TrackPieces.WestEast) return Map.SlopeAt(tile) == Slope.AlongX;
-            if (piece == TrackPieces.SouthNorth) return Map.SlopeAt(tile) == Slope.AlongY;
-            return !Steep(tile);
+            Track.Ends(piece, out var a, out var b);
+            return LevelAsBuilt(tile, a) && LevelAsBuilt(tile, b);
         }
 
-        /// <summary>Whether two corners of a tile's ground are more than a level apart.</summary>
-        private bool Steep(TileCoord tile) => Map.HighestCorner(tile) - Math.Min(
-            Math.Min(Map.CornerHeight(tile.X, tile.Y), Map.CornerHeight(tile.X + 1, tile.Y)),
-            Math.Min(Map.CornerHeight(tile.X, tile.Y + 1), Map.CornerHeight(tile.X + 1, tile.Y + 1))) > 1;
+        /// <summary>The two corners at the ends of a side of a tile.</summary>
+        private static void CornersOf(TileCoord tile, Side side, out (int x, int y) a, out (int x, int y) b)
+        {
+            int x = side == Side.East ? tile.X + 1 : tile.X, y = side == Side.North ? tile.Y + 1 : tile.Y;
+            bool upright = side == Side.East || side == Side.West;
+            a = (x, y);
+            b = upright ? (x, y + 1) : (x + 1, y);
+        }
 
-        private static bool IsStraight(TrackPieces piece) =>
-            piece == TrackPieces.WestEast || piece == TrackPieces.SouthNorth;
+        private bool LevelAsBuilt(TileCoord tile, Side side)
+        {
+            CornersOf(tile, side, out var a, out var b);
+            return Map.SurfaceCorner(tile, a.x, a.y) == Map.SurfaceCorner(tile, b.x, b.y);
+        }
+
+        private bool LevelInTheGround(TileCoord tile, Side side)
+        {
+            CornersOf(tile, side, out var a, out var b);
+            return Map.CornerHeight(a.x, a.y) == Map.CornerHeight(b.x, b.y);
+        }
+
+        /// <summary>Whether a side of a tile reaches as high as the tile does.</summary>
+        private bool ReachesTop(TileCoord tile, Side side)
+        {
+            CornersOf(tile, side, out var a, out var b);
+            return Math.Max(Map.CornerHeight(a.x, a.y), Map.CornerHeight(b.x, b.y)) == Map.HighestCorner(tile);
+        }
+
+        /// <summary>What goes under road or track on a tile.</summary>
+        private readonly struct Bed
+        {
+            public readonly bool Founded;
+            /// <summary>The side a ramp climbs to, if the foundation is one.</summary>
+            public readonly Side? Ramp;
+
+            public Bed(bool founded, Side? ramp = null)
+            {
+                Founded = founded;
+                Ramp = ramp;
+            }
+
+            public bool Same(Bed other) => Founded == other.Founded && Ramp == other.Ramp;
+        }
+
+        private Bed BedAt(TileCoord tile) => new Bed(Map.HasFoundation(tile), Map.RampAt(tile));
+
+        private void Lay(TileCoord tile, Bed bed)
+        {
+            if (bed.Ramp is Side high) Map.SetRamp(tile, high);
+            else Map.SetFoundation(tile, bed.Founded);
+        }
+
+        /// <summary>
+        /// What it takes for ways leaving by these sides, and through these corners, to lie on a
+        /// tile, as in OpenTTD: nothing where every side is level already; a ramp for a straight
+        /// way where one corner stands highest; a level top if every side and corner used reaches
+        /// that height. Null if none of these does. Every way then crosses a side at the height of
+        /// its higher corner, so neighbours always meet.
+        /// </summary>
+        private Bed? BedFor(TileCoord tile, ICollection<Side> sides, ICollection<(int x, int y)> corners = null)
+        {
+            int through = corners?.Count ?? 0;
+            bool asItIs = through == 0 || Map.HighestCorner(tile) == LowestCorner(tile);
+            bool level = true;
+            foreach (var side in sides)
+            {
+                asItIs &= LevelInTheGround(tile, side);
+                level &= ReachesTop(tile, side);
+            }
+            if (through > 0)
+            {
+                foreach (var (x, y) in corners) level &= Map.CornerHeight(x, y) == Map.HighestCorner(tile);
+            }
+            if (asItIs) return new Bed(false);
+            if (through == 0 && sides.Count == 2)
+            {
+                bool alongX = sides.Contains(Side.East) && sides.Contains(Side.West);
+                bool alongY = sides.Contains(Side.North) && sides.Contains(Side.South);
+                if ((alongX || alongY) && Map.RampSide(tile, alongX) is Side high) return new Bed(true, high);
+            }
+            return level ? new Bed(true) : (Bed?)null;
+        }
+
+        private int LowestCorner(TileCoord tile) => Math.Min(
+            Math.Min(Map.CornerHeight(tile.X, tile.Y), Map.CornerHeight(tile.X + 1, tile.Y)),
+            Math.Min(Map.CornerHeight(tile.X, tile.Y + 1), Map.CornerHeight(tile.X + 1, tile.Y + 1)));
+
+        private Bed? TrackBed(TileCoord tile, TrackPieces pieces)
+        {
+            var sides = new HashSet<Side>();
+            foreach (var piece in Track.All)
+            {
+                if ((pieces & piece) == 0) continue;
+                Track.Ends(piece, out var a, out var b);
+                sides.Add(a);
+                sides.Add(b);
+            }
+            return BedFor(tile, sides);
+        }
+
+        /// <summary>The bed for a road tile as it will be with one more road beside it, or itself.</summary>
+        private Bed? RoadBed(TileCoord tile, TileCoord added)
+        {
+            var sides = new HashSet<Side>();
+            var corners = new HashSet<(int x, int y)>();
+            foreach (var next in Map.RoadLinks(tile, added, anyHeight: true))
+            {
+                if (next.X != tile.X && next.Y != tile.Y) corners.Add((Math.Max(tile.X, next.X), Math.Max(tile.Y, next.Y)));
+                else sides.Add(Track.Toward(tile, next));
+            }
+            if (sides.Count == 0 && corners.Count == 0) return new Bed(Map.SlopeAt(tile) == Slope.Other && !Map.HasFoundation(tile));
+            // A road that ends on a slope carries on across the tile, as in OpenTTD.
+            if (sides.Count == 1 && corners.Count == 0)
+            {
+                var straight = new HashSet<Side>(sides);
+                foreach (var side in sides) straight.Add(Track.Opposite(side));
+                // Where it cannot go straight on, it may yet turn off from here.
+                if (BedFor(tile, straight) is Bed carried) return carried;
+            }
+            return BedFor(tile, sides, corners);
+        }
     }
 }
