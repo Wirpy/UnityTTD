@@ -206,7 +206,8 @@ namespace UnityTTD.Game
                 for (int m = 0; m < log.Months; m++) values[months - log.Months + m] = log.At(m, column);
                 lines.Add(new GraphLine { Colour = CargoColour(i), Values = values });
             }
-            Chart(lines, months == 1 ? "1 month ago" : $"{months} months ago", "last month", value => value.ToString("N0"));
+            // How many months ago, the last one at the right.
+            Chart(lines, months, i => i == months - 1 ? T("last") : $"-{months - i}", 1, value => value.ToString("N0"), ChartHeight);
             for (int i = 0; i < series.Count; i++)
             {
                 Key(hiddenHistory, i, CargoColour(i), $"{series[i].name}: {series[i].log.Last(series[i].column):N0}");

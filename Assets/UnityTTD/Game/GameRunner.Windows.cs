@@ -138,6 +138,7 @@ namespace UnityTTD.Game
                 case Window.Signs: return new Vector2(380f, 360f);
                 case Window.ExtraView: return new Vector2(360f, 300f);
                 case Window.Finances: return new Vector2(440f, 450f);
+                case Window.Graphs: return new Vector2(560f, 420f);
                 case Window.Company: return new Vector2(400f, 240f);
                 case Window.Infrastructure: return new Vector2(340f, 300f);
                 case Window.Goals: return new Vector2(360f, 200f);
@@ -477,6 +478,7 @@ namespace UnityTTD.Game
                 return open.Kind == Window.Finances ? $"{name} {T("Finances")}" : open.Kind == Window.Company ? name : $"{T("Infrastructure of")} {name}";
             }
             if (open.Kind == Window.CargoHistory) return $"{T(HistoryTitle())}: {T("Cargo history")}";
+            if (open.Kind == Window.Graphs) return T(GraphTitles[graph]);
             if (open.Kind == Window.Towns) return $"{T("Towns")} ({townsListed:N0} {T("of")} {simulation.Towns.Count:N0})";
             if (open.Kind == Window.Info || open.Kind == Window.Depot) return T(InfoTitle());
             if (open.Kind == Window.Vehicle || open.Kind == Window.Details || open.Kind == Window.Refit)

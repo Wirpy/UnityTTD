@@ -123,7 +123,16 @@ namespace UnityTTD.Game
                     Item("League", () => ShowCompanyPage(CompanyPage.League)),
                     Item("Performance", () => ShowCompanyPage(CompanyPage.Rating)),
                     Item("Goals", () => Open(Window.Goals)))));
-                buttons.Add(Button("graphs", "Graphs", _ => Toggle(Window.Graphs)));
+                buttons.Add(Button("graphs", "Graphs", at =>
+                {
+                    var items = new List<Choosable>();
+                    for (int i = 0; i < GraphNames.Length; i++)
+                    {
+                        int which = i;
+                        items.Add(Item(GraphTitles[which], () => ShowGraph(which), Find(Window.Graphs) != null && graph == which));
+                    }
+                    Drop("graphs", at, items.ToArray());
+                }));
                 buttons.Add(Button("industries", "Industries", at => Drop("industries", at,
                     Item("Industries", () => Open(Window.Industries)),
                     Item("Industry chain", () => Open(Window.Chain)))));
