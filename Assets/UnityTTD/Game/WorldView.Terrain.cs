@@ -38,6 +38,20 @@ namespace UnityTTD.Game
             var picture = wet ? "water" : GroundPicture(tile);
             mesh.uv = GroundCorners(tile, picture);
             if (founded) AddFoundationWalls(mesh, tile);
+            int banks = wet ? Banks(tile) : 0;
+            if (banks != 0)
+            {
+                var corners = new List<Vector3>(mesh.vertices);
+                var uvs = new List<Vector2>(mesh.uv);
+                var surface = mesh.triangles;
+                var land = new List<int>();
+                AddBanks(tile, banks, corners, uvs, land);
+                mesh.SetVertices(corners);
+                mesh.SetUVs(0, uvs);
+                mesh.subMeshCount = 2;
+                mesh.SetTriangles(surface, 0);
+                mesh.SetTriangles(land, 1);
+            }
             mesh.RecalculateNormals();
             groundMeshes[tile] = mesh;
 
@@ -46,6 +60,7 @@ namespace UnityTTD.Game
             var top = TopMaterial(colour, picture);
             var shown = ground.AddComponent<MeshRenderer>();
             if (founded) shown.sharedMaterials = new[] { top, models?.Ground("stone", GroundMaterial(Color.white)) ?? GroundMaterial(Stone) };
+            else if (banks != 0) shown.sharedMaterials = new[] { top, BankMaterial(tile) };
             else shown.sharedMaterial = top;
             ground.transform.SetParent(holder, true);
         }
@@ -59,6 +74,12 @@ namespace UnityTTD.Game
         private Vector2[] GroundCorners(TileCoord tile, string picture)
         {
             var uv = new[] { new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(1f, 0f) };
+            if (picture != null && picture != "water" && IsWild(simulation.Map.CoverAt(tile)))
+            {
+                var place = WildGround.Place(simulation.Map, tile);
+                for (int i = 0; i < 4; i++) uv[i] = place + uv[i] / WildGround.Across;
+                return uv;
+            }
             // Turned one of four ways, so that rough and rocky tiles side by side do not repeat.
             if (picture != "rough" && picture != "rocks") return uv;
             int turn = Mix(tile.X, tile.Y, 42) % 4;

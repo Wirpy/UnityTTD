@@ -32,6 +32,7 @@ namespace UnityTTD.Game
             models = Models.Load();
             // Everything is about to be drawn.
             simulation.TakeChangedTiles();
+            simulation.TakeChangedWoods();
             RememberIndustries();
 
             if (Streamed) BuildBackdrop();
@@ -52,6 +53,7 @@ namespace UnityTTD.Game
             stale.Remove(tile);
             if (!IsDrawn(tile)) return;
             Unmerge(new Vector2Int(tile.X / Chunk, tile.Y / Chunk));
+            Uproot(tile);
             int x = tile.X, y = tile.Y, index = y * map.Width + x;
             if (tiles.TryGetValue(index, out var old)) Destroy(old.gameObject);
             var holder = new GameObject("Tile").transform;
@@ -529,6 +531,7 @@ namespace UnityTTD.Game
         public void Refresh()
         {
             var changed = new HashSet<TileCoord>();
+            RefreshWoods();
             foreach (var built in simulation.TakeChangedTiles())
             {
                 changed.Add(built);

@@ -151,9 +151,10 @@ namespace UnityTTD.Core
         /// OpenTTD they only flow downhill, and where they drop a level they make rapids. Some
         /// end inland in a lake or wetland of their own, and a long one that reaches sea level
         /// grows wider on the way. Call it after the hills: it cuts the valley each river needs,
-        /// and never raises land.
+        /// and never raises land. With a peak, the land has ranges of about that height: rivers
+        /// run down from them first, and the others keep to the low ground.
         /// </summary>
-        public static void AddRivers(GameMap map, int seed, int amount)
+        public static void AddRivers(GameMap map, int seed, int amount, int peak = 0, bool rocks = false)
         {
             if (amount <= 0) return;
             var random = new Random(unchecked(seed * 89 + 17));
@@ -162,6 +163,8 @@ namespace UnityTTD.Core
             int wanted = Math.Max(1, area / 2304) * (amount == 1 ? 2 : amount == 3 ? 3 : 5);
             int shortest = Math.Max(6, Math.Min(map.ShorterSide, LargestCoastSide) / 8);
             var mainRivers = new List<List<TileCoord>>();
+            if (peak > 0) AddMountainRivers(map, seed, amount, peak, rocks, mainRivers);
+            int highestSpring = peak > 0 ? Math.Max(2, peak / 4) : GameMap.MaxHeight;
             bool large = Math.Max(map.Width, map.Height) > 256;
 
             for (int attempt = 0; attempt < wanted * 30 && wanted > 0; attempt++)
@@ -171,7 +174,7 @@ namespace UnityTTD.Core
                 for (int pick = 0; pick < 8; pick++)
                 {
                     var tile = new TileCoord(random.Next(1, map.Width - 1), random.Next(1, map.Height - 1));
-                    if (!CanCarryRiver(map, tile) || map.Neighbours(tile).Any(n => map[n] == TileType.Water)) continue;
+                    if (map.TileHeight(tile) > highestSpring || !CanCarryRiver(map, tile) || map.Neighbours(tile).Any(n => map[n] == TileType.Water)) continue;
                     if (spring == null || map.TileHeight(tile) > map.TileHeight(spring.Value)) spring = tile;
                 }
                 if (spring == null) continue;

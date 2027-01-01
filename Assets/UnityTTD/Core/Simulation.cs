@@ -52,6 +52,10 @@ namespace UnityTTD.Core
                 westCentre = MapGenerator.LevelTownSite(Map, westCentre);
                 eastCentre = MapGenerator.LevelTownSite(Map, eastCentre, westCentre);
             }
+            bool ranges = heightmap == null && settings.mountainRanges > 0;
+            int peak = ranges ? MapGenerator.PeakHeight(Map.ShorterSide, settings.hillHeight) : 0;
+            if (heightmap == null) MapGenerator.AddLargeLakes(Map, settings.seed, settings.largeLakes, westCentre, eastCentre);
+            if (ranges) MapGenerator.ShapeRanges(Map, settings, westCentre, eastCentre);
             var west = MapGenerator.AddTown(Map, random, "Westby", westCentre, settings.housesPerTown);
             var east = MapGenerator.AddTown(Map, random, "Eastholm", eastCentre, settings.housesPerTown);
             var towns = new List<Town> { west, east };
@@ -76,15 +80,16 @@ namespace UnityTTD.Core
             else
             {
                 var road = settings.emptyStart ? null : PathFinder.Find(Map, west.Centre, east.Centre,
-                    t => Map[t] != TileType.Water && Map[t] != TileType.House);
+                    t => Map[t] != TileType.Water && Map[t] != TileType.House && (!ranges || Map.IsFlat(t)));
                 if (road != null) foreach (var tile in road) Map[tile] = TileType.Road;
                 else if (!settings.emptyStart) throw new InvalidOperationException("No road can be built between the towns.");
-                MapGenerator.AddMoreTowns(Map, settings, towns, level: false);
+                MapGenerator.AddMoreTowns(Map, settings, towns, level: false, peak: peak);
                 CreateIndustries(content);
                 if (!settings.editing && road != null) AddStartingRoadDepot(road);
-                MapGenerator.AddTrees(Map, random);
-                MapGenerator.AddHills(Map, settings.seed, settings.hillHeight, settings.smoothness, settings.variety);
-                MapGenerator.AddRivers(Map, settings.seed, settings.rivers);
+                if (settings.forests <= 0) MapGenerator.AddTrees(Map, random);
+                if (!ranges) MapGenerator.AddHills(Map, settings.seed, settings.hillHeight, settings.smoothness, settings.variety);
+                if (settings.forests > 0) MapGenerator.AddForests(Map, settings.seed, settings.forests, TreeLine);
+                MapGenerator.AddRivers(Map, settings.seed, settings.rivers, peak, settings.roughAndRocks);
                 CreateZonedIndustries();
 
                 if (!settings.editing && road != null)
@@ -103,6 +108,7 @@ namespace UnityTTD.Core
                 }
             }
             StartTowns();
+            if (ranges && settings.roughAndRocks) MapGenerator.AddRockyTops(Map, settings.seed, peak);
             StartLandscape();
             StartEconomy();
             SetWires();

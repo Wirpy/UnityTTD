@@ -9,6 +9,7 @@ Shader "UnityTTD/Plain"
         _MainTex ("Texture", 2D) = "white" {}
         _Fade ("See-through", Float) = 0
         _Grid ("Only the edges", Float) = 0
+        _Tiles ("Tiles across the picture", Float) = 1
     }
     SubShader
     {
@@ -27,6 +28,8 @@ Shader "UnityTTD/Plain"
             half _Fade;
             // Set for the ground in the underground view: only the edges of each tile are left.
             half _Grid;
+            // Set for a picture that is a sheet of many tiles.
+            float _Tiles;
         CBUFFER_END
 
         struct Attributes
@@ -50,7 +53,8 @@ Shader "UnityTTD/Plain"
         {
             if (_Grid > 0.5)
             {
-                float2 edge = min(input.uv, 1 - input.uv);
+                float2 spot = frac(input.uv * _Tiles);
+                float2 edge = min(spot, 1 - spot);
                 clip(0.025 - min(edge.x, edge.y));
             }
             if (_Fade > 0.5)
