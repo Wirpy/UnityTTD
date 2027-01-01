@@ -199,6 +199,10 @@ namespace UnityTTD.Game
             for (int i = 0; i < around; i++)
             {
                 int after = (i + 1) % around;
+                // Along the edge of the map there is no crack to close, and the strip would be seen.
+                Vector3 from = corners[edge[i]], to = corners[edge[after]];
+                if (from.x == to.x && (from.x == 0f || from.x == map.Width)
+                    || from.z == to.z && (from.z == 0f || from.z == map.Height)) continue;
                 Face(edge[i], edge[after], count + after, count + i);
             }
 

@@ -99,6 +99,9 @@ Shader "UnityTTD/Far things"
                     normal = normalize(cross(ddy(input.positionWS), ddx(input.positionWS)));
                     if (dot(normal, _WorldSpaceCameraPos - input.positionWS) < 0) normal = -normal;
                 }
+                // A model drawn in full has windows, eaves and its own shade, and so looks darker than
+                // its average colours on plain faces. Bring these down to match.
+                colour.rgb *= input.colour.a > 0.5 ? 0.7 : 0.9;
                 // The little fill is as the models near by have.
                 return half4(SunLit(colour.rgb, input.positionWS, normal) + colour.rgb * 0.12, 1);
             }
