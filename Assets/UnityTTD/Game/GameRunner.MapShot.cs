@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
+using UnityEngine.Rendering;
 using UnityEngine.Experimental.Rendering;
 using UnityTTD.Core;
 
@@ -150,7 +151,7 @@ namespace UnityTTD.Game
 
                 var middle = new Vector3(shot.Left + (left + shot.Side / 2f) / shot.Scale, shot.Bottom + (bottom + shot.Side / 2f) / shot.Scale, shot.Near);
                 shot.Camera.transform.position = shot.Camera.transform.rotation * middle;
-                shot.Camera.Render();
+                Draw(shot.Camera, shot.Target);
                 var was = RenderTexture.active;
                 RenderTexture.active = shot.Target;
                 shot.Piece.ReadPixels(new Rect(0f, 0f, shot.Side, shot.Side), 0, 0);
@@ -168,6 +169,18 @@ namespace UnityTTD.Game
                 CancelMapShot();
                 message = error.Message;
             }
+        }
+
+        /// <summary>Draws the camera's view into its picture at once.</summary>
+        private static void Draw(Camera camera, RenderTexture target)
+        {
+            var request = new RenderPipeline.StandardRequest();
+            if (RenderPipeline.SupportsRenderRequest(camera, request))
+            {
+                request.destination = target;
+                RenderPipeline.SubmitRenderRequest(camera, request);
+            }
+            else camera.Render();
         }
 
         private void SaveMapShot(MapShot shot)
