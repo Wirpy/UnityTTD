@@ -49,6 +49,8 @@ namespace UnityTTD.Game
             GUILayout.BeginHorizontal();
             graph = GUILayout.SelectionGrid(graph, Translated(GraphNames), 3);
             graphKey = GUILayout.Toggle(graphKey, T("Key"), GUI.skin.button, GUILayout.ExpandWidth(false));
+            // As in OpenTTD, the ratings graph opens what they are made up of.
+            if (graph == 4 && Small("Detail")) Open(Window.Rating);
             GUILayout.EndHorizontal();
             if (graph == 5) DrawPayRates();
             else DrawCompanyGraph();

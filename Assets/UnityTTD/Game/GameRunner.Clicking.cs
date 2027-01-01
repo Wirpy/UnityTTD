@@ -398,14 +398,17 @@ namespace UnityTTD.Game
                 GUILayout.Label("That industry has closed.");
                 return;
             }
-            var accepts = new List<string>();
-            foreach (var id in industry.Type.accepts ?? new string[0]) accepts.Add(simulation.Cargo.Content.Cargo(id).name);
-            if (accepts.Count > 0) GUILayout.Label($"Requires: {string.Join(", ", accepts)}");
+            if (industry.Closing) Shadowed(GUILayoutUtility.GetRect(100f, 18f, GUILayout.ExpandWidth(true)),
+                T("The industry has announced imminent closure!"), new Color(1f, 0.85f, 0.2f), oneLine, false);
+            // A line for each cargo, with its picture, as in OpenTTD.
+            var accepts = industry.Type.accepts ?? new string[0];
+            if (accepts.Length > 0) GUILayout.Label(T("Requires:"));
+            foreach (var id in accepts) CargoLine(id, T(simulation.Cargo.Content.Cargo(id).name));
 
             var figures = industry.Figures;
             if (!string.IsNullOrEmpty(string.Join("", industry.Type.Outputs)))
             {
-                GUILayout.Label("Production last month:");
+                GUILayout.Label(T("Production last month:"));
                 if (figures.Months == 0) GUILayout.Label("Figures come at the end of the month.");
                 else
                 {
@@ -413,7 +416,7 @@ namespace UnityTTD.Game
                     foreach (var id in industry.Type.Outputs)
                     {
                         int made = figures.Last(column), carried = figures.Last(column + 1);
-                        GUILayout.Label($"{made:N0} {CargoWord(id)} ({Mathf.Min(100, made == 0 ? 0 : carried * 100 / made)}% transported)");
+                        CargoLine(id, $"{made:N0} {CargoWord(id)} ({Mathf.Min(100, made == 0 ? 0 : carried * 100 / made)}% {T("transported")})");
                         column = Industry.MadeAlso;
                     }
                 }
@@ -430,7 +433,7 @@ namespace UnityTTD.Game
                     if (rate != industry.Rate) DoAsHost(new SandboxSetProductionCommand(industry.Tile, rate));
                 }
             }
-            if (accepts.Count > 0 && figures.Months > 0) GUILayout.Label($"Delivered here last month: {figures.Last(Industry.Delivered):N0}");
+            if (accepts.Length > 0 && figures.Months > 0) GUILayout.Label($"Delivered here last month: {figures.Last(Industry.Delivered):N0}");
             if (industry.Wrecked) GUILayout.Label("Wrecked: it produces nothing for now.");
 
             // Across the bottom, as in OpenTTD.

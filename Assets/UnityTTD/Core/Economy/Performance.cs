@@ -35,6 +35,36 @@ namespace UnityTTD.Core
             return score;
         }
 
+        private static readonly string[] Titles =
+        {
+            "Engineer", "Engineer", "Traffic Manager", "Traffic Manager", "Transport Coordinator", "Transport Coordinator",
+            "Route Supervisor", "Route Supervisor", "Director", "Director", "Chief Executive", "Chief Executive",
+            "Chairperson", "Chairperson", "President", "Tycoon",
+        };
+
+        /// <summary>What OpenTTD calls whoever runs a company with this rating.</summary>
+        public static string PerformanceTitle(int rating) => Titles[Math.Max(0, Math.Min(1000, rating)) >> 6];
+
+        /// <summary>The rating at the end of the last quarter, which the league goes by; 0 before there is one.</summary>
+        public static int LastRating(Company company) => company.History.Count > 0 ? company.History[company.History.Count - 1].Score : 0;
+
+        /// <summary>The companies still trading, the best rated first, as OpenTTD's league table lists them.</summary>
+        public List<Company> PerformanceLeague()
+        {
+            var league = new List<Company>();
+            foreach (var company in Companies)
+            {
+                if (!company.Closed) league.Add(company);
+            }
+            // Ties keep the order of founding, so every computer lists them the same way.
+            league.Sort((a, b) =>
+            {
+                int byRating = LastRating(b).CompareTo(LastRating(a));
+                return byRating != 0 ? byRating : a.Id.CompareTo(b.Id);
+            });
+            return league;
+        }
+
         public List<ScoreLine> Performance(Company company)
         {
             int profitable = 0;

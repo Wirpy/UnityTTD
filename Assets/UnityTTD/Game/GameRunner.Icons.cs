@@ -54,6 +54,14 @@ namespace UnityTTD.Game
             GUI.DrawTextureWithTexCoords(place, iconSheet, part);
         }
 
+        /// <summary>A line with a cargo's little picture before the words, as in OpenTTD's windows.</summary>
+        private void CargoLine(string cargoId, string text)
+        {
+            var line = GUILayoutUtility.GetRect(100f, 18f, GUILayout.ExpandWidth(true));
+            if (Event.current.type == EventType.Repaint && HasIcons) DrawIcon(new Rect(line.x + 4f, line.y + 2f, 16f, 14f), "cargo_" + cargoId);
+            GUI.Label(new Rect(line.x + 24f, line.y, Mathf.Max(0f, line.width - 24f), line.height), text, oneLine);
+        }
+
         /// <summary>The name of the button under the mouse, this frame and the one before.</summary>
         private string tip = "", shownTip = "";
 

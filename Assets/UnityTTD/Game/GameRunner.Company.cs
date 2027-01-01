@@ -9,7 +9,7 @@ namespace UnityTTD.Game
     /// <summary>The windows for running a big company: vehicles, stations, towns, industries, subsidies and news.</summary>
     public partial class GameRunner
     {
-        private enum Window { None, Vehicles, Stations, Towns, Industries, Subsidies, Graphs, News, Orders, Info, Chain, Keys, Finances, Companies, Goals, Map, Editor, Build, Options, Vehicle, Details, Refit, Replace, Depot, Buy, Music, CargoHistory, SeeThrough, Signs, ExtraView, Performance, Company, Infrastructure }
+        private enum Window { None, Vehicles, Stations, Towns, Industries, Subsidies, Graphs, News, Orders, Info, Chain, Keys, Finances, Companies, Goals, Map, Editor, Build, Options, Vehicle, Details, Refit, Replace, Depot, Buy, Music, CargoHistory, SeeThrough, Signs, ExtraView, Performance, Company, Infrastructure, League, Rating }
 
         private VehicleKind listKind { get => current.ListKind; set => current.ListKind = value; }
         /// <summary>The group whose vehicles are listed, or 0 for all.</summary>
@@ -95,8 +95,10 @@ namespace UnityTTD.Game
                 : vehicle is Aircraft ? rules.aircraftServiceDays : rules.serviceIntervalDays;
             GUILayout.Label($"{T("Service every")} {simulation.Duration(days).Replace("days", T("days"))}{(own > 0 ? "" : $" ({T("as the game")})")}", GUILayout.ExpandWidth(false));
             int step = 0;
-            if (Small("-")) step = -30;
-            if (Small("+")) step = 30;
+            // As in OpenTTD, ten days at a time, or five with Ctrl.
+            int by = Event.current.control || Event.current.command ? 5 : 10;
+            if (Small("-")) step = -by;
+            if (Small("+")) step = by;
             if (step != 0)
             {
                 int next = Mathf.Clamp((days > 0 ? days : 90) + step, Simulation.ShortestServiceInterval, Simulation.LongestServiceInterval);
@@ -104,6 +106,7 @@ namespace UnityTTD.Game
             }
             if (own > 0 && Small("As the game")) Do(new SetServiceIntervalCommand(vehicle, 0), r => Report(r, ""));
             GUILayout.EndHorizontal();
+            Figure("Last service", $"{simulation.LastServiceOf(vehicle):d MMM yyyy}");
         }
 
         private static string Doing(Craft craft) => craft is Aircraft plane && plane.Crashed ? "crashed"
@@ -540,22 +543,77 @@ namespace UnityTTD.Game
             if (town.UnwantedMonths(localCompany) > 0) GUILayout.Label($"They will not deal with you for {town.UnwantedMonths(localCompany)} months.");
         }
 
+        /// <summary>Lists the industries that make no cargo, in the directory's filters.</summary>
+        private const string NoCargo = "-";
+
+        /// <summary>How many industries the directory lists, and how many there are, for its title.</summary>
+        private int industriesListed;
+
+        private static int MadeLast(Industry industry, int output) =>
+            industry.Figures.Months == 0 ? 0 : industry.Figures.Last(output == 0 ? Industry.Made : Industry.MadeAlso);
+
+        private static int CarriedShare(Industry industry, int output)
+        {
+            int made = MadeLast(industry, output);
+            return made == 0 ? 0 : Mathf.Min(100, industry.Figures.Last(output == 0 ? Industry.Carried : Industry.CarriedAlso) * 100 / made);
+        }
+
+        private static List<string> Made(Industry industry) => industry.Type.Outputs.Where(id => !string.IsNullOrEmpty(id)).ToList();
+
+        private static bool FitsFilter(IReadOnlyList<string> cargoes, string filter) =>
+            filter == "" || (filter == NoCargo ? cargoes.Count == 0 : cargoes.Contains(filter));
+
+        private string FilterWords(string id) => id == NoCargo ? T("None") : id == "" ? T("All cargo types") : ListCargo(id);
+
+        /// <summary>A button that drops a list of the cargoes to narrow the directory to.</summary>
+        private void DrawIndustryFilter(string name, string now, Action<string> pick)
+        {
+            bool pressed = GUILayout.Button($"{T(name)}: {FilterWords(now)}", GUILayout.ExpandWidth(false));
+            if (Event.current.type == EventType.Repaint) filterButtons[name] = GUILayoutUtility.GetLastRect();
+            if (!pressed || !filterButtons.TryGetValue(name, out var under)) return;
+            var ids = new List<string> { "", NoCargo };
+            ids.AddRange(simulation.Cargo.Content.cargo.Select(c => c.id));
+            DropHere(name, under, ids.Select(id => Item(FilterWords(id), () => pick(id), id == now)).ToArray());
+        }
+
+        private readonly Dictionary<string, Rect> filterButtons = new Dictionary<string, Rect>();
+
         private void DrawIndustries()
         {
-            DrawSortAndFilter("Name", "Production", "Carried", "Town");
-            DrawCargoFilter();
+            DrawSortAndFilter("Name", "Type", "Production", "Transported");
+            var shownIn = current;
+            GUILayout.BeginHorizontal();
+            DrawIndustryFilter("Accepted cargo", current.Accepted, id => shownIn.Accepted = id);
+            DrawIndustryFilter("Produced cargo", current.Cargo, id => shownIn.Cargo = id);
+            GUILayout.EndHorizontal();
+
             int sort = current.Sort;
+            string produced = current.Cargo;
             string Words(Industry industry)
             {
-                var words = industry.Type.name;
-                foreach (var id in industry.Type.Outputs) words += " " + simulation.Cargo.Content.Cargo(id).name;
+                var words = IndustryName(industry);
+                foreach (var id in Made(industry)) words += " " + simulation.Cargo.Content.Cargo(id).name;
                 foreach (var id in industry.Type.accepts ?? new string[0]) words += " " + simulation.Cargo.Content.Cargo(id).name;
                 return words;
             }
-            List<Industry> Shown(IEnumerable<Industry> from) => Listing.Apply(from, Words, current.Filter,
-                i => sort == 3 ? TownNear(i.Tile) : sort == 1 ? i.Rate : sort == 2 ? i.Transported : (IComparable)i.Type.name, current.Descending).ToList();
-            var listed = Shown(simulation.Cargo.Industries.Where(i => current.Cargo == ""
-                || i.Type.Outputs.Contains(current.Cargo) || (i.Type.accepts ?? new string[0]).Contains(current.Cargo)));
+            IComparable Key(Industry industry)
+            {
+                if (sort == 1) return T(industry.Type.name);
+                if (sort == 0) return IndustryName(industry);
+                var made = Made(industry);
+                int most = 0;
+                for (int i = 0; i < made.Count; i++)
+                {
+                    // By production, only the cargo picked counts, as in OpenTTD.
+                    if (sort == 2 && produced != "" && made[i] != produced) continue;
+                    most = sort == 2 ? most + MadeLast(industry, i) : Math.Max(most, CarriedShare(industry, i));
+                }
+                return most;
+            }
+            List<Industry> Shown(IEnumerable<Industry> from) => Listing.Apply(from, Words, current.Filter, Key, current.Descending).ToList();
+            var listed = Shown(simulation.Cargo.Industries.Where(i => FitsFilter(i.Type.accepts ?? new string[0], current.Accepted)
+                && FitsFilter(Made(i), produced)));
+            if (Event.current.type == EventType.Layout) industriesListed = listed.Count;
             var orbit = Camera.main != null ? Camera.main.GetComponent<OrbitCamera>() : null;
             if (listed.Count > MostListed && orbit != null)
             {
@@ -566,18 +624,16 @@ namespace UnityTTD.Game
             // As in OpenTTD's directory: a line each, with what it made and how much was taken away.
             foreach (var industry in listed)
             {
-                string made = "";
+                string line = "";
                 if (industry.Figures.Months > 0)
                 {
-                    int column = Industry.Made;
-                    foreach (var id in industry.Type.Outputs)
-                    {
-                        int amount = industry.Figures.Last(column), carried = industry.Figures.Last(column + 1);
-                        made += $"  ({amount:N0} {CargoWord(id)}, {Mathf.Min(100, amount == 0 ? 0 : carried * 100 / amount)}%)";
-                        column = Industry.MadeAlso;
-                    }
+                    var made = Made(industry);
+                    // The cargo picked comes first, then the most made.
+                    foreach (int i in Enumerable.Range(0, made.Count).OrderByDescending(i => made[i] == produced)
+                        .ThenByDescending(i => MadeLast(industry, i)).ThenByDescending(i => CarriedShare(industry, i)))
+                        line += $"  ({MadeLast(industry, i):N0} {CargoWord(made[i])}, {CarriedShare(industry, i)}%)";
                 }
-                if (ClickLine(IndustryName(industry), TownColour, made)) GoTo(Subject.Industry, industry.Tile);
+                if (ClickLine(IndustryName(industry), TownColour, line)) GoTo(Subject.Industry, industry.Tile);
             }
             if (listed.Count == 0) GUILayout.Label(T("- None -"));
 

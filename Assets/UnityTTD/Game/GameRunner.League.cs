@@ -4,14 +4,9 @@ using UnityTTD.Core;
 
 namespace UnityTTD.Game
 {
-    /// <summary>The league table, with what is for sale, each company's rating, and your own name and colours.</summary>
+    /// <summary>The league table, with what is for sale, each company's rating, and your own name and colours: a window each.</summary>
     public partial class GameRunner
     {
-        private enum CompanyPage { League, Rating, Yours }
-
-        private static readonly string[] CompanyPageNames = { "League", "Performance", "Your company" };
-
-        private CompanyPage companyPage;
         /// <summary>Whose rating is shown.</summary>
         private int ratedCompany = -1;
         private string companyName, managerName;
@@ -20,29 +15,30 @@ namespace UnityTTD.Game
         /// <summary>The kind of vehicle whose colours are being picked, or -1.</summary>
         private int liveryKind = -1;
 
-        private void DrawLeague()
-        {
-            companyPage = (CompanyPage)GUILayout.Toolbar((int)companyPage, CompanyPageNames);
-            if (companyPage == CompanyPage.Rating) DrawRating();
-            else if (companyPage == CompanyPage.Yours) DrawYourCompany();
-            else DrawLeagueTable();
-        }
-
+        /// <summary>
+        /// OpenTTD's Company League Table: the place, the company's colour, its name and the title
+        /// its rating earns. A click opens the company.
+        /// </summary>
         private void DrawLeagueTable()
         {
-            GUILayout.Label("Companies, by what they are worth");
             int place = 1;
-            foreach (var company in simulation.League())
+            foreach (var company in simulation.PerformanceLeague())
             {
                 GUILayout.BeginHorizontal();
-                string you = company.Id == localCompany ? " (you)" : "";
-                GUI.DrawTexture(GUILayoutUtility.GetRect(FaceWidth / 2f, FaceHeight / 2f, GUILayout.ExpandWidth(false)), FacePicture(company.Face));
-                string manager = company.Manager.Length > 0 ? $", run by {company.Manager}" : "";
-                GUILayout.Label($"{place++}. {company.Name}{you}{manager}: {Money(simulation.CompanyValue(company))}, rating {simulation.PerformanceScore(company)}");
-                if (company.Id != localCompany && Small(lookedInto == company.Id ? "Close" : "Look into")) lookedInto = lookedInto == company.Id ? -1 : company.Id;
-                if (company.Id != localCompany && (simulation.IsForSale(company) || company.Computer && !simulation.Networked))
+                int id = company.Id;
+                int rating = Simulation.LastRating(company);
+                var tip = $"{T("Rating")}: {rating}. {T("Value")}: {Money(simulation.CompanyValue(company))}"
+                    + (company.Manager.Length > 0 ? $". {T("Manager")}: {company.Manager}" : "");
+                var line = GUILayoutUtility.GetRect(100f, 20f, GUILayout.ExpandWidth(true));
+                if (GUI.Button(line, new GUIContent("", tip), shopRow)) Open(Window.Company, id: id);
+                GUI.Label(new Rect(line.x, line.y + 1f, 28f, 18f), $"#{place++}", oneLine);
+                CompanyIcon(new Rect(line.x + 30f, line.y + 5f, 14f, 10f), company);
+                string you = id == localCompany ? $" ({T("you")})" : "";
+                GUI.Label(new Rect(line.x + 50f, line.y + 1f, Mathf.Max(0f, line.width - 50f), 18f),
+                    $"{company.Name}{you} '{T(Simulation.PerformanceTitle(rating))}'", oneLine);
+                if (id != localCompany && Small(lookedInto == id ? "Close" : "Look into")) lookedInto = lookedInto == id ? -1 : id;
+                if (id != localCompany && (simulation.IsForSale(company) || company.Computer && !simulation.Networked))
                 {
-                    int id = company.Id;
                     if (GUILayout.Button($"Buy for {Money(simulation.TakeoverPrice(company))}", GUILayout.Width(130f)))
                     {
                         Do(new BuyCompanyCommand(id), r => message = r.Error ?? "Company bought.");
@@ -53,40 +49,89 @@ namespace UnityTTD.Game
             DrawRival();
         }
 
+        private static void CompanyIcon(Rect area, Company company)
+        {
+            var was = GUI.color;
+            GUI.color = WorldView.CompanyColours[(int)company.Colour];
+            GUI.DrawTexture(area, Texture2D.whiteTexture);
+            GUI.color = was;
+        }
+
+        /// <summary>What each line of the rating counts, in OpenTTD's words.</summary>
+        private static readonly string[] RatingTips =
+        {
+            "Number of vehicles that turned a profit last year",
+            "Number of recently-serviced stations",
+            "The profit of the vehicle with the lowest income (only vehicles older than two years are considered)",
+            "Amount of cash made in the quarter with the lowest profit of the last 12 quarters",
+            "Amount of cash made in the quarter with the highest profit of the last 12 quarters",
+            "Units of cargo delivered in the last four quarters",
+            "Number of types of cargo delivered in the last quarter",
+            "Amount of money this company has in the bank",
+            "The amount of money this company has taken on loan",
+        };
+
+        /// <summary>The lines counted in money: the profit, the incomes, the money and the loan.</summary>
+        private static bool CountsMoney(int line) => line >= 2 && line <= 4 || line >= 7;
+
+        private static readonly Color RatingDone = new Color(0.25f, 0.6f, 0.25f), RatingLeft = new Color(0.7f, 0.2f, 0.15f);
+
+        /// <summary>
+        /// OpenTTD's Detailed Performance Rating: a button in each company's colour, then a line
+        /// for each measure with its points, how far along it is, and the figures.
+        /// </summary>
         private void DrawRating()
         {
             if (ratedCompany < 0 || ratedCompany >= simulation.Companies.Count || simulation.Companies[ratedCompany].Closed)
             {
                 ratedCompany = localCompany;
             }
+            int across = 0;
+            GUILayout.BeginHorizontal();
             foreach (var company in simulation.Companies)
             {
                 if (company.Closed) continue;
-                if (GUILayout.Button((company.Id == ratedCompany ? "> " : "") + company.Name)) ratedCompany = company.Id;
+                if (across++ % 8 == 0 && across > 1)
+                {
+                    GUILayout.EndHorizontal();
+                    GUILayout.BeginHorizontal();
+                }
+                var button = GUILayoutUtility.GetRect(30f, 22f, GUILayout.Width(30f));
+                if (GUI.Toggle(button, company.Id == ratedCompany, new GUIContent("", company.Name), GUI.skin.button)) ratedCompany = company.Id;
+                CompanyIcon(new Rect(button.center.x - 7f, button.center.y - 5f, 14f, 10f), company);
             }
+            GUILayout.EndHorizontal();
+            var rated = simulation.Companies[ratedCompany];
+            GUILayout.Label(rated.Name);
 
-            int total = 0, most = 0;
-            foreach (var line in simulation.Performance(simulation.Companies[ratedCompany]))
+            int total = 0, most = 0, number = 0;
+            foreach (var line in simulation.Performance(rated))
             {
-                GUILayout.BeginHorizontal();
-                GUILayout.Label(line.Name, GUILayout.Width(90f));
-                var bar = GUILayoutUtility.GetRect(100f, 16f, GUILayout.Width(100f));
-                var was = GUI.color;
-                GUI.color = new Color(1f, 1f, 1f, 0.2f);
-                GUI.DrawTexture(new Rect(bar.x, bar.y + 4f, bar.width, 12f), Texture2D.whiteTexture);
-                GUI.color = new Color(0.4f, 0.75f, 0.45f);
-                GUI.DrawTexture(new Rect(bar.x, bar.y + 4f, bar.width * line.Points / line.MaxPoints, 12f), Texture2D.whiteTexture);
-                GUI.color = was;
-                GUILayout.Label($"{line.Points}/{line.MaxPoints}", GUILayout.Width(60f));
-                GUILayout.Label($"{Math.Min(line.Have, line.Needed):N0} of {line.Needed:N0}");
-                GUILayout.EndHorizontal();
+                int i = number++;
+                var figures = !CountsMoney(i) ? $"({line.Have:N0}/{line.Needed:N0})" : $"({Money(line.Have)}/{Money(line.Needed)})";
+                ScoreRow(line.Name, line.Points, Math.Min(line.Have, line.Needed) / line.Needed, figures, T(RatingTips[i]));
                 total += line.Points;
                 most += line.MaxPoints;
             }
-            GUILayout.Label($"Total: {total} of {most}");
-            GUILayout.Label("Vehicles: those that made a profit last year. Stations: those called at lately.");
-            GUILayout.Label("Min. profit: the worst vehicle over two years old. Incomes: the worst and best quarter of the last twelve.");
-            GUILayout.Label("Delivered: the last four quarters. Cargo: kinds delivered last quarter.");
+            ScoreRow("Total", total, total / (double)most, $"({total}/{most})", T("Total points out of possible points"));
+        }
+
+        private void ScoreRow(string name, int points, double share, string figures, string tip)
+        {
+            var row = GUILayoutUtility.GetRect(100f, 20f, GUILayout.ExpandWidth(true));
+            GUI.Label(row, new GUIContent("", tip));
+            GUI.Label(new Rect(row.x, row.y + 1f, 90f, 18f), T(name) + ":", oneLine);
+            GUI.Label(new Rect(row.x + 90f, row.y + 1f, 36f, 18f), points.ToString(), oneLine);
+            var bar = new Rect(row.x + 130f, row.y + 3f, 90f, 14f);
+            float done = Mathf.Clamp01((float)share);
+            var was = GUI.color;
+            GUI.color = RatingLeft;
+            GUI.DrawTexture(bar, Texture2D.whiteTexture);
+            GUI.color = RatingDone;
+            GUI.DrawTexture(new Rect(bar.x, bar.y, bar.width * done, bar.height), Texture2D.whiteTexture);
+            GUI.color = was;
+            Shadowed(new Rect(bar.center.x - 14f, bar.y - 2f, 36f, 18f), $"{(int)(done * 100f)}%", Color.white, oneLine, false);
+            GUI.Label(new Rect(row.x + 228f, row.y + 1f, Mathf.Max(0f, row.width - 228f), 18f), figures, oneLine);
         }
 
         private void DrawYourCompany()

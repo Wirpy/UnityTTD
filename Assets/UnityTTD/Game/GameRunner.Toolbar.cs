@@ -120,8 +120,8 @@ namespace UnityTTD.Game
                 buttons.Add(null);
                 buttons.Add(Button("finances", "Finances (right click: other companies)", at => PressCompanyButton(Window.Finances, at)));
                 buttons.Add(Button("companies", "Your company (right click: all companies)", at => PressCompanyButton(Window.Company, at,
-                    Item("League", () => ShowCompanyPage(CompanyPage.League)),
-                    Item("Performance", () => ShowCompanyPage(CompanyPage.Rating)),
+                    Item("Company League Table", () => Open(Window.League)),
+                    Item("Detailed Performance Rating", () => Open(Window.Rating)),
                     Item("Goals", () => Open(Window.Goals)))));
                 buttons.Add(Button("graphs", "Graphs", at =>
                 {
@@ -176,12 +176,6 @@ namespace UnityTTD.Game
                 Item("Screenshot with panels", () => TakeScreenshot(withPanels: true)),
                 Item(ReportName, AskForReport))));
             return buttons;
-        }
-
-        private void ShowCompanyPage(CompanyPage page)
-        {
-            companyPage = page;
-            Open(Window.Companies);
         }
 
         private void DrawToolbar()

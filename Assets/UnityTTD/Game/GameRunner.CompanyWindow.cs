@@ -115,7 +115,7 @@ namespace UnityTTD.Game
             GUILayout.BeginHorizontal();
             if (mine)
             {
-                if (GUILayout.Button(T("Face, names and colours"))) ShowCompanyPage(CompanyPage.Yours);
+                if (GUILayout.Button(T("Face, names and colours"))) Open(Window.Companies);
                 if (company.Headquarters.HasValue && GUILayout.Button(T("Move headquarters")))
                 {
                     bar = Bar.Land;
