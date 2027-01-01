@@ -279,58 +279,60 @@ namespace UnityTTD.Game
             }
         }
 
-        private void DrawStation(Station station, string title = null)
-        {
-            // The list has worked the name out already.
-            title ??= simulation.StationName(station);
-            GUILayout.BeginHorizontal();
-            GUILayout.Label($"{title}: {station.Waiting} waiting, " +
-                (station.Served ? $"rating {station.Rating * 100 / StationRating.Maximum}%" : "not visited"));
-            if (Small("Show")) Look(station.Tile);
-            if (current != null && current.Kind == Window.Stations && Small("Open")) OpenInfo(Subject.Station, station.Tile);
-            DrawRenameButton(station.Tile, title);
-            GUILayout.EndHorizontal();
-            DrawRenameField(station.Tile);
-            if (current != null && current.Kind == Window.Info)
-            {
-                DrawAccepts(station.Tile);
-                DrawHistoryButton(Subject.Station, station.Tile);
-            }
-            DrawBoundFor("People", simulation.PassengersBoundFor(station));
-            var cargo = station is RailStation rail ? rail.Cargo : (station as HubStation)?.Cargo;
-            if (cargo == null) return;
-            foreach (var cargoId in cargo.ServedCargo)
-            {
-                var name = simulation.Cargo.Content.Cargo(cargoId).name;
-                GUILayout.Label($"  {cargo.Waiting(cargoId)} {name.ToLowerInvariant()} ({cargo.Rating(cargoId) * 100 / StationRating.Maximum}%)");
-                DrawBoundFor(name, simulation.CargoBoundFor(cargo, cargoId));
-            }
-        }
+        private void DrawStation(Station station) =>
+            DrawStationView(station.Tile, station, null, simulation.StationName(station));
 
-        private void DrawTruckStop(TruckStop truckStop, string title = null)
+        private void DrawTruckStop(TruckStop truckStop) =>
+            DrawStationView(truckStop.Tile, null, truckStop, simulation.TruckStopName(truckStop));
+
+        private bool showRatings;
+
+        /// <summary>
+        /// A station's window, as in OpenTTD: what waits there, a cargo to a line, or how each is
+        /// rated, and what it accepts along the bottom.
+        /// </summary>
+        private void DrawStationView(TileCoord tile, Station station, TruckStop stop, string name)
         {
-            title ??= simulation.TruckStopName(truckStop);
-            var text = title + ":";
-            foreach (var cargoId in truckStop.Cargo.ServedCargo)
+            var cargo = CargoAt(station, stop);
+            bool people = station != null;
+            GUILayout.Label(T(showRatings ? "Local rating of transport service:" : "Waiting:"));
+            bool any = false;
+            if (people)
             {
-                var name = simulation.Cargo.Content.Cargo(cargoId).name.ToLowerInvariant();
-                text += $" {truckStop.Cargo.Waiting(cargoId)} {name} ({truckStop.Cargo.Rating(cargoId) * 100 / StationRating.Maximum}%)";
+                any = true;
+                if (showRatings)
+                    FigureRow(T("Passengers"), station.Served ? $"{station.Rating * 100 / StationRating.Maximum}%" : T("not visited"));
+                else
+                {
+                    FigureRow(T("Passengers"), station.Waiting.ToString("N0"));
+                    DrawBoundFor("People", simulation.PassengersBoundFor(station));
+                }
             }
+            if (cargo != null)
+            {
+                foreach (var id in cargo.ServedCargo)
+                {
+                    any = true;
+                    var type = simulation.Cargo.Content.Cargo(id).name;
+                    if (showRatings) FigureRow(T(type), $"{cargo.Rating(id) * 100 / StationRating.Maximum}%");
+                    else
+                    {
+                        FigureRow(T(type), cargo.Waiting(id).ToString("N0"));
+                        DrawBoundFor(type, simulation.CargoBoundFor(cargo, id));
+                    }
+                }
+            }
+            if (!any) GUILayout.Label(T("- None -"));
+
+            GUILayout.Space(8f);
+            DrawAccepts(tile);
             GUILayout.BeginHorizontal();
-            GUILayout.Label(text);
-            if (Small("Show")) Look(truckStop.Tile);
-            DrawRenameButton(truckStop.Tile, title);
+            showRatings = GUILayout.Toggle(showRatings, T("Ratings"), GUI.skin.button, GUILayout.ExpandWidth(false));
+            DrawHistoryButton(stop != null ? Subject.TruckStop : Subject.Station, tile);
+            if (Small("Show")) Look(tile);
+            DrawRenameButton(tile, name);
             GUILayout.EndHorizontal();
-            DrawRenameField(truckStop.Tile);
-            if (current != null && current.Kind == Window.Info)
-            {
-                DrawAccepts(truckStop.Tile);
-                DrawHistoryButton(Subject.TruckStop, truckStop.Tile);
-            }
-            foreach (var cargoId in truckStop.Cargo.ServedCargo)
-            {
-                DrawBoundFor(simulation.Cargo.Content.Cargo(cargoId).name, simulation.CargoBoundFor(truckStop.Cargo, cargoId));
-            }
+            DrawRenameField(tile);
         }
 
         /// <summary>One line naming the few places most of those waiting are going.</summary>

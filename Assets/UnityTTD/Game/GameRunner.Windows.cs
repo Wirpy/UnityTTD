@@ -139,7 +139,7 @@ namespace UnityTTD.Game
                 case Window.SeeThrough: return new Vector2(380f, 330f);
                 case Window.Signs: return new Vector2(380f, 360f);
                 case Window.ExtraView: return new Vector2(360f, 300f);
-                case Window.Finances: return new Vector2(440f, 450f);
+                case Window.Finances: return new Vector2(440f, 500f);
                 case Window.Orders: return new Vector2(440f, 360f);
                 case Window.Graphs: return new Vector2(560f, 420f);
                 case Window.Company: return new Vector2(400f, 240f);
