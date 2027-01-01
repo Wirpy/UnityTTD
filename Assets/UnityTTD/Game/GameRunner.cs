@@ -16,6 +16,17 @@ namespace UnityTTD.Game
         private WorldView world;
         private float pending;
         private float speed = 1f;
+        /// <summary>The speeds a game can be run at; Tab goes round them.</summary>
+        private static readonly int[] Speeds = { 1, 2, 4, 8, 16 };
+
+        private static float NextSpeed(float now)
+        {
+            foreach (int one in Speeds)
+            {
+                if (one > now) return one;
+            }
+            return Speeds[0];
+        }
 
         private enum Tool { Look, Road, Remove, Stop, Bus, Rail, Station, Signal, Depot, Train, TruckStop, Truck, RoadDepot, Curve, Raise, Lower, RoadBridge, RailBridge, RoadTunnel, RailTunnel, Waypoint, OneWay, Convert, Orders, Tramway, TramDepot, Tram, Canal, Lock, Dock, ShipDepot, Buoy, Ship, Airport, Aircraft, Level, Trees, BuyLand, Sign, Headquarters, Query, JoinStations, Aqueduct, Demolish, Water, House, Industry }
         private static readonly string[] ToolNames = { "Look", "Road", "Remove", "Bus stop", "Bus", "Rail", "Station", "Signal", "Rail depot", "Train", "Truck stop", "Truck", "Road depot", "Curve", "Raise land", "Lower land", "Road bridge", "Rail bridge", "Road tunnel", "Rail tunnel", "Waypoint", "One-way", "Convert rail", "Orders", "Tramway", "Tram depot", "Tram", "Canal", "Lock", "Dock", "Ship depot", "Buoy", "Ship", "Airport", "Aircraft", "Level land", "Plant trees", "Buy land", "Sign", "HQ, colour", "Query", "Join stations", "Aqueduct", "Demolish", "Water", "House", "Industry" };
@@ -62,6 +73,8 @@ namespace UnityTTD.Game
             AddModScripts(settings);
             picked?.Apply(settings, content);
             settings.editing = editing;
+            // A game that was chosen starts with nothing built; the demo keeps its bus.
+            settings.emptyStart = picked != null;
 
             Begin(new Simulation(settings, content, heightmap));
             message = contentProblem;
