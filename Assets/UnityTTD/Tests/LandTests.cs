@@ -91,19 +91,23 @@ namespace UnityTTD.Tests
         }
 
         [Test]
-        public void RoadDoesNotRunOffTheLowSideOfAFoundation()
+        public void RoadDoesNotBendOffTheLowSideOfASlope()
         {
             var simulation = Flat();
             var at = Open(simulation).Offset(3, 3);
             RaiseCorner(simulation, at);
-            var west = at.Offset(-1, 0);
-            Ok(simulation.BuildRoad(west));
+            var north = at.Offset(0, 1);
+            Ok(simulation.BuildRoad(north));
+            Ok(simulation.BuildRoad(at));
+            Assert.AreEqual(Side.North, simulation.Map.RampAt(at));
 
-            var refused = simulation.BuildRoad(at);
+            // Turning off the ramp to the low side would tilt or step.
+            var west = at.Offset(-1, 0);
+            var refused = simulation.BuildRoad(west);
 
             Assert.IsFalse(refused.Ok);
-            Assert.IsFalse(simulation.Map.HasFoundation(at));
-            Assert.AreEqual(TileType.Grass, simulation.Map[at]);
+            Assert.AreEqual(Side.North, simulation.Map.RampAt(at));
+            Assert.AreEqual(TileType.Grass, simulation.Map[west]);
         }
 
         [Test]

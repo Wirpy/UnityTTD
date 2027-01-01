@@ -53,6 +53,13 @@ namespace UnityTTD.Game
                 placing = null;
                 message = "";
             }
+            // The line through points goes first, and the tool stays.
+            else if (screen == Screens.None && ByPoints && points.Count > 0)
+            {
+                points.Clear();
+                movingPoint = -1;
+                message = "";
+            }
             else if (screen == Screens.None && playerOptions.openTtdKeys && (tool != Tool.Look || cloning.HasValue))
             {
                 PickTool(Tool.Look);

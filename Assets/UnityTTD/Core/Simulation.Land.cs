@@ -315,11 +315,12 @@ namespace UnityTTD.Core
         private bool TryFound(TileCoord tile)
         {
             if (Map.IsFlat(tile)) return false;
+            var was = BedAt(tile);
             var before = Connections(tile);
             Map.SetFoundation(tile, true);
             var after = Connections(tile);
             if (before.TrueForAll(after.Contains)) return true;
-            Map.SetFoundation(tile, false);
+            Lay(tile, was);
             return false;
         }
 
@@ -328,12 +329,21 @@ namespace UnityTTD.Core
             foreach (var tile in tiles) Map.SetFoundation(tile, false);
         }
 
+        /// <summary>Road that may have its bed changed to meet a new neighbour.</summary>
+        private bool PlainRoad(TileCoord tile) => Map[tile] == TileType.Road && Map.TrackAt(tile) == TrackPieces.None
+            && Map.SpanAt(tile) == null && Map.LayersAt(tile).Count == 0 && !Map.IsBay(tile) && !IsRoadWaypoint(tile)
+            && StopAt(tile) == null && TruckStopAt(tile) == null && MayChange(Map.RoadOwnerAt(tile)).Ok;
+
+        private bool PlainTrack(TileCoord tile) => Map[tile] == TileType.Rail && GroundStationAt(tile) == null
+            && Map.SpanAt(tile) == null && Map.LayersAt(tile).Count == 0 && !IsRailWaypoint(tile) && !OnCurve(tile)
+            && MayChange(Map.OwnerAt(tile)).Ok;
+
         /// <summary>
-        /// Adds whatever foundations a new road tile needs, there and under road beside it, and
-        /// lists them in <paramref name="founded"/>. False, with nothing changed, if the road still
-        /// would not fit.
+        /// Gives a new road tile the ramp or foundation it needs, and road beside it likewise where
+        /// it would not meet the new tile otherwise. <paramref name="changed"/> lists what was there
+        /// before. False, with nothing changed, if the road would not fit.
         /// </summary>
-        private bool FoundRoad(TileCoord tile, List<TileCoord> founded)
+        private bool FoundRoad(TileCoord tile, List<(TileCoord tile, Bed was)> changed)
         {
             var near = new List<TileCoord>();
             var links = new Dictionary<TileCoord, List<TileCoord>>();
@@ -342,24 +352,26 @@ namespace UnityTTD.Core
                 for (int dx = -1; dx <= 1; dx++)
                 {
                     var at = tile.Offset(dx, dy);
-                    if (!Map.Contains(at) || Map[at] != TileType.Road && !at.Equals(tile)) continue;
+                    if (!Map.Contains(at) || Map[at] != TileType.Road || at.Equals(tile)) continue;
                     near.Add(at);
-                    if (!at.Equals(tile)) links[at] = new List<TileCoord>(Map.RoadLinks(at));
+                    links[at] = new List<TileCoord>(Map.RoadLinks(at));
                 }
+            }
+
+            var own = RoadBed(tile, tile);
+            if (own == null) return false;
+            Reshape(tile, own.Value, changed);
+
+            foreach (var at in near)
+            {
+                bool meets = Map.Joins(tile, at) && RoadTileFits(at, tile, null);
+                if (meets || !PlainRoad(at) || !(RoadBed(at, tile) is Bed bed)) continue;
+                Reshape(at, bed, changed);
             }
 
             bool fits = RoadFitsSlopes(tile, added: tile);
-            for (int round = 0; !fits && round < 3; round++)
-            {
-                foreach (var at in near)
-                {
-                    if (Map.IsFlat(at) || RoadTileFits(at, tile, null) || !MayChange(Map.RoadOwnerAt(at)).Ok) continue;
-                    Map.SetFoundation(at, true);
-                    founded.Add(at);
-                }
-                fits = RoadFitsSlopes(tile, added: tile);
-            }
-
+            // Road never steps up or down where it carries on.
+            foreach (var next in Map.RoadLinks(tile, added: tile, anyHeight: true)) fits &= Map.Joins(tile, next);
             // A foundation must not cut off a street that was joined before, except where the new
             // road itself now turns a diagonal into two straight steps.
             foreach (var pair in links)
@@ -368,9 +380,43 @@ namespace UnityTTD.Core
                 fits &= pair.Value.TrueForAll(t => now.Contains(t) || t.X != pair.Key.X && t.Y != pair.Key.Y);
             }
             if (fits) return true;
-            Unfound(founded);
-            founded.Clear();
+            Unreshape(changed);
+            changed.Clear();
             return false;
+        }
+
+        private void Reshape(TileCoord tile, Bed bed, List<(TileCoord tile, Bed was)> changed)
+        {
+            var was = BedAt(tile);
+            if (was.Same(bed)) return;
+            changed.Add((tile, was));
+            Lay(tile, bed);
+        }
+
+        private void Unreshape(List<(TileCoord tile, Bed was)> changed)
+        {
+            for (int i = changed.Count - 1; i >= 0; i--) Lay(changed[i].tile, changed[i].was);
+        }
+
+        /// <summary>
+        /// Refits track next to a new piece that a foundation from before these rules holds a step
+        /// above or below it.
+        /// </summary>
+        private void MeetTrack(TileCoord tile, TrackPieces piece, List<(TileCoord tile, Bed was)> changed)
+        {
+            Track.Ends(piece, out var a, out var b);
+            foreach (var side in new[] { a, b })
+            {
+                var next = Track.Next(tile, side);
+                if (!Map.Contains(next) || Map.Joins(tile, next) || !HasTrackFacing(next, Track.Opposite(side))) continue;
+                if (!PlainTrack(next) || !(TrackBed(next, Map.TrackAt(next)) is Bed bed)) continue;
+                var was = BedAt(next);
+                var before = Connections(next);
+                Lay(next, bed);
+                var after = Connections(next);
+                if (Map.Joins(tile, next) && before.TrueForAll(after.Contains)) changed.Add((next, was));
+                else Lay(next, was);
+            }
         }
 
         /// <summary>Whether a new road tile would only run up against a step left by a foundation.</summary>

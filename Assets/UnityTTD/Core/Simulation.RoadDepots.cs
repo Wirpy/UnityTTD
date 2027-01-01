@@ -31,7 +31,8 @@ namespace UnityTTD.Core
             if (Map.UnderBridge(tile)) return CommandResult.Fail("A bridge is in the way.");
             bool founded = !Map.IsFlat(tile) && TryFound(tile);
             if (!Map.IsFlat(tile)) return CommandResult.Fail(NeedsFlat);
-            var result = !RoadDepotEntrance(tile, out _) ? CommandResult.Fail("A depot has to be next to a road without a stop or level crossing.")
+            var result = !RoadDepotEntrance(tile, out var road) ? CommandResult.Fail("A depot has to be next to a road without a stop or level crossing.")
+                : founded && !ReachesTop(tile, Track.Toward(tile, road)) ? CommandResult.Fail(WrongSlope)
                 : Pay(Settings.roadDepotCost + (founded ? Settings.foundationCost : 0)
                     + (type == TileType.Trees ? Settings.clearTreesCost : GrassCost(tile)));
             if (!result.Ok)

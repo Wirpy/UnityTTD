@@ -172,9 +172,10 @@ namespace UnityTTD.Core
         /// The tiles that the road on this tile leads to, straight or diagonally. Two road tiles
         /// that touch at a corner join only if neither tile beside that corner is road, so an
         /// ordinary bend stays a bend. The other arguments ask "what if": one more road tile,
-        /// or one fewer.
+        /// or one fewer; or which it would lead to if heights never parted them.
         /// </summary>
-        public IEnumerable<TileCoord> RoadLinks(TileCoord c, TileCoord? added = null, TileCoord? removed = null)
+        public IEnumerable<TileCoord> RoadLinks(TileCoord c, TileCoord? added = null, TileCoord? removed = null,
+            bool anyHeight = false)
         {
             bool IsRoad(TileCoord t) =>
                 Contains(t) && !t.Equals(removed) && (this[t] == TileType.Road || t.Equals(added));
@@ -186,7 +187,7 @@ namespace UnityTTD.Core
                 if (!span.Road) yield break;
                 yield return span.Other(c);
                 var back = Track.Next(c, Track.Opposite(span.Inward(c)));
-                if (IsRoad(back) && LetsIn(back, c) && Joins(c, back)) yield return back;
+                if (IsRoad(back) && LetsIn(back, c) && (anyHeight || Joins(c, back))) yield return back;
                 yield break;
             }
 
@@ -194,7 +195,7 @@ namespace UnityTTD.Core
             if (bays.TryGetValue(c, out var door))
             {
                 var next = Track.Next(c, door);
-                if (IsRoad(next) && LetsIn(next, c) && Joins(c, next)) yield return next;
+                if (IsRoad(next) && LetsIn(next, c) && (anyHeight || Joins(c, next))) yield return next;
                 yield break;
             }
 
@@ -207,7 +208,7 @@ namespace UnityTTD.Core
                 {
                     if (dx == 0 && dy == 0) continue;
                     var next = c.Offset(dx, dy);
-                    if (!IsRoad(next) || !LetsIn(next, c) || !Joins(c, next)) continue;
+                    if (!IsRoad(next) || !LetsIn(next, c) || !(anyHeight || Joins(c, next))) continue;
                     if (dx != 0 && dy != 0 && (Through(c.Offset(dx, 0)) || Through(c.Offset(0, dy)))) continue;
                     yield return next;
                 }

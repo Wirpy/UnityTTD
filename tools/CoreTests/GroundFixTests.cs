@@ -6,7 +6,7 @@ namespace UnityTTD.Tests
 {
     public class GroundFixTests
     {
-        /// <summary>Finds hillsides that refuse a straight line of rail, and checks what is offered.</summary>
+        /// <summary>Finds hillsides that refuse a diagonal line of rail, and checks what is offered.</summary>
         [Test]
         public void ARefusedLineCanBeBuiltAfterTheLevellingOffered()
         {
@@ -17,7 +17,7 @@ namespace UnityTTD.Tests
                 for (int x = 2; x < 56 && mended < 3; x++)
                 {
                     var tiles = new List<TileCoord>();
-                    for (int i = 0; i < 5; i++) tiles.Add(new TileCoord(x + i, y));
+                    for (int i = 0; i < 5; i++) tiles.Add(new TileCoord(x + (i + 1) / 2, y + i / 2));
                     var build = new BuildRailLineCommand(tiles);
                     var found = Estimate.Of(game, build, 0);
                     if (found.Ok || !found.At.HasValue) continue;

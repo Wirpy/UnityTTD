@@ -16,10 +16,10 @@ namespace UnityTTD.Game
             {
                 case GroundCover.Rough: colour = new Color(0.4f, 0.5f, 0.22f); break;
                 case GroundCover.Rocks: colour = new Color(0.45f, 0.45f, 0.36f); break;
-                case GroundCover.Field: colour = new Color(0.78f, 0.66f, 0.28f); break;
-                case GroundCover.FieldTwo: colour = new Color(0.52f, 0.36f, 0.2f); break;
-                case GroundCover.FieldThree: colour = new Color(0.5f, 0.64f, 0.2f); break;
-                default: colour = new Color(0.68f, 0.56f, 0.32f); break;
+                case GroundCover.Field: colour = new Color(0.41f, 0.36f, 0.25f); break;
+                case GroundCover.FieldTwo: colour = new Color(0.33f, 0.23f, 0.17f); break;
+                case GroundCover.FieldThree: colour = new Color(0.23f, 0.3f, 0.1f); break;
+                default: colour = new Color(0.3f, 0.31f, 0.14f); break;
             }
             return light ? colour : colour * 0.96f;
         }
@@ -55,7 +55,13 @@ namespace UnityTTD.Game
             }
             else if (simulation.Map.IsField(tile))
             {
-                // Rows of crop, or furrows where it is bare earth, running one way or the other.
+                // The field's picture has its furrows. Without one, as in the snow, rows of crop or
+                // bare earth run one way or the other.
+                if (GroundPicture(tile) != null && models?.Ground(GroundPicture(tile), GroundMaterial(Color.white)) != null)
+                {
+                    DrawFences(tile, at);
+                    return;
+                }
                 var row = CoverColour(cover, true) * 0.78f;
                 bool alongX = cover == GroundCover.Field || cover == GroundCover.FieldThree;
                 for (int i = 0; i < 4; i++)

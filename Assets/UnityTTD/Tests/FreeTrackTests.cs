@@ -212,9 +212,12 @@ namespace UnityTTD.Tests
             Assert.IsTrue(simulation.ChangeHeight(tile.X + 1, tile.Y, 1).Ok);
             Assert.IsTrue(simulation.ChangeHeight(tile.X + 1, tile.Y + 1, 1).Ok);
             Assert.AreEqual(Slope.AlongX, simulation.Map.SlopeAt(tile));
-            var result = simulation.BuildRail(tile, TrackPieces.NorthWest);
+            // As in OpenTTD: a corner piece that reaches the low side would tilt or leave a step.
+            Assert.IsFalse(simulation.BuildRail(tile, TrackPieces.NorthWest).Ok);
+            // One whose sides both reach the top gets a level foundation.
+            var result = simulation.BuildRail(tile, TrackPieces.NorthEast);
             Assert.IsTrue(result.Ok, result.Error);
-            Assert.IsFalse(simulation.Map.HasFoundation(tile));
+            Assert.IsTrue(simulation.Map.IsFlat(tile));
         }
 
         [Test]
