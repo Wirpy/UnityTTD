@@ -25,6 +25,9 @@ namespace UnityTTD.Core
         public static readonly string[] RiverNames = { "None", "Few", "Medium", "Many" };
         /// <summary>What GameSettings.rivers is for each name.</summary>
         public static readonly int[] RiverAmounts = { 0, 1, 3, 2 };
+        /// <summary>Classic is land as OpenTTD makes it. Natural adds the features below.</summary>
+        public static readonly string[] LandscapeNames = { "Classic (OpenTTD)", "Natural" };
+        public const int NaturalLandscape = 1;
         /// <summary>For mountain ranges, large lakes and forests.</summary>
         public static readonly string[] FeatureNames = { "None", "Few", "Some", "Many" };
         public static readonly string[] ForestNames = { "Scattered trees", "Few", "Some", "Many" };
@@ -70,8 +73,13 @@ namespace UnityTTD.Core
         public int Terrain;
         public int Sea;
         public int Rivers;
-        /// <summary>Indexes into FeatureNames, and ForestNames for the last.</summary>
-        public int Ranges, Lakes, Forests;
+        /// <summary>Index into LandscapeNames.</summary>
+        public int Landscape;
+        /// <summary>
+        /// Indexes into FeatureNames, and ForestNames for the last. They count only for a natural
+        /// landscape, so the player can switch to classic and back without losing them.
+        /// </summary>
+        public int Ranges = 2, Lakes = 2, Forests = 2;
         /// <summary>Quarter turns clockwise for a heightmap.</summary>
         public int HeightmapTurn;
         /// <summary>Index into EconomyNames.</summary>
@@ -143,9 +151,10 @@ namespace UnityTTD.Core
                 ? CustomTerrain : Closest(HillHeights, settings.hillHeight),
             Sea = Math.Max(0, Math.Min(SeaNames.Length - 1, settings.seaCoasts)),
             Rivers = Math.Max(0, Array.IndexOf(RiverAmounts, settings.rivers)),
-            Ranges = Math.Max(0, Math.Min(FeatureNames.Length - 1, settings.mountainRanges)),
-            Lakes = Math.Max(0, Math.Min(FeatureNames.Length - 1, settings.largeLakes)),
-            Forests = Math.Max(0, Math.Min(ForestNames.Length - 1, settings.forests)),
+            Landscape = IsNatural(settings) ? NaturalLandscape : 0,
+            Ranges = Feature(settings, settings.mountainRanges),
+            Lakes = Feature(settings, settings.largeLakes),
+            Forests = Feature(settings, settings.forests),
             HeightmapTurn = settings.heightmapTurn & 3,
             Economy = Math.Max(0, Array.IndexOf(EconomyTypes, settings.economyType)),
             TimeInMinutes = settings.timeInMinutes,
@@ -186,9 +195,10 @@ namespace UnityTTD.Core
             settings.waterEdges = WaterEdges;
             settings.seaPercent = SeaLevel == CustomSeaLevel ? Math.Max(1, Math.Min(90, SeaPercent)) : SeaLevelPercents[SeaLevel];
             settings.rivers = RiverAmounts[Rivers];
-            settings.mountainRanges = Ranges;
-            settings.largeLakes = Lakes;
-            settings.forests = Forests;
+            bool natural = Landscape == NaturalLandscape;
+            settings.mountainRanges = natural ? Ranges : 0;
+            settings.largeLakes = natural ? Lakes : 0;
+            settings.forests = natural ? Forests : 0;
             settings.heightmapTurn = HeightmapTurn;
             settings.economyType = EconomyTypes[Economy];
             settings.timeInMinutes = TimeInMinutes;
@@ -229,6 +239,13 @@ namespace UnityTTD.Core
                 else if (industry.place != "town") industry.count = Math.Max(1, (int)Math.Round(industry.count * scale / 2f));
             }
         }
+
+        private static bool IsNatural(GameSettings settings) =>
+            settings.mountainRanges > 0 || settings.largeLakes > 0 || settings.forests > 0;
+
+        /// <summary>What the file says, or "Some" to start from if it asks for a classic landscape.</summary>
+        private static int Feature(GameSettings settings, int amount) =>
+            IsNatural(settings) ? Math.Max(0, Math.Min(FeatureNames.Length - 1, amount)) : 2;
 
         private static int[] Years()
         {

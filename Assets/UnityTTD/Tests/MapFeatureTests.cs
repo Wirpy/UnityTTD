@@ -165,12 +165,20 @@ namespace UnityTTD.Tests
         public void TheNewGameScreenPassesThemOn()
         {
             var choices = NewGameChoices.From(new GameSettings());
-            Assert.AreEqual((0, 0, 0), (choices.Ranges, choices.Lakes, choices.Forests));
+            Assert.AreEqual(0, choices.Landscape, "Classic unless asked for.");
+            var settings = new GameSettings { mountainRanges = 3 };
+            choices.Apply(settings, CargoTests.TestContent());
+            Assert.AreEqual((0, 0, 0), (settings.mountainRanges, settings.largeLakes, settings.forests));
+
+            choices.Landscape = NewGameChoices.NaturalLandscape;
+            choices.Apply(settings, CargoTests.TestContent());
+            Assert.AreEqual((2, 2, 2), (settings.mountainRanges, settings.largeLakes, settings.forests));
+
             (choices.Ranges, choices.Lakes, choices.Forests) = (1, 2, 3);
-            var settings = new GameSettings();
             choices.Apply(settings, CargoTests.TestContent());
             Assert.AreEqual((1, 2, 3), (settings.mountainRanges, settings.largeLakes, settings.forests));
             var again = NewGameChoices.From(settings);
+            Assert.AreEqual(NewGameChoices.NaturalLandscape, again.Landscape);
             Assert.AreEqual((1, 2, 3), (again.Ranges, again.Lakes, again.Forests));
         }
     }

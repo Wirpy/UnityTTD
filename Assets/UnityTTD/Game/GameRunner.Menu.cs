@@ -234,6 +234,7 @@ namespace UnityTTD.Game
             }
             GUILayout.Label(T("Town names"));
             choices.TownNameLanguage = GUILayout.SelectionGrid(choices.TownNameLanguage, Translated(TownNames.LanguageNames), 5);
+            if (heightmapFile == null) choices.Landscape = Choice("Landscape", choices.Landscape, NewGameChoices.LandscapeNames);
             choices.Terrain = Choice("Terrain", choices.Terrain, NewGameChoices.TerrainNames);
             if (choices.Terrain == NewGameChoices.CustomTerrain)
             {
@@ -357,9 +358,12 @@ namespace UnityTTD.Game
                 GUILayout.Label(T("The heightmap decides the land."));
                 return;
             }
-            choices.Ranges = Choice("Mountain ranges", choices.Ranges, NewGameChoices.FeatureNames);
-            choices.Lakes = Choice("Large lakes", choices.Lakes, NewGameChoices.FeatureNames);
-            choices.Forests = Choice("Forests", choices.Forests, NewGameChoices.ForestNames);
+            if (choices.Landscape == NewGameChoices.NaturalLandscape)
+            {
+                choices.Ranges = Choice("Mountain ranges", choices.Ranges, NewGameChoices.FeatureNames);
+                choices.Lakes = Choice("Large lakes", choices.Lakes, NewGameChoices.FeatureNames);
+                choices.Forests = Choice("Forests", choices.Forests, NewGameChoices.ForestNames);
+            }
             choices.Smoothness = Choice("Smoothness of hills", choices.Smoothness, NewGameChoices.SmoothnessNames);
             choices.Variety = Choice("Variety (plains and mountains)", choices.Variety, NewGameChoices.VarietyNames);
             choices.SeaLevel = Choice("Sea level (share of the map that is water)", choices.SeaLevel, NewGameChoices.SeaLevelNames);

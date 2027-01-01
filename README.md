@@ -68,7 +68,7 @@ Trains, buses, trucks and trams gather speed from a standstill. A train with a w
 
 ## Menu and sound
 
-The start menu has **New game** (map width and height, how many towns, terrain, sea and which edges have it, how many industries, starting year (any from 1920 to 2090), town road layout, vehicle breakdowns and map number; **Custom** takes an exact number of towns or industries or a mountain height up to 255, and **More land options** has the smoothness and variety of the hills and the share of the map that is water, as OpenTTD does, and adds mountain ranges, large lakes and forests), **Load game**, **Options** (sound volume and which sounds play) and **Quit**. During a game, press **Esc**, or use the menus on the toolbar; the game waits while the menu is open. What you pick on the new game screen replaces those values in `settings.json`.
+The start menu has **New game** (map width and height, how many towns, landscape, terrain, sea and which edges have it, how many industries, starting year (any from 1920 to 2090), town road layout, vehicle breakdowns and map number; **Custom** takes an exact number of towns or industries or a mountain height up to 255, and **More land options** has the smoothness and variety of the hills and the share of the map that is water, as OpenTTD does), **Load game**, **Options** (sound volume and which sounds play) and **Quit**. During a game, press **Esc**, or use the menus on the toolbar; the game waits while the menu is open. What you pick on the new game screen replaces those values in `settings.json`.
 
 All sounds are made by the game's own code (`Core/Audio/SoundSynth.cs`), so there are no sound files or extra licences. To use your own, put an audio file in `Assets/Resources/Sounds/` named after the sound, for example `Cash.wav`; the names are in `Core/Audio/SoundId.cs`. The game has four tunes of its own, also made by code (`Core/Audio/MusicSynth.cs`). **Options** turns music on or off, sets its volume and skips to the next tune. **Music player** under the sound button picks a track, keeps two playlists of your own and can shuffle. Crashes and explosions, and industries and farm animals in view, each have their own switch. Put audio files in `Assets/Resources/Music/` to play those instead.
 
@@ -296,6 +296,10 @@ Still different:
 - Road, track, stations, depots and headquarters put a stone foundation under a slope they cannot sit on. Road and track do not run off the low side of one.
 - Unlike OpenTTD, a bridge can cross over another bridge if it is higher up.
 - Road vehicles slow on climbs, the more so when loaded. A long tunnel costs more for each tile than a short one, as in OpenTTD.
+
+## Landscape
+
+The new game screen has two kinds of **Landscape**. **Classic (OpenTTD)** is the default and makes land as OpenTTD does. **Natural** adds mountain ranges, large lakes and forests, and rivers that run down from the mountains. How much of each is set under **More land options**. In `settings.json` these are `mountainRanges`, `largeLakes` and `forests` (0 none to 3 many); with all three at 0 the landscape is classic.
 
 ## Seas, rivers and heightmaps
 
