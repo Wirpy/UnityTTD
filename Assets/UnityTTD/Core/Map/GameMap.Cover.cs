@@ -15,6 +15,8 @@ namespace UnityTTD.Core
         FieldFour,
         /// <summary>Bare rock, as on the tops of mountains. New kinds come last, for older saved games.</summary>
         Crag,
+        Bog,
+        Heath,
     }
 
     public partial class GameMap

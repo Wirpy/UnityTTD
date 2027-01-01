@@ -20,6 +20,8 @@ namespace UnityTTD.Game
                 case GroundCover.Rough: return "rough";
                 case GroundCover.Rocks: return "rocks";
                 case GroundCover.Crag: return "crag";
+                case GroundCover.Bog: return "bog";
+                case GroundCover.Heath: return "heath";
                 case GroundCover.Field: return "field1";
                 case GroundCover.FieldTwo: return "field2";
                 case GroundCover.FieldThree: return "field3";

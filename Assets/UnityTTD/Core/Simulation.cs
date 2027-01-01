@@ -111,6 +111,11 @@ namespace UnityTTD.Core
             }
             StartTowns();
             if (ranges && settings.roughAndRocks) MapGenerator.AddRockyTops(Map, settings.seed, peak);
+            if (heightmap == null && (settings.climate == "temperate" || settings.climate == "arctic"))
+            {
+                int below = settings.climate == "arctic" ? SnowLine : ranges ? TreeLine : GameMap.MaxHeight + 1;
+                MapGenerator.AddBogsAndHeath(Map, settings.seed, settings.moors, below);
+            }
             StartLandscape();
             StartEconomy();
             SetWires();

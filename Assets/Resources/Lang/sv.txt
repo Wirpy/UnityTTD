@@ -519,6 +519,7 @@ Many=Många
 Few=Få
 Fjords, bays and islands=Fjordar, vikar och öar
 Broad river valleys=Breda floddalar
+Bogs and heath=Mossar och hedar
 Scattered trees=Utspridda träd
 Report a bug=Rapportera ett fel
 - - End of orders - -=- - Slut på order - -

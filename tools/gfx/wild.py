@@ -112,5 +112,42 @@ def crag():
     sheet('crag', ground, rng, .1)
 
 
+def bog():
+    """Brown sedge, paler hummocks of moss, and a few dark pools."""
+    rng = np.random.default_rng(5)
+    ground = grassy()
+    paint(ground, np.s_[:], (84, 76, 38), .7)
+    moss, pools = rough(rng, 11), rough(rng, 13)
+    paint(ground, moss > .6, (98, 104, 48), .55)
+    paint(ground, moss > .82, (116, 118, 58), .5)
+    paint(ground, moss < .2, (70, 56, 32), .5)
+    # A dark wet rim round each pool, and light from the sky on its northern side.
+    paint(ground, pools > .9, (52, 50, 30), .7)
+    water = pools > .93
+    paint(ground, water, (34, 48, 58), .95)
+    paint(ground, water & ~np.roll(water, -1, 0), (66, 86, 96), .8)
+    ground *= rng.uniform(.92, 1.08, (SIDE, SIDE, 1))
+    sheet('bog', ground, rng, .3)
+
+
+def heath():
+    """Low dark heather in broad sweeps, some of it in bloom, over dry grass."""
+    rng = np.random.default_rng(12)
+    ground = grassy()
+    paint(ground, np.s_[:], (74, 82, 38), .5)
+    sweep, tuft = rough(rng, 6), rough(rng, 26)
+    heather = sweep * .55 + tuft * .45
+    paint(ground, heather > .36, (64, 62, 44), .75)
+    paint(ground, heather > .5, (88, 62, 74), .75)
+    paint(ground, heather > .64, (106, 74, 96), .7)
+    # Each tuft lies in its own small shadow.
+    low = np.roll(tuft, (1, -1), (0, 1)) - tuft
+    ground *= (1 - np.clip(low * 1.3, -.1, .15))[..., None]
+    ground *= rng.uniform(.95, 1.05, (SIDE, SIDE, 1))
+    sheet('heath', ground, rng, .3)
+
+
 if __name__ == '__main__':
     crag()
+    bog()
+    heath()
