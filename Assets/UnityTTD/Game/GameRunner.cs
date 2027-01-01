@@ -53,6 +53,7 @@ namespace UnityTTD.Game
             ApplyLanguageAndCurrency();
             music = new MusicPlayer(gameObject, sounds.Options);
             NewGame();
+            if (StartSelfTest()) return;
             Show(Screens.Title);
         }
 
@@ -172,7 +173,7 @@ namespace UnityTTD.Game
             PollNetwork();
             PollDownload();
             if (Hosting != null && Hosting.Paused) pending = 0f;
-            else if (Running && !TakingMapShot) pending += Mathf.Min(Time.deltaTime, 0.1f) * (inGame ? speed : 1f);
+            else if (Running && !TakingMapShot && !frozen) pending += Mathf.Min(Time.deltaTime, 0.1f) * (inGame ? speed : 1f);
             while (pending >= Simulation.StepSeconds)
             {
                 // A host steps the game for everyone; a player who has joined waits to be told.
@@ -196,7 +197,7 @@ namespace UnityTTD.Game
             CheckFinalYear();
             PlayGameSounds();
             ShowYearEndFinances();
-            TickAutosave();
+            if (!frozen) TickAutosave();
             music.Update(sounds.Options.music, sounds.Options.musicVolume);
         }
 
