@@ -25,6 +25,9 @@ namespace UnityTTD.Game
         /// <summary>The fewest tiles drawn in a frame, so that a slow computer still gets there.</summary>
         private const int FewestTilesEachFrame = 16;
         private const int DropsEachFrame = 2;
+        /// <summary>How far ahead of a moving camera squares are wanted first, as the seconds it takes to get there.</summary>
+        private const float LookAheadSeconds = 0.7f;
+        private Vector2 lastFocus, heading;
         /// <summary>Seen from farther than this, tiles are too small for the drawing in full to tell.</summary>
         private const float DetailWithin = 230f;
 
@@ -97,7 +100,18 @@ namespace UnityTTD.Game
                     }
                 }
             }
-            missing.Sort((a, b) => Away(a).CompareTo(Away(b)));
+            // Of the squares equally far off, those the camera is moving towards come first.
+            if (!allAtOnce && Time.unscaledDeltaTime > 0f)
+            {
+                var now = (new Vector2(focus.x, focus.z) - lastFocus) / Time.unscaledDeltaTime;
+                // A jump to another place is not a movement.
+                heading = now.magnitude > 400f ? Vector2.zero : Vector2.Lerp(heading, now, 0.2f);
+            }
+            lastFocus = new Vector2(focus.x, focus.z);
+            var ahead = lastFocus + Vector2.ClampMagnitude(heading * LookAheadSeconds, Chunk * 3);
+            float Wanted(Vector2Int chunk) => Away(chunk)
+                + Vector2.Distance(ahead, new Vector2((chunk.x + 0.5f) * Chunk, (chunk.y + 0.5f) * Chunk)) - Vector2.Distance(lastFocus, new Vector2((chunk.x + 0.5f) * Chunk, (chunk.y + 0.5f) * Chunk));
+            missing.Sort((a, b) => Wanted(a).CompareTo(Wanted(b)));
             var taken = Stopwatch.StartNew();
             int tilesDone = 0, next = 0;
             bool started = false;

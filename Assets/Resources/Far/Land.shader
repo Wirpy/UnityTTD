@@ -25,6 +25,8 @@ Shader "UnityTTD/Far land"
         SAMPLER(sampler_Grass);
         TEXTURE2D(_Water);
         SAMPLER(sampler_Water);
+        TEXTURE2D(_field1); TEXTURE2D(_field2); TEXTURE2D(_field3); TEXTURE2D(_field4);
+        TEXTURE2D(_rough); TEXTURE2D(_rocks); TEXTURE2D(_crag); TEXTURE2D(_bog); TEXTURE2D(_heath);
 
         CBUFFER_START(UnityPerMaterial)
             // The tile at the corner of this material's textures, and the tiles along their sides.
@@ -82,6 +84,36 @@ Shader "UnityTTD/Far land"
                 return length(at - from - line_ * saturate(dot(at - from, line_) / dot(line_, line_)));
             }
 
+            // The same picture, and the same part of it, as the tile has when drawn in full.
+            half3 Pictured(int which, int first, int second, float2 spot, float2 across, float2 down)
+            {
+                float2 at = spot;
+                if (which >= 6)
+                {
+                    uint number = (uint)(first + second * 256);
+                    at = (float2(number % 32u, number / 32u) + spot) / 32;
+                    across /= 32;
+                    down /= 32;
+                }
+                else if (first == 1) at = float2(spot.y, 1 - spot.x);
+                else if (first == 2) at = 1 - spot;
+                else if (first == 3) at = float2(1 - spot.y, spot.x);
+                #define FROM(texture) SAMPLE_TEXTURE2D_GRAD(texture, sampler_Grass, at, across, down).rgb
+                [branch] switch (which)
+                {
+                    case 0: return FROM(_field1);
+                    case 1: return FROM(_field2);
+                    case 2: return FROM(_field3);
+                    case 3: return FROM(_field4);
+                    case 4: return FROM(_rough);
+                    case 5: return FROM(_rocks);
+                    case 6: return FROM(_crag);
+                    case 7: return FROM(_bog);
+                    default: return FROM(_heath);
+                }
+                #undef FROM
+            }
+
             half4 Fragment(Varyings input) : SV_Target
             {
                 float2 place = input.positionWS.xz;
@@ -125,6 +157,14 @@ Shader "UnityTTD/Far land"
                 }
                 else if (kind == 4) colour = lerp(grass, flat_, lerp(0.45, 1, farness));
 
+                if (kind >= 5)
+                {
+                    colour = Pictured(kind - 5, roads, rails, spot, across, down);
+                    // Those two held which part of the picture.
+                    roads = 0;
+                    rails = 0;
+                }
+
                 if (roads != 0)
                 {
                     float away = 10;
@@ -134,7 +174,7 @@ Shader "UnityTTD/Far land"
                     {
                         if (roads & (1 << i)) away = min(away, Along(spot, 0.5, 0.5 + ways[i] * 0.5));
                     }
-                    colour = lerp(colour, half3(0.36, 0.36, 0.37), Strip(away, 0.28, pixel));
+                    colour = lerp(colour, half3(0.43, 0.43, 0.44), Strip(away, 0.31, pixel));
                 }
                 if (rails != 0)
                 {

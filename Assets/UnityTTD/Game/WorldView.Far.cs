@@ -29,6 +29,11 @@ namespace UnityTTD.Game
         // What the land shader takes a tile to be, beside its colour.
         private const byte KindGrass = 0, KindPlain = 1, KindWater = 2, KindTrees = 3, KindBuilt = 4;
 
+        /// <summary>Ground whose picture is drawn on the sheet too, so that it looks as it does near by. A tile
+        /// of the first is KindPicture, and so on. The wild ones, from crag on, are sheets of many tiles.</summary>
+        private static readonly string[] FarPictured = { "field1", "field2", "field3", "field4", "rough", "rocks", "crag", "bog", "heath" };
+        private const byte KindPicture = 5;
+
         private sealed class FarPage
         {
             public Texture2D Flat, Info;
@@ -105,6 +110,11 @@ namespace UnityTTD.Game
                     page.Material.SetTexture("_Info", page.Info);
                     page.Material.SetTexture("_Grass", grass != null ? grass.mainTexture : Texture2D.whiteTexture);
                     page.Material.SetTexture("_Water", water != null ? water.mainTexture : Texture2D.whiteTexture);
+                    foreach (var name in FarPictured)
+                    {
+                        var ground = models?.Ground(name, groundTemplate);
+                        if (ground != null) page.Material.SetTexture("_" + name, ground.mainTexture);
+                    }
                     page.Material.SetVector("_Page", new Vector4(i * FarPageTiles, j * FarPageTiles, FarPageTiles, 0f));
                     farPages[i, j] = page;
                 }
@@ -362,6 +372,7 @@ namespace UnityTTD.Game
             // The corners of water that banks cut off, as on a tile drawn in full.
             byte banks = kind == KindWater ? (byte)Banks(tile) : (byte)0;
             var mark = new Color32(kind, road, rail, banks);
+            if (road == 0 && rail == 0 && kind == KindPlain) MarkPicture(tile, ref mark);
             Color32 was = page.Colours[at], had = page.Marks[at];
             if (was.r == colour.r && was.g == colour.g && was.b == colour.b && was.a == colour.a
                 && had.r == mark.r && had.g == mark.g && had.b == mark.b && had.a == mark.a) return;
@@ -369,6 +380,27 @@ namespace UnityTTD.Game
             page.Marks[at] = mark;
             page.Changed = true;
             if (farPaintedOnce) FarThingsStale(tile.X, tile.Y);
+        }
+
+        /// <summary>Which picture lies on open ground, and which part of it, as in GroundCorners.</summary>
+        private void MarkPicture(TileCoord tile, ref Color32 mark)
+        {
+            var map = simulation.Map;
+            if (map[tile] != TileType.Grass) return;
+            int which = System.Array.IndexOf(FarPictured, GroundPicture(tile));
+            if (which < 0 || models == null || models.Ground(FarPictured[which], groundTemplate) == null) return;
+            mark.r = (byte)(KindPicture + which);
+            if (IsWild(map.CoverAt(tile)))
+            {
+                var place = WildGround.Place(map, tile) * WildGround.Across;
+                int number = Mathf.RoundToInt(place.y) * WildGround.Across + Mathf.RoundToInt(place.x);
+                mark.g = (byte)(number & 255);
+                mark.b = (byte)(number >> 8);
+            }
+            else if (FarPictured[which] == "rough" || FarPictured[which] == "rocks")
+            {
+                mark.g = (byte)(Mix(tile.X, tile.Y, 42) % 4);
+            }
         }
 
         private byte FarKind(TileCoord tile, out Color32 colour)

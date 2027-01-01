@@ -663,6 +663,7 @@ namespace UnityTTD.Game
             foreach (var material in materials.Values) Destroy(material);
             if (groundTemplate != null) Destroy(groundTemplate);
             foreach (var mesh in groundMeshes.Values) Destroy(mesh);
+            foreach (var mesh in sharedGrounds.Values) Destroy(mesh);
             DestroyMerged();
             DestroyFar();
             DestroyEffects();

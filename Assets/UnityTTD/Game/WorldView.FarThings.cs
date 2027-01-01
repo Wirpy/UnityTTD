@@ -207,7 +207,7 @@ namespace UnityTTD.Game
                 made.Holder.AddComponent<MeshFilter>().sharedMesh = made.Mesh;
                 var shown = made.Holder.AddComponent<MeshRenderer>();
                 shown.sharedMaterial = farThingsMaterial;
-                shown.shadowCastingMode = ShadowCastingMode.Off;
+                shown.shadowCastingMode = ShadowCastingMode.On;
             }
             made.Mesh.Clear();
             made.Mesh.SetVertices(thingCorners);

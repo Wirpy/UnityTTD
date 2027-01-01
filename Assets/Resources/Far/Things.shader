@@ -44,7 +44,7 @@ Shader "UnityTTD/Far things"
             float keep : TEXCOORD3;
         };
 
-        Varyings Vertex(Attributes input)
+        Varyings Shaped(Attributes input, bool shadow)
         {
             Varyings output = (Varyings)0;
             float3 at = TransformObjectToWorld(input.positionOS.xyz);
@@ -58,15 +58,26 @@ Shader "UnityTTD/Far things"
             {
                 at += UNITY_MATRIX_V[0].xyz * input.offset.x + UNITY_MATRIX_V[1].xyz * input.offset.y;
                 // Brought towards the camera, so that the ground does not cut off its foot.
-                at += normalize(_WorldSpaceCameraPos - at) * 0.4;
+                if (!shadow) at += normalize(_WorldSpaceCameraPos - at) * 0.4;
             }
             output.positionWS = at;
             output.positionCS = gone ? float4(0, 0, 0, 0) : TransformWorldToHClip(at);
+if (shadow)
+            {
+            // Seen from the sun, which turns a tree's picture to face it.
+            #if UNITY_REVERSED_Z
+            output.positionCS.z = min(output.positionCS.z, output.positionCS.w * UNITY_NEAR_CLIP_VALUE);
+            #else
+            output.positionCS.z = max(output.positionCS.z, output.positionCS.w * UNITY_NEAR_CLIP_VALUE);
+            #endif
+            }
             output.colour = input.colour;
             output.uv = input.uv;
             output.foot = input.foot;
             return output;
         }
+
+        Varyings Vertex(Attributes input) { return Shaped(input, false); }
 
         half4 Surface(Varyings input)
         {
@@ -108,6 +119,28 @@ Shader "UnityTTD/Far things"
                 colour.rgb *= input.colour.a > 0.5 ? 0.7 : 0.9;
                 // The little fill is as the models near by have.
                 return half4(SunLit(colour.rgb, input.positionWS, normal) + colour.rgb * 0.12, 1);
+            }
+            ENDHLSL
+        }
+
+        Pass
+        {
+            // Near by they throw shadows, as what is drawn in full does.
+            Name "ShadowCaster"
+            Tags { "LightMode" = "ShadowCaster" }
+            ColorMask 0
+
+            HLSLPROGRAM
+            #pragma vertex ShadowVertex
+            #pragma fragment Fragment
+            #pragma target 3.5
+
+            Varyings ShadowVertex(Attributes input) { return Shaped(input, true); }
+
+            half4 Fragment(Varyings input) : SV_Target
+            {
+                Surface(input);
+                return 0;
             }
             ENDHLSL
         }
