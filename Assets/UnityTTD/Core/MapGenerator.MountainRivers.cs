@@ -47,7 +47,7 @@ namespace UnityTTD.Core
                 var end = course[course.Count - 1];
                 // Joining a river on its rapids would leave the two at different heights.
                 if (map[end] != TileType.Water || !map.IsFlat(end) || course.Count < 6) continue;
-                if (!TryCarve(map, course)) continue;
+                if (HugsBuildings(map, course) || !TryCarve(map, course)) continue;
                 springs.Add(spring);
                 mainRivers.Add(course);
                 if (!rocks) continue;
@@ -120,6 +120,14 @@ namespace UnityTTD.Core
         {
             double off = Math.Abs(ground.At(tile.X, tile.Y) - 0.5);
             return (int)Math.Min(24, off * 120);
+        }
+
+        /// <summary>Whether a river would squeeze past towns or roads for so long that it looks like a moat.</summary>
+        private static bool HugsBuildings(GameMap map, List<TileCoord> course)
+        {
+            int squeezed = 0;
+            foreach (var tile in course) squeezed += BesideBuilding(map, tile) ? 1 : 0;
+            return squeezed > 3 + course.Count / 10;
         }
 
         private static bool BesideBuilding(GameMap map, TileCoord tile)

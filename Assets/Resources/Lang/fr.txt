@@ -517,6 +517,7 @@ Forests=Forêts
 Some=Quelques-uns
 Many=Beaucoup
 Few=Peu
+Fjords, bays and islands=Fjords, baies et îles
 Scattered trees=Arbres épars
 Report a bug=Signaler un bogue
 - - End of orders - -=- - Fin des ordres - -
