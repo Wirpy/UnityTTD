@@ -166,6 +166,8 @@ namespace UnityTTD.Game
                 texture.filterMode = FilterMode.Point;
                 texture.wrapMode = TextureWrapMode.Clamp;
                 material = new Material(plain) { color = Color.white, mainTexture = texture, enableInstancing = true };
+                // A sheet of many tiles says so, for the underground view to draw the edges of each.
+                if (texture.width >= WildGround.Across * 32) material.SetFloat("_Tiles", WildGround.Across);
             }
             grounds.Add(name, material);
             return material;

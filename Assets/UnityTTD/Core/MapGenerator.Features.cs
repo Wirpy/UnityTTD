@@ -315,8 +315,7 @@ namespace UnityTTD.Core
                     var tile = new TileCoord(x, y);
                     if (map[tile] != TileType.Grass) continue;
                     double high = map.TileHeight(tile) + (ragged.At(x, y) - 0.5) * peak * 0.2;
-                    if (high > peak * 0.62) map.SetCover(tile, GroundCover.Rocks);
-                    else if (high > peak * 0.54) map.SetCover(tile, GroundCover.Rough);
+                    if (high > peak * 0.58) map.SetCover(tile, GroundCover.Crag);
                 }
             }
         }

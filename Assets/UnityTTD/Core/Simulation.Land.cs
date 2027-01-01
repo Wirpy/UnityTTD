@@ -109,7 +109,7 @@ namespace UnityTTD.Core
         }
 
         private bool CanPlant(TileCoord tile) =>
-            Map.Contains(tile) && Map[tile] == TileType.Grass && Map.CoverAt(tile) != GroundCover.Rocks
+            Map.Contains(tile) && Map[tile] == TileType.Grass && Map.CoverAt(tile) != GroundCover.Rocks && Map.CoverAt(tile) != GroundCover.Crag
             && Map.SpanAt(tile) == null && !Map.UnderBridge(tile);
 
         /// <summary>How far from its middle a scattered forest reaches.</summary>

@@ -98,6 +98,12 @@ namespace UnityTTD.Game
             sheet.Corners.Add(Corner(tile.X + 1, tile.Y));
             sheet.Uvs.AddRange(GroundCorners(tile, picture));
             foreach (int corner in Split(southWest, northEast)) sheet.Triangles.Add(first + corner);
+
+            int banks = wet ? Banks(tile) : 0;
+            if (banks == 0) return;
+            var land = BankMaterial(tile);
+            if (!sheets.TryGetValue(land, out var around)) sheets.Add(land, around = new Sheet());
+            AddBanks(tile, banks, around.Corners, around.Uvs, around.Triangles);
         }
 
         private void DropRough(Vector2Int chunk)

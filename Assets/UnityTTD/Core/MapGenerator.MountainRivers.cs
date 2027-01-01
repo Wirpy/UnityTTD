@@ -49,6 +49,12 @@ namespace UnityTTD.Core
                 if (map[end] != TileType.Water || !map.IsFlat(end) || course.Count < 6) continue;
                 if (!TryCarve(map, course)) continue;
                 springs.Add(spring);
+                // It wells up among bare rock.
+                foreach (var (dx, dy) in new[] { (-1, 0), (1, 0), (0, -1), (0, 1), (-1, -1), (1, 1) })
+                {
+                    var near = spring.Offset(dx, dy);
+                    if (map.Contains(near) && map[near] == TileType.Grass) map.SetCover(near, GroundCover.Crag);
+                }
                 mainRivers.Add(course);
             }
         }
