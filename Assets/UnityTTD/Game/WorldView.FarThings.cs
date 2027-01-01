@@ -48,6 +48,7 @@ namespace UnityTTD.Game
         private readonly Dictionary<string, Color32> farGrounds = new Dictionary<string, Color32>();
         private Color32 farGrass = new Color32(49, 86, 23, 255), farWater = new Color32(40, 76, 120, 255),
             farCanopy = new Color32(67, 94, 36, 255);
+        private static readonly int Born = Shader.PropertyToID("_Born");
         private Texture2D farPictures;
         private Material farThingsMaterial;
         private readonly Dictionary<Vector2Int, Things> things = new Dictionary<Vector2Int, Things>();
@@ -149,12 +150,12 @@ namespace UnityTTD.Game
             var taken = Stopwatch.StartNew();
             foreach (var block in wanted)
             {
-                MakeThings(block);
+                MakeThings(block, allAtOnce);
                 if (!allAtOnce && taken.Elapsed.TotalMilliseconds > FarThingsMilliseconds) break;
             }
         }
 
-        private void MakeThings(Vector2Int block)
+        private void MakeThings(Vector2Int block, bool allAtOnce)
         {
             var map = simulation.Map;
             thingCorners.Clear();
@@ -208,6 +209,10 @@ namespace UnityTTD.Game
                 var shown = made.Holder.AddComponent<MeshRenderer>();
                 shown.sharedMaterial = farThingsMaterial;
                 shown.shadowCastingMode = ShadowCastingMode.On;
+                // New ones fade in; those made again, as a tree grows, stay as they are.
+                var born = new MaterialPropertyBlock();
+                born.SetFloat(Born, allAtOnce ? -10f : Time.unscaledTime);
+                shown.SetPropertyBlock(born);
             }
             made.Mesh.Clear();
             made.Mesh.SetVertices(thingCorners);

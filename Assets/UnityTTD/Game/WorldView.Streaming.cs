@@ -20,7 +20,7 @@ namespace UnityTTD.Game
         /// </summary>
         private const double DrawMillisecondsEachFrame = 4.0;
         /// <summary>The longer time taken while many squares near by still lack their things.</summary>
-        private const double HurriedMillisecondsEachFrame = 7.0;
+        private const double HurriedMillisecondsEachFrame = 9.0;
         private const int HurryWhenMissing = 4;
         /// <summary>The fewest tiles drawn in a frame, so that a slow computer still gets there.</summary>
         private const int FewestTilesEachFrame = 16;
@@ -30,6 +30,12 @@ namespace UnityTTD.Game
         private Vector2 lastFocus, heading;
         /// <summary>Seen from farther than this, tiles are too small for the drawing in full to tell.</summary>
         private const float DetailWithin = 230f;
+        /// <summary>
+        /// How much farther out the drawing in full is given up than it is begun, so that zooming
+        /// about one distance does not take it all down and build it again.
+        /// </summary>
+        private const float DetailSlack = 40f;
+        private bool drewDetail;
 
         private readonly HashSet<Vector2Int> chunks = new HashSet<Vector2Int>();
         private readonly Dictionary<int, Transform> tiles = new Dictionary<int, Transform>();
@@ -56,7 +62,8 @@ namespace UnityTTD.Game
             var looks = new List<(Vector2 Centre, float Reach)>();
             void Look(Vector3 at, float from) =>
                 looks.Add((new Vector2(Mathf.Clamp(at.x, 0f, map.Width), Mathf.Clamp(at.z, 0f, map.Height)), Mathf.Clamp(from * 1.1f + 20f, 40f, 88f)));
-            bool detail = distance <= DetailWithin || Underground;
+            drewDetail = distance <= (drewDetail ? DetailWithin + DetailSlack : DetailWithin);
+            bool detail = drewDetail || Underground;
             if (detail) Look(focus, distance);
             for (int i = 0; also != null && i < also.Count; i++) Look(also[i].Focus, also[i].Distance);
             // How far a square is beyond the reach of the look nearest to reaching it.

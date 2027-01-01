@@ -21,6 +21,9 @@ Shader "UnityTTD/Far things"
 
         // Set by the game: 1 for trees, houses and industries that are shown, 0 for those hidden.
         float4 _FarShown;
+        // Set by the game: the time now, and when a block of these was first made.
+        float _FarNow;
+        float _Born;
 
         struct Attributes
         {
@@ -52,7 +55,7 @@ Shader "UnityTTD/Far things"
             // Each goes at a distance of its own, so that they thin out and end in no line.
             float3 foot = float3(input.foot.x, at.y, input.foot.y);
             float goes = 0.125 + 0.875 * Hash(input.foot + (tree ? input.positionOS.xz : 0));
-            output.keep = saturate((goes - Farness(foot)) * 8);
+            output.keep = saturate((goes - Farness(foot)) * 8) * saturate((_FarNow - _Born) * 4);
             bool gone = output.keep <= 0 || (tree ? _FarShown.x : _FarShown.y) < 0.5;
             if (tree)
             {

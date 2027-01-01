@@ -586,6 +586,9 @@ namespace UnityTTD.Game
             RefreshEffects();
             RefreshAlive();
             MergeWaiting();
+            // Industries and merged shapes made just now would otherwise be drawn whole for one
+            // frame, on a square that is still fading in.
+            if (Streamed) SyncFades();
         }
 
         private void Await(TileCoord tile)
