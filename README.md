@@ -20,7 +20,8 @@ Pick a tool, then click the map:
 
 - **Before you build**, lines on the ground show what a click or drag will lay, white if it can be done and red if not or if it takes away. The price is beside the mouse.
 - **Track and road directions**, as in OpenTTD: the rail toolbar has a button for each of the four directions and **Autorail**, which follows the mouse; road and tram have two directions and **Autoroad**. Road is built when you let go. With a building tool picked, **Remove** turns it to taking away.
-- Road and track level themselves where they can, as in OpenTTD: a straight piece on a slope with one corner up gets a ramp, another slope a level foundation, and where that would leave a step the line lies on the ground instead. Where a drag of rail would still be refused, the tile in the way is outlined red. If levelling gets round it, the tiles to level are outlined yellow with the price of both, and letting go does both. **Options** turns that off. It needs the price preview to be on.
+- **Slopes**, as in OpenTTD: road and track lie on the ground where that keeps them from tilting sideways, and otherwise get a ramp or a level foundation by themselves. Where neither fits, the tile is refused.
+- Where a drag of rail would meet a cliff or the wrong slope, the tile in the way is outlined red. If levelling gets round it, the tiles to level are outlined yellow with the price of both, and letting go does both. **Options** turns that off. It needs the price preview to be on.
 - **Through points** (the button after **Autorail** and **Autoroad**): click to set points, and the line runs through them, straight and diagonal. Drag a point to move it, drag the line to add one in the middle, right click a point to remove it. **Enter** or **Build** builds it.
 - Hold **Shift** while dragging **Autorail** or **Autoroad** to keep straight on the way you set out.
 - A short **right click** on the map puts the tool away; holding and dragging still moves the map.
@@ -30,6 +31,7 @@ Pick a tool, then click the map:
 - **Raise land** and **Lower land**: click a corner, or drag over an area to level it one step above or below where you start.
 - **Rivers**, as in OpenTTD, are filled in by demolishing them and then raising the ground.
 - **Bridges**: with another kind picked in the bridge tool, resting on a bridge shows it, and a click replaces it for its price. A bridge end on an awkward slope gets a foundation.
+- A road drag that would meet a cliff at a bend levels the ground first, with the price shown, unless **Options** turns levelling off.
 - **Stop**: click a straight road, or the ground beside a road for a bay that vehicles turn into (**Truck stop** too). **Remove** takes a stop down.
 - **Bus**: pick a bus in the window under the toolbar (the newest is picked for you), then click two stops that a road connects.
 - **Rail**: drag across open ground, straight or diagonally. A click lays the piece nearest the mouse. Track can cross a straight road at a right angle.
