@@ -42,6 +42,7 @@ namespace UnityTTD.Tests
                 {
                     s.valleys = (seed + 1) % 4;
                     s.moors = (seed + 2) % 4;
+                    s.emptyStart = seed % 2 == 0;
                     s.seaCoasts = sea;
                     s.seaPercent = percent;
                 });
