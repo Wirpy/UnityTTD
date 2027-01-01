@@ -134,12 +134,12 @@ namespace UnityTTD.Game
                 }
                 lines.Add(new GraphLine { Colour = CargoColour(kind), Values = values });
             }
-            Chart(lines, Last / Step + 1, i => simulation.Duration(i * Step * daysPerPeriod), 5, Money, GraphHeight);
+            Chart(lines, Last / Step + 1, i => simulation.Duration(i * Step * daysPerPeriod).Replace("days", T("days")), 5, Money, GraphHeight);
 
             if (!graphKey) return;
             for (int kind = 0; kind <= cargo.Length; kind++)
             {
-                Key(hiddenCargo, kind, CargoColour(kind), kind == 0 ? "Passengers" : cargo[kind - 1].name);
+                Key(hiddenCargo, kind, CargoColour(kind), T(kind == 0 ? "Passengers" : cargo[kind - 1].name));
             }
         }
 
@@ -184,7 +184,7 @@ namespace UnityTTD.Game
             high = low + Rows * step;
 
             var area = GUILayoutUtility.GetRect(200f, height, GUILayout.ExpandWidth(true));
-            var plot = new Rect(area.x + AxisWidth, area.y + 6f, area.width - AxisWidth - 8f, area.height - 38f);
+            var plot = new Rect(area.x + AxisWidth, area.y + 6f, area.width - AxisWidth - 26f, area.height - 38f);
             float Height(double value) => plot.yMax - (float)((value - low) / (high - low)) * plot.height;
             float Across(int i) => plot.x + (columns <= 1 ? 0.5f : (i + 0.5f) / columns) * plot.width;
 

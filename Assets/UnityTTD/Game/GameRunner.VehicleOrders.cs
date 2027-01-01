@@ -222,7 +222,7 @@ namespace UnityTTD.Game
             if (act != null) Do(act, r => message = r.Error ?? "");
         }
 
-        private static bool Wide(string text) => GUILayout.Button(text, GUILayout.ExpandWidth(true));
+        private static bool Wide(string text) => GUILayout.Button(T(text), GUILayout.ExpandWidth(true));
 
         /// <summary>An order in one line, worded as OpenTTD words it.</summary>
         private string OrderText(IVehicle vehicle, Order order)
@@ -495,7 +495,7 @@ namespace UnityTTD.Game
             if (others.Count > 0)
             {
                 var source = others[sourcePick % others.Count];
-                if (Small($"From {source.Kind} {source.Number}")) sourcePick++;
+                if (Small($"{T("From")} {T(source.Kind.ToString())} {source.Number}")) sourcePick++;
                 if (Small("Share its orders")) act = new ShareOrdersCommand(follower, (IHasOrders)source);
                 if (Small("Copy them")) act = new CopyOrdersCommand(follower, (IHasOrders)source);
             }

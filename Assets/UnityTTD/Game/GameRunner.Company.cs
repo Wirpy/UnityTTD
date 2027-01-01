@@ -37,16 +37,16 @@ namespace UnityTTD.Game
             if (vehicle is Bus bus)
             {
                 var model = vehicle is Tram ? "" : $"{ModelName(bus.Type.name)}, ";
-                return model + (bus.BrokenDown ? "broken down" : $"{bus.Passengers} aboard, {Route(bus)}") + Told(bus);
+                return model + (bus.BrokenDown ? "broken down" : $"{bus.Passengers} {T("aboard")}, {Route(bus)}") + Told(bus);
             }
             if (vehicle is Truck truck)
             {
-                var cargo = simulation.Cargo.Content.Cargo(truck.CargoId).name.ToLowerInvariant();
+                var cargo = CargoWord(truck.CargoId);
                 return $"{ModelName(truck.Type.name)}, " + (truck.BrokenDown ? "broken down" : $"{truck.Load} {cargo}{(truck.RefitTo != null ? ", refitting" : "")}") + Told(truck);
             }
             if (vehicle is Craft craft)
             {
-                var carried = craft.CargoId == null ? "people" : simulation.Cargo.Content.Cargo(craft.CargoId).name.ToLowerInvariant();
+                var carried = craft.CargoId == null ? T("Passengers").ToLowerInvariant() : CargoWord(craft.CargoId);
                 var mail = craft.MailCapacity > 0 ? $", {craft.MailLoad} of {craft.MailCapacity} mail" : "";
                 return $"{ModelName(craft.Type.name)}, {Doing(craft)}, {craft.Load} {carried}{mail}";
             }
@@ -93,7 +93,7 @@ namespace UnityTTD.Game
             var rules = simulation.Settings;
             int days = own > 0 ? own : rules.serviceIntervalDays <= 0 ? 0 : vehicle is Ship ? rules.shipServiceDays
                 : vehicle is Aircraft ? rules.aircraftServiceDays : rules.serviceIntervalDays;
-            GUILayout.Label($"Service every {simulation.Duration(days)}{(own > 0 ? "" : " (as the game)")}", GUILayout.ExpandWidth(false));
+            GUILayout.Label($"{T("Service every")} {simulation.Duration(days).Replace("days", T("days"))}{(own > 0 ? "" : $" ({T("as the game")})")}", GUILayout.ExpandWidth(false));
             int step = 0;
             if (Small("-")) step = -30;
             if (Small("+")) step = 30;
