@@ -43,7 +43,8 @@ fi
 unknown=$(find Assets -name '*.cs' ! -path 'Assets/UnityTTD/Core/*' ! -path 'Assets/UnityTTD/Game/*' ! -path 'Assets/UnityTTD/Tests/*' \
     ! -path 'Assets/UnityTTD/Editor/*')
 unknown+=$(find Assets -name '*.asmdef' ! -name 'UnityTTD.Core.asmdef' ! -name 'UnityTTD.Game.asmdef' ! -name 'UnityTTD.Tests.asmdef')
-unknown+=$(grep -o '"com\.[^"]*": *"' Packages/manifest.json | grep -v -e 'com\.unity\.modules\.' -e 'com\.unity\.test-framework' -e 'com\.unity\.render-pipelines\.universal' || true)
+unknown+=$(grep -o '"com\.[^"]*": *"' Packages/manifest.json | grep -v -e 'com\.unity\.modules\.' -e 'com\.unity\.test-framework' -e 'com\.unity\.render-pipelines\.universal' \
+    -e 'com\.unity\.inputsystem' || true)
 if [ -n "$unknown" ]; then
     printf 'Teach tools/unity-check.sh about these first, or they go unchecked:\n%s\n' "$unknown" >&2
     exit 1
