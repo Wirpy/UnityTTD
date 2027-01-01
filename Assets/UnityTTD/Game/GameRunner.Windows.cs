@@ -32,6 +32,8 @@ namespace UnityTTD.Game
             /// <summary>The cargo a list is narrowed to, or empty for all.</summary>
             public string Cargo = "";
             public bool Cities;
+            /// <summary>The order picked in a list of orders, or -1.</summary>
+            public int Picked = -1;
             /// <summary>Whether a station's or order window also lists vehicles.</summary>
             public bool Callers;
             public bool Closed;
@@ -138,6 +140,7 @@ namespace UnityTTD.Game
                 case Window.Signs: return new Vector2(380f, 360f);
                 case Window.ExtraView: return new Vector2(360f, 300f);
                 case Window.Finances: return new Vector2(440f, 450f);
+                case Window.Orders: return new Vector2(440f, 360f);
                 case Window.Graphs: return new Vector2(560f, 420f);
                 case Window.Company: return new Vector2(400f, 240f);
                 case Window.Infrastructure: return new Vector2(340f, 300f);

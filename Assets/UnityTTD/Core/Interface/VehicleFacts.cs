@@ -19,6 +19,21 @@ namespace UnityTTD.Core
 
     public partial class Simulation
     {
+        /// <summary>How fast a vehicle is going now, in km/h: nothing while it stands.</summary>
+        public float SpeedKmhOf(IVehicle vehicle)
+        {
+            if (vehicle is Train train)
+                return train.State == TrainState.Running && !train.BrokenDown ? train.Pace * Units.KmhPerTilePerSecond : 0f;
+            if (vehicle is Craft craft)
+            {
+                if (craft.State != CraftState.Moving || craft.BrokenDown) return 0f;
+                return craft.Type.tilesPerSecond * Units.KmhPerTilePerSecond * (craft is Aircraft ? Units.PlaneFactor : 1f);
+            }
+            var road = (RoadVehicle)vehicle;
+            bool stands = road.Halted || road.Parked || road.AtStop || road.BrokenDown || road.IsInDepot;
+            return stands ? 0f : road.Share * FactsOf(road).TopSpeedKmh;
+        }
+
         public VehicleFacts FactsOf(IVehicle vehicle)
         {
             var facts = new VehicleFacts { Capacity = CapacityOf(vehicle) };

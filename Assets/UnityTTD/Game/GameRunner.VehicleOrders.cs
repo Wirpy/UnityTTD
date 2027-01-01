@@ -150,55 +150,41 @@ namespace UnityTTD.Game
             var dates = showTimetable ? simulation.TimetableDates(follower, expectedDates) : null;
             // Sent after the list is drawn, so that it does not change under the loop.
             Command act = null;
-            if (orders.All.Count == 0) GUILayout.Label("No orders yet.");
-            for (int i = 0; i < orders.All.Count; i++)
+            int count = orders.All.Count;
+            if (current.Picked >= count) current.Picked = -1;
+            for (int i = 0; i < count; i++)
             {
                 var order = orders.All[i];
-                GUILayout.BeginVertical(GUI.skin.box);
-                GUILayout.BeginHorizontal();
-                var mark = i == orders.Index ? "> " : "";
-                // A click shows where it is; dragged onto another, it moves there.
-                GUILayout.Label($"{mark}{i + 1}. {(order.Kind == OrderKind.Conditional ? $"Jump to {order.JumpTo + 1} if" : PlaceName(vehicle, order))}");
-                if (Small("Go")) act = new SkipToOrderCommand(id, i);
-                if (Small("x")) act = new RemoveOrderCommand(id, i);
-                GUILayout.EndHorizontal();
-
-                GUILayout.BeginHorizontal();
-                if (order.Kind == OrderKind.Station)
-                {
-                    bool train = vehicle is Train;
-                    string load = order.Load == LoadChoice.IfPossible ? "Load" : order.Load == LoadChoice.None ? "No loading"
-                        : !train ? "Full load" : order.Load == LoadChoice.Full ? "Full load all" : "Full load any";
-                    string unload = order.Unload == UnloadChoice.IfAccepted ? "Deliver" : order.Unload == UnloadChoice.Unload ? "Unload all"
-                        : order.Unload == UnloadChoice.Transfer ? "Transfer" : "No unloading";
-                    if (Small(load)) act = new SetOrderLoadCommand(id, i, NextLoad(order.Load, train));
-                    if (Small(unload)) act = new SetOrderUnloadCommand(id, i, Next(order.Unload));
-                }
-                else if (order.IsDepot)
-                {
-                    string depot = order.Depot == DepotChoice.Go ? "Call and carry on"
-                        : order.Depot == DepotChoice.ServiceIfNeeded ? "Only if a service is due"
-                        : order.Depot == DepotChoice.Unbunch ? "Wait to unbunch" : "Stop there";
-                    var then = Next(order.Depot);
-                    if (vehicle is Craft && then == DepotChoice.ServiceIfNeeded) then = Next(then);
-                    if (then == DepotChoice.Unbunch && !MayUnbunch((IHasOrders)vehicle)) then = DepotChoice.Go;
-                    if (Small(depot)) act = new SetOrderDepotCommand(id, i, then);
-                }
-                else if (order.Kind == OrderKind.Conditional) act = DrawCondition(follower, i, order) ?? act;
-                GUILayout.EndHorizontal();
-
+                var row = GUILayoutUtility.GetRect(100f, 17f, GUILayout.ExpandWidth(true));
+                DrawOrderRow(row, vehicle, i, order, orders.Index);
+                act = DragOrder(id, i, order, row) ?? act;
                 if (dates != null && i < dates.Length) DrawDates(dates[i]);
-                act = DrawChoices(vehicle, i, order, inWindow) ?? act;
-                if (showTimetable && order.Kind != OrderKind.Conditional) act = DrawTimes(follower, i, order) ?? act;
-                GUILayout.EndVertical();
-                act = DragOrder(id, i, order, GUILayoutUtility.GetLastRect()) ?? act;
             }
+            var end = GUILayoutUtility.GetRect(100f, 17f, GUILayout.ExpandWidth(true));
+            GUI.Label(end, T(count == 0 ? "- - No orders - -" : sharing > 1 ? "- - End of shared orders - -" : "- - End of orders - -"), oneLine);
+            // A drag let go anywhere else moves nothing.
+            if (Event.current.rawType == EventType.MouseUp && draggedOrderOf == id) draggedOrder = -1;
+            GUILayout.FlexibleSpace();
+
+            // What can be done with the picked order, then with the list, along the bottom as in OpenTTD.
+            int picked = current.Picked;
+            if (picked >= 0) act = DrawPicked(vehicle, picked, orders.All[picked], inWindow) ?? act;
 
             GUILayout.BeginHorizontal();
+            // Skip goes to the picked order, or past the one under way.
+            GUI.enabled = count > 0;
+            if (Wide("Skip")) act = new SkipToOrderCommand(id, picked >= 0 ? picked : (orders.Index + 1) % count);
+            GUI.enabled = picked >= 0;
+            if (Wide("Delete"))
+            {
+                act = new RemoveOrderCommand(id, picked);
+                current.Picked = -1;
+            }
+            GUI.enabled = true;
             if (inWindow)
             {
                 bool adding = placing != null && placing(default) is AddOrderCommand;
-                if (Small(adding ? "Done adding" : "Add places"))
+                if (GUILayout.Toggle(adding, T("Go to"), GUI.skin.button, GUILayout.ExpandWidth(true)) != adding)
                 {
                     if (adding) placing = null;
                     else placing = tile => new AddOrderCommand(id, tile);
@@ -206,13 +192,12 @@ namespace UnityTTD.Game
                         : "Click stops, stations, depots or waypoints in order.";
                 }
             }
-            if (Small(vehicle is Aircraft ? "Nearest hangar" : "Nearest depot")) act = new AddNearestDepotOrderCommand(id);
-            if (Small("Add condition")) act = new AddConditionalOrderCommand(follower);
-            if (inWindow && vehicle is RoadVehicle road) DrawRoadButtons(road);
+            if (Wide(vehicle is Aircraft ? "Nearest hangar" : "Nearest depot")) act = new AddNearestDepotOrderCommand(id);
+            if (Wide("Add condition")) act = new AddConditionalOrderCommand(follower);
             GUILayout.EndHorizontal();
 
             GUILayout.BeginHorizontal();
-            showTimetable = GUILayout.Toggle(showTimetable, "Timetable");
+            showTimetable = GUILayout.Toggle(showTimetable, T("Timetable"), GUI.skin.button, GUILayout.ExpandWidth(false));
             if (showTimetable)
             {
                 if (Small(orders.Autofilling ? "Stop timing" : "Time the next round")) act = new AutofillTimetableCommand(follower, !orders.Autofilling);
@@ -221,7 +206,7 @@ namespace UnityTTD.Game
             }
             GUILayout.EndHorizontal();
 
-            if (showTimetable && orders.All.Count > 0)
+            if (showTimetable && count > 0)
             {
                 int starts = orders.StartsInDays ?? 0;
                 GUILayout.BeginHorizontal();
@@ -229,12 +214,137 @@ namespace UnityTTD.Game
                 if (starts > 0 && Small("-")) act = new SetTimetableStartCommand(id, starts - 10);
                 if (Small("+")) act = new SetTimetableStartCommand(id, starts + 10);
                 GUILayout.EndHorizontal();
+                DrawTimetableTools(follower);
             }
 
-            if (showTimetable && orders.All.Count > 0) DrawTimetableTools(follower);
             act = DrawSharing(vehicle, sharing) ?? act;
             if (sharing > 1) DrawSharers(follower);
             if (act != null) Do(act, r => message = r.Error ?? "");
+        }
+
+        private static bool Wide(string text) => GUILayout.Button(text, GUILayout.ExpandWidth(true));
+
+        /// <summary>An order in one line, worded as OpenTTD words it.</summary>
+        private string OrderText(IVehicle vehicle, Order order)
+        {
+            if (order.Kind == OrderKind.Conditional)
+            {
+                string test = order.Variable == ConditionVariable.Always ? T("always")
+                    : order.Variable == ConditionVariable.RequiresService ? T(order.Compare == Comparator.NotEqual ? "when no service is due" : "when service is due")
+                    : $"{T("when")} {T(Words(order.Variable))} {T(ComparatorSigns[(int)order.Compare])} {order.Value}";
+                return $"{T("Jump to order")} {order.JumpTo + 1} {test}";
+            }
+            string place = PlaceName(vehicle, order);
+            string go = T(!(vehicle is Craft) && !order.CallsOnTheWay ? "Go non-stop to" : "Go to");
+            var notes = new List<string>();
+            if (order.IsDepot)
+            {
+                if (order.Depot == DepotChoice.ServiceIfNeeded) go = T("Service at");
+                if (order.Depot == DepotChoice.Stop) notes.Add(T("stop"));
+                if (order.Depot == DepotChoice.Unbunch) notes.Add(T("unbunch"));
+            }
+            else if (order.Kind == OrderKind.Station)
+            {
+                if (order.Load == LoadChoice.Full) notes.Add(T(vehicle is Train ? "Full load all" : "Full load"));
+                else if (order.Load == LoadChoice.FullAny) notes.Add(T("Full load any"));
+                else if (order.Load == LoadChoice.None) notes.Add(T("No loading"));
+                if (order.Unload == UnloadChoice.Unload) notes.Add(T("Unload all"));
+                else if (order.Unload == UnloadChoice.Transfer) notes.Add(T("Transfer"));
+                else if (order.Unload == UnloadChoice.None) notes.Add(T("No unloading"));
+            }
+            if (order.Refit.Length > 0) notes.Add(RefitName(order));
+            if (showTimetable && order.TravelDays > 0) notes.Add($"{T("travel")} {simulation.Duration(order.TravelDays)}");
+            if (showTimetable && order.WaitDays > 0) notes.Add($"{T("stay")} {simulation.Duration(order.WaitDays)}");
+            if (showTimetable && order.SpeedLimit > 0) notes.Add($"{T("at most")} {order.SpeedLimit} km/h");
+            return $"{go} {place}{(notes.Count > 0 ? $" ({string.Join(", ", notes)})" : "")}";
+        }
+
+        private string RefitName(Order order) => order.Refit.Length == 0 ? T("No refit") : order.Refit == Order.AnyCargo ? T("Refit to what waits")
+            : $"{T("Refit to")} {simulation.Cargo.Content.Cargo(order.Refit)?.name ?? order.Refit}";
+
+        /// <summary>
+        /// A row of the list. The one picked is white on dark; while one is dragged, it and the
+        /// place it would go to stand out.
+        /// </summary>
+        private void DrawOrderRow(Rect row, IVehicle vehicle, int i, Order order, int under)
+        {
+            if (Event.current.type != EventType.Repaint) return;
+            bool dragging = draggedOrderOf == IdOf(vehicle) && draggedOrder >= 0;
+            bool target = dragging && draggedOrder != i && row.Contains(Event.current.mousePosition);
+            bool lit = current.Picked == i || dragging && draggedOrder == i;
+            var was = GUI.color;
+            if (lit || target)
+            {
+                GUI.color = target ? new Color(1f, 0.82f, 0.1f, 0.45f) : new Color(0f, 0f, 0f, 0.4f);
+                GUI.DrawTexture(row, Texture2D.whiteTexture);
+            }
+            if (target)
+            {
+                // A line on the side of the row that the dragged order would end up.
+                GUI.color = Color.white;
+                GUI.DrawTexture(new Rect(row.x, draggedOrder < i ? row.yMax - 2f : row.y, row.width, 2f), Texture2D.whiteTexture);
+            }
+            GUI.color = was;
+            string text = $"{(i == under ? "▶" : "   ")} {i + 1}: {OrderText(vehicle, order)}";
+            if (lit && !target) Shadowed(row, text, Color.white, oneLine, false);
+            else GUI.Label(row, text, oneLine);
+        }
+
+        /// <summary>The buttons of the picked order.</summary>
+        private Command DrawPicked(IVehicle vehicle, int i, Order order, bool inWindow)
+        {
+            int id = IdOf(vehicle);
+            var follower = (IHasOrders)vehicle;
+            Command act = null;
+            GUILayout.BeginHorizontal();
+            if (order.Kind == OrderKind.Station)
+            {
+                bool train = vehicle is Train;
+                string load = order.Load == LoadChoice.IfPossible ? "Load if possible" : order.Load == LoadChoice.None ? "No loading"
+                    : !train ? "Full load" : order.Load == LoadChoice.Full ? "Full load all" : "Full load any";
+                string unload = order.Unload == UnloadChoice.IfAccepted ? "Unload if accepted" : order.Unload == UnloadChoice.Unload ? "Unload all"
+                    : order.Unload == UnloadChoice.Transfer ? "Transfer" : "No unloading";
+                if (Wide(T(load))) act = new SetOrderLoadCommand(id, i, NextLoad(order.Load, train));
+                if (Wide(T(unload))) act = new SetOrderUnloadCommand(id, i, Next(order.Unload));
+            }
+            else if (order.IsDepot)
+            {
+                string depot = order.Depot == DepotChoice.Go ? "Call and carry on"
+                    : order.Depot == DepotChoice.ServiceIfNeeded ? "Only if a service is due"
+                    : order.Depot == DepotChoice.Unbunch ? "Wait to unbunch" : "Stop there";
+                var then = Next(order.Depot);
+                if (vehicle is Craft && then == DepotChoice.ServiceIfNeeded) then = Next(then);
+                if (then == DepotChoice.Unbunch && !MayUnbunch(follower)) then = DepotChoice.Go;
+                if (Wide(T(depot))) act = new SetOrderDepotCommand(id, i, then);
+            }
+            else if (order.Kind == OrderKind.Conditional) act = DrawCondition(follower, i, order) ?? act;
+            act = DrawChoices(vehicle, i, order) ?? act;
+            GUILayout.EndHorizontal();
+
+            GUILayout.BeginHorizontal();
+            if (Wide(T("Show")) && order.Kind != OrderKind.Conditional && !order.Nearest) Look(order.Tile);
+            GUI.enabled = i > 0;
+            if (Wide(T("Up")))
+            {
+                act = new MoveOrderCommand(id, i, i - 1);
+                current.Picked = i - 1;
+            }
+            GUI.enabled = i < follower.Orders.All.Count - 1;
+            if (Wide(T("Down")))
+            {
+                act = new MoveOrderCommand(id, i, i + 1);
+                current.Picked = i + 1;
+            }
+            GUI.enabled = true;
+            // Like adding places, this needs the window: the panels take map clicks themselves.
+            if (inWindow && Wide(T("Insert before")))
+            {
+                placing = tile => new InsertOrderCommand(id, i, tile);
+                message = $"Click the place to call at before order {i + 1}.";
+            }
+            GUILayout.EndHorizontal();
+            if (showTimetable && order.Kind != OrderKind.Conditional) act = DrawTimes(follower, i, order) ?? act;
+            return act;
         }
 
         /// <summary>The loading choice after this one. Only a train can hold more than one cargo.</summary>
@@ -249,24 +359,12 @@ namespace UnityTTD.Game
             }
         }
 
-        /// <summary>Moving the order, refitting, calling on the way and where to stop along a platform.</summary>
-        private Command DrawChoices(IVehicle vehicle, int i, Order order, bool inWindow)
+        /// <summary>Refitting, calling on the way and where to stop along a platform.</summary>
+        private Command DrawChoices(IVehicle vehicle, int i, Order order)
         {
             int id = IdOf(vehicle);
             Command act = null;
-            GUILayout.BeginHorizontal();
-            if (i > 0 && Small("Up")) act = new MoveOrderCommand(id, i, i - 1);
-            if (i < OrdersOf(vehicle).All.Count - 1 && Small("Down")) act = new MoveOrderCommand(id, i, i + 1);
-            // Like adding places, this needs the window: the panels take map clicks themselves.
-            if (inWindow && Small("Insert"))
-            {
-                placing = tile => new InsertOrderCommand(id, i, tile);
-                message = $"Click the place to call at before order {i + 1}.";
-            }
-            GUILayout.EndHorizontal();
             if (order.Kind == OrderKind.Conditional) return act;
-
-            GUILayout.BeginHorizontal();
             bool carriesCargo = vehicle is Truck || vehicle is Craft craft && craft.CargoId != null
                 || vehicle is Train train && train.Carriages > train.PassengerCarriages;
             if (carriesCargo && (order.Kind == OrderKind.Station || order.IsDepot))
@@ -274,18 +372,15 @@ namespace UnityTTD.Game
                 var choices = new List<string> { "" };
                 if (order.Kind == OrderKind.Station) choices.Add(Order.AnyCargo);
                 foreach (var type in simulation.Cargo.Content.cargo) choices.Add(type.id);
-                string name = order.Refit.Length == 0 ? "No refit" : order.Refit == Order.AnyCargo ? "Refit to what waits"
-                    : $"Refit to {simulation.Cargo.Content.Cargo(order.Refit)?.name ?? order.Refit}";
-                if (Small(name)) act = new SetOrderRefitCommand(id, i, choices[(choices.IndexOf(order.Refit) + 1) % choices.Count]);
+                if (Wide(RefitName(order))) act = new SetOrderRefitCommand(id, i, choices[(choices.IndexOf(order.Refit) + 1) % choices.Count]);
             }
-            if (!(vehicle is Craft) && Small(order.CallsOnTheWay ? "Calls on the way" : "Non-stop"))
+            if (!(vehicle is Craft) && Wide(T(order.CallsOnTheWay ? "Calls on the way" : "Non-stop")))
                 act = new SetOrderCallsOnTheWayCommand(id, i, !order.CallsOnTheWay);
             if (vehicle is Train && order.Kind == OrderKind.Station)
             {
                 string at = order.StopAt == PlatformStop.FarEnd ? "Stop at far end" : order.StopAt == PlatformStop.Middle ? "Stop in middle" : "Stop at near end";
-                if (Small(at)) act = new SetOrderStopAtCommand(id, i, Next(order.StopAt));
+                if (Wide(T(at))) act = new SetOrderStopAtCommand(id, i, Next(order.StopAt));
             }
-            GUILayout.EndHorizontal();
             return act;
         }
 

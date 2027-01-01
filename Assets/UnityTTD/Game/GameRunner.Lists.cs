@@ -171,7 +171,10 @@ namespace UnityTTD.Game
 
         private int draggedOrder = -1, draggedOrderOf;
 
-        /// <summary>A click on an order shows where it is; dragging it onto another moves it there.</summary>
+        /// <summary>
+        /// A click picks an order, and a second one shows where it is; dragging it onto another
+        /// moves it there.
+        /// </summary>
         private Command DragOrder(int vehicle, int i, Order order, Rect row)
         {
             var e = Event.current;
@@ -185,8 +188,13 @@ namespace UnityTTD.Game
             {
                 int from = draggedOrder;
                 draggedOrder = -1;
-                if (from != i) return new MoveOrderCommand(vehicle, from, i);
-                if (order.Kind != OrderKind.Conditional && !order.Nearest) Look(order.Tile);
+                if (from != i)
+                {
+                    current.Picked = i;
+                    return new MoveOrderCommand(vehicle, from, i);
+                }
+                if (current.Picked == i && order.Kind != OrderKind.Conditional && !order.Nearest) Look(order.Tile);
+                current.Picked = i;
             }
             return null;
         }

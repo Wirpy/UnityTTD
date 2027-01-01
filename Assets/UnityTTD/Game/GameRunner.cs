@@ -259,8 +259,9 @@ namespace UnityTTD.Game
             DrawPlan();
             if (!simulation.Editing)
             {
-                DrawPreview();
+                // The measure first, as the price goes under it.
                 DrawMeasure();
+                DrawPreview();
                 DrawChat();
             }
             NoteTooltip();
