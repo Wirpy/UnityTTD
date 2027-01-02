@@ -281,12 +281,60 @@ namespace UnityTTD.Core
             return With(from) && With(to);
         }
 
-        public IEnumerable<TileCoord> Neighbours(TileCoord c)
+        /// <summary>
+        /// The tiles beside this one, east, west, north and south. Map making asks millions of
+        /// times, so a foreach over them makes no garbage.
+        /// </summary>
+        public NeighbourTiles Neighbours(TileCoord c) => new NeighbourTiles(this, c);
+
+        public readonly struct NeighbourTiles : IEnumerable<TileCoord>
         {
-            TileCoord[] candidates = { c.Offset(1, 0), c.Offset(-1, 0), c.Offset(0, 1), c.Offset(0, -1) };
-            foreach (var n in candidates)
+            private readonly GameMap map;
+            private readonly TileCoord centre;
+
+            internal NeighbourTiles(GameMap map, TileCoord centre)
             {
-                if (Contains(n)) yield return n;
+                this.map = map;
+                this.centre = centre;
+            }
+
+            public Enumerator GetEnumerator() => new Enumerator(map, centre);
+            IEnumerator<TileCoord> IEnumerable<TileCoord>.GetEnumerator() => GetEnumerator();
+            System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+
+            public struct Enumerator : IEnumerator<TileCoord>
+            {
+                private readonly GameMap map;
+                private readonly TileCoord centre;
+                private int step;
+
+                internal Enumerator(GameMap map, TileCoord centre)
+                {
+                    this.map = map;
+                    this.centre = centre;
+                    step = 0;
+                    Current = default;
+                }
+
+                public TileCoord Current { get; private set; }
+                object System.Collections.IEnumerator.Current => Current;
+
+                public bool MoveNext()
+                {
+                    while (step < 4)
+                    {
+                        var next = step == 0 ? centre.Offset(1, 0) : step == 1 ? centre.Offset(-1, 0)
+                            : step == 2 ? centre.Offset(0, 1) : centre.Offset(0, -1);
+                        step++;
+                        if (!map.Contains(next)) continue;
+                        Current = next;
+                        return true;
+                    }
+                    return false;
+                }
+
+                public void Reset() => step = 0;
+                public void Dispose() { }
             }
         }
     }

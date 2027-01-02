@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 
 namespace UnityTTD.Core
 {
@@ -75,6 +76,20 @@ namespace UnityTTD.Core
             var ring = new List<int>[512];
             for (int i = 0; i < ring.Length; i++) ring[i] = new List<int>();
             int waiting = 0;
+            // What a tile is like does not depend on the order they are reached in, so it is
+            // looked up beforehand, shared between the processors. -1 where no river can go.
+            var heights = new int[map.Area];
+            var hindrance = new int[map.Area];
+            Parallel.For(0, map.Height, y =>
+            {
+                for (int x = 0; x < map.Width; x++)
+                {
+                    var tile = new TileCoord(x, y);
+                    int index = y * map.Width + x;
+                    heights[index] = map.TileHeight(tile);
+                    hindrance[index] = CanCarryRiver(map, tile) ? Hardness(ground, tile) + (BesideBuilding(map, tile) ? BesideTownCost : 0) : -1;
+                }
+            });
             for (int index = 0; index < cost.Length; index++)
             {
                 var tile = new TileCoord(index % map.Width, index / map.Width);
@@ -94,15 +109,16 @@ namespace UnityTTD.Core
                     waiting--;
                     if (cost[index] != now) continue;
                     var tile = new TileCoord(index % map.Width, index / map.Width);
-                    int height = map.TileHeight(tile);
+                    int height = heights[index];
                     for (int step = 0; step < FlowSteps.Length; step++)
                     {
                         // From the tile that would flow into this one.
                         var above = tile.Offset(-FlowSteps[step].dx, -FlowSteps[step].dy);
-                        if (!map.Contains(above) || !CanCarryRiver(map, above)) continue;
-                        int climb = Math.Min(8, Math.Max(0, height - map.TileHeight(above)));
-                        int total = now + 3 + random.Next(4) + Hardness(ground, above) + climb * ClimbCost + (BesideBuilding(map, above) ? BesideTownCost : 0);
+                        if (!map.Contains(above)) continue;
                         int from = above.Y * map.Width + above.X;
+                        if (hindrance[from] < 0) continue;
+                        int climb = Math.Min(8, Math.Max(0, height - heights[from]));
+                        int total = now + 3 + random.Next(4) + hindrance[from] + climb * ClimbCost;
                         if (total >= cost[from]) continue;
                         cost[from] = total;
                         down[from] = (byte)(step + 1);
