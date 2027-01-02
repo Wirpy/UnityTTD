@@ -297,10 +297,37 @@ namespace UnityTTD.Game
             GUI.Box(date, $"{simulation.Calendar.Date:d MMM yyyy}", style);
             string words = speed == 0f && !Joined ? T("Paused") : Watching ? T("You are watching.")
                 : LatestNews() ?? (simulation.Economy.InRecession ? T("Recession: industries send out half as much.") : "");
-            if (GUI.Button(middle, words, style) && !simulation.Editing) Toggle(Window.News);
+            // Words too long for their place go past sideways, as on the television news.
+            float wide = style.CalcSize(new GUIContent(words)).x;
+            bool slides = wide > middle.width - 8f;
+            if (GUI.Button(middle, slides ? "" : words, style) && !simulation.Editing) Toggle(Window.News);
+            if (slides) DrawTicker(new Rect(middle.x + 4f, middle.y, middle.width - 8f, middle.height), words, wide);
             if (GUI.Button(money, Money(MyCompany.Money), style) && !simulation.Editing) ToggleCompanyWindow(Window.Finances, localCompany);
 
             DrawMessage(whole.y);
+        }
+
+        /// <summary>The words now sliding past in the status bar, and when they began.</summary>
+        private string tickerWords;
+        private float tickerSince;
+        private GUIStyle tickerStyle;
+        /// <summary>How fast they go, how long the start stands still first, and the room before they come round again.</summary>
+        private const float TickerSpeed = 45f, TickerRest = 1.5f, TickerGap = 60f;
+
+        private void DrawTicker(Rect area, string words, float wide)
+        {
+            if (Event.current.type != EventType.Repaint) return;
+            if (words != tickerWords)
+            {
+                tickerWords = words;
+                tickerSince = Time.unscaledTime;
+            }
+            if (tickerStyle == null) tickerStyle = new GUIStyle(oneLine) { alignment = TextAnchor.MiddleLeft, wordWrap = false, clipping = TextClipping.Overflow };
+            float round = wide + TickerGap;
+            float slid = Mathf.Repeat(Mathf.Max(0f, Time.unscaledTime - tickerSince - TickerRest) * TickerSpeed, round);
+            GUI.BeginGroup(area);
+            for (float x = -slid; x < area.width; x += round) GUI.Label(new Rect(x, 0f, wide, area.height), words, tickerStyle);
+            GUI.EndGroup();
         }
 
         /// <summary>What the last action had to say, above the status bar for a few seconds.</summary>
