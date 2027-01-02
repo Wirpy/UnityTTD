@@ -199,9 +199,10 @@ namespace UnityTTD.Game
         {
             var sign = simulation.SignAt(signTile.Value);
             GUILayout.Label(sign == null ? "New sign" : "Change sign");
-            signText = GUILayout.TextField(signText, Sign.MaxLength);
+            bool enter = EnterIn("sign text");
+            signText = TextBox("sign text", signText, Sign.MaxLength);
             GUILayout.BeginHorizontal();
-            if (GUILayout.Button("OK"))
+            if (GUILayout.Button("OK") | enter)
             {
                 Command command = sign == null ? new PlaceSignCommand(signTile.Value, signText) : (Command)new RenameSignCommand(sign.Id, signText);
                 Do(command, result => message = result.Error ?? "");

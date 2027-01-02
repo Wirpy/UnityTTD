@@ -270,6 +270,7 @@ namespace UnityTTD.Game
             DrawWindows();
             DrawPaper();
             SendWaiting();
+            DrawCarried();
             DrawMenuList();
             DrawMapShotProgress();
             DrawTooltip();

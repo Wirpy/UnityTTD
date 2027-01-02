@@ -66,6 +66,7 @@ namespace UnityTTD.Game
             if (GUI.Button(new Rect(button.x + MapButtons / 2f, button.y, MapButtons / 2f, MapRow), "+")) mapZoom = Mathf.Min(16, mapZoom * 2);
             button.y += MapRow + 4f;
             if (mapView == MapView.CargoFlow) flowsOnMainMap = GUI.Toggle(button, flowsOnMainMap, T("Show on the main map"));
+            if (mapView == MapView.Industries) DrawMapIndustryChoice(button);
 
             // Points on screen for one tile: at 1x the whole map just fits.
             float scale = Mathf.Min(area.width / tiles.Width, area.height / tiles.Height) * mapZoom;
@@ -106,7 +107,7 @@ namespace UnityTTD.Game
                 float x = room.x + (i % columns) * across / columns, y = area.yMax + 2f + (i / columns) * 18f;
                 // A click in the legend leaves that colour out of the picture, or puts it back.
                 var key = new Rect(x, y, across / columns, 18f);
-                if (mapView == MapView.Industries && key.Contains(Event.current.mousePosition)) under = simulation.Cargo.Content.industries[i].name;
+                if (mapView == MapView.Industries && key.Contains(Event.current.mousePosition)) under = ShownIndustries()[i].name;
                 bool off = leftOut.Contains(legend[i].name);
                 if (GUI.Button(key, "", GUIStyle.none))
                 {
@@ -218,7 +219,7 @@ namespace UnityTTD.Game
                     foreach (VehicleKind kind in System.Enum.GetValues(typeof(VehicleKind))) legend.Add((Simulation.ColourOf(kind), T(kind.ToString())));
                     break;
                 case MapView.Industries:
-                    foreach (var industry in simulation.Cargo.Content.industries) legend.Add((Simulation.IndustryColour(industry), T(industry.name)));
+                    foreach (var industry in ShownIndustries()) legend.Add((Simulation.IndustryColour(industry), T(industry.name)));
                     break;
                 case MapView.Routes:
                 case MapView.CargoFlow:
@@ -260,10 +261,94 @@ namespace UnityTTD.Game
                 if (hidden.Exists(entry => entry.colour.R == shade.R && entry.colour.G == shade.G && entry.colour.B == shade.B)) shade = plain;
                 colours[i] = new Color32(shade.R, shade.G, shade.B, 255);
             }
+            if (mapView == MapView.Industries && mapIndustry != null) PaintChosen(colours, map.width, TilesPerPoint);
             if (paintedLit) PaintHighlighted(colours, map.width, TilesPerPoint);
             map.SetPixels32(colours);
             map.Apply();
             if (mapView == MapView.CargoFlow) flows = simulation.Flows(localCompany);
+        }
+
+        /// <summary>The id of the industry type the industry map is narrowed to, or null for all.</summary>
+        private string mapIndustry;
+        /// <summary>Whether it then shows that industry's whole chain.</summary>
+        private bool mapWholeChain;
+
+        private List<IndustryType> ShownIndustries()
+        {
+            var all = new List<IndustryType>(simulation.Cargo.Content.industries);
+            if (mapIndustry == null) return all;
+            var wanted = mapWholeChain ? IndustryChain.Of(simulation.Cargo.Content).Around(mapIndustry) : new HashSet<string> { mapIndustry };
+            return all.FindAll(industry => wanted.Contains(industry.id));
+        }
+
+        /// <summary>Opens the map, or brings it forward, showing one industry or its chain.</summary>
+        private void ShowIndustriesOnMap(string id, bool wholeChain)
+        {
+            mapView = MapView.Industries;
+            mapIndustry = id;
+            mapWholeChain = wholeChain;
+            leftOut.Clear();
+            mapDrawn = 0f;
+            Open(Window.Map);
+        }
+
+        /// <summary>Which industries the map shows, under the views.</summary>
+        private void DrawMapIndustryChoice(Rect button)
+        {
+            var type = System.Array.Find(simulation.Cargo.Content.industries, industry => industry.id == mapIndustry);
+            var picked = type != null ? T(type.name) : mapIndustry == IndustryChain.TownId ? T("Towns") : T("All industries");
+            if (GUI.Button(button, new GUIContent(picked, T("Which industries the map shows")), GUI.skin.button))
+            {
+                var items = new List<Choosable> { Item("All industries", () => PickMapIndustry(null), mapIndustry == null) };
+                foreach (var industry in simulation.Cargo.Content.industries)
+                {
+                    var id = industry.id;
+                    items.Add(Item(industry.name, () => PickMapIndustry(id), mapIndustry == id));
+                }
+                DropHere("map industry", button, items.ToArray());
+            }
+            button.y += MapRow;
+            if (mapIndustry == null) return;
+            bool whole = GUI.Toggle(button, mapWholeChain, T("Whole chain"));
+            if (whole == mapWholeChain) return;
+            mapWholeChain = whole;
+            mapDrawn = 0f;
+        }
+
+        private void PickMapIndustry(string id)
+        {
+            mapIndustry = id;
+            mapDrawn = 0f;
+        }
+
+        /// <summary>Paints over the industries not asked for, and marks those asked for a little larger.</summary>
+        private void PaintChosen(Color32[] colours, int width, int step)
+        {
+            var shown = ShownIndustries();
+            var plain = MapColour.Of(0x5A964B);
+            int height = colours.Length / width;
+            for (int pass = 0; pass < 2; pass++)
+            {
+                foreach (var industry in simulation.Cargo.Industries)
+                {
+                    bool wanted = shown.Contains(industry.Type);
+                    if (wanted != (pass == 1)) continue;
+                    var colour = wanted ? Simulation.IndustryColour(industry.Type) : plain;
+                    if (wanted && leftOut.Contains(T(industry.Type.name))) colour = plain;
+                    int around = wanted ? 1 : 0;
+                    foreach (var cell in industry.Cells)
+                    {
+                        for (int dy = -around; dy <= around; dy++)
+                        {
+                            for (int dx = -around; dx <= around; dx++)
+                            {
+                                int x = cell.X / step + dx, y = cell.Y / step + dy;
+                                if (x >= 0 && y >= 0 && x < width && y < height) colours[y * width + x] = new Color32(colour.R, colour.G, colour.B, 255);
+                            }
+                        }
+                    }
+                }
+            }
         }
 
         /// <summary>Every industry of one kind in white, a little larger than it is so that it is found.</summary>

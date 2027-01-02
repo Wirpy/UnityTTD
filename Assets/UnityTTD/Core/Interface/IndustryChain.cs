@@ -30,6 +30,33 @@ namespace UnityTTD.Core
         public int Rows { get; private set; }
 
         /// <summary>
+        /// The ids of one industry's own chain: itself, all that supply it however far back, and all
+        /// that take what comes of it. Others that only share a supplier or a buyer are not of it.
+        /// </summary>
+        public HashSet<string> Around(string id)
+        {
+            var found = new HashSet<string> { id };
+            foreach (bool upstream in new[] { true, false })
+            {
+                var seen = new HashSet<string> { id };
+                var left = new Stack<string>();
+                left.Push(id);
+                while (left.Count > 0)
+                {
+                    var at = left.Pop();
+                    foreach (var link in Links)
+                    {
+                        if ((upstream ? link.To.Id : link.From.Id) != at) continue;
+                        var next = upstream ? link.From.Id : link.To.Id;
+                        if (seen.Add(next)) left.Push(next);
+                    }
+                }
+                found.UnionWith(seen);
+            }
+            return found;
+        }
+
+        /// <summary>
         /// Only industries that can be in this game are given. Mail, which towns send to towns, is
         /// left out, as is anything nothing takes.
         /// </summary>

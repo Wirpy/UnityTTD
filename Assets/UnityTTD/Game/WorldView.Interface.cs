@@ -13,7 +13,7 @@ namespace UnityTTD.Game
 
         private SeeOptions see = new SeeOptions();
         private Transform reachShown;
-        private (TileCoord, TileCoord) reachBounds;
+        private (TileCoord, TileCoord, (TileCoord, TileCoord)?) reachBounds;
         private readonly List<Mesh> reachMeshes = new List<Mesh>();
 
         private static string[] NamesOfKinds()
@@ -73,40 +73,52 @@ namespace UnityTTD.Game
         }
 
         /// <summary>
-        /// Marks a station's coverage area on the ground: a white line around it, and a fainter one
-        /// around each tile inside, so that it shows however close the view is.
+        /// Marks a station's coverage area on the ground, as in OpenTTD: every tile it reaches
+        /// outlined in blue, and those the station itself stands on in white.
         /// </summary>
-        public void ShowReach(TileCoord low, TileCoord high)
+        public void ShowReach(TileCoord low, TileCoord high, (TileCoord low, TileCoord high)? station = null)
         {
-            if (reachShown != null && reachBounds.Equals((low, high))) return;
+            if (reachShown != null && reachBounds.Equals((low, high, station))) return;
             HideReach();
-            reachBounds = (low, high);
+            reachBounds = (low, high, station);
             reachShown = new GameObject("Reach").transform;
             reachShown.SetParent(transform, false);
             var map = simulation.Map;
             int left = Mathf.Max(0, low.X), right = Mathf.Min(map.Width, high.X + 1);
             int bottom = Mathf.Max(0, low.Y), top = Mathf.Min(map.Height, high.Y + 1);
+            bool Own(int x, int z) => station.HasValue && x >= station.Value.low.X && x <= station.Value.high.X
+                && z >= station.Value.low.Y && z <= station.Value.high.Y;
             var outline = new List<Vector3>();
             var inside = new List<Vector3>();
+            var own = new List<Vector3>();
             for (int x = left; x < right; x++)
             {
                 for (int z = bottom; z <= top; z++)
                 {
+                    var a = new Vector3(x, 0f, z);
+                    var b = new Vector3(x + 1, 0f, z);
                     bool edge = z == bottom || z == top;
-                    ReachEdge(edge ? outline : inside, new Vector3(x, 0f, z), new Vector3(x + 1, 0f, z), edge ? 0.08f : 0.025f);
+                    if (Own(x, z) || Own(x, z - 1)) ReachEdge(own, a, b, 0.09f);
+                    else ReachEdge(edge ? outline : inside, a, b, edge ? 0.09f : 0.05f);
                 }
             }
             for (int z = bottom; z < top; z++)
             {
                 for (int x = left; x <= right; x++)
                 {
+                    var a = new Vector3(x, 0f, z);
+                    var b = new Vector3(x, 0f, z + 1);
                     bool edge = x == left || x == right;
-                    ReachEdge(edge ? outline : inside, new Vector3(x, 0f, z), new Vector3(x, 0f, z + 1), edge ? 0.08f : 0.025f);
+                    if (Own(x, z) || Own(x - 1, z)) ReachEdge(own, a, b, 0.09f);
+                    else ReachEdge(edge ? outline : inside, a, b, edge ? 0.09f : 0.05f);
                 }
             }
-            ReachLines(outline, Color.white);
-            ReachLines(inside, new Color(0.72f, 0.84f, 1f));
+            ReachLines(outline, ReachBlue);
+            ReachLines(inside, ReachBlue);
+            ReachLines(own, Color.white);
         }
+
+        private static readonly Color ReachBlue = new Color(0.3f, 0.45f, 1f);
 
         /// <summary>The four corners of a flat strip along one side of a tile.</summary>
         private void ReachEdge(List<Vector3> corners, Vector3 a, Vector3 b, float width)
