@@ -16,8 +16,8 @@ namespace UnityTTD.Game
         /// The shapes of plain tiles, each made once and used by every tile of that shape and picture.
         /// Making a shape for every tile was a large part of the time a square took to draw.
         /// </summary>
-        private readonly Dictionary<(int Heights, Vector2 First, Vector2 Second), Mesh> sharedGrounds =
-            new Dictionary<(int, Vector2, Vector2), Mesh>();
+        private readonly Dictionary<(int Heights, int Walls, Vector2 First, Vector2 Second), Mesh> sharedGrounds =
+            new Dictionary<(int, int, Vector2, Vector2), Mesh>();
         private Material groundTemplate;
 
         /// <summary>The height of the ground under a point of the world.</summary>
@@ -30,7 +30,7 @@ namespace UnityTTD.Game
         {
             var map = simulation.Map;
             bool wet = water || map[tile] == TileType.ShipDepot;
-            float sink = wet ? -0.05f : 0f;
+            float sink = wet ? -WaterSink : 0f;
             bool founded = map.HasFoundation(tile);
             Vector3 Corner(int x, int y) => new Vector3(x, map.SurfaceCorner(tile, x, y) * LevelHeight + sink, y);
 
@@ -47,10 +47,16 @@ namespace UnityTTD.Game
             var picture = wet ? "water" : GroundPicture(tile);
             var uv = GroundCorners(tile, picture);
             int banks = wet ? Banks(tile) : 0;
+            int walls = wet && map[tile] != TileType.ShipDepot ? LandSides(tile) : 0;
+            // A bank across a corner takes the place of the walls of its two sides.
+            for (int i = 0; i < 4; i++)
+            {
+                if ((banks & 1 << i) != 0) walls &= ~(1 << i | 1 << (i + 3) % 4);
+            }
             bool shared = !founded && banks == 0;
             var foot = Vector3.zero;
             Mesh mesh = null;
-            var shape = (Heights: 0, First: uv[0], Second: uv[1]);
+            var shape = (Heights: 0, Walls: walls, First: uv[0], Second: uv[1]);
             if (shared)
             {
                 // Made around its own corner of the map, at the height of the south-west one.
@@ -72,18 +78,22 @@ namespace UnityTTD.Game
                 mesh.uv = uv;
             }
             if (founded) AddFoundationWalls(mesh, tile);
-            if (banks != 0)
+            if (made && (banks != 0 || walls != 0))
             {
                 var corners = new List<Vector3>(mesh.vertices);
                 var uvs = new List<Vector2>(mesh.uv);
                 var surface = mesh.triangles;
                 var land = new List<int>();
-                AddBanks(tile, banks, corners, uvs, land);
+                var earth = new List<int>();
+                if (walls != 0) AddWaterWalls(walls, new[] { southWest, northWest, northEast, southEast }, corners, uvs, earth);
+                if (banks != 0) AddBanks(tile, banks, corners, uvs, land, earth);
                 mesh.SetVertices(corners);
                 mesh.SetUVs(0, uvs);
-                mesh.subMeshCount = 2;
+                // Water, then the land of the banks if any, then the walls.
+                mesh.subMeshCount = banks != 0 ? 3 : 2;
                 mesh.SetTriangles(surface, 0);
-                mesh.SetTriangles(land, 1);
+                if (banks != 0) mesh.SetTriangles(land, 1);
+                mesh.SetTriangles(earth, banks != 0 ? 2 : 1);
             }
             if (made) mesh.RecalculateNormals();
             if (!shared) groundMeshes[tile] = mesh;
@@ -94,7 +104,8 @@ namespace UnityTTD.Game
             var top = TopMaterial(colour, picture);
             var shown = ground.AddComponent<MeshRenderer>();
             if (founded) shown.sharedMaterials = new[] { top, models?.Ground("stone", GroundMaterial(Color.white)) ?? GroundMaterial(Stone) };
-            else if (banks != 0) shown.sharedMaterials = new[] { top, BankMaterial(tile) };
+            else if (banks != 0) shown.sharedMaterials = new[] { top, BankMaterial(tile), GroundMaterial(BankEarth) };
+            else if (walls != 0) shown.sharedMaterials = new[] { top, GroundMaterial(BankEarth) };
             else shown.sharedMaterial = top;
             ground.transform.position = foot;
             ground.transform.SetParent(holder, true);
@@ -128,6 +139,7 @@ namespace UnityTTD.Game
             // Snow, sand and toy ground are plain colour; the grass picture would hide them.
             var textured = picture != null ? models?.Ground(picture, plain) : null;
             if (textured != null && picture == "bog") MakeBog(textured);
+            if (textured != null && picture == "water") MakeWater(textured);
             return textured != null ? textured : plain;
         }
 

@@ -414,7 +414,8 @@ namespace UnityTTD.Game
             if (type == TileType.Water || type == TileType.ShipDepot || type == TileType.Aqueduct
                 || type == TileType.Industry && simulation.Cargo.At(tile)?.Type.place == "sea")
             {
-                colour = farWater;
+                // As dark as it comes out up close, where all but the edge is deep.
+                colour = Color32.Lerp(farWater, new Color32(0, 0, 0, farWater.a), 0.16f);
                 return KindWater;
             }
             if (type == TileType.House || type == TileType.Industry)
