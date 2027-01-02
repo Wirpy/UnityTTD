@@ -128,5 +128,39 @@ namespace UnityTTD.Tests
             game.TrackPoint(new RailLeg(corner, Side.West, Side.North), 0f, out _, out _, out _, out float alongY);
             Assert.AreEqual(0f, alongY, 0.0001f);
         }
+
+        [Test]
+        public void WhatStandsOnAFoundationIsDrawnOnItsTop()
+        {
+            var game = Flat();
+            var at = Block(game, 3, 1).Offset(1, 1);
+            var map = game.Map;
+            map.SetCornerHeight(at.X + 1, at.Y + 1, 2);
+            map.SetFoundation(at, true);
+            foreach (float x in new[] { 0f, 0.25f, 0.5f, 1f })
+            {
+                foreach (float y in new[] { 0f, 0.5f, 0.75f, 1f })
+                    Assert.AreEqual(2f, map.DrawnHeight(at, at.X + x, at.Y + y), 0.0001f);
+            }
+
+            // A ramp climbing east: one level at its west side, two at its east.
+            map.SetRamp(at, Side.East);
+            Assert.AreEqual(1f, map.DrawnHeight(at, at.X, at.Y + 0.5f), 0.0001f);
+            Assert.AreEqual(1.5f, map.DrawnHeight(at, at.X + 0.5f, at.Y + 0.5f), 0.0001f);
+            Assert.AreEqual(2f, map.DrawnHeight(at, at.X + 1, at.Y + 0.5f), 0.0001f);
+        }
+
+        [Test]
+        public void BareGroundIsDrawnFoldedAlongItsLevelDiagonal()
+        {
+            var game = Flat();
+            var at = Block(game, 3, 0).Offset(1, 1);
+            var map = game.Map;
+            map.SetCornerHeight(at.X + 1, at.Y + 1, 1);
+            Assert.IsFalse(map.FoldsRising(at));
+            // The single raised corner leaves the other half of the tile level.
+            Assert.AreEqual(0f, map.DrawnHeight(at, at.X + 0.5f, at.Y + 0.5f), 0.0001f);
+            Assert.AreEqual(0.5f, map.DrawnHeight(at, at.X + 0.75f, at.Y + 0.75f), 0.0001f);
+        }
     }
 }

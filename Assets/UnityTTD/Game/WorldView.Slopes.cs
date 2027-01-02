@@ -103,21 +103,8 @@ namespace UnityTTD.Game
             part.SetParent(lift, false);
         }
 
-        /// <summary>
-        /// The height of a tile's ground at a point, as the two flat halves of it that are drawn
-        /// lie, carried on level beyond its edges.
-        /// </summary>
-        private float HeightOn(TileCoord tile, float x, float z)
-        {
-            var map = simulation.Map;
-            float fx = Mathf.Clamp01(x - tile.X), fz = Mathf.Clamp01(z - tile.Y);
-            int sw = map.CornerHeight(tile.X, tile.Y), se = map.CornerHeight(tile.X + 1, tile.Y);
-            int nw = map.CornerHeight(tile.X, tile.Y + 1), ne = map.CornerHeight(tile.X + 1, tile.Y + 1);
-            float height;
-            if (sw == ne) height = fx >= fz ? sw + (se - sw) * fx + (ne - se) * fz : sw + (ne - nw) * fx + (nw - sw) * fz;
-            else height = fx + fz <= 1f ? sw + (se - sw) * fx + (nw - sw) * fz : ne + (nw - ne) * (1f - fx) + (se - ne) * (1f - fz);
-            return height * LevelHeight;
-        }
+        /// <summary>The height of a tile's ground, or its foundation's top, at a point.</summary>
+        private float HeightOn(TileCoord tile, float x, float z) => simulation.Map.DrawnHeight(tile, x, z) * LevelHeight;
 
         /// <summary>Divides each face that a line crosses into the part on either side of it.</summary>
         private static void Cut(List<List<(Vector3 at, Vector2 uv, Vector2 cell)>> pieces, System.Func<Vector3, float> line)
@@ -159,9 +146,8 @@ namespace UnityTTD.Game
         /// </summary>
         private Mesh Drape(TileCoord tile, Mesh source, Matrix4x4 toWorld, bool bent = false)
         {
-            var map = simulation.Map;
             // As in Split: along the level diagonal.
-            bool rising = map.CornerHeight(tile.X, tile.Y) == map.CornerHeight(tile.X + 1, tile.Y + 1);
+            bool rising = simulation.Map.FoldsRising(tile);
             float Side(Vector3 p) => rising ? (p.x - tile.X) - (p.z - tile.Y) : (p.x - tile.X) + (p.z - tile.Y) - 1f;
 
             var corners = source.vertices;
