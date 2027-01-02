@@ -257,7 +257,7 @@ namespace UnityTTD.Core
                 Map.SetOwner(tile, Nobody);
                 return paid;
             }
-            // As in OpenTTD a river can be demolished, and the ground then raised. The town minds.
+            // As in OpenTTD a river can be demolished. The town minds.
             if (type == TileType.Water && !IsSea(tile))
             {
                 var paid = Pay(Settings.clearWaterCost);

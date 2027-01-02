@@ -52,7 +52,8 @@ namespace UnityTTD.Core
 
         /// <summary>
         /// Brings every corner of a rectangle of tiles to one height, as far as the money and
-        /// whatever is in the way allow. It succeeds if any land moved.
+        /// whatever is in the way allow, and fills in water and bog that already lies at that height.
+        /// It succeeds if any land changed.
         /// </summary>
         public CommandResult LevelLand(TileCoord from, TileCoord to, int height, bool diagonal = false)
         {
@@ -86,6 +87,24 @@ namespace UnityTTD.Core
                     }
                     moved = true;
                 }
+            }
+            foreach (var tile in Area(from, to, diagonal))
+            {
+                if (!Map.Contains(tile) || !Map.IsFlat(tile) || Map.TileHeight(tile) != height) continue;
+                if (Map.CoverAt(tile) == GroundCover.Bog)
+                {
+                    Map.SetCover(tile, GroundCover.None);
+                    moved = true;
+                }
+                if (!Drainable(tile)) continue;
+                var paid = Pay(DrainCost(tile));
+                if (!paid.Ok)
+                {
+                    problem = paid;
+                    break;
+                }
+                Drain(tile);
+                moved = true;
             }
             return moved ? CommandResult.Success : problem;
         }

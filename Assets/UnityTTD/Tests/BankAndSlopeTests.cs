@@ -36,18 +36,15 @@ namespace UnityTTD.Tests
         }
 
         [Test]
-        public void ARiverHasToBeDemolishedBeforeTheGroundIsRaised()
+        public void RaisingTheGroundTakesARiverAway()
         {
             var game = Flat();
             var at = Block(game, 7, 1).Offset(3, 3);
             game.Map[at] = TileType.Water;
 
-            var refused = game.ChangeHeight(at.X, at.Y, 1);
-            StringAssert.Contains("river", refused.Error);
-            var cleared = game.DemolishArea(at, at);
-            Assert.IsTrue(cleared.Ok, cleared.Error);
+            var raised = game.ChangeHeight(at.X, at.Y, 1);
+            Assert.IsTrue(raised.Ok, raised.Error);
             Assert.AreEqual(TileType.Grass, game.Map[at]);
-            Assert.IsTrue(game.ChangeHeight(at.X, at.Y, 1).Ok);
         }
 
         [Test]

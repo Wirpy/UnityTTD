@@ -27,7 +27,8 @@ namespace UnityTTD.Core
 
         /// <summary>
         /// Raises (+1) or lowers (-1) one corner of the ground, taking the corners around it along
-        /// so that no step is higher than one level. Refused if anything built or water would move.
+        /// so that no step is higher than one level. Water in the way goes with it. Refused if anything
+        /// built would move.
         /// </summary>
         public CommandResult ChangeHeight(int x, int y, int change)
         {
@@ -41,12 +42,12 @@ namespace UnityTTD.Core
             var moved = PlanHeightChange(x, y, target, stopped: stopped);
             if (moved == null) return CommandResult.Fail(stopped.Count > 0 ? InTheWay(stopped[0]) : "Something is in the way.");
 
-            int drained = 0;
+            int water = 0;
             foreach (var tile in Touched(moved))
             {
-                if (Map[tile] == TileType.Water) drained++;
+                if (Map[tile] == TileType.Water) water += DrainCost(tile);
             }
-            var result = Pay(Settings.terraformCost * moved.Count + Settings.clearWaterCost * drained);
+            var result = Pay(Settings.terraformCost * moved.Count + water);
             if (!result.Ok) return result;
             MoveCorners(moved);
             return result;
@@ -61,12 +62,9 @@ namespace UnityTTD.Core
             var built = new List<TileCoord>();
             foreach (var tile in Touched(moved))
             {
-                // Water that the ground comes up under is land from now on.
-                if (Map[tile] == TileType.Water)
-                {
-                    Map.SetOwner(tile, Nobody);
-                    Map[tile] = TileType.Grass;
-                }
+                // Water and bog pools go when the ground under them is moved.
+                if (Map[tile] == TileType.Water) Drain(tile);
+                else if (Map.CoverAt(tile) == GroundCover.Bog) Map.SetCover(tile, GroundCover.None);
                 if (!GameMap.IsBare(Map[tile])) built.Add(tile);
             }
             var down = new List<(int, int)>();
@@ -187,7 +185,7 @@ namespace UnityTTD.Core
                 bool blocks = Map.LayersAt(tile).Count > 0;
                 // A town cannot move land a company has bought, nor what is built.
                 if (!blocks && OpenForCompany(tile)) blocks = forTown && Map[tile] == TileType.OwnedLand;
-                else if (!blocks) blocks = forTown || !Reclaimable(tile) && !CanMoveUnder(tile, moved);
+                else if (!blocks) blocks = forTown || !Drainable(tile) && !CanMoveUnder(tile, moved);
                 if (!blocks) continue;
                 stopped?.Add(tile);
                 return null;
@@ -204,8 +202,7 @@ namespace UnityTTD.Core
                 case TileType.Water:
                     if (DockAt(tile) != null || buoys.Contains(tile)) return "A dock or buoy is in the way.";
                     if (ships.Exists(s => s.Uses(tile))) return "A ship is in the way.";
-                    return Map.IsCanal(tile) ? "A canal is in the way. Demolish it first."
-                        : IsSea(tile) ? "Something is in the way." : "A river is in the way. Demolish it first.";
+                    return Map.IsCanal(tile) ? "Another company's canal is in the way." : "Something is in the way.";
                 case TileType.House: return "A house is in the way.";
                 case TileType.Industry: return "An industry is in the way.";
                 case TileType.Road:
@@ -225,11 +222,25 @@ namespace UnityTTD.Core
         /// <summary>Flat water at height 0 is the sea, which ground can be raised out of as it is.</summary>
         private bool IsSea(TileCoord tile) => Map.IsFlat(tile) && Map.TileHeight(tile) == 0;
 
-        /// <summary>Open sea or coast at sea level, which raising the ground turns into land. Not canals.</summary>
-        private bool Reclaimable(TileCoord tile) =>
-            Map[tile] == TileType.Water && !Map.IsCanal(tile) && Map.IsFlat(tile) && Map.TileHeight(tile) == 0
+        /// <summary>
+        /// Water that the land tools may take away: sea, river, lake, or a canal the company may
+        /// change. OpenTTD only fills in the sea this way; we let every kind of water go.
+        /// </summary>
+        private bool Drainable(TileCoord tile) =>
+            Map[tile] == TileType.Water && (!Map.IsCanal(tile) || MayChange(Map.OwnerAt(tile)).Ok)
             && !Map.UnderBridge(tile) && Map.LayersAt(tile).Count == 0 && DockAt(tile) == null && !buoys.Contains(tile)
             && !ships.Exists(s => s.Uses(tile));
+
+        private int DrainCost(TileCoord tile) => Map.IsCanal(tile) ? Settings.removeCanalCost : Settings.clearWaterCost;
+
+        /// <summary>Turns water into open ground. The town minds losing a river or lake.</summary>
+        private void Drain(TileCoord tile)
+        {
+            if (!Map.IsCanal(tile) && !IsSea(tile)) AuthorityAt(tile)?.ChangeRating(acting.Id, -25, Town.LowestRating);
+            Map.SetCanal(tile, false);
+            Map.SetOwner(tile, Nobody);
+            Map[tile] = TileType.Grass;
+        }
 
         /// <summary>
         /// Whether adding or removing a road tile keeps road on slopes, there and beside it, from

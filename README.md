@@ -29,7 +29,7 @@ Pick a tool, then click the map:
 - **Turn a train round** with the button in its window. In a depot, Ctrl+click an engine or wagon to face it the other way.
 - **Demolish** (landscaping): drag over an area to clear everything there that you may.
 - **Raise land** and **Lower land**: click a corner, or drag over an area to level it one step above or below where you start.
-- **Rivers**, as in OpenTTD, are filled in by demolishing them and then raising the ground.
+- **Water** (sea, rivers, lakes, your own canals and bog pools) is filled in by raising, lowering or levelling the land over it, with no demolishing first. OpenTTD makes you demolish rivers and canals.
 - **Bridges**: with another kind picked in the bridge tool, resting on a bridge shows it, and a click replaces it for its price. A bridge end on an awkward slope gets a foundation.
 - A road drag that would meet a cliff at a bend levels the ground first, with the price shown, unless **Options** turns levelling off.
 - **Stop**: click a straight road, or the ground beside a road for a bay that vehicles turn into (**Truck stop** too). **Remove** takes a stop down.
