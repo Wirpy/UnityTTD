@@ -15,6 +15,8 @@ namespace UnityTTD.Game
         /// <summary>Kept when the tool is put down, so that a plan is not lost by a slip.</summary>
         private readonly List<TileCoord> points = new List<TileCoord>();
         private Tool pointsFor;
+        /// <summary>The points whose stretch has been turned to bend one side or the other.</summary>
+        private readonly Dictionary<TileCoord, int> bends = new Dictionary<TileCoord, int>();
         /// <summary>All the points are set: the line stays put, and a click off it does nothing.</summary>
         private bool pointsSet;
         /// <summary>The point the mouse is holding, or -1.</summary>
@@ -22,7 +24,29 @@ namespace UnityTTD.Game
 
         private bool ByPoints => byPoints && (tool == Tool.Rail || tool == Tool.Road || tool == Tool.Tramway);
 
-        private List<TileCoord> Route() => RoutePlan.Through(points, tool != Tool.Rail);
+        private List<TileCoord> Route() => RoutePlan.Through(RoutePlan.Bent(points, bends), tool != Tool.Rail);
+
+        /// <summary>
+        /// Turns the bend of the stretch under the mouse to the one side, the other, and back to
+        /// the shortest way. False if the mouse is not on the line.
+        /// </summary>
+        private bool FlipStretchAt(Vector2 mouse)
+        {
+            if (!ByPoints || !TileUnder(mouse, out var tile)) return false;
+            var source = new List<int>();
+            int at = RoutePlan.StretchAt(RoutePlan.Bent(points, bends, source), tile, tool != Tool.Rail);
+            if (at < 0) return false;
+            at = source[at];
+            if (!RoutePlan.HasElbow(points[at - 1], points[at]))
+            {
+                message = T("That stretch runs straight. Move a point to make it bend.");
+                return true;
+            }
+            bends.TryGetValue(points[at], out int way);
+            bends[points[at]] = (way + 1) % 3;
+            message = T("Right click the line again to bend it the other way.");
+            return true;
+        }
 
         private void StartPoints(Tool kind)
         {
@@ -30,9 +54,10 @@ namespace UnityTTD.Game
             movingPoint = -1;
             // A plan for road is no plan for track.
             if (pointsFor != kind) points.Clear();
+            if (points.Count == 0) bends.Clear();
             if (points.Count == 0) pointsSet = false;
             pointsFor = kind;
-            message = T("Click to set points, drag to move them, right click one to remove it. Double click stops adding, Enter builds.");
+            message = T("Click to set points, drag to move them. Right click a point to remove it, or the line to bend it the other way. Enter builds.");
         }
 
         private void HandlePoints(Event e)
@@ -53,7 +78,9 @@ namespace UnityTTD.Game
                 if (movingPoint >= 0 && e.clickCount == 2 && movingPoint == points.Count - 1) pointsSet = true;
                 if (movingPoint >= 0) return;
                 // On the line it goes between the two points there, otherwise at the end.
-                int at = RoutePlan.StretchAt(points, tile, tool != Tool.Rail);
+                var source = new List<int>();
+                int at = RoutePlan.StretchAt(RoutePlan.Bent(points, bends, source), tile, tool != Tool.Rail);
+                if (at >= 0) at = source[at];
                 if (at < 0 && pointsSet)
                 {
                     movingPoint = -1;
@@ -64,7 +91,14 @@ namespace UnityTTD.Game
             }
             else if (e.type == EventType.MouseDrag && e.button == 0 && movingPoint >= 0 && movingPoint < points.Count)
             {
-                if (TileUnder(e.mousePosition, out var tile)) points[movingPoint] = tile;
+                if (!TileUnder(e.mousePosition, out var tile) || tile.Equals(points[movingPoint])) return;
+                // The way its stretch bends goes with the point.
+                if (bends.TryGetValue(points[movingPoint], out int way))
+                {
+                    bends.Remove(points[movingPoint]);
+                    bends[tile] = way;
+                }
+                points[movingPoint] = tile;
             }
             else if (e.rawType == EventType.MouseUp && e.button == 0 && movingPoint >= 0)
             {
@@ -93,8 +127,8 @@ namespace UnityTTD.Game
         {
             var shown = new List<TileCoord>(points);
             if (!pointsSet && hovered is TileCoord over && movingPoint < 0 && points.Count > 0 && !points.Contains(over)
-                && RoutePlan.StretchAt(points, over, tool != Tool.Rail) < 0) shown.Add(over);
-            var route = RoutePlan.Through(shown, tool != Tool.Rail);
+                && RoutePlan.StretchAt(RoutePlan.Bent(points, bends), over, tool != Tool.Rail) < 0) shown.Add(over);
+            var route = RoutePlan.Through(RoutePlan.Bent(shown, bends), tool != Tool.Rail);
             if (route.Count > 1)
             {
                 if (tool == Tool.Rail) foreach (var piece in simulation.PlanRailLine(route)) PlanTrack(piece.Tile, piece.Piece);

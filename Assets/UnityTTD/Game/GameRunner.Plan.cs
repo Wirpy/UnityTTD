@@ -12,6 +12,10 @@ namespace UnityTTD.Game
     {
         /// <summary>The direction the rail tool is held to; None is autorail.</summary>
         private DragLock railLock;
+        /// <summary>The curved autorail button is down: track follows the way the mouse is dragged.</summary>
+        private bool curvedRail;
+        /// <summary>The curve being dragged bends the other way round, after a right click.</summary>
+        private bool curveFlip;
         /// <summary>The direction the road and tramway tools are held to; None is autoroad.</summary>
         private DragLock roadLock;
         /// <summary>The toolbar's Remove button is down, so the chosen tool takes away instead.</summary>
@@ -41,7 +45,7 @@ namespace UnityTTD.Game
         /// The direction a drag of rail is held to: that of its button, or with autorail the
         /// straight or diagonal way towards the mouse. None for a click with autorail.
         /// </summary>
-        private DragLock RailHeld(List<TileCoord> tiles) => railLock != DragLock.None || tiles.Count == 0 ? railLock
+        private DragLock RailHeld(List<TileCoord> tiles) => railLock != DragLock.None || curvedRail || tiles.Count == 0 ? railLock
             : BuildPlan.Towards(tiles[0], tiles[tiles.Count - 1]);
 
         /// <summary>Whether the tool takes away: by the Remove button, or with Ctrl held.</summary>
@@ -54,6 +58,7 @@ namespace UnityTTD.Game
             TileCoord first = tiles[0], last = tiles[tiles.Count - 1];
             var at = Fraction(last);
             if (railLock != DragLock.None) return BuildPlan.Run(first, last, railLock, at.x, at.y);
+            if (curvedRail && tiles.Count > 1) return simulation.PlanRailLine(tiles);
             if (!first.Equals(last))
             {
                 return simulation.Autorail(first, last, at.x, at.y);
@@ -145,7 +150,10 @@ namespace UnityTTD.Game
             else Plan(hovered);
             // What the trial run refused is shown red too.
             if (!simulation.Editing && priced && !estimate.Ok && previewKey.Length > 0) planRefused = true;
-            world.ShowPlan(planLines, planRefused || TakesAway(CtrlHeld) || tool == Tool.Remove || tool == Tool.Demolish);
+            bool takes = TakesAway(CtrlHeld) || tool == Tool.Remove || tool == Tool.Demolish;
+            // Where it is known which tiles are in the way, only they are red.
+            var bad = !takes && priced && !estimate.Ok && previewKey.Length > 0 && estimate.Bad != null && estimate.Bad.Count > 0 ? estimate.Bad : null;
+            world.ShowPlan(planLines, planRefused || takes, bad);
         }
 
         private void Plan(TileCoord hovered)
@@ -165,14 +173,9 @@ namespace UnityTTD.Game
                     foreach (var piece in RailPieces(tiles)) PlanTrack(piece.Tile, piece.Piece);
                     return;
                 case Tool.Curve:
-                    var curve = simulation.PlanCurveByDrag(tiles, out _);
+                    var curve = simulation.PlanCurveByDrag(tiles, out _, curveFlip);
                     if (curve != null) foreach (var leg in curve.Legs) PlanTrack(leg.Tile, leg.Piece);
-                    else
-                    {
-                        PlanBox(first, first);
-                        PlanBox(last, last);
-                        planRefused = tiles.Count > 1;
-                    }
+                    else PlanBox(first, first);
                     return;
                 case Tool.Road:
                 case Tool.Tramway:

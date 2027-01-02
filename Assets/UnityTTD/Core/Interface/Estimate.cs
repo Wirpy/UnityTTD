@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+
 namespace UnityTTD.Core
 {
     /// <summary>What a command would cost, or why it would be refused.</summary>
@@ -10,8 +12,12 @@ namespace UnityTTD.Core
         /// <summary>The tile in the way, if the refusal names one.</summary>
         public TileCoord? At { get; }
 
-        public Estimate(string error, double cost, TileCoord? at = null)
+        /// <summary>Every tile of a line of track that will not take it, where they are known.</summary>
+        public IReadOnlyList<TileCoord> Bad { get; }
+
+        public Estimate(string error, double cost, TileCoord? at = null, IReadOnlyList<TileCoord> bad = null)
         {
+            Bad = bad;
             At = at;
             Error = error;
             Cost = cost;
@@ -32,7 +38,8 @@ namespace UnityTTD.Core
             double before = payer.Money;
             command.Company = company;
             var result = copy.Execute(command);
-            return new Estimate(result.Error, before - payer.Money, result.At);
+            double cost = before - payer.Money;
+            return new Estimate(result.Error, cost, result.At, result.Ok ? null : copy.Trouble(command));
         }
     }
 }

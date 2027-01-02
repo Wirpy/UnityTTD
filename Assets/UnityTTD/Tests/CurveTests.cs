@@ -46,7 +46,7 @@ namespace UnityTTD.Tests
                         var simulation = Rich();
                         Track.Offset(heading, out int ux, out int uy);
                         Track.Offset((Side)(((int)heading + (left ? 1 : 3)) % 4), out int vx, out int vy);
-                        var at = OpenBlock(simulation, 5, 5).Offset(ux + vx < 0 ? 4 : 0, uy + vy < 0 ? 4 : 0);
+                        var at = OpenBlock(simulation, 7, 7).Offset(ux + vx < 0 ? 6 : 0, uy + vy < 0 ? 6 : 0);
                         Assert.IsTrue(simulation.BuildCurve(at, heading, left, size).Ok);
                         var legs = simulation.Curves[0].Legs;
                         Assert.AreEqual(2 * size - 1, legs.Count);
@@ -127,13 +127,115 @@ namespace UnityTTD.Tests
             var curve = simulation.Curves[0];
             Assert.AreEqual(5, curve.Size);
             Assert.AreEqual(at.Offset(4, -4), curve.Legs[curve.Legs.Count - 1].Tile);
-            Assert.IsFalse(simulation.BuildCurveByDrag(new[] { at, at.Offset(1, 0), at.Offset(3, 0) }).Ok);
+        }
+
+        [Test]
+        public void AStraightDragLaysPlainTrack()
+        {
+            var simulation = Rich();
+            var at = OpenBlock(simulation, 5, 1);
+            Assert.IsTrue(simulation.BuildCurveByDrag(new[] { at, at.Offset(1, 0), at.Offset(4, 0) }).Ok);
+            Assert.AreEqual(0, simulation.Curves.Count);
+            Assert.AreEqual(TrackPieces.WestEast, simulation.Map.TrackAt(at.Offset(4, 0)));
+        }
+
+        [Test]
+        public void FlippingADragTurnsTheCurveTheOtherWayRound()
+        {
+            var simulation = Rich();
+            var at = OpenBlock(simulation, 5, 5);
+            var drag = new[] { at, at.Offset(1, 0), at.Offset(2, 2) };
+            var plain = simulation.PlanCurveByDrag(drag, out _);
+            var flipped = simulation.PlanCurveByDrag(drag, out _, true);
+            Assert.AreEqual(at.Offset(1, 0), plain.Legs[1].Tile);
+            Assert.AreEqual(at.Offset(0, 1), flipped.Legs[1].Tile);
+            Assert.AreEqual(plain.Legs[plain.Legs.Count - 1].Tile, flipped.Legs[flipped.Legs.Count - 1].Tile);
+        }
+
+        [Test]
+        public void ACurveGetsAFoundationWhereTheGroundAloneWouldNotDo()
+        {
+            var simulation = Rich();
+            var at = OpenBlock(simulation, 7, 7).Offset(1, 1);
+            // One corner up where the curve starts, which takes a ramp.
+            Assert.IsTrue(simulation.ChangeHeight(at.X, at.Y, 1).Ok);
+            var result = simulation.BuildCurve(at, Side.East, true, 3);
+            Assert.IsTrue(result.Ok, result.Error);
+            Assert.AreEqual(Side.West, simulation.Map.RampAt(at));
+            var legs = simulation.Curves[0].Legs;
+            for (int i = 1; i < legs.Count; i++)
+            {
+                Assert.AreEqual(simulation.Map.EdgeHeight2(legs[i - 1].Tile, legs[i - 1].Out), simulation.Map.EdgeHeight2(legs[i].Tile, legs[i].In), $"leg {i}");
+            }
+        }
+
+        [Test]
+        public void ADiagonalLineClimbsAHillsideAndATrainFollows()
+        {
+            var simulation = Rich();
+            var at = OpenBlock(simulation, 7, 7).Offset(1, 1);
+            // A slope rising east across the third column of tiles.
+            for (int y = -1; y <= 6; y++) Assert.IsTrue(Raise(simulation, at.X + 3, at.Y + y, 1));
+            var tiles = new List<TileCoord> { at };
+            for (int i = 1; i < 9; i++) tiles.Add(tiles[i - 1].Offset(i % 2, 1 - i % 2));
+            var result = simulation.BuildRailLine(tiles);
+            Assert.IsTrue(result.Ok, result.Error);
+            foreach (var tile in tiles) Assert.AreEqual(TileType.Rail, simulation.Map[tile]);
+        }
+
+        [Test]
+        public void DiagonalRoadClimbsAHillside()
+        {
+            var simulation = Rich();
+            var at = OpenBlock(simulation, 7, 7).Offset(1, 1);
+            for (int y = -1; y <= 6; y++) Assert.IsTrue(Raise(simulation, at.X + 3, at.Y + y, 1));
+            var tiles = new List<TileCoord>();
+            for (int i = 0; i < 5; i++) tiles.Add(at.Offset(i, i));
+            var result = simulation.Execute(new BuildRoadLineCommand(tiles) { Company = simulation.Company.Id });
+            Assert.IsTrue(result.Ok, result.Error);
+            foreach (var tile in tiles) Assert.AreEqual(TileType.Road, simulation.Map[tile]);
+            Assert.IsFalse(simulation.Map.HasFoundation(at.Offset(2, 2)));
+        }
+
+        private static bool Raise(Simulation simulation, int x, int y, int height)
+        {
+            if (simulation.Map.CornerHeight(x, y) >= height) return true;
+            return simulation.ChangeHeight(x, y, 1).Ok;
+        }
+
+        /// <summary>A flat block with the trees and whatever else is loose taken off it.</summary>
+        private static TileCoord ClearedBlock(Simulation simulation, int width, int height)
+        {
+            var map = simulation.Map;
+            for (int y = 0; y + height <= map.Height; y++)
+            {
+                for (int x = 0; x + width <= map.Width; x++)
+                {
+                    bool flat = true;
+                    for (int dy = 0; dy < height; dy++)
+                    {
+                        for (int dx = 0; dx < width; dx++)
+                        {
+                            var tile = new TileCoord(x + dx, y + dy);
+                            flat &= map.IsFlat(tile) && (map[tile] == TileType.Grass || map[tile] == TileType.Trees);
+                        }
+                    }
+                    if (!flat) continue;
+                    for (int dy = 0; dy < height; dy++)
+                    {
+                        for (int dx = 0; dx < width; dx++) map[new TileCoord(x + dx, y + dy)] = TileType.Grass;
+                    }
+                    return new TileCoord(x, y);
+                }
+            }
+            Assert.Fail("No flat ground.");
+            return default;
         }
 
         /// <summary>A depot, a curve of the given size and a station where it ends.</summary>
         private static Train TrainRoundCurve(Simulation simulation, int size, out TileCoord station)
         {
-            var at = OpenBlock(simulation, size + 1, size + 2).Offset(1, 0);
+            var at = ClearedBlock(simulation, size + 1, size + 2).Offset(1, 0);
             Assert.IsTrue(simulation.BuildCurve(at, Side.East, true, size).Ok);
             station = at.Offset(size - 1, size);
             Assert.IsTrue(simulation.BuildRailStation(station, station).Ok);
@@ -184,7 +286,7 @@ namespace UnityTTD.Tests
                 }
                 limits.Add(slowest);
             }
-            Assert.AreEqual(new List<float> { 1.4f, 2f, 2.7f }, limits);
+            Assert.AreEqual(new List<float> { 1.4f, 2f, 2f, 2.7f, 2.7f }, limits);
         }
 
         [Test]

@@ -151,6 +151,9 @@ namespace UnityTTD.Core
             }
             return built > 0 ? CommandResult.Success : CommandResult.Fail("There is already track there.");
         }
+
+        internal override List<TileCoord> Trouble(Simulation game) => Tiles == null || Pieces == null || Tiles.Count != Pieces.Count
+            || Tiles.Count > BuildPlan.Longest ? null : game.TroubleAlong(Tiles, Pieces, Rail);
     }
 
     /// <summary>

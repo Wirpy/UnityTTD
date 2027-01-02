@@ -60,6 +60,38 @@ namespace UnityTTD.Core
             }
         }
 
+        /// <summary>
+        /// Which tiles of a refused command stand in its way, tried out on this game, which must be
+        /// a copy kept for nothing else.
+        /// </summary>
+        internal IReadOnlyList<TileCoord> Trouble(Command command)
+        {
+            if (command.Company < 0 || command.Company >= companies.Count) return null;
+            var before = acting;
+            acting = companies[command.Company];
+            try
+            {
+                return command.Trouble(this);
+            }
+            finally
+            {
+                acting = before;
+            }
+        }
+
+        /// <summary>Lays what it can of some track, and returns the tiles that would not take theirs.</summary>
+        internal List<TileCoord> TroubleAlong(IReadOnlyList<TileCoord> tiles, IReadOnlyList<TrackPieces> pieces, RailType rail)
+        {
+            var bad = new List<TileCoord>();
+            for (int i = 0; i < tiles.Count; i++)
+            {
+                if (Map.Contains(tiles[i]) && (Map.TrackAt(tiles[i]) & pieces[i]) != 0) continue;
+                if ((i == 0 || i == tiles.Count - 1) && tiles.Count > 1 && IsDepot(tiles[i])) continue;
+                if (!BuildRail(tiles[i], pieces[i], rail).Ok) bad.Add(tiles[i]);
+            }
+            return bad;
+        }
+
         /// <summary>Starts another company, with the same money and loan as the first had.</summary>
         internal CommandResult FoundCompany(string name)
         {
