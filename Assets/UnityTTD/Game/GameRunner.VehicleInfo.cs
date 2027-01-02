@@ -291,13 +291,15 @@ namespace UnityTTD.Game
             }
             else
             {
-                // All of it in one view: each part with what it is and what it carries, then the totals.
+                // As in OpenTTD, the engine and its wagons fill the window down to the servicing.
+                current.Scroll = GUILayout.BeginScrollView(current.Scroll, GUI.skin.box, GUILayout.ExpandHeight(true));
                 DrawTrainParts(train);
                 GUILayout.Space(4f);
                 Figures(("Length", $"{Mathf.Ceil(train.Length * 10f) / 10f:0.0} {T("tiles")}"), ("Transfer credits", Money(simulation.TransferCreditsOf(train))));
                 var holds = Holds(train);
                 if (holds.Count > 0) GUILayout.Label(T("Total cargo capacity of this train:"));
                 foreach (var (cargo, load, room) in holds) Figures((cargo, $"{load} / {room}"));
+                GUILayout.EndScrollView();
             }
 
             // Another company's vehicle can be looked at, and no more.
@@ -395,6 +397,7 @@ namespace UnityTTD.Game
                 string model = engine != null ? ModelName(engine.name) : T(WagonName(wagon.CargoId));
                 string text = $"{model}{built}   {T("Value")}: {Money(value)}";
                 GUI.Label(words, new GUIContent(text, text), oneLine);
+                if (Event.current.type == EventType.Repaint) GUI.Box(new Rect(line.x, line.yMax - 1f, line.width, 2f), GUIContent.none);
                 if (engine != null) continue;
 
                 if (wagon.IsCarriage) text = T("Passengers");

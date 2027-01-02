@@ -66,7 +66,7 @@ namespace UnityTTD.Game
             if (GUI.Button(new Rect(button.x + MapButtons / 2f, button.y, MapButtons / 2f, MapRow), "+")) mapZoom = Mathf.Min(16, mapZoom * 2);
             button.y += MapRow + 4f;
             if (mapView == MapView.CargoFlow) flowsOnMainMap = GUI.Toggle(button, flowsOnMainMap, T("Show on the main map"));
-            if (mapView == MapView.Industries) DrawMapIndustryChoice(button);
+            if (mapView == MapView.Industries) DrawChainSwitch(button);
 
             // Points on screen for one tile: at 1x the whole map just fits.
             float scale = Mathf.Min(area.width / tiles.Width, area.height / tiles.Height) * mapZoom;
@@ -102,18 +102,16 @@ namespace UnityTTD.Game
             GUI.EndGroup();
 
             string under = null;
+            var picked = mapView == MapView.Industries ? ShownIndustries() : null;
             for (int i = 0; i < legend.Count && i < rows * columns; i++)
             {
                 float x = room.x + (i % columns) * across / columns, y = area.yMax + 2f + (i / columns) * 18f;
                 // A click in the legend leaves that colour out of the picture, or puts it back.
                 var key = new Rect(x, y, across / columns, 18f);
-                if (mapView == MapView.Industries && key.Contains(Event.current.mousePosition)) under = ShownIndustries()[i].name;
-                bool off = leftOut.Contains(legend[i].name);
-                if (GUI.Button(key, "", GUIStyle.none))
-                {
-                    if (!leftOut.Remove(legend[i].name)) leftOut.Add(legend[i].name);
-                    mapDrawn = 0f;
-                }
+                if (mapView == MapView.Industries && key.Contains(Event.current.mousePosition)) under = simulation.Cargo.Content.industries[i].name;
+                bool off = leftOut.Contains(legend[i].name)
+                    || mapView == MapView.Industries && mapIndustry != null && !picked.Contains(simulation.Cargo.Content.industries[i]);
+                if (GUI.Button(key, "", GUIStyle.none)) PressLegend(i, legend[i].name);
                 GUI.color = off ? Shade(legend[i].colour) * 0.35f : Shade(legend[i].colour);
                 GUI.DrawTexture(new Rect(x, y + 5f, 9f, 9f), Texture2D.whiteTexture);
                 GUI.color = was;
@@ -219,7 +217,7 @@ namespace UnityTTD.Game
                     foreach (VehicleKind kind in System.Enum.GetValues(typeof(VehicleKind))) legend.Add((Simulation.ColourOf(kind), T(kind.ToString())));
                     break;
                 case MapView.Industries:
-                    foreach (var industry in ShownIndustries()) legend.Add((Simulation.IndustryColour(industry), T(industry.name)));
+                    foreach (var industry in simulation.Cargo.Content.industries) legend.Add((Simulation.IndustryColour(industry), T(industry.name)));
                     break;
                 case MapView.Routes:
                 case MapView.CargoFlow:
@@ -273,6 +271,7 @@ namespace UnityTTD.Game
         /// <summary>Whether it then shows that industry's whole chain.</summary>
         private bool mapWholeChain;
 
+        /// <summary>The industries picked out: one, its chain, or all.</summary>
         private List<IndustryType> ShownIndustries()
         {
             var all = new List<IndustryType>(simulation.Cargo.Content.industries);
@@ -292,33 +291,47 @@ namespace UnityTTD.Game
             Open(Window.Map);
         }
 
-        /// <summary>Which industries the map shows, under the views.</summary>
-        private void DrawMapIndustryChoice(Rect button)
+        /// <summary>
+        /// The button with the links of a chain, under the views: with it on, the industry picked
+        /// out in the legend is shown with all that supply it and take from it.
+        /// </summary>
+        private void DrawChainSwitch(Rect button)
         {
-            var type = System.Array.Find(simulation.Cargo.Content.industries, industry => industry.id == mapIndustry);
-            var picked = type != null ? T(type.name) : mapIndustry == IndustryChain.TownId ? T("Towns") : T("All industries");
-            if (GUI.Button(button, new GUIContent(picked, T("Which industries the map shows")), GUI.skin.button))
-            {
-                var items = new List<Choosable> { Item("All industries", () => PickMapIndustry(null), mapIndustry == null) };
-                foreach (var industry in simulation.Cargo.Content.industries)
-                {
-                    var id = industry.id;
-                    items.Add(Item(industry.name, () => PickMapIndustry(id), mapIndustry == id));
-                }
-                DropHere("map industry", button, items.ToArray());
-            }
-            button.y += MapRow;
-            if (mapIndustry == null) return;
-            bool whole = GUI.Toggle(button, mapWholeChain, T("Whole chain"));
-            if (whole == mapWholeChain) return;
-            mapWholeChain = whole;
+            var area = new Rect(button.x, button.y, MapButtons, MapRow + 4f);
+            var words = new GUIContent("", T("Industry chains: Ctrl+click an industry below to see only it, with this on its whole chain"));
+            bool on = GUI.Toggle(area, mapWholeChain, words, GUI.skin.button);
+            if (Event.current.type == EventType.Repaint) GUI.DrawTexture(new Rect(area.center.x - 10f, area.center.y - 5f, 20f, 10f), ChainLinks);
+            if (on == mapWholeChain) return;
+            mapWholeChain = on;
             mapDrawn = 0f;
         }
 
-        private void PickMapIndustry(string id)
+        private Texture2D chainLinks;
+
+        /// <summary>Two links of a chain, one through the other.</summary>
+        private Texture2D ChainLinks => chainLinks != null ? chainLinks : chainLinks = Picture(20, 10, (x, y) =>
         {
-            mapIndustry = id;
+            bool Link(int left) => x >= left && x < left + 12 && y >= 1 && y < 9
+                && (x < left + 2 || x >= left + 10 || y < 3 || y >= 7)
+                // The corners are rounded off.
+                && !((x == left || x == left + 11) && (y == 1 || y == 8));
+            return Link(0) || Link(8) ? Ink : new Color32(0, 0, 0, 0);
+        });
+
+        private void PressLegend(int entry, string name)
+        {
             mapDrawn = 0f;
+            bool industries = mapView == MapView.Industries;
+            // Ctrl+click leaves only that industry, and again brings back the rest.
+            if (industries && (Event.current.control || Event.current.command))
+            {
+                var id = simulation.Cargo.Content.industries[entry].id;
+                mapIndustry = mapIndustry == id ? null : id;
+                leftOut.Clear();
+            }
+            // A plain click ends that, and otherwise takes a colour out or puts it back.
+            else if (industries && mapIndustry != null) mapIndustry = null;
+            else if (!leftOut.Remove(name)) leftOut.Add(name);
         }
 
         /// <summary>Paints over the industries not asked for, and marks those asked for a little larger.</summary>
