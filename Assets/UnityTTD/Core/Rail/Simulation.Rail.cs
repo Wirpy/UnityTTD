@@ -8,12 +8,12 @@ namespace UnityTTD.Core
     /// </summary>
     public partial class Simulation
     {
-        private readonly List<RailStation> railStations = new List<RailStation>();
+        private readonly RailStationList railStations = new RailStationList();
 
         public IReadOnlyList<RailStation> RailStations => railStations;
 
         /// <summary>The station with a platform on a tile, at whatever height. A tile has one at most.</summary>
-        public RailStation RailStationAt(TileCoord tile) => railStations.Find(s => s.Covers(tile));
+        public RailStation RailStationAt(TileCoord tile) => railStations.At(tile);
 
         /// <summary>The station with a platform on the ground of a tile, not above or below it.</summary>
         public RailStation GroundStationAt(TileCoord tile)

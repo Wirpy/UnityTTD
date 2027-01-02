@@ -19,6 +19,9 @@ namespace UnityTTD.Core
         /// <summary>The height of each platform tile built on raised or sunken track. The rest are on the ground.</summary>
         private readonly Dictionary<TileCoord, int> levels = new Dictionary<TileCoord, int>();
 
+        /// <summary>Called when the tiles of the station change.</summary>
+        internal Action TilesChanged;
+
         public IEnumerable<TileCoord> Tiles => platformLength.Keys;
         /// <summary>The height of the platform on a tile off the ground, or null for one on it.</summary>
         public int? LevelAt(TileCoord tile) => levels.TryGetValue(tile, out var level) ? level : (int?)null;
@@ -79,6 +82,7 @@ namespace UnityTTD.Core
                 }
                 platformLength[t] = length;
             }
+            TilesChanged?.Invoke();
         }
 
         /// <summary>Which way the platform on a tile runs.</summary>
@@ -104,6 +108,7 @@ namespace UnityTTD.Core
                 maxX = Math.Max(maxX, t.X);
                 maxY = Math.Max(maxY, t.Y);
             }
+            TilesChanged?.Invoke();
         }
 
         internal override void Catchment(GameSettings settings, out int lowX, out int lowY, out int highX, out int highY)

@@ -329,7 +329,7 @@ namespace UnityTTD.Tests
             { "YearlyFinances", "amounts Year fares running" },
             { "Town", "Figures TravelWeight MailWeight Name Centre Houses ratings Growing Progress RebuildIn statues unwanted FundedMonths Supplied RoadWorkMonths ExclusiveMonths ExclusiveCompany Population City Layout" },
             { "BusStop", "queue Town Tile Owner" },
-            { "RailStation", "queue Town Tile Owner platformLength levels minX minY maxX maxY Cargo" },
+            { "RailStation", "queue Town Tile Owner platformLength levels minX minY maxX maxY Cargo TilesChanged" },
             { "Queue", "Waiting SincePickup SinceRating VehicleAgeYears VehicleSpeed Rating Served Transfers Name NamePlace History ByShip" },
             { "CargoNetwork", "settings OriginalChanges RatingBonus industries industryTiles IndustryChanges stations housesNear random untilProduction ratingSeconds untilRating monthSeconds untilMonth months news closed Content InRecession TownSupplied MayReceive MovedIn HouseAccepts HouseSends closing HousesSent HouseCarried Headquarters HeadquartersAccepts about TownNear Announced" },
             { "Industry", "delivered madeThisMonth sentThisMonth monthsIdle Transported Type Tile Cells Width Depth Rate Received wreckedMonths Closing left leftAlso Figures" },
