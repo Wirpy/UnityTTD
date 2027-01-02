@@ -140,7 +140,8 @@ namespace UnityTTD.Game
             new Shortcut(KeyCode.L, BarName(Bar.Land), () => ToggleBar(Bar.Land)),
             new Shortcut(KeyCode.Equals, "Zoom in", () => Zoom(0.8f)),
             new Shortcut(KeyCode.Minus, "Zoom out", () => Zoom(1.25f)),
-            new Shortcut(KeyCode.Space, "Put the newspaper away", () => { if (papers.Count > 0) NextPaper(); }),
+            new Shortcut(KeyCode.Space, "Pause", TogglePause),
+            new Shortcut(KeyCode.N, "Put the newspaper away", () => { if (papers.Count > 0) NextPaper(); }),
         };
 
         private Shortcut[] OwnKeys() => new[]
@@ -182,8 +183,9 @@ namespace UnityTTD.Game
             yield return new Shortcut(KeyCode.Delete, "Close pinned windows too", () => CloseAll(true), true);
             yield return new Shortcut(KeyCode.Backspace, "Close pinned windows too", () => CloseAll(true), true);
             yield return new Shortcut(KeyCode.Pause, "Pause", TogglePause);
-            yield return new Shortcut(KeyCode.Tab, "Fast forward", () => KeySpeed(GameSpeed.Faster(speed)));
-            yield return new Shortcut(KeyCode.Tab, "Slow down", () => KeySpeed(GameSpeed.Slower(speed)), true);
+            yield return new Shortcut(KeyCode.Tab, "Fast forward", KeyFastForward);
+            yield return new Shortcut(KeyCode.Tab, "Faster fast forward", () => KeyFastSpeed(GameSpeed.Faster(fastSpeed)), true);
+            yield return new Shortcut(KeyCode.Tab, "Slower fast forward", () => KeyFastSpeed(GameSpeed.Slower(fastSpeed)), ctrl: true);
             yield return new Shortcut(KeyCode.S, "Screenshot", () => TakeScreenshot(withPanels: true), ctrl: true);
             yield return new Shortcut(KeyCode.S, "Screenshot without panels", () => TakeScreenshot(withPanels: false), true, true);
             yield return new Shortcut(KeyCode.M, ReportName, AskForReport, ctrl: true);
