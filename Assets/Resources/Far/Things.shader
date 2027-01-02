@@ -1,6 +1,6 @@
 // The simple trees and houses that stand beyond where tiles are drawn in full: a tree is a flat
-// picture turned to the camera, a house a box with a roof. A vertex colour with no alpha marks a
-// tree. It is in Resources so that builds include it.
+// picture turned to the camera, a building a box. A vertex colour with no alpha marks a tree, and
+// the alpha of a box says what it is. It is in Resources so that builds include it.
 Shader "UnityTTD/Far things"
 {
     Properties
@@ -20,7 +20,8 @@ Shader "UnityTTD/Far things"
         TEXTURE2D(_MainTex);
         SAMPLER(sampler_MainTex);
 
-        // Set by the game: 1 for trees, houses and industries that are shown, 0 for those hidden.
+        // Set by the game, 1 for shown and 0 for hidden: trees, houses and industries, stations and
+        // depots, statues and masts.
         float4 _FarShown;
         // Set by the game: the time now, and when a block of these was first made.
         float _FarNow;
@@ -70,7 +71,8 @@ Shader "UnityTTD/Far things"
                 output.keep = 1 - stays * saturate((_FarNow - made) * 4);
             }
             else output.keep = stays * saturate((_FarNow - _Born) * 4);
-            bool gone = output.keep <= 0 || (tree ? _FarShown.x : _FarShown.y) < 0.5;
+            bool gone = output.keep <= 0 || (tree ? _FarShown.x : input.colour.a > 0.9 ? _FarShown.y
+                : input.colour.a > 0.7 ? _FarShown.z : _FarShown.w) < 0.5;
             if (tree)
             {
                 at += UNITY_MATRIX_V[0].xyz * input.offset.x + UNITY_MATRIX_V[1].xyz * input.offset.y;

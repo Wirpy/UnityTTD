@@ -235,19 +235,20 @@ namespace UnityTTD.Game
             return sign;
         }
 
-        /// <summary>Seen from farther than this, a vehicle is too small to make out.</summary>
+        /// <summary>Farther from the camera than this, a vehicle is too small to make out.</summary>
         private const float VehicleDotsBeyond = 450f;
 
-        /// <summary>From high up each vehicle is marked with a dot in its owner's colour, as it would not be seen.</summary>
+        /// <summary>Each vehicle far off is marked with a dot in its owner's colour, as it would not be seen.</summary>
         private void DrawFarVehicles()
         {
-            var orbit = Orbit();
-            if (!world.Streamed || orbit == null || orbit.Distance < VehicleDotsBeyond) return;
             var camera = Camera.main;
+            if (!world.Streamed || camera == null) return;
+            var eye = camera.transform.position;
             float size = 3f, edge = 1f;
             var was = GUI.color;
             foreach (var (at, owner) in world.VehiclePlaces())
             {
+                if ((at - eye).sqrMagnitude < VehicleDotsBeyond * VehicleDotsBeyond) continue;
                 var point = camera.WorldToScreenPoint(at);
                 if (!NearScreen(point)) continue;
                 var dot = new Rect(point.x / uiScale - size / 2f, (Screen.height - point.y) / uiScale - size / 2f, size, size);

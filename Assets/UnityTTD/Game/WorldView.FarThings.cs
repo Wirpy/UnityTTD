@@ -8,11 +8,11 @@ using UnityTTD.Core;
 namespace UnityTTD.Game
 {
     /// <summary>
-    /// Trees and houses beyond the squares drawn in full, as simple as will pass at that size: a
-    /// picture for a tree and a box with a roof for a house or a piece of an industry. Their
-    /// shapes and colours are made by tools/gfx/far.py from the models.
+    /// Trees and buildings beyond the squares drawn in full, as simple as will pass at that size: a
+    /// picture for a tree and a box for a building. The shapes and colours of trees, houses and
+    /// industries are made by tools/gfx/far.py from the models.
     /// There are two layers. Nearer the camera each tree stands by itself. Beyond that, the whole
-    /// map has one picture for the trees of every two by two tiles, so that nothing ends.
+    /// map has one or two pictures for the trees of every two by two tiles, so that nothing ends.
     /// </summary>
     public partial class WorldView
     {
@@ -283,8 +283,21 @@ namespace UnityTTD.Game
                             }
                             AddFarBox(tile, pieces[cell % pieces.Length]);
                             break;
+                        default:
+                            AddFarBuilding(tile);
+                            break;
                     }
                 }
+            }
+            // Stops stand on roads, and are few beside the tiles.
+            bool Here(TileCoord tile) => tile.X / side == block.x && tile.Y / side == block.y;
+            foreach (var stop in simulation.Stops)
+            {
+                if (Here(stop.Tile)) AddFarStop(stop.Tile, stop.Owner);
+            }
+            foreach (var stop in simulation.TruckStops)
+            {
+                if (Here(stop.Tile)) AddFarStop(stop.Tile, stop.Owner);
             }
 
             var layer = far ? distant : things;
@@ -368,47 +381,127 @@ namespace UnityTTD.Game
         }
 
         /// <summary>
-        /// One picture for the trees of each two by two tiles that has any, larger the more of the
-        /// four are wooded. A tree for every tree would be millions on the largest maps.
+        /// One or two pictures for the trees of each two by two tiles, large enough to cover about
+        /// what the trees themselves would. A picture for every tree would be millions on the
+        /// largest maps.
         /// </summary>
         private void AddDistantTrees(Vector2Int block)
         {
             var map = simulation.Map;
-            var none = new Color32(255, 255, 255, 0);
+            var wooded = new TileCoord[4];
             for (int y = block.y * DistantTiles; y < Mathf.Min(map.Height, (block.y + 1) * DistantTiles); y += 2)
             {
                 for (int x = block.x * DistantTiles; x < Mathf.Min(map.Width, (block.x + 1) * DistantTiles); x += 2)
                 {
-                    int wooded = 0;
-                    var first = default(TileCoord);
-                    var middle = Vector2.zero;
+                    int count = 0, trees = 0;
                     for (int i = 0; i < 4; i++)
                     {
                         var tile = new TileCoord(x + i % 2, y + i / 2);
                         if (!map.Contains(tile) || map[tile] != TileType.Trees || !CanPictureTrees(tile)) continue;
-                        if (wooded++ == 0) first = tile;
-                        middle += new Vector2(tile.X + 0.5f, tile.Y + 0.5f);
+                        wooded[count++] = tile;
+                        trees += TreesOn(tile);
                     }
-                    if (wooded == 0 || !farTrees.TryGetValue(TreeModelAt(first, 0), out var tree)) continue;
-                    middle /= wooded;
-                    var spot = new Vector3(middle.x, 0f, middle.y);
-                    spot.y = GroundHeight(spot);
-                    float wide = tree.Wide * FarTreeSize * (1f + 0.35f * (wooded - 1)) / 2f;
-                    float high = tree.High * FarTreeSize * (1f + 0.1f * (wooded - 1)), low = -tree.Below * high;
-                    var uv = tree.Picture;
-                    int at = thingCorners.Count;
-                    AddThingCorner(spot, none, new Vector2(uv.xMin, uv.yMin), new Vector2(-wide, low), middle);
-                    AddThingCorner(spot, none, new Vector2(uv.xMin, uv.yMax), new Vector2(-wide, high + low), middle);
-                    AddThingCorner(spot, none, new Vector2(uv.xMax, uv.yMax), new Vector2(wide, high + low), middle);
-                    AddThingCorner(spot, none, new Vector2(uv.xMax, uv.yMin), new Vector2(wide, low), middle);
-                    AddThingFace(at, at + 1, at + 2, at + 3);
+                    if (count == 0) continue;
+                    int pictures = count == 1 ? 1 : 2;
+                    float larger = Mathf.Min(2f, Mathf.Sqrt(trees / (float)pictures));
+                    // Apart from each other: the first and the last of the wooded tiles.
+                    for (int i = 0; i < pictures; i++) AddDistantTree(wooded[i == 0 ? 0 : count - 1], larger);
                 }
+            }
+        }
+
+        private void AddDistantTree(TileCoord tile, float larger)
+        {
+            if (!farTrees.TryGetValue(TreeModelAt(tile, 0), out var tree)) return;
+            var foot = new Vector2(tile.X + 0.5f, tile.Y + 0.5f);
+            var spot = new Vector3(foot.x, 0f, foot.y);
+            spot.y = GroundHeight(spot);
+            var none = new Color32(255, 255, 255, 0);
+            float wide = tree.Wide * FarTreeSize * larger / 2f;
+            float high = tree.High * FarTreeSize * (1f + (larger - 1f) * 0.25f), low = -tree.Below * high;
+            var uv = tree.Picture;
+            int first = thingCorners.Count;
+            AddThingCorner(spot, none, new Vector2(uv.xMin, uv.yMin), new Vector2(-wide, low), foot);
+            AddThingCorner(spot, none, new Vector2(uv.xMin, uv.yMax), new Vector2(-wide, high + low), foot);
+            AddThingCorner(spot, none, new Vector2(uv.xMax, uv.yMax), new Vector2(wide, high + low), foot);
+            AddThingCorner(spot, none, new Vector2(uv.xMax, uv.yMin), new Vector2(wide, low), foot);
+            AddThingFace(first, first + 1, first + 2, first + 3);
+        }
+
+        // A vertex colour's alpha says which choice in the see-through window hides a box.
+        private const byte AsHouse = 255, AsStation = 192, AsMast = 160;
+
+        private static FarBox Block(float wide, float deep, float high, Color32 walls, Color32 roof) =>
+            new FarBox { Left = -wide / 2f, Right = wide / 2f, Front = -deep / 2f, Back = deep / 2f, Top = high, Walls = walls, Roof = roof };
+
+        private Color32 Livery(int owner, byte kind)
+        {
+            Color32 colour = owner >= 0 && owner < simulation.Companies.Count
+                ? (Color32)CompanyColours[(int)simulation.Companies[owner].Colour] : new Color32(150, 150, 150, 255);
+            colour.a = kind;
+            return colour;
+        }
+
+        private void AddFarStop(TileCoord tile, int owner) =>
+            AddFarBox(tile, Block(0.5f, 0.5f, 0.4f, new Color32(190, 185, 170, AsStation), Livery(owner, AsStation)));
+
+        /// <summary>Stations, depots and what else is built that is not a house or an industry.</summary>
+        private void AddFarBuilding(TileCoord tile)
+        {
+            var map = simulation.Map;
+            var stone = new Color32(170, 165, 150, AsStation);
+            switch (map[tile])
+            {
+                case TileType.Rail:
+                    if (simulation.GroundStationAt(tile) == null) return;
+                    AddFarBox(tile, Block(0.9f, 0.9f, 0.35f, stone, Livery(map.OwnerAt(tile), AsStation)));
+                    break;
+                case TileType.RailDepot:
+                case TileType.RoadDepot:
+                case TileType.TramDepot:
+                case TileType.ShipDepot:
+                case TileType.Dock:
+                    AddFarBox(tile, Block(0.8f, 0.8f, 0.5f, stone, Livery(map.OwnerAt(tile), AsStation)));
+                    break;
+                case TileType.Airport:
+                    var apron = new Color32(125, 125, 128, AsStation);
+                    AddFarBox(tile, Block(1f, 1f, 0.05f, apron, apron));
+                    if (Mix(tile.X, tile.Y, 43) % 6 == 0) AddFarBox(tile, Block(0.8f, 0.7f, 0.6f, stone, Livery(map.OwnerAt(tile), AsStation)));
+                    break;
+                case TileType.Headquarters:
+                    int owner = map.OwnerAt(tile);
+                    if (owner < 0 || owner >= simulation.Companies.Count) return;
+                    var company = simulation.Companies[owner];
+                    if (!company.Headquarters.HasValue || !company.Headquarters.Value.Equals(tile)) return;
+                    // It stands on four tiles, around the far corner of this one.
+                    float size = 1.1f + company.HeadquartersLevel * 0.15f;
+                    var whole = Block(size, size, 0.45f + company.HeadquartersLevel * 0.3f, new Color32(210, 200, 185, AsStation), Livery(owner, AsStation));
+                    whole.Left += 0.5f;
+                    whole.Right += 0.5f;
+                    whole.Front += 0.5f;
+                    whole.Back += 0.5f;
+                    AddFarBox(tile, whole);
+                    break;
+                case TileType.Lighthouse:
+                    AddFarBox(tile, Block(0.25f, 0.25f, 1.4f, new Color32(235, 235, 230, AsMast), new Color32(190, 50, 40, AsMast)));
+                    break;
+                case TileType.Transmitter:
+                    AddFarBox(tile, Block(0.15f, 0.15f, 2.5f, new Color32(200, 200, 200, AsMast), new Color32(190, 50, 40, AsMast)));
+                    break;
+                case TileType.Statue:
+                    var bronze = new Color32(130, 140, 125, AsMast);
+                    AddFarBox(tile, Block(0.3f, 0.3f, 0.8f, bronze, bronze));
+                    break;
             }
         }
 
         private void AddFarBox(TileCoord tile, int model)
         {
-            if (!farBoxes.TryGetValue(model, out var box)) return;
+            if (farBoxes.TryGetValue(model, out var box)) AddFarBox(tile, box);
+        }
+
+        private void AddFarBox(TileCoord tile, FarBox box)
+        {
             var foot = new Vector2(tile.X + 0.5f, tile.Y + 0.5f);
             float ground = GroundHeight(new Vector3(foot.x, 0f, foot.y));
             float left = foot.x + box.Left, right = foot.x + box.Right, front = foot.y + box.Front, back = foot.y + box.Back;
