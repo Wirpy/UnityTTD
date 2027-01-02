@@ -17,7 +17,9 @@ namespace UnityTTD.Core
         public int ManhattanDistance(TileCoord other) => Math.Abs(X - other.X) + Math.Abs(Y - other.Y);
         public bool Equals(TileCoord other) => X == other.X && Y == other.Y;
         public override bool Equals(object obj) => obj is TileCoord other && Equals(other);
-        public override int GetHashCode() => unchecked(X * 397 ^ Y);
+        // A number of its own for every tile of the largest map. Sets of millions of tiles are slow
+        // when many tiles share one.
+        public override int GetHashCode() => unchecked(Y << 16 ^ X);
         public override string ToString() => $"({X}, {Y})";
     }
 }

@@ -394,24 +394,27 @@ namespace UnityTTD.Core
         /// </summary>
         private static List<TileCoord> CourseToWater(GameMap map, TileCoord spring, Random random, Noise? ground)
         {
-            var cost = new Dictionary<TileCoord, int> { { spring, 0 } };
-            var cameFrom = new Dictionary<TileCoord, TileCoord>();
-            var open = new SortedSet<(int cost, int index)> { (0, spring.Y * map.Width + spring.X) };
+            int start = spring.Y * map.Width + spring.X;
+            search.Begin(map.Area);
+            search.Reach(start, 0, start);
             // Up to 256 by 256 it may look as far as it likes.
             int limit = Math.Max(map.Width, map.Height) > 256 ? CourseSearchLimit : int.MaxValue;
             int looked = 0;
-            while (open.Count > 0 && looked++ < limit)
+            while (search.Waiting && looked++ < limit)
             {
-                var next = open.Min;
-                open.Remove(next);
-                var tile = new TileCoord(next.index % map.Width, next.index / map.Width);
-                if (next.cost > cost[tile]) continue;
+                var (reached, index) = search.Next();
+                var tile = new TileCoord(index % map.Width, index / map.Width);
+                if (reached > search.Cost(index)) continue;
                 if (map[tile] == TileType.Water)
                 {
                     // Water above the spring cannot be flowed into.
                     if (!map.IsFlat(tile) || map.TileHeight(tile) > map.TileHeight(spring)) continue;
                     var course = new List<TileCoord> { tile };
-                    while (!tile.Equals(spring)) course.Add(tile = cameFrom[tile]);
+                    while (index != start)
+                    {
+                        index = search.From(index);
+                        course.Add(new TileCoord(index % map.Width, index / map.Width));
+                    }
                     course.Reverse();
                     return course;
                 }
@@ -420,11 +423,10 @@ namespace UnityTTD.Core
                 {
                     if (!CanCarryRiver(map, beside) && map[beside] != TileType.Water) continue;
                     int climb = Math.Max(0, map.TileHeight(beside) - map.TileHeight(tile));
-                    int total = next.cost + 4 + random.Next(6) + climb * 40 + (ground == null ? 0 : Hardness(ground.Value, beside));
-                    if (cost.TryGetValue(beside, out var known) && known <= total) continue;
-                    cost[beside] = total;
-                    cameFrom[beside] = tile;
-                    open.Add((total, beside.Y * map.Width + beside.X));
+                    int total = reached + 4 + random.Next(6) + climb * 40 + (ground == null ? 0 : Hardness(ground.Value, beside));
+                    int to = beside.Y * map.Width + beside.X;
+                    if (search.Cost(to) <= total) continue;
+                    search.Reach(to, total, index);
                 }
             }
             return null;

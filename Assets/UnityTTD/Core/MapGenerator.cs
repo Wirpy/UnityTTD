@@ -149,9 +149,12 @@ namespace UnityTTD.Core
         public static bool TryAddIndustry(GameMap map, CargoNetwork cargo, Random random, IndustryType type, IReadOnlyList<Town> towns,
             Func<IndustryType, TileCoord, bool> suits = null, bool newMap = false)
         {
+            // Read once each: a search for room goes through thousands of attempts.
+            var shapes = new List<TileCoord>[type.shapes.Length];
             for (int attempt = 0; attempt < 5000; attempt++)
             {
-                var shape = IndustryShape.Parse(type.shapes[random.Next(type.shapes.Length)]);
+                int which = random.Next(type.shapes.Length);
+                var shape = shapes[which] ?? (shapes[which] = IndustryShape.Parse(type.shapes[which]));
                 if (shape == null) return false;
 
                 int width = 0, depth = 0;
@@ -172,15 +175,16 @@ namespace UnityTTD.Core
 
                 bool sea = type.place == "sea";
                 if (!IsOpen(map, corner, shape, sea ? TileType.Water : TileType.Grass)) continue;
+                // None of these roll dice, so the ones that settle it soonest are asked first.
+                if (suits != null && !suits(type, corner)) continue;
+                if ((sea || type.place == "edge") && !NearEdge(map, corner, width, depth)) continue;
+                if (type.place == "town" && !BesideRoad(map, corner, shape)) continue;
                 if (NearConflicting(type, corner, cargo)) continue;
+                // On a crowded map, industries may stand closer than usual.
+                if (type.place != "town" && !FarFrom(corner, width, depth, towns, cargo, attempt < 3000 ? 6 : 2)) continue;
                 // One of each kind to a town, as in OpenTTD.
                 // A new map that cannot otherwise hold what was asked for may double up.
                 if (type.place != "town" && towns.Count > 0 && !(newMap && attempt >= 3000) && HasOne(cargo, type, Nearest(towns, corner), towns)) continue;
-                // On a crowded map, industries may stand closer than usual.
-                if (type.place == "town" ? !BesideRoad(map, corner, shape)
-                    : !FarFrom(corner, width, depth, towns, cargo, attempt < 3000 ? 6 : 2)) continue;
-                if ((sea || type.place == "edge") && !NearEdge(map, corner, width, depth)) continue;
-                if (suits != null && !suits(type, corner)) continue;
 
                 foreach (var cell in shape) map[corner.Offset(cell.X, cell.Y)] = TileType.Industry;
                 cargo.Add(type, corner, shape);
@@ -266,9 +270,31 @@ namespace UnityTTD.Core
             foreach (var industry in cargo.Industries)
             {
                 if (industry.Type != type) continue;
-                if (Nearest(towns, industry.Tile) == town) return true;
+                if (IsNearest(towns, industry.Tile, town)) return true;
             }
             return false;
+        }
+
+        /// <summary>
+        /// Whether Nearest would give this town. It can stop at the first town that beats it, which
+        /// matters on a large map with over a thousand of them.
+        /// </summary>
+        private static bool IsNearest(IReadOnlyList<Town> towns, TileCoord tile, Town town)
+        {
+            int distance = town.Centre.ManhattanDistance(tile);
+            bool passed = false;
+            foreach (var other in towns)
+            {
+                if (other == town)
+                {
+                    passed = true;
+                    continue;
+                }
+                // Of two as near, the one listed first counts.
+                int away = other.Centre.ManhattanDistance(tile);
+                if (away < distance || away == distance && !passed) return false;
+            }
+            return true;
         }
 
         private static bool BesideRoad(GameMap map, TileCoord corner, List<TileCoord> shape)
@@ -394,10 +420,7 @@ namespace UnityTTD.Core
 
             LowerSteepCorners(height);
 
-            for (int y = 0; y < rows; y++)
-            {
-                for (int x = 0; x < columns; x++) map.SetCornerHeight(x, y, height[x, y]);
-            }
+            map.SetCornerHeights(height);
         }
 
         /// <summary>
