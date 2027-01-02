@@ -32,6 +32,8 @@ namespace UnityTTD.Game
             public Spot What;
             public Vector2 From;
             public bool Moved, Chain;
+            /// <summary>What follows the pointer: the pictures that would move, and which way each faces.</summary>
+            public readonly List<(int picture, bool turned)> Pictures = new List<(int, bool)>();
         }
 
         private Carried carried;
@@ -68,7 +70,7 @@ namespace UnityTTD.Game
         private Vector2 PlaceSpots(TileCoord tile, DepotKind kind, float width)
         {
             spots.Clear();
-            float height = RowHeight(kind), y = 2f, widest = width;
+            float height = RowHeight(kind), y = 2f;
             // Trains have a row each; other vehicles stand in a grid, as in OpenTTD.
             int columns = DepotColumns(kind, width), placed = 0;
             float cell = columns > 1 ? Mathf.Floor(width / columns) : 10000f;
@@ -76,7 +78,10 @@ namespace UnityTTD.Game
             {
                 if (vehicle.Owner != localCompany) continue;
                 int id = IdOf(vehicle);
-                float left = columns > 1 ? placed % columns * cell : 0f, top = 2f + placed / columns * height;
+                // A train too long for the window goes on over further lines of its own row, so that
+                // all of it is seen at once.
+                float left = columns > 1 ? placed % columns * cell : 0f, top = kind == DepotKind.Rail ? y : 2f + placed / columns * height;
+                float tall = height;
                 placed++;
                 spots.Add(new Spot { Area = new Rect(left + 2f, top, 16f, height), Vehicle = id, Index = FlagSpot, Kind = vehicle.Kind });
                 float x = left + (kind == DepotKind.Rail ? RowHead : CellHead);
@@ -84,13 +89,17 @@ namespace UnityTTD.Game
                 foreach (int picture in PicturesOf(vehicle))
                 {
                     var size = PictureSize(picture);
-                    spots.Add(new Spot { Area = new Rect(x, top + height - 4f - size.y, size.x, size.y), Vehicle = id, Index = index++, Picture = picture, Kind = vehicle.Kind });
+                    // Room past the end of a line for the train's length.
+                    if (kind == DepotKind.Rail && x > RowHead && x + size.x > width - LengthRoom)
+                    {
+                        x = RowHead;
+                        tall += height;
+                    }
+                    spots.Add(new Spot { Area = new Rect(x, top + tall - 4f - size.y, size.x, size.y), Vehicle = id, Index = index++, Picture = picture, Kind = vehicle.Kind });
                     x += size.x + 1f;
                 }
-                // Room past the end of a train for its length.
-                if (kind == DepotKind.Rail) widest = Mathf.Max(widest, x + LengthRoom);
-                spots.Add(new Spot { Area = new Rect(left, top, cell, height), Vehicle = id, Index = RowSpot, Kind = vehicle.Kind });
-                y = top + height;
+                spots.Add(new Spot { Area = new Rect(left, top, cell, tall), Vehicle = id, Index = RowSpot, Kind = vehicle.Kind });
+                y = top + tall;
             }
             if (kind == DepotKind.Rail)
             {
@@ -111,7 +120,7 @@ namespace UnityTTD.Game
                 }
                 if (loose.Count > 0) y += height;
             }
-            return new Vector2(widest, y + 2f);
+            return new Vector2(width, y + 2f);
         }
 
         private const float CellHead = 46f;
@@ -123,8 +132,20 @@ namespace UnityTTD.Game
         private void DrawDepotGrid(DepotKind kind, float width, float tall)
         {
             if (Event.current.type != EventType.Repaint) return;
-            float height = RowHeight(kind);
-            for (float y = 2f + height; y < tall; y += height) GUI.Box(new Rect(0f, y - 1f, width, 2f), GUIContent.none);
+            float height = RowHeight(kind), first = 2f + height;
+            if (kind == DepotKind.Rail)
+            {
+                // Rows differ in height where a train runs over several lines.
+                float end = 2f;
+                foreach (var spot in spots)
+                {
+                    if (spot.Index != RowSpot) continue;
+                    end = spot.Area.yMax;
+                    GUI.Box(new Rect(0f, end - 1f, width, 2f), GUIContent.none);
+                }
+                first = end + height;
+            }
+            for (float y = first; y < tall; y += height) GUI.Box(new Rect(0f, y - 1f, width, 2f), GUIContent.none);
             int columns = DepotColumns(kind, width);
             for (int i = 1; i < columns; i++) GUI.Box(new Rect(i * Mathf.Floor(width / columns) - 1f, 0f, 2f, tall), GUIContent.none);
         }
@@ -161,14 +182,15 @@ namespace UnityTTD.Game
             current.Scroll = GUI.BeginScrollView(view, current.Scroll, new Rect(0f, 0f, whole.x, whole.y));
             DrawDepotGrid(kind, view.width - 18f, Mathf.Max(whole.y, current.Scroll.y + view.height));
             DrawDepotRows(kind);
-            if (kind == DepotKind.Rail) DrawTrainLengths(Mathf.Max(whole.x, view.width - 18f));
+            if (kind == DepotKind.Rail) DrawTrainLengths(view.width - 18f);
+            DrawDropMark(tile, kind, view);
             GUI.EndScrollView();
             if (spots.Count == 0) GUI.Label(new Rect(view.x + 6f, view.y + 4f, view.width - 12f, 40f), T("Empty. Buy something with New vehicles."));
 
-            var bin = DrawDepotSide(tile, kind, new Rect(view.xMax + 2f, view.y, SideButton, view.height));
+            var (bin, sellAll) = DrawDepotSide(tile, kind, new Rect(view.xMax + 2f, view.y, SideButton, view.height));
             if (closing > 0f) DrawAirportClosureAt(new Rect(inner.x, view.yMax + 2f, inner.width, closing), simulation.AirportAt(tile));
             DrawDepotFoot(tile, kind, new Rect(inner.x, view.yMax + closing + 2f, inner.width - GripSize, FootHeight));
-            HandleDepotMouse(tile, kind, view, bin);
+            HandleDepotMouse(tile, kind, view, bin, sellAll);
         }
 
         private void DrawDepotRows(DepotKind kind)
@@ -209,20 +231,23 @@ namespace UnityTTD.Game
                 if (spot.Index != RowSpot || !(VehicleOf(spot.Vehicle) is Train train)) continue;
                 // Rounded up to tenths, so that a train said to fit a platform does.
                 float length = Mathf.Ceil(train.Length * 10f - 0.001f) / 10f;
-                GUI.Label(new Rect(width - LengthRoom, spot.Area.center.y - 9f, LengthRoom - 2f, 18f),
+                GUI.Label(new Rect(width - LengthRoom, spot.Area.y + RowHeight(DepotKind.Rail) / 2f - 9f, LengthRoom - 2f, 18f),
                     new GUIContent(length.ToString("0.0"), T("Length in tiles")), oneLine);
             }
         }
 
-        /// <summary>The buttons down the side. Returns where a vehicle is dropped to be sold.</summary>
-        private Rect DrawDepotSide(TileCoord tile, DepotKind kind, Rect area)
+        /// <summary>
+        /// The buttons down the side. Returns where a vehicle is dropped to be sold, and the button
+        /// that sells everything, where dropping sells the whole train.
+        /// </summary>
+        private (Rect bin, Rect all) DrawDepotSide(TileCoord tile, DepotKind kind, Rect area)
         {
             var style = barButtons[(int)Tint.Grey];
             string end = kind == DepotKind.Rail ? "train" : kind == DepotKind.Ship ? "ship" : kind == DepotKind.Hangar ? "aircraft" : "road";
             var bin = new Rect(area.x, area.y, SideButton, SideButton);
             if (IconButtonAt(bin, "sell_" + end, T("Drag a vehicle here to sell it"), false, style)) message = T("Drag a vehicle here to sell it");
             var all = new Rect(area.x, bin.yMax, SideButton, SideButton);
-            if (IconButtonAt(all, "sell_all_" + end, T("Sell everything in the depot"), false, style))
+            if (IconButtonAt(all, "sell_all_" + end, T(kind == DepotKind.Rail ? "Sell everything in the depot, or drag a train here to sell all of it" : "Sell everything in the depot"), false, style))
             {
                 double value = simulation.ValueInDepot(tile, localCompany);
                 DropHere("sell all", all, Item($"{T("Sell everything for")} {Money(value)}", () => Do(new SellDepotCommand(tile), r => Report(r, "Sold."))), Item("Cancel", () => { }));
@@ -236,17 +261,18 @@ namespace UnityTTD.Game
             // In the column, so that it covers no vehicle.
             var calling = new Rect(area.x, replace.yMax, SideButton, SideButton);
             if (GUI.Button(calling, new GUIContent("≡", T("Vehicles calling here")), style)) DropCallers(tile, calling);
-            return bin;
+            return (bin, all);
         }
 
         /// <summary>The name field along the top while the depot is being renamed.</summary>
         private void DrawDepotNaming(TileCoord tile, Rect area)
         {
             const float button = 62f;
+            bool enter = EnterIn("text depot " + current.Serial);
             placeText = TextBoxAt(new Rect(area.x, area.y, area.width - 2f * button - 4f, area.height), "text depot " + current.Serial,
                 placeText, Simulation.MaxPlaceNameLength);
             var style = barButtons[(int)Tint.Grey];
-            if (GUI.Button(new Rect(area.xMax - 2f * button - 2f, area.y, button, area.height), T("Save name"), style))
+            if (GUI.Button(new Rect(area.xMax - 2f * button - 2f, area.y, button, area.height), T("Save name"), style) | enter)
             {
                 // An empty name goes back to the usual one.
                 Do(new RenamePlaceCommand(tile, placeText), r => Report(r, "Renamed."));
@@ -301,7 +327,7 @@ namespace UnityTTD.Game
             return false;
         }
 
-        private void HandleDepotMouse(TileCoord tile, DepotKind kind, Rect view, Rect bin)
+        private void HandleDepotMouse(TileCoord tile, DepotKind kind, Rect view, Rect bin, Rect sellAll)
         {
             var e = Event.current;
             int control = GUIUtility.GetControlID(FocusType.Passive);
@@ -311,6 +337,12 @@ namespace UnityTTD.Game
             if (e.type == EventType.MouseDown && e.button == 0 && over && SpotAt(at, false, out var pressed))
             {
                 carried = new Carried { Serial = current.Serial, What = pressed, From = e.mousePosition, Chain = e.control || e.command };
+                foreach (var spot in spots)
+                {
+                    if (spot.Vehicle != pressed.Vehicle || spot.Index < 0) continue;
+                    if (spot.Index == pressed.Index || (carried.Chain && spot.Index > pressed.Index))
+                        carried.Pictures.Add((spot.Picture, Turned(VehicleOf(spot.Vehicle), spot.Index)));
+                }
                 GUIUtility.hotControl = control;
                 e.Use();
                 return;
@@ -322,11 +354,6 @@ namespace UnityTTD.Game
                 carried.Moved |= carried.What.Index >= 0 && (e.mousePosition - carried.From).magnitude > 4f;
                 e.Use();
             }
-            else if (e.type == EventType.Repaint && carried.Moved)
-            {
-                DrawVehiclePicture(e.mousePosition.x - carried.What.Area.width / 2f, e.mousePosition.y + carried.What.Area.height / 2f, carried.What.Picture,
-                    LiveryOf(localCompany, carried.What.Kind));
-            }
             else if (e.rawType == EventType.MouseUp)
             {
                 var done = carried;
@@ -334,6 +361,7 @@ namespace UnityTTD.Game
                 GUIUtility.hotControl = 0;
                 if (!done.Moved) PressSpot(done.What, done.Chain);
                 else if (bin.Contains(e.mousePosition)) SellSpot(tile, done);
+                else if (sellAll.Contains(e.mousePosition)) SellWhole(tile, done);
                 else if (kind == DepotKind.Rail && over) DropTrainPart(tile, done, at);
                 GUI.changed = true;
                 e.Use();
@@ -368,7 +396,18 @@ namespace UnityTTD.Game
             Do(command, r => Report(r, "Sold."));
         }
 
-        private void DropTrainPart(TileCoord tile, Carried moved, Vector2 at)
+        /// <summary>Dropped on the button that sells everything, only what it belongs to is sold.</summary>
+        private void SellWhole(TileCoord tile, Carried sold)
+        {
+            if (sold.What.Kind == VehicleKind.Train && sold.What.Vehicle != 0)
+            {
+                Do(new SellVehiclesOfTrainCommand(sold.What.Vehicle, 0, true), r => Report(r, "Sold."));
+            }
+            else SellSpot(tile, sold);
+        }
+
+        /// <summary>Which train a part let go here joins (0 for none), and where in it.</summary>
+        private (int to, int place) DropTarget(Carried moved, Vector2 at)
         {
             var what = moved.What;
             int to = 0, place = 0;
@@ -385,9 +424,86 @@ namespace UnityTTD.Game
             {
                 to = row.Vehicle;
                 place = 1000;
+                // At the end of an upper line of a long train, it goes in after that line's last.
+                float height = RowHeight(DepotKind.Rail), line = Mathf.Floor((at.y - row.Area.y) / height);
+                if (line < Mathf.Round(row.Area.height / height) - 1f)
+                {
+                    foreach (var spot in spots)
+                    {
+                        if (spot.Vehicle == to && spot.Index >= 0 && Mathf.Floor((spot.Area.center.y - row.Area.y) / height) == line)
+                            place = to == what.Vehicle && spot.Index >= what.Index ? spot.Index : spot.Index + 1;
+                    }
+                }
             }
+            return (to, place);
+        }
+
+        private void DropTrainPart(TileCoord tile, Carried moved, Vector2 at)
+        {
+            var what = moved.What;
+            var (to, place) = DropTarget(moved, at);
             if (to == what.Vehicle && (to == 0 || place == what.Index || moved.Chain)) return;
             Do(new TransferVehiclesCommand(tile, what.Vehicle, what.Index, moved.Chain, to, place), r => Report(r, ""));
+        }
+
+        /// <summary>A yellow bar where what is being dragged would go in.</summary>
+        private void DrawDropMark(TileCoord tile, DepotKind kind, Rect view)
+        {
+            if (Event.current.type != EventType.Repaint || kind != DepotKind.Rail || carried == null || !carried.Moved || carried.Serial != current.Serial) return;
+            if (!view.Contains(Event.current.mousePosition)) return;
+            var (to, place) = DropTarget(carried, Event.current.mousePosition - view.position + current.Scroll);
+            if (to == 0) return;
+            Rect? mark = null;
+            foreach (var spot in spots)
+            {
+                if (spot.Vehicle != to || spot.Index < 0) continue;
+                // Moved back along its own train, it lands behind the one it is put on.
+                bool behind = to == carried.What.Vehicle && place > carried.What.Index;
+                if (behind ? spot.Index <= place : spot.Index < place) mark = new Rect(spot.Area.xMax - 1f, spot.Area.y, 2f, spot.Area.height);
+                else if (!behind && spot.Index == place) mark = new Rect(spot.Area.x - 1f, spot.Area.y, 2f, spot.Area.height);
+            }
+            if (!mark.HasValue) return;
+            var area = mark.Value;
+            area.position += view.position - current.Scroll;
+            if (!view.Overlaps(area)) return;
+            var was = GUI.color;
+            GUI.color = Color.yellow;
+            GUI.DrawTexture(area, Texture2D.whiteTexture);
+            GUI.color = was;
+        }
+
+        /// <summary>What is dragged out of a depot, following the pointer over every window.</summary>
+        private void DrawCarried()
+        {
+            if (carried == null || !carried.Moved) return;
+            if (!windows.Exists(w => !w.Closed && w.Serial == carried.Serial))
+            {
+                carried = null;
+                return;
+            }
+            float width = 0f, height = 0f;
+            foreach (var (picture, _) in carried.Pictures)
+            {
+                var size = PictureSize(picture);
+                width += size.x + 1f;
+                height = Mathf.Max(height, size.y);
+            }
+            var mouse = Event.current.mousePosition;
+            // Just clear of the pointer, so that the window below still hears it.
+            var area = new Rect(mouse.x + 6f, mouse.y + 6f, width + 6f, height + 6f);
+            var livery = LiveryOf(localCompany, carried.What.Kind);
+            var pictures = carried.Pictures;
+            GUI.Window(CarriedWindowId, area, _ =>
+            {
+                if (Event.current.type != EventType.Repaint) return;
+                float x = 3f;
+                foreach (var (picture, turned) in pictures)
+                {
+                    DrawVehiclePicture(x, 3f + height, picture, livery, turned);
+                    x += PictureSize(picture).x + 1f;
+                }
+            }, GUIContent.none, panels[(int)Tint.Cream]);
+            GUI.BringWindowToFront(CarriedWindowId);
         }
     }
 }

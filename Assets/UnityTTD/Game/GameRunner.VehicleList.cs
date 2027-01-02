@@ -82,8 +82,9 @@ namespace UnityTTD.Game
 
             if (group != null && renamingGroup == group.Id)
             {
+                bool enter = EnterIn("text group");
                 groupName = TextBoxAt(new Rect(left, y + 1f, width - 90f, line - 2f), "text group", groupName, 30);
-                if (GUI.Button(new Rect(left + width - 90f, y, 90f, line), T("Save name"), style))
+                if (GUI.Button(new Rect(left + width - 90f, y, 90f, line), T("Save name"), style) | enter)
                 {
                     Do(new RenameGroupCommand(group.Id, groupName), r => Report(r, "Renamed."));
                     renamingGroup = 0;

@@ -155,13 +155,13 @@ namespace UnityTTD.Game
                 case Window.Build: return new Vector2(360f, CaptionHeight + ToolButton + 7f);
                 case Window.Options: return new Vector2(340f, 100f);
                 case Window.Vehicle: return new Vector2(300f, 214f);
-                case Window.Details: return new Vector2(440f, 460f);
+                case Window.Details: return new Vector2(480f, 600f);
                 case Window.League: return new Vector2(440f, 300f);
                 case Window.Authority: return new Vector2(420f, 420f);
                 case Window.Rating: return new Vector2(400f, 340f);
                 case Window.Refit: return new Vector2(340f, 320f);
                 case Window.Replace: return new Vector2(360f, 340f);
-                case Window.Depot: return new Vector2(400f, 230f);
+                case Window.Depot: return new Vector2(480f, 260f);
                 case Window.Buy: return new Vector2(340f, 500f);
                 case Window.Vehicles: return new Vector2(400f, 380f);
                 default: return new Vector2(440f, 520f);
@@ -252,6 +252,7 @@ namespace UnityTTD.Game
                 || w.Kind == Window.Authority || w.CallingAt.HasValue);
             carried = null;
             cloning = null;
+            mapIndustry = null;
             ResetPapers();
             foreach (var open in windows)
             {
@@ -632,13 +633,29 @@ namespace UnityTTD.Game
             GUILayout.EndHorizontal();
         }
 
+        /// <summary>The name of the text box that was last seen to have the keyboard.</summary>
+        private static string focusedBox;
+
+        /// <summary>
+        /// Whether Enter was pressed in the named text box, which then does what its button would.
+        /// Asked before the box is drawn, as the box keeps the key to itself.
+        /// </summary>
+        private static bool EnterIn(string name)
+        {
+            var e = Event.current;
+            if (e.type != EventType.KeyDown || (e.keyCode != KeyCode.Return && e.keyCode != KeyCode.KeypadEnter)) return false;
+            if (focusedBox != name || textControl == 0 || GUIUtility.keyboardControl != textControl) return false;
+            e.Use();
+            return true;
+        }
+
         /// <summary>A text field that the shortcut keys and the camera leave alone while it has the keyboard.</summary>
         private static string TextBox(string name, string text, int length, params GUILayoutOption[] options)
         {
             GUI.SetNextControlName(name);
             var typed = GUILayout.TextField(text, length, options);
             // The name is only sure to be known right here, so the control is remembered.
-            if (GUI.GetNameOfFocusedControl() == name) textControl = GUIUtility.keyboardControl;
+            if (GUI.GetNameOfFocusedControl() == name) (textControl, focusedBox) = (GUIUtility.keyboardControl, name);
             return typed;
         }
     }

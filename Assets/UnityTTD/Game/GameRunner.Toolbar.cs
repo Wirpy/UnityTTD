@@ -280,7 +280,7 @@ namespace UnityTTD.Game
             GUI.BringWindowToFront(MenuWindowId);
         }
 
-        private const int MenuWindowId = 1, TipWindowId = 2, PaperWindowId = 3;
+        private const int MenuWindowId = 1, TipWindowId = 2, PaperWindowId = 3, CarriedWindowId = 4;
 
         private void DrawStatusBar()
         {

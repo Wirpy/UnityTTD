@@ -310,6 +310,11 @@ namespace UnityTTD.Game
             if (model.Craft != null && model.Craft.jet) lines.Add((null, T("A jet, which needs a long runway")));
 
             var name = new Rect(area.x, area.y, area.width, 22f);
+            if (shop.Renaming && EnterIn("text model " + current.Serial))
+            {
+                NameModel(model.Name, shop.NewName);
+                shop.Renaming = false;
+            }
             if (shop.Renaming) shop.NewName = TextBoxAt(name, "text model " + current.Serial, shop.NewName, 40);
             else GUI.Label(name, model.Shown);
             for (int i = 0; i < lines.Count; i++)
@@ -402,7 +407,7 @@ namespace UnityTTD.Game
         {
             GUI.SetNextControlName(name);
             var typed = GUI.TextField(area, text, length);
-            if (GUI.GetNameOfFocusedControl() == name) textControl = GUIUtility.keyboardControl;
+            if (GUI.GetNameOfFocusedControl() == name) (textControl, focusedBox) = (GUIUtility.keyboardControl, name);
             return typed;
         }
     }

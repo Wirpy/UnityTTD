@@ -146,13 +146,15 @@ namespace UnityTTD.Game
 
             GUILayout.BeginHorizontal();
             GUILayout.Label("Company", GUILayout.Width(70f));
+            bool companyNameEnter = EnterIn("company name");
             companyName = TextBox("company name", companyName, Simulation.MaxNameLength);
-            if (Small("Rename")) Do(new SetCompanyNameCommand(companyName), r => Report(r, "Renamed."));
+            if (Small("Rename") | companyNameEnter) Do(new SetCompanyNameCommand(companyName), r => Report(r, "Renamed."));
             GUILayout.EndHorizontal();
             GUILayout.BeginHorizontal();
             GUILayout.Label("Manager", GUILayout.Width(70f));
+            bool managerNameEnter = EnterIn("manager name");
             managerName = TextBox("manager name", managerName, Simulation.MaxNameLength);
-            if (Small("Rename")) Do(new SetManagerNameCommand(managerName), r => Report(r, "Renamed."));
+            if (Small("Rename") | managerNameEnter) Do(new SetManagerNameCommand(managerName), r => Report(r, "Renamed."));
             GUILayout.EndHorizontal();
 
             DrawFaceAndTrim(company);
