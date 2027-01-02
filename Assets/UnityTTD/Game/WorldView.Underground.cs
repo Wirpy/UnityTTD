@@ -47,7 +47,6 @@ namespace UnityTTD.Game
                     }
                 }
             }
-            foreach (var curve in curves.Values) Ghost(curve);
             foreach (var industry in industryShapes.Values) Ghost(industry);
             foreach (var pile in piles.Values) Ghost(pile.Holder);
             // The far land of a large map would hide the tunnels.

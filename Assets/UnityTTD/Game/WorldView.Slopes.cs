@@ -77,20 +77,6 @@ namespace UnityTTD.Game
             return Mathf.Abs(there - own) < LevelHeight * 0.75f ? there : own;
         }
 
-        /// <summary>Lays the lengths of a wide curve on the ground, each from the tile under its middle.</summary>
-        private void LayCurve(Transform holder)
-        {
-            var lengths = holder.GetComponentsInChildren<Bent>();
-            foreach (var length in lengths)
-            {
-                var middle = length.GetComponent<MeshRenderer>().bounds.center;
-                var map = simulation.Map;
-                var tile = new TileCoord(Mathf.Clamp(Mathf.FloorToInt(middle.x), 0, map.Width - 1),
-                    Mathf.Clamp(Mathf.FloorToInt(middle.z), 0, map.Height - 1));
-                Lay(tile, length.transform);
-            }
-        }
-
         private bool BesideSlope(TileCoord tile)
         {
             var map = simulation.Map;

@@ -293,7 +293,7 @@ namespace UnityTTD.Tests
         // there, then name it here. Classes of plain public fields are saved without help.
         private static readonly Dictionary<string, string> Accounted = new Dictionary<string, string>
         {
-            { "Simulation", "Settings Map companies acting nextVehicleId Calendar Towns Cargo stops buses roadDepots breakdownRandom railStations trains loose depots signals secondSignals truckStops trucks wantedIndustries builder curves townRoads changedTiles changedWoods growth signalledSpans semaphoreSpans railWaypoints roadWaypoints groups replaceRules subsidies news cargoNewsSeen NewsPosted visited management trams tramDepots docks shipDepots buoys ships airports aircraft Economy disasterRandom daysToDisaster goalStates rivalRandom rivalPlans signs routingRandom routes submarines townSquares townsIndexed houseCounts housesInReach townTotals stationSquares countedFor stationsByTown planOpen planNodes planBest steppingTowns housesChanged offers passedOver lowLand untilFlood Networked landscape scripts blasts Paid BlastsMade LastBlast sights lastCalls legs placeNames waypointNameTiles nextRivalDay Timings traffic" },
+            { "Simulation", "Settings Map companies acting nextVehicleId Calendar Towns Cargo stops buses roadDepots breakdownRandom railStations trains loose depots signals secondSignals truckStops trucks wantedIndustries builder curves townRoads changedTiles changedWoods growth signalledSpans semaphoreSpans railWaypoints roadWaypoints groups replaceRules subsidies news cargoNewsSeen NewsPosted visited management trams tramDepots docks shipDepots buoys ships airports aircraft Economy disasterRandom daysToDisaster goalStates rivalRandom rivalPlans signs routingRandom routes submarines townSquares townsIndexed houseCounts housesInReach townTotals stationSquares countedFor stationsByTown planOpen planNodes planBest steppingTowns housesChanged offers passedOver lowLand untilFlood Networked landscape scripts blasts Paid BlastsMade LastBlast sights lastCalls legs placeNames waypointNameTiles nextRivalDay Timings traffic curveNodes" },
             { "HouseCount", "Town Finished Population Mail InReach" },
             { "TownTotals", "Population Mail Tiles" },
             { "ModelOffer", "Model Company DaysLeft Accepted Asked" },
@@ -376,7 +376,7 @@ namespace UnityTTD.Tests
             // Counted only for the sum shown on the map, which starts again with a loaded game.
             if (path.EndsWith(".HandedOnTotal")) return;
             // Where the road vehicles are on the map, filled afresh in each step before it is read.
-            if (path == "game.traffic" || path.EndsWith(".square") || path.EndsWith(".turn")) return;
+            if (path == "game.traffic" || path == "game.curveNodes" || path.EndsWith(".square") || path.EndsWith(".turn")) return;
             // Only tells the view that industries need drawing again.
             if (path.EndsWith(".IndustryChanges")) return;
             if (a == null || b == null)

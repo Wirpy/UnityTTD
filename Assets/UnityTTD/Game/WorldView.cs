@@ -13,8 +13,7 @@ namespace UnityTTD.Game
         private readonly Dictionary<Train, Transform[]> trains = new Dictionary<Train, Transform[]>();
         /// <summary>What each train's models were made for, to remake them when it is rearranged.</summary>
         private readonly Dictionary<Train, string> arranged = new Dictionary<Train, string>();
-        private readonly Dictionary<TrackCurve, Transform> curves = new Dictionary<TrackCurve, Transform>();
-        private readonly Dictionary<TrackCurve, RailType> curveKinds = new Dictionary<TrackCurve, RailType>();
+        private HashSet<TrackCurve> drawnCurves = new HashSet<TrackCurve>();
         private Transform parent;
         /// <summary>
         /// Tiles that have changed and wait to be drawn again. A new month changes hundreds at once,
@@ -200,20 +199,18 @@ namespace UnityTTD.Game
             }
         }
 
-        /// <summary>Draws each piece of track on a tile. Wide curves are drawn as a whole instead.</summary>
+        /// <summary>Draws each piece of track on a tile, wide curves' pieces among them.</summary>
         private void DrawTrack(TileCoord tile, Vector3 at)
         {
             foreach (var piece in Track.All)
             {
                 if ((simulation.Map.TrackAt(tile) & piece) == 0) continue;
-                if (simulation.IsCurveTrack(tile, piece) && !simulation.CurveTrackShows(tile, piece)) continue;
                 Track.Ends(piece, out var a, out var b);
                 var leg = new RailLeg(tile, a, b);
                 var kind = simulation.Map.RailTypeAt(tile);
-                simulation.PieceSpan(leg, out float from, out float to);
-                if (from <= 0f && to >= 1f && kind == RailType.Rail && DrawStraightTrack(tile, leg, at)) continue;
-                if (simulation.TrackEndsApart(leg, leg.In)) from = Mathf.Max(from, ApartBy);
-                if (simulation.TrackEndsApart(leg, leg.Out)) to = Mathf.Min(to, 1f - ApartBy);
+                if (kind == RailType.Rail && DrawStraightTrack(tile, leg, at)) continue;
+                float from = simulation.TrackEndsApart(leg, leg.In) ? ApartBy : 0f;
+                float to = simulation.TrackEndsApart(leg, leg.Out) ? 1f - ApartBy : 1f;
                 DrawRun(kind, t =>
                 {
                     simulation.TrackPoint(leg, Mathf.Lerp(from, to, t), out float x, out float y, out _, out _);
@@ -223,67 +220,25 @@ namespace UnityTTD.Game
         }
 
         /// <summary>
-        /// A change to the ground or track on or beside a wide curve means drawing it again, and
-        /// its tiles, which may now show or hide pieces some way from the change.
+        /// Building or lifting a wide curve moves where track meets on and beside all its tiles,
+        /// also those where the curve itself laid nothing new.
         /// </summary>
-        private void RedrawCurvesNear(HashSet<TileCoord> changed)
+        private void RedrawBesideCurves()
         {
-            if (changed.Count == 0) return;
-            foreach (var curve in simulation.Curves)
+            var now = new HashSet<TrackCurve>(simulation.Curves);
+            if (now.SetEquals(drawnCurves)) return;
+            var differ = new HashSet<TrackCurve>(now);
+            differ.SymmetricExceptWith(drawnCurves);
+            drawnCurves = now;
+            foreach (var curve in differ)
             {
-                bool near = false;
                 foreach (var leg in curve.Legs)
                 {
-                    for (int dy = -1; dy <= 1 && !near; dy++)
+                    for (int dy = -1; dy <= 1; dy++)
                     {
-                        for (int dx = -1; dx <= 1 && !near; dx++) near = changed.Contains(leg.Tile.Offset(dx, dy));
+                        for (int dx = -1; dx <= 1; dx++) Await(leg.Tile.Offset(dx, dy));
                     }
                 }
-                if (!near) continue;
-                foreach (var leg in curve.Legs) Await(leg.Tile);
-                if (!curves.TryGetValue(curve, out var shown)) continue;
-                Destroy(shown.gameObject);
-                curves.Remove(curve);
-                curveKinds.Remove(curve);
-            }
-        }
-
-        /// <summary>Adds and removes the drawings of wide curves as they are built and lifted.</summary>
-        private void RefreshCurves()
-        {
-            var lifted = new List<TrackCurve>();
-            foreach (var curve in curves.Keys)
-            {
-                bool there = false;
-                // A curve whose rail was converted is taken away here and drawn again below.
-                foreach (var other in simulation.Curves) there |= other == curve && curveKinds[curve] == KindOf(curve);
-                if (!there) lifted.Add(curve);
-            }
-            foreach (var curve in lifted)
-            {
-                Destroy(curves[curve].gameObject);
-                curves.Remove(curve);
-                curveKinds.Remove(curve);
-            }
-
-            foreach (var curve in simulation.Curves)
-            {
-                if (curves.ContainsKey(curve)) continue;
-                var holder = new GameObject("Curve").transform;
-                holder.SetParent(transform, false);
-                curves.Add(curve, holder);
-                curveKinds.Add(curve, KindOf(curve));
-                parent = holder;
-                var drawn = curve;
-                simulation.CurveSpan(curve, out float from, out float to);
-                DrawRun(KindOf(curve), t =>
-                {
-                    drawn.Point(Mathf.Lerp(from, to, t), out float x, out float y, out _, out _);
-                    // A curve may climb a hillside, so each point is put on the ground.
-                    return OnGround(new Vector3(x + 0.5f, 0f, y + 0.5f));
-                }, curve.Legs.Count * 3);
-                LayCurve(holder);
-                if (Underground) Ghost(holder);
             }
         }
 
@@ -584,7 +539,7 @@ namespace UnityTTD.Game
                 Await(span.Other(built));
                 foreach (var between in span.Between()) Await(between);
             }
-            RedrawCurvesNear(changed);
+            RedrawBesideCurves();
             DrawWaiting();
             RepaveAround(changed);
 
@@ -613,7 +568,6 @@ namespace UnityTTD.Game
                 Place(buses[i], simulation.Buses[i]);
             }
 
-            RefreshCurves();
             RefreshTrains();
             RefreshSignals();
             RefreshCargo();

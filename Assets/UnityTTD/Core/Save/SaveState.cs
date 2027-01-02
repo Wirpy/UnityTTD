@@ -327,6 +327,7 @@ namespace UnityTTD.Core
             if (node.Has("railWaypoints")) railWaypoints.AddRange(node.GetTiles("railWaypoints"));
             if (node.Has("roadWaypoints")) roadWaypoints.AddRange(node.GetTiles("roadWaypoints"));
             foreach (var saved in node.GetNodes("curves")) curves.Add(TrackCurve.FromSave(saved));
+            curveNodes = null;
 
             foreach (var saved in node.GetNodes("buses"))
             {
