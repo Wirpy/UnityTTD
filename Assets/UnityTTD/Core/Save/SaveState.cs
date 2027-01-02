@@ -980,6 +980,7 @@ namespace UnityTTD.Core
                 maxX = Math.Max(maxX, tile.X);
                 maxY = Math.Max(maxY, tile.Y);
             }
+            TilesChanged?.Invoke();
         }
     }
 
