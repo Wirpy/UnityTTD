@@ -47,6 +47,13 @@ namespace UnityTTD.Game
                 float days = simulation.SecondsPerGrowth(town) / simulation.Settings.daySeconds;
                 GUILayout.Label($"The town grows about every {simulation.Duration(Mathf.Max(1f, days))}{(town.FundedMonths > 0 ? " (funded)" : "")}.");
             }
+            var needs = simulation.GrowthNeeds(town);
+            if (needs.Count > 0) GUILayout.Label(T("Cargo needed for town growth:"));
+            foreach (var (id, delivered) in needs)
+            {
+                CargoLine(id, $"{T(simulation.Cargo.Content.Cargo(id).name)}: {T(delivered ? "delivered" : "required")}");
+            }
+            if (simulation.Settings.airportNoise) FigureRow(T("Noise limit in town"), $"{simulation.TownNoise(town)}  ({T("max")}: {simulation.AllowedNoise(town)})");
             GUILayout.Label($"Stations in use here: {simulation.StationsInUse(town)}. With one the town grows every month, and faster with up to five. With none it grows about one month in twelve.");
 
             GUILayout.BeginHorizontal();

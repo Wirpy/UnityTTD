@@ -34,6 +34,9 @@ namespace UnityTTD.Core
             }
         }
 
+        /// <summary>The town whose transport rights cover a station on this tile, or null with no towns.</summary>
+        public Town RightsTownAt(TileCoord tile) => Towns.Count == 0 ? null : NearestTown(tile);
+
         /// <summary>The town fewest tiles away, counting along the grid; the first of any that tie.</summary>
         private Town NearestTown(TileCoord tile)
         {

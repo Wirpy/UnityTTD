@@ -45,6 +45,43 @@ namespace UnityTTD.Game
             }
         }
 
+        /// <summary>
+        /// A button for each kind of vehicle a station can take, which lists those with it in their
+        /// orders, as in OpenTTD.
+        /// </summary>
+        private void DrawCallerButtons(TileCoord tile, int owner)
+        {
+            if (owner != localCompany) return;
+            var has = simulation.StationOffers(tile).Has;
+            GUILayout.BeginHorizontal();
+            GUILayout.Label(T("Vehicles calling here"), GUILayout.ExpandWidth(false));
+            if ((has & Facilities.Train) != 0 && Small("Trains")) ShowCallerList(VehicleKind.Train, tile);
+            if ((has & (Facilities.BusStop | Facilities.TruckStop)) != 0 && Small("Road vehicles")) ShowCallerList(VehicleKind.Bus, tile);
+            if ((has & Facilities.Dock) != 0 && Small("Ships")) ShowCallerList(VehicleKind.Ship, tile);
+            if ((has & Facilities.Airport) != 0 && Small("Aircraft")) ShowCallerList(VehicleKind.Aircraft, tile);
+            GUILayout.EndHorizontal();
+        }
+
+        private void ShowCallerList(VehicleKind kind, TileCoord tile)
+        {
+            Open(Window.Vehicles, tile: tile, id: ListId(kind));
+            var list = Find(Window.Vehicles, tile: tile, id: ListId(kind));
+            if (list == null || list.CallingAt.HasValue) return;
+            list.CallingAt = tile;
+            list.ListKind = kind;
+        }
+
+        /// <summary>Whose vehicles a list is of: a station's callers, or the company's.</summary>
+        private string ListOwner(GameWindow list)
+        {
+            if (!list.CallingAt.HasValue) return MyCompany.Name;
+            var tile = list.CallingAt.Value;
+            var station = simulation.StationAt(tile);
+            if (station != null) return simulation.StationName(station);
+            var stop = simulation.TruckStopAt(tile);
+            return stop != null ? simulation.TruckStopName(stop) : MyCompany.Name;
+        }
+
         private void DropCallers(TileCoord tile, Rect under)
         {
             var items = Callers(tile).Take(30).Select(v => Item(Titled(v), () => OpenInfo(Subject.Vehicle, default, IdOf(v)))).ToList();

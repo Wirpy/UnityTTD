@@ -100,15 +100,26 @@ namespace UnityTTD.Core
         /// <summary>As in OpenTTD, a town in snow needs food to grow, and one in the desert food and water.</summary>
         private bool MeetsGrowthNeeds(Town town)
         {
+            foreach (var need in GrowthNeeds(town))
+            {
+                if (!need.Delivered) return false;
+            }
+            return true;
+        }
+
+        /// <summary>The cargoes a town must be sent to grow, and whether each has come lately.</summary>
+        public List<(string Cargo, bool Delivered)> GrowthNeeds(Town town)
+        {
+            var needs = new List<(string, bool)>();
             var zone = ZoneAt(town.Centre);
-            if (zone == Zone.Normal) return true;
+            if (zone == Zone.Normal) return needs;
             string name = zone == Zone.Snow ? "snow" : "desert";
             foreach (var cargo in Cargo.Content.cargo)
             {
                 if (cargo.neededIn == null || Array.IndexOf(cargo.neededIn, name) < 0) continue;
-                if (!town.Supplied.TryGetValue(cargo.id, out var month) || MonthNumber - month > MonthsSuppliesLast) return false;
+                needs.Add((cargo.id, town.Supplied.TryGetValue(cargo.id, out var month) && MonthNumber - month <= MonthsSuppliesLast));
             }
-            return true;
+            return needs;
         }
 
         /// <summary>

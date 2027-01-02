@@ -29,6 +29,8 @@ namespace UnityTTD.Game
             public string Filter = "";
             public int Sort;
             public bool Descending;
+            /// <summary>The station whose callers a list of vehicles is narrowed to.</summary>
+            public TileCoord? CallingAt;
             /// <summary>The cargo a list is narrowed to, or empty for all.</summary>
             public string Cargo = "";
             /// <summary>The accepted cargo the industry directory is narrowed to; <see cref="Cargo"/> is the produced one.</summary>
@@ -155,6 +157,7 @@ namespace UnityTTD.Game
                 case Window.Vehicle: return new Vector2(300f, 214f);
                 case Window.Details: return new Vector2(440f, 460f);
                 case Window.League: return new Vector2(440f, 300f);
+                case Window.Authority: return new Vector2(420f, 420f);
                 case Window.Rating: return new Vector2(400f, 340f);
                 case Window.Refit: return new Vector2(340f, 320f);
                 case Window.Replace: return new Vector2(360f, 340f);
@@ -245,7 +248,8 @@ namespace UnityTTD.Game
             placing = null;
             // These hold ids and tiles, which mean something else in another game.
             CloseWindows(w => w.Kind == Window.Info || w.Kind == Window.Orders || w.Kind == Window.Vehicle || w.Kind == Window.Details
-                || w.Kind == Window.Refit || w.Kind == Window.Depot || w.Kind == Window.Buy || w.Kind == Window.CargoHistory || w.Kind == Window.ExtraView);
+                || w.Kind == Window.Refit || w.Kind == Window.Depot || w.Kind == Window.Buy || w.Kind == Window.CargoHistory || w.Kind == Window.ExtraView
+                || w.Kind == Window.Authority || w.CallingAt.HasValue);
             carried = null;
             cloning = null;
             ResetPapers();
@@ -466,6 +470,7 @@ namespace UnityTTD.Game
                 case Window.Build:
                 case Window.Options: return Tint.Green;
                 case Window.Towns:
+                case Window.Authority:
                 case Window.Industries:
                 case Window.Subsidies:
                 case Window.Chain:
@@ -500,7 +505,8 @@ namespace UnityTTD.Game
                 if (about == null) return T("Vehicle");
                 return open.Kind == Window.Vehicle ? Titled(about) : $"{Titled(about)} ({T(open.Kind.ToString())})";
             }
-            if (open.Kind == Window.Vehicles) return $"{MyCompany.Name} - {open.Listed?.Count ?? 0} {T(ListName(open.ListKind))}";
+            if (open.Kind == Window.Vehicles) return $"{ListOwner(open)} - {open.Listed?.Count ?? 0} {T(ListName(open.ListKind))}";
+            if (open.Kind == Window.Authority) return open.Id < simulation.Towns.Count ? $"{simulation.Towns[open.Id].Name}: {T("Local Authority")}" : T("Local Authority");
             if (open.Kind == Window.ExtraView) return $"{T("Viewport")} {open.Id}";
             if (open.Kind == Window.Replace) return $"{T("Replace")}: {T(ListName(open.ListKind))}";
             if (open.Kind == Window.Buy) return T(open.Shop != null && open.Shop.Depot.HasValue ? "New vehicles" : "Available vehicles");
@@ -555,6 +561,7 @@ namespace UnityTTD.Game
                     case Window.Replace: DrawReplacements(); break;
                     case Window.Stations: DrawStations(); break;
                     case Window.Towns: DrawTowns(); break;
+                    case Window.Authority: DrawAuthority(shown.Id); break;
                     case Window.Industries: DrawIndustries(); break;
                     case Window.Subsidies: DrawSubsidies(); break;
                     case Window.Graphs: DrawGraphs(); break;
