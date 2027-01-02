@@ -311,7 +311,7 @@ namespace UnityTTD.Tests
             { "Truck", "pace pullingAway Uphill cargo aboard untilSlice ageSeconds unloading transferred daySeconds CargoId Type path phase calling leaving servicing replan blocked retry upkeep daysOwned Id Owner Value TileClosed Route IsRoadDepot Condition Position Stopped Orders Number GroupId ProfitThisYear ProfitLastYear Delivered JustServiced RefitTo SpeedLimit PlanCall Halted StoppingAtDepot FeederCredit passing CallsAt FindNearestDepot OpenToPass Over Ground speedNow passingLeft passingId NoDepotDay bay bayFor FreeStop square turn" },
             { "Upkeep", "reliability daysSinceService breakdownRisk dayTimer untilBreakdown repairTime brokenFor Name Interval best fresh Lost NewlyParked LostTold AgeStageTold OrderFaultTold breakdowns IntervalIsPercent" },
             { "CargoPacket", "Units Origin Seconds Bound Destination FeederShare" },
-            { "Train", "Id Owner Path Head Age UntilLoad Riding Transferred Upkeep Pace Forced Reckless Servicing Wreck HeadingToDepot Engine LeadPrice wagons Orders State Started Depot Number GroupId ProfitThisYear ProfitLastYear yearSeconds EngineMail CalledAt OnTheWayCall LeadFlipped StuckSeconds BackingOff" },
+            { "Train", "Id Owner Path Head Age UntilLoad Riding Transferred Upkeep Pace Forced Reckless Servicing Wreck HeadingToDepot Engine LeadPrice wagons Orders State Started Depot Number GroupId ProfitThisYear ProfitLastYear yearSeconds EngineMail CalledAt OnTheWayCall LeadFlipped StuckSeconds BackingOff Held" },
             { "Wagon", "CargoId Engine Price Age Aboard Unloading Transferred Flipped" },
             { "VehicleGroup", "Id Owner Kind Name ParentId KeepLength Protected Colour SecondColour" },
             { "ReplaceRule", "Owner From To GroupId" },

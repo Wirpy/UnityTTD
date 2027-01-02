@@ -133,7 +133,7 @@ namespace UnityTTD.Core
         public CommandResult BuyTrain(TileCoord depot, EngineType engine, int carriages)
         {
             var wagons = new List<string>();
-            for (int i = 0; i < Math.Min(carriages, Settings.maxCarriages + 1); i++) wagons.Add("");
+            for (int i = 0; i < Math.Min(carriages, MaxVehicles); i++) wagons.Add("");
             return BuyTrain(depot, engine, wagons);
         }
 
@@ -541,17 +541,29 @@ namespace UnityTTD.Core
             }
 
             ReplaceInDepot(train);
+            train.Held = false;
             var door = depots[train.Depot];
             if (!RailTypes.Runs(train.RailType, Map.RailTypeAt(train.Depot))) return;
             var start = new RailLeg(train.Depot, Track.Opposite(door), door);
-            if (!IsFree(start, train)) return;
+            if (!IsFree(start, train))
+            {
+                train.Held = true;
+                return;
+            }
             train.Path.Add(start);
-            bool found = Extend(train, Arrival(destination.Value), out bool blocked);
-            train.Upkeep.Lost = !found && blocked;
+            bool found = Extend(train, Arrival(destination.Value), out bool noWay);
+            train.Upkeep.Lost = !found && noWay;
             if (!found)
             {
-                train.Path.Clear();
-                return;
+                // As in OpenTTD, a train with no way to where it is going still drives out, and
+                // looks for one again from further on.
+                if (!noWay || !BackOff(train))
+                {
+                    train.Path.Clear();
+                    train.Held = !noWay;
+                    return;
+                }
+                train.BackingOff = true;
             }
             train.Head = 0.5f;
             train.Pace = 0f;
@@ -592,10 +604,10 @@ namespace UnityTTD.Core
                 {
                     if (train.Head >= train.Path.Count - 0.001f)
                     {
-                        // With no way on, turn round at the end of a line, never at a signal. One that
-                        // has backed off from a jam keeps going until it gets somewhere.
+                        // With no way on, turn round if that finds one, at the end of a line or a
+                        // station, never at a signal. Otherwise drive on and look again further on.
                         bool turned = noWay && CanTurn(train) && TurnIfThatHelps(train, arrived);
-                        if (turned || !noWay || !train.BackingOff || !BackOff(train))
+                        if (turned || !noWay || !Roam(train))
                         {
                             train.State = TrainState.Waiting;
                             train.Pace = 0f;
@@ -629,6 +641,21 @@ namespace UnityTTD.Core
         {
             var last = train.Path[train.Path.Count - 1];
             using (var next = Following(last, train.RailType).GetEnumerator()) return !next.MoveNext() || StationOn(last) != null;
+        }
+
+        /// <summary>
+        /// Keeps a train with no way to its destination moving, as OpenTTD does: on along the line,
+        /// and back again from the end of it. False if it stands where it is for now.
+        /// </summary>
+        private bool Roam(Train train)
+        {
+            train.BackingOff = true;
+            if (BackOff(train)) return true;
+            // Only turn where there is no track on, and there is somewhere to go the other way.
+            using (var on = Following(train.Path[train.Path.Count - 1], train.RailType).GetEnumerator())
+                if (on.MoveNext()) return false;
+            if (TryNext(train, train.Path[0].Backwards(), out _)) train.Reverse();
+            return false;
         }
 
         private bool TurnIfThatHelps(Train train, Func<RailLeg, bool> arrived)
@@ -733,7 +760,7 @@ namespace UnityTTD.Core
             if (order == null || !order.CallsOnTheWay || train.HeadingToDepot.HasValue) return null;
             var last = train.CalledAt.HasValue ? RailStationAt(train.CalledAt.Value) : null;
             var goal = RailStationAt(destination);
-            for (int i = Math.Max(0, (int)train.Head - 1); i < train.Path.Count && i <= train.Head + step + Settings.maxCarriages; i++)
+            for (int i = Math.Max(0, (int)train.Head - 1); i < train.Path.Count && i <= train.Head + step + Settings.maxPlatformLength; i++)
             {
                 var leg = train.Path[i];
                 var station = StationOn(leg);
