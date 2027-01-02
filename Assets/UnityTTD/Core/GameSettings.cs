@@ -305,7 +305,6 @@ namespace UnityTTD.Core
         public int removeSignalCost = 7;
         public int carriagePrice = 1447;
         public int carriageCapacity = 40;
-        public int maxCarriages = 13;
         /// <summary>Top speeds through bends, in tiles a second.</summary>
         public float tightBendSpeed = 1.2f;
         public float shortBendSpeed = 2f;

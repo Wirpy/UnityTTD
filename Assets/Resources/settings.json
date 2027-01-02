@@ -86,7 +86,6 @@
     "removeSignalCost": 7,
     "carriagePrice": 1447,
     "carriageCapacity": 40,
-    "maxCarriages": 13,
     "tightBendSpeed": 1.2,
     "shortBendSpeed": 2.0,
     "smallCurveSpeed": 1.4,

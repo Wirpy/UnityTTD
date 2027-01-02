@@ -96,7 +96,9 @@ namespace UnityTTD.Core
         internal bool Reckless;
         /// <summary>How long it has stood waiting for the way ahead.</summary>
         internal float StuckSeconds;
-        /// <summary>Set from turning back out of a jam until it finds its way again.</summary>
+        /// <summary>Set while it cannot leave its depot because other trains hold the way.</summary>
+        internal bool Held;
+        /// <summary>Set from turning back out of a jam, or losing its way, until it finds it again.</summary>
         internal bool BackingOff;
         /// <summary>Set while off to a depot only to be serviced.</summary>
         internal bool Servicing;
@@ -106,6 +108,8 @@ namespace UnityTTD.Core
         internal TileCoord? HeadingToDepot;
         /// <summary>On its way to a depot, by order of the player or to be serviced.</summary>
         public bool OnWayToDepot => HeadingToDepot.HasValue;
+        /// <summary>Started, but kept in its depot by other trains on the way out.</summary>
+        public bool HeldInDepot => Held && Started && State == TrainState.InDepot;
 
         /// <summary>The leading engine.</summary>
         public EngineType Engine { get; internal set; }

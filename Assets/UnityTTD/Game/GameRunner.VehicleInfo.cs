@@ -169,7 +169,11 @@ namespace UnityTTD.Game
         private string DoingNow(IVehicle vehicle)
         {
             if (vehicle is Aircraft { Crashed: true } || vehicle is Train { State: TrainState.Crashed }) return T("Crashed!");
-            if (Inside(vehicle)) return T(Runs(vehicle) ? "Leaving the depot" : "Stopped in depot");
+            if (Inside(vehicle))
+            {
+                if (vehicle is Train { HeldInDepot: true }) return T("Waiting for a free path");
+                return T(Runs(vehicle) ? "Leaving the depot" : "Stopped in depot");
+            }
             if (!Runs(vehicle)) return T("Stopped");
             bool broken = vehicle is Train train ? train.BrokenDown : vehicle is Craft craft ? craft.BrokenDown : ((RoadVehicle)vehicle).BrokenDown;
             if (broken) return T("Broken down");
