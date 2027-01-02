@@ -19,6 +19,8 @@ namespace UnityTTD.Game
 
         private static readonly Color BankEarth = new Color(0.2f, 0.15f, 0.09f);
 
+        /// <summary>For each tile, its way to land and then whether it is bog: the shaders' picture.</summary>
+        private byte[] shoreData;
         private byte[] fromLand;
         private Texture2D waterShore;
         private bool waterShoreChanged;
@@ -69,23 +71,45 @@ namespace UnityTTD.Game
                     }
                 }
             }
-            waterShore = new Texture2D(width, height, TextureFormat.R8, false, true)
+            shoreData = new byte[fromLand.Length * 2];
+            for (int i = 0; i < fromLand.Length; i++)
+            {
+                shoreData[i * 2] = fromLand[i];
+                shoreData[i * 2 + 1] = (byte)(IsBog(i % width, i / width) * 255f);
+            }
+            waterShore = new Texture2D(width, height, TextureFormat.RG16, false, true)
             {
                 name = "Water shore",
                 filterMode = FilterMode.Bilinear,
                 wrapMode = TextureWrapMode.Clamp,
             };
-            waterShore.SetPixelData(fromLand, 0);
+            waterShore.SetPixelData(shoreData, 0);
             waterShore.Apply(false);
             Shader.SetGlobalTexture("_WaterShore", waterShore);
             Shader.SetGlobalVector("_WaterShoreScale", new Vector4(1f / width, 1f / height, 0f, 0f));
+        }
+
+        /// <summary>1 for a tile of bog, else 0. Past the map's edge it goes on as at the edge.</summary>
+        private float IsBog(int x, int y)
+        {
+            var map = simulation.Map;
+            var tile = new TileCoord(Mathf.Clamp(x, 0, map.Width - 1), Mathf.Clamp(y, 0, map.Height - 1));
+            return map[tile] == TileType.Grass && map.CoverAt(tile) == GroundCover.Bog && simulation.ZoneAt(tile) == Zone.Normal ? 1f : 0f;
         }
 
         /// <summary>A tile has changed: if land became water or the reverse, measure round it again.</summary>
         private void UpdateWaterShore(TileCoord tile)
         {
             var map = simulation.Map;
-            if (fromLand == null || (fromLand[tile.Y * map.Width + tile.X] != 0) == IsWet(tile)) return;
+            if (fromLand == null) return;
+            int at = tile.Y * map.Width + tile.X;
+            var bog = (byte)(IsBog(tile.X, tile.Y) * 255f);
+            if (shoreData[at * 2 + 1] != bog)
+            {
+                shoreData[at * 2 + 1] = bog;
+                waterShoreChanged = true;
+            }
+            if ((fromLand[at] != 0) == IsWet(tile)) return;
             for (int dy = -MostFromLand; dy <= MostFromLand; dy++)
             {
                 for (int dx = -MostFromLand; dx <= MostFromLand; dx++)
@@ -97,7 +121,8 @@ namespace UnityTTD.Game
                     {
                         for (steps = 1; steps < MostFromLand && !LandWithin(spot, steps); steps++) { }
                     }
-                    fromLand[spot.Y * map.Width + spot.X] = (byte)(steps * FromLandStep);
+                    int here = spot.Y * map.Width + spot.X;
+                    fromLand[here] = shoreData[here * 2] = (byte)(steps * FromLandStep);
                 }
             }
             waterShoreChanged = true;
@@ -126,7 +151,7 @@ namespace UnityTTD.Game
         {
             if (!waterShoreChanged) return;
             waterShoreChanged = false;
-            waterShore.SetPixelData(fromLand, 0);
+            waterShore.SetPixelData(shoreData, 0);
             waterShore.Apply(false);
         }
 

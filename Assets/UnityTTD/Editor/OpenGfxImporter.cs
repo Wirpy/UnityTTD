@@ -17,8 +17,7 @@ public class OpenGfxImporter : AssetPostprocessor
         importer.npotScale = TextureImporterNPOTScale.None;
         importer.textureCompression = TextureImporterCompression.Uncompressed;
         importer.maxTextureSize = 4096;
-        // The bog's alpha is a number for its shader, and its colours count where that is 0.
-        importer.alphaIsTransparency = !assetPath.EndsWith("/bog.png");
+        importer.alphaIsTransparency = true;
     }
 
     /// <summary>The pixel font has one true size, and its letters no grey edges.</summary>

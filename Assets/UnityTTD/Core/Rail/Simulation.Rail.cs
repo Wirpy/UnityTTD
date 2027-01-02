@@ -84,14 +84,20 @@ namespace UnityTTD.Core
                 var was = BedAt(tile);
                 Reshape(tile, bed, changed);
                 MeetTrack(tile, piece, changed);
-                // Where lying on a hillside would leave a step, try the foundation OpenTTD would use.
-                if (TrackMeetsCliff(tile, piece) && TrackBed(tile, existing | piece, false) is Bed built && !built.Same(bed))
+                // Where that would leave a step, try the foundation OpenTTD would use, and then the
+                // bare ground, even under straight track that then lies tilted across the slope.
+                if (TrackMeetsCliff(tile, piece))
                 {
-                    Unreshape(changed);
-                    changed.Clear();
-                    bed = built;
-                    Reshape(tile, bed, changed);
-                    MeetTrack(tile, piece, changed);
+                    foreach (var other in new[] { TrackBed(tile, existing | piece, false), IsBareSlope(tile) ? new Bed(false) : (Bed?)null })
+                    {
+                        if (!(other is Bed next) || next.Same(bed)) continue;
+                        Unreshape(changed);
+                        changed.Clear();
+                        bed = next;
+                        Reshape(tile, bed, changed);
+                        MeetTrack(tile, piece, changed);
+                        if (!TrackMeetsCliff(tile, piece)) break;
+                    }
                 }
                 if (bed.Founded && !was.Same(bed)) cost += Settings.foundationCost;
             }

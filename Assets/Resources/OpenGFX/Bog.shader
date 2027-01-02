@@ -105,18 +105,16 @@ Shader "UnityTTD/Bog"
             {
                 UNITY_SETUP_INSTANCE_ID(input);
                 Cut(input);
-                // The alpha of the ground's picture is how far into the bog this place is.
                 half4 ground = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, input.uv);
                 float3 world = input.positionWS;
                 float2 across = ddx(world.xz), down = ddy(world.xz);
                 float pixel = max(length(across), length(down));
                 float3 view = GetWorldSpaceNormalizeViewDir(world);
-                float reach = ground.a;
 
                 // Everything here goes in squares as fine as the pixels of the game's pictures, and
                 // in a few flat shades, to sit with the other water.
                 float2 place = (floor(world.xz * 32) + 0.5) / 32;
-                float shore = BogShore(place, reach, across, down);
+                float shore = BogShore(place, across, down);
 
                 // The moss lies flat; only right at a pool is it wet and dark.
                 half3 albedo = ground.rgb * _Color.rgb;
@@ -131,13 +129,13 @@ Shader "UnityTTD/Bog"
                     half3 water = BogWaterColour(world.xz, across, down) * WaterStep(shore, 0.1, 0.24);
                     // Past the far edge, as the camera sees it, the peat wall of the bank shows.
                     float2 away = -normalize(view.xz + 0.0001);
-                    if (BogShore(place + away * 0.07, reach, across, down) < 0) water = half3(0.1, 0.068, 0.032);
+                    if (BogShore(place + away * 0.07, across, down) < 0) water = half3(0.1, 0.068, 0.032);
                     colour = SunLit(water, world, normal);
                 }
 
                 // From far off a pixel takes in much of a pool, which would sparkle.
                 float farness = saturate(pixel * 14 - 0.6);
-                if (farness > 0) colour = lerp(colour, SunLit(BogFar(ground.rgb * _Color.rgb, world.xz, reach, across, down), world, normal), farness);
+                if (farness > 0) colour = lerp(colour, SunLit(BogFar(ground.rgb * _Color.rgb, world.xz, across, down), world, normal), farness);
                 return half4(colour, 1);
             }
             ENDHLSL

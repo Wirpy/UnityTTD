@@ -36,16 +36,31 @@ namespace UnityTTD.Game
             var source = new List<int>();
             int at = RoutePlan.StretchAt(RoutePlan.Bent(points, bends, source), tile, tool != Tool.Rail);
             if (at < 0) return false;
-            at = source[at];
+            FlipStretch(source[at]);
+            return true;
+        }
+
+        /// <summary>
+        /// The same for the point the mouse is dragging: the stretch leading to it, or the one from
+        /// it if that one cannot bend.
+        /// </summary>
+        private void FlipHeldPoint()
+        {
+            bool to = movingPoint > 0 && RoutePlan.HasElbow(points[movingPoint - 1], points[movingPoint]);
+            if (!to && movingPoint + 1 < points.Count) FlipStretch(movingPoint + 1);
+            else if (movingPoint > 0) FlipStretch(movingPoint);
+        }
+
+        private void FlipStretch(int at)
+        {
             if (!RoutePlan.HasElbow(points[at - 1], points[at]))
             {
                 message = T("That stretch runs straight. Move a point to make it bend.");
-                return true;
+                return;
             }
             bends.TryGetValue(points[at], out int way);
             bends[points[at]] = (way + 1) % 3;
             message = T("Right click the line again to bend it the other way.");
-            return true;
         }
 
         private void StartPoints(Tool kind)

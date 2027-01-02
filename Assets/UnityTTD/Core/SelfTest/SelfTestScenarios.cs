@@ -34,6 +34,8 @@ namespace UnityTTD.Core
         {
             ("rail-over-hill", RailOverHill),
             ("road-over-hill", RoadOverHill),
+            ("diagonals-over-hill", DiagonalsOverHill),
+            ("branch-onto-curve", BranchOntoCurve),
             ("train-between-stations", TrainBetweenStations),
             ("bus-between-stops", BusBetweenStops),
             ("save-and-load", SaveAndLoad),
@@ -128,6 +130,37 @@ namespace UnityTTD.Core
             Check(game.Execute(new BuildRoadLineCommand(tiles)), "Dragging road over the hill");
             foreach (var tile in tiles) Check(game.Map[tile] == TileType.Road, $"No road at {tile.X},{tile.Y}.");
             result.Focus = start.Offset(5, 0);
+        }
+
+        /// <summary>Rail and road dragged cornerwise up one side of a hill and down the other.</summary>
+        private static void DiagonalsOverHill(ScenarioResult result)
+        {
+            var game = result.Game;
+            var corner = OpenBlock(game, 10, 10);
+            int ground = game.Map.CornerHeight(corner.X, corner.Y);
+            Check(game.LevelLand(corner.Offset(3, 3), corner.Offset(6, 6), ground + 1), "Raising a hill");
+            var from = corner.Offset(0, 2);
+            var run = game.Autorail(from, from.Offset(7, 7), 0.5f, 0.5f);
+            Check(game.Execute(new BuildRailRunCommand(run)), "Dragging rail cornerwise over the hill");
+            var road = new List<TileCoord>();
+            for (int i = 0; i < 8; i++) road.Add(corner.Offset(2 + i, i));
+            Check(game.Execute(new BuildRoadLineCommand(road)), "Dragging road cornerwise over the hill");
+            foreach (var tile in road) Check(game.Map[tile] == TileType.Road, $"No road at {tile.X},{tile.Y}.");
+            result.Focus = corner.Offset(5, 5);
+        }
+
+        /// <summary>A straight drag that ends on a curve turns into it both ways.</summary>
+        private static void BranchOntoCurve(ScenarioResult result)
+        {
+            var game = result.Game;
+            var at = OpenBlock(game, 8, 10).Offset(1, 5);
+            Check(game.BuildCurve(at, Side.East, true, 5), "Building a curve");
+            var legs = game.Curves[0].Legs;
+            var meet = legs[legs.Count / 2].Tile;
+            var run = game.JoinBends(BuildPlan.Autorail(meet.Offset(0, -5), meet, 0.5f, 0.5f));
+            Check(game.Execute(new BuildRailRunCommand(run)), "Dragging a branch onto the curve");
+            Check(Track.Count(game.Map.TrackAt(meet)) >= 3, "The branch did not turn into the curve both ways.");
+            result.Focus = meet;
         }
 
         private static List<TileCoord> Row(TileCoord start, int length)

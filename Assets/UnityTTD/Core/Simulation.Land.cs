@@ -428,13 +428,21 @@ namespace UnityTTD.Core
             {
                 var next = Track.Next(tile, side);
                 if (!Map.Contains(next) || Map.Joins(tile, next) || !HasTrackFacing(next, Track.Opposite(side))) continue;
-                if (!PlainTrack(next) || !(TrackBed(next, Map.TrackAt(next)) is Bed bed)) continue;
-                var was = BedAt(next);
-                var before = Connections(next);
-                Lay(next, bed);
-                var after = Connections(next);
-                if (Map.Joins(tile, next) && before.TrueForAll(after.Contains)) changed.Add((next, was));
-                else Lay(next, was);
+                if (!PlainTrack(next)) continue;
+                foreach (var other in new[] { TrackBed(next, Map.TrackAt(next)), IsBareSlope(next) ? new Bed(false) : (Bed?)null })
+                {
+                    if (!(other is Bed bed)) continue;
+                    var was = BedAt(next);
+                    var before = Connections(next);
+                    Lay(next, bed);
+                    var after = Connections(next);
+                    if (Map.Joins(tile, next) && before.TrueForAll(after.Contains))
+                    {
+                        changed.Add((next, was));
+                        break;
+                    }
+                    Lay(next, was);
+                }
             }
         }
 

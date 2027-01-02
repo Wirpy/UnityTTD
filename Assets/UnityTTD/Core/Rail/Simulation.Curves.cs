@@ -65,13 +65,13 @@ namespace UnityTTD.Core
             void Offer(Bed bed)
             {
                 Lay(leg.Tile, bed);
-                // Nothing tilts sideways, except a corner piece climbing a hillside.
-                bool fits = OnHillside(leg.Tile) ? (leg.Piece & StraightPieces) == 0
-                        || Map.SlopeAt(leg.Tile) == (leg.Piece == TrackPieces.WestEast ? Slope.AlongX : Slope.AlongY)
-                    : Map.SlopeAt(leg.Tile) != Slope.AlongX && Map.SlopeAt(leg.Tile) != Slope.AlongY
-                        ? LevelAsBuilt(leg.Tile, leg.In) && LevelAsBuilt(leg.Tile, leg.Out)
-                        // A ramp.
-                        : Map.SlopeAt(leg.Tile) == (leg.Piece == TrackPieces.WestEast ? Slope.AlongX : Slope.AlongY);
+                // A corner piece lies on any bare ground. A straight one never tilts sideways:
+                // it runs up a slope, or crosses a tile whose two sides it uses are level.
+                var slope = Map.SlopeAt(leg.Tile);
+                var along = leg.Piece == TrackPieces.WestEast ? Slope.AlongX : Slope.AlongY;
+                bool fits = (leg.Piece & StraightPieces) == 0 && OnBareSlope(leg.Tile)
+                    || (slope == Slope.AlongX || slope == Slope.AlongY ? slope == along
+                        : LevelAsBuilt(leg.Tile, leg.In) && LevelAsBuilt(leg.Tile, leg.Out));
                 if (fits) found.Add(new Footing { Bed = bed, In = Map.EdgeHeight2(leg.Tile, leg.In), Out = Map.EdgeHeight2(leg.Tile, leg.Out) });
                 Lay(leg.Tile, was);
             }

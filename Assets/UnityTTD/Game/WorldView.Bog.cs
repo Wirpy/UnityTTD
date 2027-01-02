@@ -158,7 +158,7 @@ namespace UnityTTD.Game
                 float u = (i % across + (mix & 255) / 255f) / across;
                 float v = (i / across + (mix >> 8 & 255) / 255f) / across;
                 float x = tile.X + u, y = tile.Y + v;
-                float shore = BogPools.Shore(x, y, WildGround.Reach(simulation.Map, tile, u, v));
+                float shore = BogPools.Shore(x, y, IsBog);
                 int chance = Mix(tile.X, tile.Y, 240 + i) % 100;
                 bool atShore = shore > -0.22f && shore < 0.06f;
                 if (atShore ? chance >= 70 : shore >= -0.22f || chance >= 4) continue;

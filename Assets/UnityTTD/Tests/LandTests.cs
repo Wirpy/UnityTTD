@@ -117,7 +117,7 @@ namespace UnityTTD.Tests
             var at = Open(simulation).Offset(3, 3);
             RaiseCorner(simulation, at);
 
-            Ok(simulation.BuildRail(at, TrackPieces.NorthEast));
+            Ok(simulation.BuildRail(at, TrackPieces.WestEast));
             Assert.IsTrue(simulation.Map.HasFoundation(at));
             Ok(simulation.RemoveRail(at));
             Assert.IsFalse(simulation.Map.HasFoundation(at));

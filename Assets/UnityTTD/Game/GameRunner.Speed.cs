@@ -9,8 +9,8 @@ namespace UnityTTD.Game
     /// </summary>
     public partial class GameRunner
     {
-        /// <summary>What the fast forward button goes to: the last fast speed chosen.</summary>
-        private float fastSpeed = 4f;
+        /// <summary>The fast forward speed: what Tab and the fast forward button turn on.</summary>
+        private int fastSpeed = 4;
         /// <summary>What the game ran at before it was paused.</summary>
         private float pausedSpeed = 1f;
         /// <summary>The speed last drawn, and since when.</summary>
@@ -22,7 +22,7 @@ namespace UnityTTD.Game
         private void SetSpeed(float chosen)
         {
             if (Joined) return;
-            if (chosen > 1f) fastSpeed = chosen;
+            if (chosen > 1f) fastSpeed = (int)chosen;
             speed = chosen;
         }
 
@@ -39,12 +39,20 @@ namespace UnityTTD.Game
 
         private void ToggleFastForward() => SetSpeed(speed > 1f ? 1f : fastSpeed);
 
-        /// <summary>For the keys, which say what they did and how to undo it.</summary>
-        private void KeySpeed(float chosen)
+        private void KeyFastForward()
         {
             if (Joined) return;
-            SetSpeed(chosen);
-            message = $"{T("Game speed")} {chosen:0}x. {T("Tab: faster. Shift+Tab: slower.")}";
+            ToggleFastForward();
+            message = speed > 1f ? $"{T("Fast forward")} {speed:0}x" : T("Normal speed");
+        }
+
+        /// <summary>Changes the fast forward speed, at once if fast forward is on, and else for the next time.</summary>
+        private void KeyFastSpeed(int chosen)
+        {
+            if (Joined) return;
+            fastSpeed = chosen;
+            if (speed > 1f) speed = chosen;
+            message = $"{T("Fast forward")} {chosen}x" + (speed > 1f ? "" : ". " + T("Tab turns it on."));
         }
 
         /// <summary>Draws the speeds beside the status bar, or over it on a narrow screen. Gives the top of what lies there.</summary>
@@ -69,8 +77,10 @@ namespace UnityTTD.Game
             foreach (int one in GameSpeed.Choices)
             {
                 area.x += SpeedButton;
-                var style = barButtons[(int)(speed == one ? Tint.Green : Tint.Grey)];
-                if (GUI.Button(area, new GUIContent($"{one}x", T("Tab: faster. Shift+Tab: slower.")), style)) SetSpeed(one);
+                // The fast forward speed is marked while it is not the one running, to show what Tab will do.
+                var tint = speed == one ? Tint.Green : one == fastSpeed ? Tint.Cream : Tint.Grey;
+                var help = new GUIContent($"{one}x", T("Tab: fast forward on or off. Shift+Tab: faster. Ctrl+Tab: slower."));
+                if (GUI.Button(area, help, barButtons[(int)tint])) SetSpeed(one);
             }
 
             float top = Mathf.Min(bar.y, status.y);

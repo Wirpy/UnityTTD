@@ -55,6 +55,13 @@ namespace UnityTTD.Game
         /// <summary>The track that dragging the rail tool over these tiles would lay.</summary>
         private List<PlanPiece> RailPieces(List<TileCoord> tiles)
         {
+            var pieces = DraggedPieces(tiles);
+            // A drag that starts or ends on bent track turns into it both ways.
+            return TakesAway(CtrlHeld) ? pieces : simulation.JoinBends(pieces);
+        }
+
+        private List<PlanPiece> DraggedPieces(List<TileCoord> tiles)
+        {
             TileCoord first = tiles[0], last = tiles[tiles.Count - 1];
             var at = Fraction(last);
             if (railLock != DragLock.None) return BuildPlan.Run(first, last, railLock, at.x, at.y);
