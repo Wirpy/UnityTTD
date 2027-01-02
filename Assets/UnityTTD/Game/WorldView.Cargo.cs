@@ -112,7 +112,8 @@ namespace UnityTTD.Game
                     trucks[i] = TruckModel(simulation.Trucks[i], 0.16f);
                 }
                 Place(trucks[i], simulation.Trucks[i]);
-                ShowLoad(trucks[i], simulation.Trucks[i].Load > 0);
+                var truck = simulation.Trucks[i];
+                ShowLoad(trucks[i], TruckNumber(truck.CargoId, truck.Type.shape), truck.Load, truck.Capacity);
             }
         }
     }
