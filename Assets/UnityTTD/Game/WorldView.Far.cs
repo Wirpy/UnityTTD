@@ -110,6 +110,7 @@ namespace UnityTTD.Game
                     page.Material.SetTexture("_Info", page.Info);
                     page.Material.SetTexture("_Grass", grass != null ? grass.mainTexture : Texture2D.whiteTexture);
                     page.Material.SetTexture("_Water", water != null ? water.mainTexture : Texture2D.whiteTexture);
+                    SetBogWater();
                     foreach (var name in FarPictured)
                     {
                         var ground = models?.Ground(name, groundTemplate);

@@ -127,6 +127,7 @@ namespace UnityTTD.Game
             var plain = GroundMaterial(colour);
             // Snow, sand and toy ground are plain colour; the grass picture would hide them.
             var textured = picture != null ? models?.Ground(picture, plain) : null;
+            if (textured != null && picture == "bog") MakeBog(textured);
             return textured != null ? textured : plain;
         }
 

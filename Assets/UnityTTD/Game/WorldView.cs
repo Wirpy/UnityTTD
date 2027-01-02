@@ -668,6 +668,7 @@ namespace UnityTTD.Game
             foreach (var mesh in groundMeshes.Values) Destroy(mesh);
             foreach (var mesh in sharedGrounds.Values) Destroy(mesh);
             DestroyMerged();
+            DestroyBog();
             DestroyFar();
             DestroyEffects();
             models?.Destroy();

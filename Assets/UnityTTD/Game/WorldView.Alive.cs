@@ -203,6 +203,7 @@ namespace UnityTTD.Game
             MoveParts();
             WorkCrossings();
             Ripple();
+            MoveBogWater();
             Spark();
             RefreshPassing();
         }

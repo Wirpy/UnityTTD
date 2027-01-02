@@ -49,13 +49,15 @@ def cover(mask):
     return rows[:, low] * (1 - part) + rows[:, low + 1] * part
 
 
-def sheet(name, pattern, rng, fade):
+def sheet(name, pattern, rng, fade, reach=False):
     """pattern: colours of the wild ground, row 0 to the south. fade: how wide the edge is."""
     grass = np.asarray(Image.open(os.path.join(OUT, 'grass.png')).convert('RGB'), float)[::-1]
     grass = np.tile(grass, (SPAN, SPAN, 1))
     wander = .14 + .7 * rough(rng, 12)
     grain = rng.uniform(-.5, .5, (SIDE, SIDE)) * fade
     picture = np.tile(grass[:TILE, :TILE], (ACROSS, ACROSS, 1))
+    # With reach, the picture's alpha says how far into the wild ground each pixel lies.
+    alpha = np.zeros(picture.shape[:2])
     number = 0
     for mask in outlines():
         inside = cover(mask)
@@ -67,9 +69,12 @@ def sheet(name, pattern, rng, fade):
                 wild = (np.round(wild * 2) / 2)[..., None]
                 row, column = divmod(number, ACROSS)
                 picture[row * TILE:(row + 1) * TILE, column * TILE:(column + 1) * TILE] = grass[part] * (1 - wild) + pattern[part] * wild
+                alpha[row * TILE:(row + 1) * TILE, column * TILE:(column + 1) * TILE] = inside
                 number += 1
     image = Image.fromarray(np.clip(picture[::-1], 0, 255).astype('uint8'))
     image = image.quantize(128, dither=Image.Dither.NONE).convert('RGBA')
+    if reach:
+        image.putalpha(Image.fromarray(np.round(np.clip(alpha[::-1], 0, 1) * 255).astype('uint8')))
     image.save(os.path.join(OUT, name + '.png'), optimize=True)
     print(name, 'average', [round(v / 255, 3) for v in pattern.mean((0, 1))])
 
@@ -124,36 +129,49 @@ def dot(ground, y, x, colour, strength=1.):
     ground[at] = ground[at] * (1 - strength) + np.array(colour, float) * strength
 
 
-def reeds(g,rng,spots,n):
-    ys,xs=np.nonzero(spots)
-    for k in rng.choice(len(ys),min(n,len(ys)),replace=False):
-        y,x=ys[k],xs[k]
-        dot(g,y-1,x+1,(24,44,14),.6); dot(g,y-1,x+2,(24,44,14),.4)
-        for dx,h in ((-1,3),(0,5),(1,4)):
-            if rng.random()<.85:
-                for i in range(h): dot(g,y+i,x+dx,(134,140,64) if dx==0 else (104,120,46))
-                if dx==0: dot(g,y+h,x,(122,86,44)); dot(g,y+h-1,x,(122,86,44))
-def ponds(g,rng,level,cells):
-    f=rough(rng,cells)*.75+noise(rng,cells*3)*.25
-    t=np.quantile(f,level); rim=np.quantile(f,level-.035)
-    paint(g,f>rim,(92,80,48),.85)
-    w=f>t
-    paint(g,w,(52,92,140),1)
-    paint(g,w&~np.roll(w,-2,0),(30,56,96),1)      # shaded northern bank
-    glint=w&(rng.random(f.shape)>.985)
-    paint(g,glint,(140,180,210),1); paint(g,np.roll(glint,1,1)&w,(140,180,210),1)
-    return w, f>rim
 def bog():
-    """Wet grass with clear pools, and reeds round their shores."""
-    rng=np.random.default_rng(5); g=grassy()
-    d=rough(rng,9); paint(g,d>.6,(70,96,30),.35)
-    w,rim=ponds(g,rng,.91,7)
-    near=(noise(rng,12)>.45)
-    around=np.zeros_like(w)
-    for dy in (-7,0,7):
-        for dx in (-7,0,7): around|=np.roll(np.roll(rim,dy,0),dx,1)
-    reeds(g,rng,around&~rim&near,90); reeds(g,rng,(d>.8)&~rim,35)
-    sheet('bog',g,rng,.35)
+    """Wet, mossy grass. The pools are not part of it: the game lays them on as it draws (BogPools.cs),
+    and the alpha tells it how far into the bog each place is."""
+    rng = np.random.default_rng(5)
+    ground = grassy()
+    damp = rough(rng, 9)
+    paint(ground, damp > .55, (78, 92, 30), .45)
+    paint(ground, damp > .8, (112, 100, 40), .45)      # straw-coloured moss
+    paint(ground, rough(rng, 7) < .22, (44, 50, 24), .5)   # soaked peat
+    for y, x in tufts(ground, rng, 420, np.clip((rough(rng, 12) - .35) * 1.3, 0, 1)):
+        dot(ground, y, x, (138, 132, 58))
+        dot(ground, y + 1, x, (168, 156, 80), .8)
+        dot(ground, y - 1, x + 1, (24, 40, 14), .6)
+    sheet('bog', ground, rng, .35, reach=True)
+
+
+def reeds():
+    """Three clumps of reeds side by side, each 16 by 24, for the upright planes in bogs."""
+    rng = np.random.default_rng(8)
+    picture = np.zeros((24, 48, 4), np.uint8)
+    greens = [(96, 112, 44), (128, 134, 56), (156, 148, 72), (80, 100, 36)]
+    for clump in range(3):
+        left = clump * 16
+        for blade in range(11):
+            x = rng.uniform(3, 12)
+            lean = (x - 7.5) * rng.uniform(.01, .05) + rng.uniform(-.08, .08)
+            high = int(rng.uniform(9, 22) - abs(x - 7.5))
+            colour = greens[rng.integers(len(greens))]
+            for i in range(high):
+                at = int(np.clip(round(x + lean * i + lean * i * i / 30), 0, 15)) + left
+                shade = .6 + .5 * i / max(high, 1)
+                picture[23 - i, at] = (*np.clip(np.array(colour) * shade, 0, 255), 255)
+                if i < high * .35 and at + 1 < left + 16:
+                    picture[23 - i, at + 1] = (*np.clip(np.array(colour) * shade * .85, 0, 255), 255)
+        # Cattails stand over the leaves.
+        for x in rng.choice([4, 7, 10], clump % 2 + 1, replace=False):
+            top = int(rng.uniform(1, 5))
+            for i in range(top, 23):
+                picture[i, left + x] = (118, 116, 56, 255)
+            for i in range(top + 2, top + 7):
+                picture[i, left + x] = (128, 82, 40, 255)
+                picture[i, left + x + 1] = (92, 58, 30, 255)
+    Image.fromarray(picture).save(os.path.join(OUT, 'reeds.png'), optimize=True)
 
 
 def heath():
@@ -175,4 +193,5 @@ def heath():
 if __name__ == '__main__':
     crag()
     bog()
+    reeds()
     heath()

@@ -17,3 +17,4 @@ buttons would look alike, a second OpenGFX picture is laid in the corner of one.
 `stone.png` (the rock on the sides of foundations) is our own pattern, made by `tools/gfx/stone.py`.
 `crag.png` (the bare rock of mountain tops), `bog.png` and `heath.png` are our own patterns over
 OpenGFX's grass, made by `tools/gfx/wild.py`.
+`reeds.png` is our own drawing by the same script.
