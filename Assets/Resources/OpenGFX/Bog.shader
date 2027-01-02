@@ -134,7 +134,7 @@ Shader "UnityTTD/Bog"
                     if (BogShore(place + sunward * 0.12, reach, across, down) < 0) water *= 0.7;
                     // Past the far edge, as the camera sees it, the peat wall of the bank shows.
                     float2 away = -normalize(view.xz + 0.0001);
-                    if (BogShore(place + away * 0.07, reach, across, down) < 0) water = half3(0.045, 0.028, 0.012);
+                    if (BogShore(place + away * 0.07, reach, across, down) < 0) water = half3(0.1, 0.068, 0.032);
                     colour = SunLit(water, world, normal);
                 }
 
