@@ -20,7 +20,7 @@ namespace UnityTTD.Game
         /// 1 in the middle, give or take a ragged Ragged), and this many tiles of pool go to a step
         /// of 1. As in BogWater.hlsl.
         /// </summary>
-        private const float Reach = 0.75f, Ragged = 0.4f, Shrink = 3f;
+        private const float Reach = 0.75f, Ragged = 0.9f, Shrink = 3f;
 
         private static float[] shores, heights;
         private static Texture2D picture;

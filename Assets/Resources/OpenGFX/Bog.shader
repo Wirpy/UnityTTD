@@ -149,8 +149,8 @@ Shader "UnityTTD/Bog"
                     float ripple = BogRipple(below, across, down);
                     float2 waves = float2(BogRipple(below + float2(0.07, 0), across, down), BogRipple(below + float2(0, 0.07), across, down)) - ripple;
                     half3 water = BogWaterColour(below + waves * 0.35, across, down);
-                    // Brown in the shallows, darker than open water in the middle.
-                    half3 deep = lerp(water * half3(0.8, 0.62, 0.42) + half3(0.02, 0.012, 0.004), water * 0.42, depth);
+                    // A little brown in the shallows, and in the middle much as open water is, to match the rivers.
+                    half3 deep = lerp(water * half3(0.95, 0.85, 0.68) + half3(0.02, 0.012, 0.004), water * 0.85, depth);
                     float3 surface = normalize(float3(-waves.x * 1.6, 1, -waves.y * 1.6));
                     half3 wet = SunLit(deep, world, surface);
                     // The bank on the far side from the light throws its shadow on the water.

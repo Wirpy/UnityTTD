@@ -7,7 +7,7 @@
 // bog's edge: both as in BogPools.cs.
 #define BOG_SPAN 32.0
 #define BOG_REACH 0.75
-#define BOG_RAGGED 0.4
+#define BOG_RAGGED 0.9
 #define BOG_SHRINK 3.0
 
 TEXTURE2D(_BogPools);
@@ -42,7 +42,7 @@ half3 BogWaterColour(float2 place, float2 across, float2 down)
 half3 BogFar(half3 ground, float2 place, float reach, float2 across, float2 down)
 {
     float share = SAMPLE_TEXTURE2D_GRAD(_BogPools, sampler_BogPools, place / BOG_SPAN, across / BOG_SPAN, down / BOG_SPAN).a;
-    return lerp(ground, BogWaterColour(place, across, down) * 0.65, share * smoothstep(BOG_REACH - 0.1, BOG_REACH + 0.1, reach));
+    return lerp(ground, BogWaterColour(place, across, down) * 0.9, share * smoothstep(BOG_REACH - 0.1, BOG_REACH + 0.1, reach));
 }
 
 #endif
