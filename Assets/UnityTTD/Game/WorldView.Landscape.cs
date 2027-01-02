@@ -43,6 +43,10 @@ namespace UnityTTD.Game
             {
                 if (GroundPicture(tile) == "bog") PlantReeds(tile);
             }
+            else if (cover == GroundCover.Heath)
+            {
+                if (GroundPicture(tile) == "heath") PlantHeather(tile);
+            }
             else if (cover == GroundCover.Crag)
             {
                 // A boulder here and there.

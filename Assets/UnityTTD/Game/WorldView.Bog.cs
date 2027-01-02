@@ -4,13 +4,15 @@ using UnityTTD.Core;
 namespace UnityTTD.Game
 {
     /// <summary>
-    /// Bogs: their ground has water lying in it, drawn by a shader of its own, and reeds stand
-    /// about it as upright planes. The reeds are listed and drawn as the trees are (Woods.cs).
+    /// Bogs and heaths. A bog's ground has water lying in it, drawn by a shader of its own, and reeds
+    /// stand about it as upright planes; heather stands on a heath the same way. Both are listed and drawn as the trees are (Woods.cs).
     /// </summary>
     public partial class WorldView
     {
         /// <summary>Numbers of the reed clumps among the models, which no sprite has.</summary>
-        private const int FirstReeds = -10, ReedKinds = 3;
+        private const int FirstReeds = -10, FirstHeather = -20, ClumpKinds = 3;
+        /// <summary>Places for heather along a side of a tile.</summary>
+        private const int HeatherSpots = 3;
         private const int MostReeds = 12;
 
         private static readonly int BogPoolsId = Shader.PropertyToID("_BogPools");
@@ -18,8 +20,7 @@ namespace UnityTTD.Game
         private static readonly int BogSlideId = Shader.PropertyToID("_BogSlide");
 
         private Shader bogShader;
-        private Material reedMaterial;
-        private readonly Mesh[] reedMeshes = new Mesh[ReedKinds];
+        private readonly Clumps reeds = new Clumps(), heather = new Clumps();
 
         /// <summary>Gives the bog's ground material its shader, with the pools and the water's picture.</summary>
         private void MakeBog(Material ground)
@@ -48,31 +49,66 @@ namespace UnityTTD.Game
             Shader.SetGlobalFloat(BogTimeId, Still ? 0f : Time.time);
         }
 
-        private bool MakeReeds()
+        /// <summary>
+        /// Clumps of upright planes that share a picture of three kinds side by side, listed among
+        /// the models from the first number down.
+        /// </summary>
+        private sealed class Clumps
         {
-            if (reedMaterial != null) return true;
+            public Material Material;
+            public readonly Mesh[] Meshes = new Mesh[ClumpKinds];
+        }
+
+        private bool MakeClumps(Clumps clumps, string picture, int first, float half, float high)
+        {
+            if (clumps.Material != null) return true;
             var shader = Resources.Load<Shader>("OpenGFX/Reeds");
-            var texture = ModAssets.Texture("OpenGFX/reeds");
+            var texture = ModAssets.Texture("OpenGFX/" + picture);
             if (models == null || shader == null || !shader.isSupported || texture == null) return false;
             texture.filterMode = FilterMode.Point;
             texture.wrapMode = TextureWrapMode.Clamp;
-            reedMaterial = new Material(shader) { mainTexture = texture, enableInstancing = true };
-            for (int kind = 0; kind < ReedKinds; kind++)
+            clumps.Material = new Material(shader) { mainTexture = texture, enableInstancing = true };
+            for (int kind = 0; kind < ClumpKinds; kind++)
             {
-                reedMeshes[kind] = ReedMesh(kind);
-                models.AddRepeated(FirstReeds - kind, reedMeshes[kind], reedMaterial);
+                clumps.Meshes[kind] = ClumpMesh(kind, half, high);
+                models.AddRepeated(first - kind, clumps.Meshes[kind], clumps.Material);
             }
             return true;
         }
 
-        /// <summary>Three upright planes crossed, each with the same clump on it.</summary>
-        private static Mesh ReedMesh(int kind)
+        /// <summary>
+        /// Lists a heath tile's heather: low tufts scattered over it, thinning toward its edges.
+        /// </summary>
+        private void PlantHeather(TileCoord tile)
         {
-            const float half = 0.065f, high = 0.17f;
+            if (!SystemInfo.supportsInstancing || !MakeClumps(heather, "heather", FirstHeather, 0.06f, 0.075f)) return;
+            var tufts = new System.Collections.Generic.List<PlantedTree>(HeatherSpots * HeatherSpots);
+            for (int i = 0; i < HeatherSpots * HeatherSpots; i++)
+            {
+                int mix = Mix(tile.X, tile.Y, 400 + i);
+                float u = (i % HeatherSpots + (mix & 255) / 255f) / HeatherSpots;
+                float v = (i / HeatherSpots + (mix >> 8 & 255) / 255f) / HeatherSpots;
+                if (Mix(tile.X, tile.Y, 420 + i) % 100 >= 65 * WildGround.Reach(simulation.Map, tile, u, v)) continue;
+                float x = tile.X + u, y = tile.Y + v;
+                // A little into the ground, so that no corner hangs in the air on a slope.
+                var spot = new Vector3(x, HeightOn(tile, x, y) - 0.008f, y);
+                float size = 0.75f + Mix(tile.X, tile.Y, 440 + i) % 100 / 200f;
+                tufts.Add(new PlantedTree
+                {
+                    Model = FirstHeather - Mix(tile.X, tile.Y, 460 + i) % ClumpKinds,
+                    Place = Matrix4x4.TRS(spot, Quaternion.Euler(0f, mix >> 4 & 127, 0f), Vector3.one * size),
+                });
+            }
+            if (tufts.Count > 0) List(tile, tufts.ToArray());
+        }
+
+        /// <summary>Three upright planes crossed, each with the same clump on it.</summary>
+        private static Mesh ClumpMesh(int kind, float half, float high)
+        {
             var corners = new Vector3[12];
             var uv = new Vector2[12];
             var triangles = new int[18];
-            float left = kind / (float)ReedKinds, right = (kind + 1) / (float)ReedKinds;
+            float left = kind / (float)ClumpKinds, right = (kind + 1) / (float)ClumpKinds;
             for (int plane = 0; plane < 3; plane++)
             {
                 var out_ = Quaternion.Euler(0f, plane * 60f, 0f) * Vector3.right;
@@ -90,7 +126,7 @@ namespace UnityTTD.Game
                 var face = new[] { 0, 1, 2, 0, 2, 3 };
                 for (int i = 0; i < 6; i++) triangles[plane * 6 + i] = first + face[i];
             }
-            var mesh = new Mesh { name = "Reeds", vertices = corners, uv = uv, triangles = triangles };
+            var mesh = new Mesh { name = "Clump", vertices = corners, uv = uv, triangles = triangles };
             mesh.RecalculateBounds();
             return mesh;
         }
@@ -101,7 +137,7 @@ namespace UnityTTD.Game
         /// </summary>
         private void PlantReeds(TileCoord tile)
         {
-            if (!SystemInfo.supportsInstancing || !MakeReeds()) return;
+            if (!SystemInfo.supportsInstancing || !MakeClumps(reeds, "reeds", FirstReeds, 0.065f, 0.17f)) return;
             var trees = new System.Collections.Generic.List<PlantedTree>(MostReeds);
             const int across = 5;
             // Taken in a jumbled order, so that the limit does not leave one side of the tile bare.
@@ -120,7 +156,7 @@ namespace UnityTTD.Game
                 float size = 0.7f + Mix(tile.X, tile.Y, 270 + i) % 100 / 250f;
                 trees.Add(new PlantedTree
                 {
-                    Model = FirstReeds - Mix(tile.X, tile.Y, 300 + i) % ReedKinds,
+                    Model = FirstReeds - Mix(tile.X, tile.Y, 300 + i) % ClumpKinds,
                     Place = Matrix4x4.TRS(spot, Quaternion.Euler(0f, mix >> 4 & 127, 0f), Vector3.one * size),
                 });
             }
@@ -129,11 +165,14 @@ namespace UnityTTD.Game
 
         private void DestroyBog()
         {
-            foreach (var mesh in reedMeshes)
+            foreach (var clumps in new[] { reeds, heather })
             {
-                if (mesh != null) Destroy(mesh);
+                foreach (var mesh in clumps.Meshes)
+                {
+                    if (mesh != null) Destroy(mesh);
+                }
+                if (clumps.Material != null) Destroy(clumps.Material);
             }
-            if (reedMaterial != null) Destroy(reedMaterial);
         }
     }
 }
