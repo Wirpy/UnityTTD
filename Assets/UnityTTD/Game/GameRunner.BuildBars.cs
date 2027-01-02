@@ -238,6 +238,8 @@ namespace UnityTTD.Game
             public DragLock Held;
             /// <summary>The button that builds through points.</summary>
             public bool Points;
+            /// <summary>The autorail that follows the way the mouse is dragged.</summary>
+            public bool Curved;
             public string Icon, Name;
         }
 
@@ -261,6 +263,9 @@ namespace UnityTTD.Game
                     items.Add(ItemFor(kind, DragLock.Falling, "rail_ew", "Rail track"));
                     items.Add(ItemFor(kind, DragLock.SouthNorth, "rail_nw", "Rail track"));
                     items.Add(ItemFor(kind, name: "Autorail"));
+                    var curved = ItemFor(kind, name: "Curved autorail");
+                    curved.Curved = true;
+                    items.Add(curved);
                     items.Add(new BarItem { Kind = kind, Name = "Rail through points", Points = true });
                 }
                 else if ((kind == Tool.Road && which == Bar.Road) || kind == Tool.Tramway)
@@ -293,12 +298,15 @@ namespace UnityTTD.Game
                 var area = new Rect(x, CaptionHeight + 3f, ToolButton, ToolButton);
                 bool track = kind == Tool.Rail || kind == Tool.Road || kind == Tool.Tramway;
                 // Several toolbars share some tools; the button is down on the one that was used.
-                bool down = shown == bar && kind == tool && (!track || item.Held == (kind == Tool.Rail ? railLock : roadLock) && item.Points == byPoints);
+                bool down = shown == bar && kind == tool && (!track || item.Held == (kind == Tool.Rail ? railLock : roadLock) && item.Points == byPoints
+                    && item.Curved == (kind == Tool.Rail && curvedRail));
                 if (kind == Tool.Remove) down |= Removing;
-                var detail = item.Points ? "Set points, move or remove them, then build the line through them." : TipDetail(kind, item.Held);
+                var detail = item.Points ? "Set points, move or remove them, then build the line through them."
+                    : item.Curved ? "Drag any way you like, and the track follows the mouse round bends." : TipDetail(kind, item.Held);
                 bool pressed = IconButtonAt(area, item.Icon, item.Points ? " " : T(item.Name), down, barButtons[(int)Tint.Green],
-                    T(TipTitle(kind, item.Held, item.Name)), detail == null ? null : T(detail));
+                    T(item.Curved ? item.Name : TipTitle(kind, item.Held, item.Name)), detail == null ? null : T(detail));
                 if (item.Points) DrawPointsIcon(area);
+                if (item.Curved) DrawCurvedIcon(area);
                 if (pressed)
                 {
                     placing = null;
@@ -312,12 +320,30 @@ namespace UnityTTD.Game
                         if (!down && kind == Tool.Rail) railLock = item.Held;
                         else if (!down && track) roadLock = item.Held;
                         byPoints = false;
+                        curvedRail = !down && item.Curved;
                         if (!down && item.Points) StartPoints(kind);
                     }
                     GUI.changed = true;
                 }
                 x += ToolButton;
             }
+        }
+
+        /// <summary>A bend in the corner of the autorail picture, to tell the two apart.</summary>
+        private static void DrawCurvedIcon(Rect area)
+        {
+            if (Event.current.type != EventType.Repaint) return;
+            var was = GUI.color;
+            GUI.color = new Color(0.1f, 0.1f, 0.1f);
+            const int dots = 24;
+            float wide = area.width * 0.42f, dot = Mathf.Max(2f, area.width * 0.08f);
+            for (int i = 0; i <= dots; i++)
+            {
+                float turn = i / (float)dots * Mathf.PI / 2f;
+                var at = new Vector2(area.xMax - 3f - wide + wide * Mathf.Sin(turn), area.y + 3f + wide - wide * Mathf.Cos(turn));
+                GUI.DrawTexture(new Rect(at.x - dot / 2f, at.y - dot / 2f, dot, dot), Texture2D.whiteTexture);
+            }
+            GUI.color = was;
         }
 
         /// <summary>Three points and the line through them, drawn as there is no sprite for it.</summary>

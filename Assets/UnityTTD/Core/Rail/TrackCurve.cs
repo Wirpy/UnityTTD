@@ -12,7 +12,7 @@ namespace UnityTTD.Core
     public partial class TrackCurve
     {
         /// <summary>How many tiles wide and long each size is.</summary>
-        public static readonly int[] Sizes = { 2, 3, 5 };
+        public static readonly int[] Sizes = { 2, 3, 4, 5, 6 };
 
         /// <summary>The tiles from start to end, each with the sides it is entered and left by.</summary>
         public IReadOnlyList<RailLeg> Legs { get; }
@@ -20,8 +20,10 @@ namespace UnityTTD.Core
         public int Size { get; }
         /// <summary>Whether it is an S-bend and not a quarter circle.</summary>
         public bool SBend { get; }
+        /// <summary>Whether the drag went straight ahead: plain track, not kept as a curve.</summary>
+        public bool Straight { get; private set; }
         /// <summary>How many tiles long an S-bend can be.</summary>
-        public static readonly int[] SBendLengths = { 3, 5 };
+        public static readonly int[] SBendLengths = { 3, 5, 7, 9 };
         internal Side Heading { get; }
         internal bool Left { get; }
         /// <summary>The pieces this curve laid. Others on its tiles were there before.</summary>
@@ -82,6 +84,19 @@ namespace UnityTTD.Core
             Add(Track.Opposite(across), heading);
             for (int i = 0; i < length / 2; i++) Add(back, heading);
             return new TrackCurve(legs, length, heading, left, true);
+        }
+
+        /// <summary>A run of straight track this many tiles long.</summary>
+        internal static TrackCurve PlanStraight(TileCoord start, Side heading, int length)
+        {
+            var legs = new List<RailLeg>();
+            var tile = start;
+            for (int i = 0; i < length; i++)
+            {
+                legs.Add(new RailLeg(tile, Track.Opposite(heading), heading));
+                tile = Track.Next(tile, heading);
+            }
+            return new TrackCurve(legs, length, heading, false) { Straight = true };
         }
 
         /// <summary>

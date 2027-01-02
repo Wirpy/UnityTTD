@@ -284,7 +284,7 @@ namespace UnityTTD.Game
         private void PickTool(Tool picked)
         {
             railLock = roadLock = DragLock.None;
-            byPoints = false;
+            byPoints = curvedRail = false;
             if (picked != tool) removeOn = false;
             // A newly loaded game may be from before the chosen kind of rail.
             if (!simulation.Available(railType)) railType = RailType.Rail;
@@ -303,7 +303,7 @@ namespace UnityTTD.Game
                 message = T(TransportHint(tool) ?? (tool == Tool.JoinStations ? "Click a station, then the one it is to be part of."
                     : tool == Tool.Aqueduct ? "Drag from a slope on one side to the slope facing it."
                     : tool == Tool.Stop || tool == Tool.TruckStop ? "Click straight road, or the ground beside a road for a bay."
-                    : tool == Tool.Bus ? "Click the first stop." : tool == Tool.Rail ? "Drag to lay track." : tool == Tool.Curve ? "Drag ahead and to one side."
+                    : tool == Tool.Bus ? "Click the first stop." : tool == Tool.Rail ? "Drag to lay track." : tool == Tool.Curve ? "Drag to where it should end. Right click turns it the other way."
                     : tool == Tool.Station ? "Drag along the platforms." : tool == Tool.Depot ? "Click next to a track end."
                     : tool == Tool.Signal ? "Click to place or turn a signal. Drag along track for a line of them."
                     : tool == Tool.Waypoint ? "Click straight road or track. Drag across tracks side by side."
@@ -332,6 +332,14 @@ namespace UnityTTD.Game
             {
                 rightStill = !OverUi(e.mousePosition);
                 rightDown = e.mousePosition;
+                // While a curve is being dragged out, the right button turns it the other way round.
+                if (tool == Tool.Curve && drag.Count > 0)
+                {
+                    curveFlip = !curveFlip;
+                    rightStill = false;
+                    e.Use();
+                    return;
+                }
                 if (!rightStill || drag.Count == 0 && !areaStart.HasValue) return;
                 drag.Clear();
                 ResetLandTools();
@@ -346,7 +354,7 @@ namespace UnityTTD.Game
                 rightStill = false;
                 if ((e.mousePosition - rightDown).sqrMagnitude > slack * slack) return;
                 // On a point it takes that away, and the tool stays.
-                if (RemovePointAt(e.mousePosition)) return;
+                if (RemovePointAt(e.mousePosition) || FlipStretchAt(e.mousePosition)) return;
                 if (tool == Tool.Look && placing == null && !cloning.HasValue) return;
                 // The toolbar stays open.
                 PickTool(Tool.Look);
@@ -574,6 +582,7 @@ namespace UnityTTD.Game
             if (e.type == EventType.MouseDown)
             {
                 drag.Clear();
+                curveFlip = false;
                 // A click on a bridge replaces it with the kind chosen.
                 if (!OverUi(e.mousePosition) && BridgeUnder(e.mousePosition) is Span old)
                 {
@@ -638,7 +647,7 @@ namespace UnityTTD.Game
                 }
                 bool joinLater = used == Tool.Station && (e.control || e.command);
                 Command command;
-                if (used == Tool.Curve) command = new BuildCurveByDragCommand(tiles, railType);
+                if (used == Tool.Curve) command = new BuildCurveByDragCommand(tiles, railType, curveFlip);
                 else if (used == Tool.Station)
                 {
                     var (from, to, axis) = StationCorners(first, last);
@@ -664,6 +673,7 @@ namespace UnityTTD.Game
                 }
                 else command = new BuildBridgeCommand(first, last, used == Tool.RoadBridge, bridgeKind, railType);
                 var sound = BuildSound();
+                var drawn = used == Tool.Curve ? simulation.PlanCurveByDrag(tiles, out _, curveFlip) : null;
                 Do(command, result =>
                 {
                     message = result.Error ?? "";
@@ -672,9 +682,9 @@ namespace UnityTTD.Game
                     if (result.Ok && straight && (used == Tool.RoadBridge || used == Tool.RailBridge || used == Tool.Aqueduct)) DrawSpan(first);
                     foreach (var t in tiles) world.DrawAround(t);
                     // A curve covers tiles the mouse never crossed.
-                    if (used == Tool.Curve && result.Ok)
+                    if (used == Tool.Curve && result.Ok && drawn != null)
                     {
-                        foreach (var leg in simulation.Curves[simulation.Curves.Count - 1].Legs) world.DrawAround(leg.Tile);
+                        foreach (var leg in drawn.Legs) world.DrawAround(leg.Tile);
                     }
                     if (used == Tool.Station && result.Ok)
                     {

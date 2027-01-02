@@ -129,6 +129,13 @@ namespace UnityTTD.Core
         }
 
         protected internal override CommandResult Run(Simulation game) => game.TilesOk(Tiles) ? game.BuildRailLine(Tiles, Rail) : CommandResult.Fail("Drag from tile to tile.");
+
+        internal override List<TileCoord> Trouble(Simulation game)
+        {
+            if (!game.TilesOk(Tiles)) return null;
+            var plan = game.PlanRailLine(Tiles);
+            return game.TroubleAlong(plan.ConvertAll(p => p.Tile), plan.ConvertAll(p => p.Piece), Rail);
+        }
     }
 
     public sealed class RemoveRailCommand : Command
@@ -204,13 +211,19 @@ namespace UnityTTD.Core
         {
         }
 
-        public BuildCurveByDragCommand(List<TileCoord> tiles, RailType rail = RailType.Rail)
+        /// <summary>Bends it the other way round.</summary>
+        public bool Flip;
+
+        public BuildCurveByDragCommand(List<TileCoord> tiles, RailType rail = RailType.Rail, bool flip = false)
         {
             Tiles = tiles;
             Rail = rail;
+            Flip = flip;
         }
 
-        protected internal override CommandResult Run(Simulation game) => game.TilesOk(Tiles) ? game.BuildCurveByDrag(Tiles, Rail) : CommandResult.Fail("Drag from tile to tile.");
+        protected internal override CommandResult Run(Simulation game) => game.TilesOk(Tiles) ? game.BuildCurveByDrag(Tiles, Rail, Flip) : CommandResult.Fail("Drag from tile to tile.");
+
+        internal override List<TileCoord> Trouble(Simulation game) => game.TilesOk(Tiles) ? game.CurveTrouble(Tiles, Flip, Rail) : null;
     }
 
     public sealed class BuildFreeTrackCommand : Command

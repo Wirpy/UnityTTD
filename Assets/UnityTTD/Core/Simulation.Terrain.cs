@@ -267,13 +267,15 @@ namespace UnityTTD.Core
         private bool RoadTileFits(TileCoord tile, TileCoord? added, TileCoord? removed)
         {
             if (Map.IsFlat(tile)) return true;
-            bool linked = false;
+            bool linked = false, cornerwise = false;
             foreach (var next in Map.RoadLinks(tile, added, removed))
             {
-                if (next.X != tile.X && next.Y != tile.Y) return false;
-                if (!LevelAsBuilt(tile, Track.Toward(tile, next))) return false;
-                linked = true;
+                if (next.X != tile.X && next.Y != tile.Y) cornerwise = true;
+                else if (!LevelAsBuilt(tile, Track.Toward(tile, next))) return false;
+                else linked = true;
             }
+            // Road running only corner to corner may climb a hillside.
+            if (cornerwise) return !linked && OnHillside(tile);
             return linked || Map.SlopeAt(tile) != Slope.Other;
         }
 
@@ -373,8 +375,22 @@ namespace UnityTTD.Core
             Math.Min(Map.CornerHeight(tile.X, tile.Y), Map.CornerHeight(tile.X + 1, tile.Y)),
             Math.Min(Map.CornerHeight(tile.X, tile.Y + 1), Map.CornerHeight(tile.X + 1, tile.Y + 1)));
 
-        private Bed? TrackBed(TileCoord tile, TrackPieces pieces)
+        /// <summary>
+        /// Whether a tile is an even slope, two corners a level above the other two, with nothing
+        /// built up on it. Diagonal track and road can lie on one and climb it bit by bit.
+        /// </summary>
+        private bool OnHillside(TileCoord tile) => !Map.HasFoundation(tile)
+            && (Map.SlopeAt(tile) == Slope.AlongX || Map.SlopeAt(tile) == Slope.AlongY);
+
+        private const TrackPieces StraightPieces = TrackPieces.WestEast | TrackPieces.SouthNorth;
+
+        /// <summary>
+        /// What it takes for these pieces to lie on a tile. Corner pieces on a hillside lie on the
+        /// ground, which OpenTTD does not allow; <paramref name="climbing"/> false keeps to its rules.
+        /// </summary>
+        private Bed? TrackBed(TileCoord tile, TrackPieces pieces, bool climbing = true)
         {
+            if (climbing && (pieces & StraightPieces) == 0 && OnHillside(tile)) return new Bed(false);
             var sides = new HashSet<Side>();
             foreach (var piece in Track.All)
             {
@@ -397,6 +413,7 @@ namespace UnityTTD.Core
                 else sides.Add(Track.Toward(tile, next));
             }
             if (sides.Count == 0 && corners.Count == 0) return new Bed(Map.SlopeAt(tile) == Slope.Other && !Map.HasFoundation(tile));
+            if (sides.Count == 0 && OnHillside(tile)) return new Bed(false);
             // A road that ends on a slope carries on across the tile, as in OpenTTD.
             if (sides.Count == 1 && corners.Count == 0)
             {

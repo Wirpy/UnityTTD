@@ -66,7 +66,7 @@ namespace UnityTTD.Game
                     return new BuildTunnelCommand(to, false, railType);
                 case Tool.Rail:
                     return new BuildRailRunCommand(RailPieces(tiles), railType);
-                case Tool.Curve: return new BuildCurveByDragCommand(tiles, railType);
+                case Tool.Curve: return new BuildCurveByDragCommand(tiles, railType, curveFlip);
                 case Tool.Station:
                     var (first, last, axis) = StationCorners(from, to);
                     return new BuildRailStationCommand(first, last, railType, underground, axis);
@@ -154,7 +154,9 @@ namespace UnityTTD.Game
             var from = laid ? tiles[0] : areaStart ?? hovered;
             var to = laid ? tiles[tiles.Count - 1] : bridge != null ? bridge.B : hovered;
             string key = $"{tool} {from} {to} {tiles.Count} {railType} {signalType} {bridgeKind} {airportType} {shaped} {Climb} {underground} {RailHeld(tiles)} {(tool == Tool.Rail && laid && !routed ? RailPieces(tiles)[0].Piece : TrackPieces.None)} {roadLock} {stationByDrag} {stationWestEast} {stationTracks} {stationLength} {depotDoor}";
-            if (routed) key += " " + string.Join(";", points);
+            if (routed) key += " " + string.Join(";", Route());
+            // The way a curve or a free line goes depends on the whole drag, not only its ends.
+            else if (tool == Tool.Curve || tool == Tool.Rail && curvedRail) key += $" {curvedRail} {curveFlip} {string.Join(";", tiles)}";
             if (key != previewKey)
             {
                 previewKey = key;
