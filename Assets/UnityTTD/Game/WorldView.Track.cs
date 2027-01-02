@@ -18,7 +18,7 @@ namespace UnityTTD.Game
         /// Lays one length of track from one place along a line to another. Every corner of the
         /// model is moved onto the line, so that neighbouring lengths share their ends exactly.
         /// </summary>
-        private void PutBentTrack(System.Func<float, Vector3> point, float from, float to)
+        private void PutBentTrack(System.Func<float, Vector3> point, float from, float to, bool onGround)
         {
             var shape = models.Add(TrackLength, parent, Vector3.zero);
             var filter = shape.GetComponent<MeshFilter>();
@@ -34,6 +34,8 @@ namespace UnityTTD.Game
                 var along = point(near + 0.01f) - point(near - 0.01f);
                 var across = Vector3.Cross(Vector3.up, along.normalized);
                 corners[i] = point(Mathf.Clamp01(t)) + across * corner.x + Vector3.up * corner.y;
+                // Laid flat; it is put on the ground corner by corner afterwards.
+                if (onGround) corners[i].y = corner.y;
             }
 
             var mesh = new Mesh { vertices = corners, uv = trackUvs, triangles = trackFaces };
