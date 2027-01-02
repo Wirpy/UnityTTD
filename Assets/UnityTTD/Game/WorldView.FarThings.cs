@@ -11,6 +11,8 @@ namespace UnityTTD.Game
     /// Trees and houses beyond the squares drawn in full, as simple as will pass at that size: a
     /// picture for a tree and a box with a roof for a house or a piece of an industry. Their
     /// shapes and colours are made by tools/gfx/far.py from the models.
+    /// There are two layers. Nearer the camera each tree stands by itself. Beyond that, the whole
+    /// map has one picture for the trees of every two by two tiles, so that nothing ends.
     /// </summary>
     public partial class WorldView
     {
@@ -20,6 +22,10 @@ namespace UnityTTD.Game
         private const float FarThingsFrom = 320f, FarThingsTo = 430f;
         private const float MakeThingsWithin = FarThingsTo + 25f, DropThingsBeyond = FarThingsTo + 90f;
         private const double FarThingsMilliseconds = 3.0;
+        /// <summary>Tiles along a side of the blocks of the distant layer, which covers the whole map.</summary>
+        private const int DistantTiles = 128;
+        /// <summary>Seconds between making distant blocks again for trees that have grown or spread.</summary>
+        private const float DistantEvery = 0.25f;
         /// <summary>As large as on a tile drawn in full, so that one takes the other's place unseen.</summary>
         private const float FarTreeSize = 0.85f;
 
@@ -41,8 +47,19 @@ namespace UnityTTD.Game
             public GameObject Holder;
             public Mesh Mesh;
             public bool Stale;
+            /// <summary>Built or pulled down on, so that it does not wait its turn.</summary>
+            public bool Urgent;
         }
 
+        private readonly Dictionary<Vector2Int, Things> distant = new Dictionary<Vector2Int, Things>();
+        private Material distantMaterial;
+        private float distantNext;
+        /// <summary>When each block of the nearer layer was made, one pixel each, so that the distant
+        /// layer keeps its place until it has come.</summary>
+        private Texture2D thingsMade;
+        private float[] madeAt;
+        private bool madeChanged;
+        private const float NotMade = 1e9f;
         private readonly Dictionary<int, FarTree> farTrees = new Dictionary<int, FarTree>();
         private readonly Dictionary<int, FarBox> farBoxes = new Dictionary<int, FarBox>();
         private readonly Dictionary<string, Color32> farGrounds = new Dictionary<string, Color32>();
@@ -68,6 +85,8 @@ namespace UnityTTD.Game
             farPictures.filterMode = FilterMode.Bilinear;
             farPictures.wrapMode = TextureWrapMode.Clamp;
             farThingsMaterial = new Material(Resources.Load<Shader>("Far/Things")) { mainTexture = farPictures };
+            distantMaterial = new Material(farThingsMaterial);
+            distantMaterial.SetFloat("_Distant", 1f);
 
             var lines = list.text.Split('\n');
             int across = 1, rows = 1;
@@ -110,9 +129,77 @@ namespace UnityTTD.Game
         /// <summary>Snow, sand and Toyland have plants of their own, which have no pictures.</summary>
         private bool CanPictureTrees(TileCoord tile) => farPictures != null && !Toyland && simulation.ZoneAt(tile) == Zone.Normal;
 
-        private void FarThingsStale(int x, int y)
+        private void FarThingsStale(int x, int y, bool urgent = false)
         {
             if (things.TryGetValue(new Vector2Int(x / ThingTiles, y / ThingTiles), out var block)) block.Stale = true;
+            if (distant.TryGetValue(new Vector2Int(x / DistantTiles, y / DistantTiles), out var far))
+            {
+                far.Stale = true;
+                far.Urgent |= urgent;
+            }
+        }
+
+        private void MadeAt(Vector2Int block, float time)
+        {
+            var map = simulation.Map;
+            int across = (map.Width + ThingTiles - 1) / ThingTiles, up = (map.Height + ThingTiles - 1) / ThingTiles;
+            if (thingsMade == null)
+            {
+                thingsMade = new Texture2D(across, up, TextureFormat.RFloat, false, true)
+                {
+                    filterMode = FilterMode.Point,
+                    wrapMode = TextureWrapMode.Clamp,
+                };
+                madeAt = new float[across * up];
+                for (int i = 0; i < madeAt.Length; i++) madeAt[i] = NotMade;
+            }
+            madeAt[block.y * across + block.x] = time;
+            madeChanged = true;
+        }
+
+        private void TellThingShaders()
+        {
+            if (thingsMade == null) return;
+            if (madeChanged)
+            {
+                madeChanged = false;
+                thingsMade.SetPixelData(madeAt, 0);
+                thingsMade.Apply();
+            }
+            Shader.SetGlobalTexture("_FarMade", thingsMade);
+        }
+
+        /// <summary>
+        /// Makes the distant layer, all of it at first, and afterwards the blocks that have changed,
+        /// one at a time.
+        /// </summary>
+        private void UpdateDistantThings(bool allAtOnce)
+        {
+            var map = simulation.Map;
+            Vector2Int? next = null;
+            bool urgent = false;
+            for (int y = 0; y * DistantTiles < map.Height; y++)
+            {
+                for (int x = 0; x * DistantTiles < map.Width; x++)
+                {
+                    var at = new Vector2Int(x, y);
+                    if (!distant.TryGetValue(at, out var block))
+                    {
+                        MakeThings(at, true, true);
+                        continue;
+                    }
+                    if (!block.Stale) continue;
+                    if (allAtOnce) MakeThings(at, true, true);
+                    else if (next == null || block.Urgent && !urgent)
+                    {
+                        next = at;
+                        urgent = block.Urgent;
+                    }
+                }
+            }
+            if (next == null || !urgent && Time.unscaledTime < distantNext) return;
+            distantNext = Time.unscaledTime + DistantEvery;
+            MakeThings(next.Value, true, true);
         }
 
         /// <summary>Makes the blocks within sight of the camera, nearest first, as time allows.</summary>
@@ -122,6 +209,7 @@ namespace UnityTTD.Game
             var view = Camera.main;
             var eye = view != null ? view.transform.position : focus;
             var map = simulation.Map;
+            UpdateDistantThings(allAtOnce);
             float Away(Vector2Int block) =>
                 Vector3.Distance(eye, new Vector3((block.x + 0.5f) * ThingTiles, 0f, (block.y + 0.5f) * ThingTiles));
 
@@ -150,13 +238,14 @@ namespace UnityTTD.Game
             var taken = Stopwatch.StartNew();
             foreach (var block in wanted)
             {
-                MakeThings(block, allAtOnce);
+                MakeThings(block, allAtOnce, false);
                 if (!allAtOnce && taken.Elapsed.TotalMilliseconds > FarThingsMilliseconds) break;
             }
         }
 
-        private void MakeThings(Vector2Int block, bool allAtOnce)
+        private void MakeThings(Vector2Int block, bool allAtOnce, bool far)
         {
+            int side = far ? DistantTiles : ThingTiles;
             var map = simulation.Map;
             thingCorners.Clear();
             thingColours.Clear();
@@ -164,15 +253,16 @@ namespace UnityTTD.Game
             thingOffsets.Clear();
             thingFeet.Clear();
             thingTriangles.Clear();
-            for (int y = block.y * ThingTiles; y < Mathf.Min(map.Height, (block.y + 1) * ThingTiles); y++)
+            if (far) AddDistantTrees(block);
+            for (int y = block.y * side; y < Mathf.Min(map.Height, (block.y + 1) * side); y++)
             {
-                for (int x = block.x * ThingTiles; x < Mathf.Min(map.Width, (block.x + 1) * ThingTiles); x++)
+                for (int x = block.x * side; x < Mathf.Min(map.Width, (block.x + 1) * side); x++)
                 {
                     var tile = new TileCoord(x, y);
                     switch (map[tile])
                     {
                         case TileType.Trees:
-                            if (CanPictureTrees(tile)) AddFarTrees(tile);
+                            if (!far && CanPictureTrees(tile)) AddFarTrees(tile);
                             break;
                         case TileType.House:
                             var building = map.BuildingAt(tile);
@@ -197,18 +287,24 @@ namespace UnityTTD.Game
                 }
             }
 
-            if (!things.TryGetValue(block, out var made)) things.Add(block, made = new Things());
+            var layer = far ? distant : things;
+            if (!layer.TryGetValue(block, out var made))
+            {
+                layer.Add(block, made = new Things());
+                if (!far) MadeAt(block, allAtOnce ? -10f : Time.unscaledTime);
+            }
             made.Stale = false;
+            made.Urgent = false;
             if (made.Holder == null)
             {
                 if (thingCorners.Count == 0) return;
-                made.Holder = new GameObject("Far things");
+                made.Holder = new GameObject(far ? "Distant things" : "Far things");
                 made.Holder.transform.SetParent(farRoot, false);
                 made.Mesh = new Mesh { indexFormat = IndexFormat.UInt32 };
                 made.Holder.AddComponent<MeshFilter>().sharedMesh = made.Mesh;
                 var shown = made.Holder.AddComponent<MeshRenderer>();
-                shown.sharedMaterial = farThingsMaterial;
-                shown.shadowCastingMode = ShadowCastingMode.On;
+                shown.sharedMaterial = far ? distantMaterial : farThingsMaterial;
+                shown.shadowCastingMode = far ? ShadowCastingMode.Off : ShadowCastingMode.On;
                 // New ones fade in; those made again, as a tree grows, stay as they are.
                 var born = new MaterialPropertyBlock();
                 born.SetFloat(Born, allAtOnce ? -10f : Time.unscaledTime);
@@ -222,8 +318,8 @@ namespace UnityTTD.Game
             made.Mesh.SetUVs(2, thingFeet);
             made.Mesh.SetTriangles(thingTriangles, 0, false);
             // Trees are widened by the shader, beyond the corners given here.
-            made.Mesh.bounds = new Bounds(new Vector3((block.x + 0.5f) * ThingTiles, GameMap.MaxHeight * LevelHeight / 2f, (block.y + 0.5f) * ThingTiles),
-                new Vector3(ThingTiles + 4f, GameMap.MaxHeight * LevelHeight + 6f, ThingTiles + 4f));
+            made.Mesh.bounds = new Bounds(new Vector3((block.x + 0.5f) * side, GameMap.MaxHeight * LevelHeight / 2f, (block.y + 0.5f) * side),
+                new Vector3(side + 4f, GameMap.MaxHeight * LevelHeight + 6f, side + 4f));
         }
 
         private void AddThingCorner(Vector3 at, Color32 colour, Vector2 uv, Vector2 offset, Vector2 foot)
@@ -268,6 +364,45 @@ namespace UnityTTD.Game
                 AddThingCorner(spot, none, new Vector2(uv.xMax, uv.yMax), new Vector2(wide, high + low), foot);
                 AddThingCorner(spot, none, new Vector2(uv.xMax, uv.yMin), new Vector2(wide, low), foot);
                 AddThingFace(first, first + 1, first + 2, first + 3);
+            }
+        }
+
+        /// <summary>
+        /// One picture for the trees of each two by two tiles that has any, larger the more of the
+        /// four are wooded. A tree for every tree would be millions on the largest maps.
+        /// </summary>
+        private void AddDistantTrees(Vector2Int block)
+        {
+            var map = simulation.Map;
+            var none = new Color32(255, 255, 255, 0);
+            for (int y = block.y * DistantTiles; y < Mathf.Min(map.Height, (block.y + 1) * DistantTiles); y += 2)
+            {
+                for (int x = block.x * DistantTiles; x < Mathf.Min(map.Width, (block.x + 1) * DistantTiles); x += 2)
+                {
+                    int wooded = 0;
+                    var first = default(TileCoord);
+                    var middle = Vector2.zero;
+                    for (int i = 0; i < 4; i++)
+                    {
+                        var tile = new TileCoord(x + i % 2, y + i / 2);
+                        if (!map.Contains(tile) || map[tile] != TileType.Trees || !CanPictureTrees(tile)) continue;
+                        if (wooded++ == 0) first = tile;
+                        middle += new Vector2(tile.X + 0.5f, tile.Y + 0.5f);
+                    }
+                    if (wooded == 0 || !farTrees.TryGetValue(TreeModelAt(first, 0), out var tree)) continue;
+                    middle /= wooded;
+                    var spot = new Vector3(middle.x, 0f, middle.y);
+                    spot.y = GroundHeight(spot);
+                    float wide = tree.Wide * FarTreeSize * (1f + 0.35f * (wooded - 1)) / 2f;
+                    float high = tree.High * FarTreeSize * (1f + 0.1f * (wooded - 1)), low = -tree.Below * high;
+                    var uv = tree.Picture;
+                    int at = thingCorners.Count;
+                    AddThingCorner(spot, none, new Vector2(uv.xMin, uv.yMin), new Vector2(-wide, low), middle);
+                    AddThingCorner(spot, none, new Vector2(uv.xMin, uv.yMax), new Vector2(-wide, high + low), middle);
+                    AddThingCorner(spot, none, new Vector2(uv.xMax, uv.yMax), new Vector2(wide, high + low), middle);
+                    AddThingCorner(spot, none, new Vector2(uv.xMax, uv.yMin), new Vector2(wide, low), middle);
+                    AddThingFace(at, at + 1, at + 2, at + 3);
+                }
             }
         }
 
@@ -328,6 +463,7 @@ namespace UnityTTD.Game
         {
             var was = things[block];
             things.Remove(block);
+            MadeAt(block, NotMade);
             if (was.Holder == null) return;
             Destroy(was.Mesh);
             Destroy(was.Holder);
@@ -340,6 +476,14 @@ namespace UnityTTD.Game
                 if (block.Mesh != null) Destroy(block.Mesh);
             }
             things.Clear();
+            if (thingsMade != null) Destroy(thingsMade);
+            thingsMade = null;
+            foreach (var block in distant.Values)
+            {
+                if (block.Mesh != null) Destroy(block.Mesh);
+            }
+            distant.Clear();
+            if (distantMaterial != null) Destroy(distantMaterial);
             if (farThingsMaterial != null) Destroy(farThingsMaterial);
             if (farPictures != null) Destroy(farPictures);
         }

@@ -6,6 +6,7 @@ Shader "UnityTTD/Far things"
     Properties
     {
         _MainTex ("Pictures of trees", 2D) = "white" {}
+        _Distant ("1 for the layer beyond the nearer one", Float) = 0
     }
     SubShader
     {
@@ -24,6 +25,12 @@ Shader "UnityTTD/Far things"
         // Set by the game: the time now, and when a block of these was first made.
         float _FarNow;
         float _Born;
+        // Set by the game: when each block of the nearer layer was made, one pixel for each.
+        TEXTURE2D(_FarMade);
+
+        CBUFFER_START(UnityPerMaterial)
+            float _Distant;
+        CBUFFER_END
 
         struct Attributes
         {
@@ -55,7 +62,14 @@ Shader "UnityTTD/Far things"
             // Each goes at a distance of its own, so that they thin out and end in no line.
             float3 foot = float3(input.foot.x, at.y, input.foot.y);
             float goes = 0.125 + 0.875 * Hash(input.foot + (tree ? input.positionOS.xz : 0));
-            output.keep = saturate((goes - Farness(foot)) * 8) * saturate((_FarNow - _Born) * 4);
+            float stays = saturate((goes - Farness(foot)) * 8);
+            if (_Distant > 0.5)
+            {
+                // The distant layer comes as the nearer one goes, and stays until that one is there.
+                float made = _FarMade.Load(int3(floor(input.foot / _FarRange.z), 0)).r;
+                output.keep = 1 - stays * saturate((_FarNow - made) * 4);
+            }
+            else output.keep = stays * saturate((_FarNow - _Born) * 4);
             bool gone = output.keep <= 0 || (tree ? _FarShown.x : _FarShown.y) < 0.5;
             if (tree)
             {

@@ -235,10 +235,38 @@ namespace UnityTTD.Game
             return sign;
         }
 
+        /// <summary>Seen from farther than this, a vehicle is too small to make out.</summary>
+        private const float VehicleDotsBeyond = 450f;
+
+        /// <summary>From high up each vehicle is marked with a dot in its owner's colour, as it would not be seen.</summary>
+        private void DrawFarVehicles()
+        {
+            var orbit = Orbit();
+            if (!world.Streamed || orbit == null || orbit.Distance < VehicleDotsBeyond) return;
+            var camera = Camera.main;
+            float size = 3f, edge = 1f;
+            var was = GUI.color;
+            foreach (var (at, owner) in world.VehiclePlaces())
+            {
+                var point = camera.WorldToScreenPoint(at);
+                if (!NearScreen(point)) continue;
+                var dot = new Rect(point.x / uiScale - size / 2f, (Screen.height - point.y) / uiScale - size / 2f, size, size);
+                if (OverBars(dot)) continue;
+                // A dark rim, so that a green or brown one is not lost in the land.
+                GUI.color = Color.black;
+                GUI.DrawTexture(new Rect(dot.x - edge, dot.y - edge, size + 2f * edge, size + 2f * edge), Texture2D.whiteTexture);
+                GUI.color = owner >= 0 && owner < simulation.Companies.Count
+                    ? WorldView.CompanyColours[(int)simulation.Companies[owner].Colour] : Color.white;
+                GUI.DrawTexture(dot, Texture2D.whiteTexture);
+            }
+            GUI.color = was;
+        }
+
         private void DrawMapSigns()
         {
             // Nothing here is a control, so there is only something to do when drawing.
             if (Event.current.type != EventType.Repaint) return;
+            DrawFarVehicles();
             // Names take no clicks, so that building tools work through them.
             foreach (var sign in SignsNow())
             {
