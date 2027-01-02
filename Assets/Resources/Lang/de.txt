@@ -804,3 +804,7 @@ New capacity=Neue Kapazität
 Cost of refit=Umbaukosten
 Refit train=Zug umbauen
 Industry chains: Ctrl+click an industry below to see only it, with this on its whole chain=Industrieketten: Strg+Klick auf eine Industrie unten zeigt nur sie, hiermit ihre ganze Kette
+Slow down=Langsamer
+Game speed=Spieltempo
+Tab: faster. Shift+Tab: slower.=Tab: schneller. Umschalt+Tab: langsamer.
+Only running at=Läuft nur mit
