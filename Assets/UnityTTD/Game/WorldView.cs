@@ -205,18 +205,46 @@ namespace UnityTTD.Game
         {
             foreach (var piece in Track.All)
             {
-                if ((simulation.Map.TrackAt(tile) & piece) == 0 || simulation.IsCurveTrack(tile, piece)) continue;
+                if ((simulation.Map.TrackAt(tile) & piece) == 0) continue;
+                if (simulation.IsCurveTrack(tile, piece) && !simulation.CurveTrackShows(tile, piece)) continue;
                 Track.Ends(piece, out var a, out var b);
                 var leg = new RailLeg(tile, a, b);
                 var kind = simulation.Map.RailTypeAt(tile);
-                if (kind == RailType.Rail && DrawStraightTrack(tile, leg, at)) continue;
-                float from = simulation.TrackEndsApart(leg, leg.In) ? ApartBy : 0f;
-                float to = simulation.TrackEndsApart(leg, leg.Out) ? 1f - ApartBy : 1f;
+                simulation.PieceSpan(leg, out float from, out float to);
+                if (from <= 0f && to >= 1f && kind == RailType.Rail && DrawStraightTrack(tile, leg, at)) continue;
+                if (simulation.TrackEndsApart(leg, leg.In)) from = Mathf.Max(from, ApartBy);
+                if (simulation.TrackEndsApart(leg, leg.Out)) to = Mathf.Min(to, 1f - ApartBy);
                 DrawRun(kind, t =>
                 {
                     simulation.TrackPoint(leg, Mathf.Lerp(from, to, t), out float x, out float y, out _, out _);
                     return new Vector3(x + 0.5f, 0f, y + 0.5f);
                 }, 6);
+            }
+        }
+
+        /// <summary>
+        /// A change to the ground or track on or beside a wide curve means drawing it again, and
+        /// its tiles, which may now show or hide pieces some way from the change.
+        /// </summary>
+        private void RedrawCurvesNear(HashSet<TileCoord> changed)
+        {
+            if (changed.Count == 0) return;
+            foreach (var curve in simulation.Curves)
+            {
+                bool near = false;
+                foreach (var leg in curve.Legs)
+                {
+                    for (int dy = -1; dy <= 1 && !near; dy++)
+                    {
+                        for (int dx = -1; dx <= 1 && !near; dx++) near = changed.Contains(leg.Tile.Offset(dx, dy));
+                    }
+                }
+                if (!near) continue;
+                foreach (var leg in curve.Legs) Await(leg.Tile);
+                if (!curves.TryGetValue(curve, out var shown)) continue;
+                Destroy(shown.gameObject);
+                curves.Remove(curve);
+                curveKinds.Remove(curve);
             }
         }
 
@@ -247,12 +275,14 @@ namespace UnityTTD.Game
                 curveKinds.Add(curve, KindOf(curve));
                 parent = holder;
                 var drawn = curve;
+                simulation.CurveSpan(curve, out float from, out float to);
                 DrawRun(KindOf(curve), t =>
                 {
-                    drawn.Point(t, out float x, out float y, out _, out _);
+                    drawn.Point(Mathf.Lerp(from, to, t), out float x, out float y, out _, out _);
                     // A curve may climb a hillside, so each point is put on the ground.
                     return OnGround(new Vector3(x + 0.5f, 0f, y + 0.5f));
                 }, curve.Legs.Count * 3);
+                LayCurve(holder);
                 if (Underground) Ghost(holder);
             }
         }
@@ -266,7 +296,7 @@ namespace UnityTTD.Game
         private const float ApartBy = 0.12f;
 
         /// <summary>Lays one kind of rail along a line: models bent to it, or else short straight bars.</summary>
-        private void DrawRun(RailType kind, System.Func<float, Vector3> point, int steps)
+        private void DrawRun(RailType kind, System.Func<float, Vector3> point, int steps, bool onGround = true)
         {
             var sleeper = new Color(0.35f, 0.25f, 0.18f);
             var steel = new Color(0.72f, 0.72f, 0.76f);
@@ -288,7 +318,7 @@ namespace UnityTTD.Game
 
                 if (modelled && (kind == RailType.Rail || kind == RailType.Electric))
                 {
-                    PutBentTrack(point, i / (float)steps, (i + 1) / (float)steps);
+                    PutBentTrack(point, i / (float)steps, (i + 1) / (float)steps, onGround);
                     if (kind != RailType.Electric) continue;
                     // Electric rail has a mast beside each run and a wire above.
                     int wired = parent.childCount;
@@ -554,6 +584,7 @@ namespace UnityTTD.Game
                 Await(span.Other(built));
                 foreach (var between in span.Between()) Await(between);
             }
+            RedrawCurvesNear(changed);
             DrawWaiting();
             RepaveAround(changed);
 

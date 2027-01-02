@@ -40,7 +40,7 @@ namespace UnityTTD.Game
                     float ground = GroundHeight(foot), height = middle.y - ground;
                     if (height > 0.05f) Shape(PrimitiveType.Cube, new Vector3(foot.x, ground + height / 2f, foot.z), new Vector3(0.1f, height, 0.1f), Stone);
                 }
-                DrawRun(free.RailType, Point, FreeTrackSteps);
+                DrawRun(free.RailType, Point, FreeTrackSteps, onGround: false);
                 if (!mouth) continue;
                 // An arch where the track goes under.
                 var side = free.HeightA < free.HeightB ? free.A : free.HeightB < free.HeightA ? free.B
