@@ -13,8 +13,7 @@
 TEXTURE2D(_BogPools);
 SAMPLER(sampler_BogPools);
 TEXTURE2D(_BogWaterPicture);
-// Smooth only between the smaller copies, as the game's other water.
-SAMPLER(sampler_PointRepeat);
+// Read with sampler_PointRepeat, which the render pipeline declares.
 float4 _BogSlide;
 float _BogTime;
 
