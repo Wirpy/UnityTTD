@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace UnityTTD.Core
 {
@@ -35,20 +37,25 @@ namespace UnityTTD.Core
             int grass = 0;
             // On a small arctic map the snow starts low, and heath has to make do with what is below it.
             int hills = Math.Max(1, Math.Min(3, below - 1));
-            for (int index = 0; index < map.Area; index++)
+            // Each tile is scored by itself, so the rows are shared between the processors.
+            Parallel.For(0, map.Height, () => 0, (row, _, counted) =>
             {
-                var tile = new TileCoord(index % map.Width, index / map.Width);
-                bog[index] = heath[index] = -1;
-                if (map[tile] != TileType.Grass || map.CoverAt(tile) != GroundCover.None || map.UnderBridge(tile)) continue;
-                grass++;
-                int height = map.TileHeight(tile);
-                if (height >= below) continue;
-                double ragged = 0.25 * edge.At(tile.X, tile.Y);
-                int steps = toWater[index];
-                double wet = steps < 0 ? 0 : Math.Max(0, 1 - steps / (double)WetReach);
-                if (map.IsFlat(tile)) bog[index] = (float)(damp.At(tile.X, tile.Y) + ragged + 0.35 * wet);
-                if (height >= hills) heath[index] = (float)(dry.At(tile.X, tile.Y) + ragged + (map.IsFlat(tile) ? 0 : 0.1));
-            }
+                for (int index = row * map.Width; index < (row + 1) * map.Width; index++)
+                {
+                    var tile = new TileCoord(index % map.Width, index / map.Width);
+                    bog[index] = heath[index] = -1;
+                    if (map[tile] != TileType.Grass || map.CoverAt(tile) != GroundCover.None || map.UnderBridge(tile)) continue;
+                    counted++;
+                    int height = map.TileHeight(tile);
+                    if (height >= below) continue;
+                    double ragged = 0.25 * edge.At(tile.X, tile.Y);
+                    int steps = toWater[index];
+                    double wet = steps < 0 ? 0 : Math.Max(0, 1 - steps / (double)WetReach);
+                    if (map.IsFlat(tile)) bog[index] = (float)(damp.At(tile.X, tile.Y) + ragged + 0.35 * wet);
+                    if (height >= hills) heath[index] = (float)(dry.At(tile.X, tile.Y) + ragged + (map.IsFlat(tile) ? 0 : 0.1));
+                }
+                return counted;
+            }, counted => Interlocked.Add(ref grass, counted));
             CoverBest(map, bog, (int)(grass * bogShare), GroundCover.Bog);
             CoverBest(map, heath, (int)(grass * heathShare), GroundCover.Heath);
             CloseHoles(map);

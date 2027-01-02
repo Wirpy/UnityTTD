@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 
 namespace UnityTTD.Core
 {
@@ -89,7 +90,7 @@ namespace UnityTTD.Core
             var depth = new float[map.Area];
             var open = new float[map.Area];
             int free = 0;
-            for (int y = 0; y < map.Height; y++)
+            Parallel.For(0, map.Height, y =>
             {
                 for (int x = 0; x < map.Width; x++)
                 {
@@ -97,8 +98,11 @@ namespace UnityTTD.Core
                     bool dry = x < 3 || y < 3 || x >= map.Width - 3 || y >= map.Height - 3
                         || FromNeck(x, y, west, east) <= TownReach + 5 || map[new TileCoord(x, y)] != TileType.Grass;
                     depth[index] = dry ? float.MaxValue : (float)(broad.At(x, y) + 0.3 * shore.At(x, y) + 0.1 * fine.At(x, y));
-                    if (!dry) open[free++] = depth[index];
                 }
+            });
+            foreach (float value in depth)
+            {
+                if (value != float.MaxValue) open[free++] = value;
             }
             if (free == 0) return;
             float level = Below(open, free, Math.Min(1, LakeShares[amount] * map.Area / free));
@@ -163,7 +167,11 @@ namespace UnityTTD.Core
             {
                 if (map[new TileCoord(index % map.Width, index / map.Width)] == TileType.Water) water.Add(index);
             }
-            var inland = DistanceFrom(map, water);
+            float[] inland = null, fromRiver = null, fromFjord = null;
+            Parallel.Invoke(
+                () => inland = DistanceFrom(map, water),
+                () => fromRiver = valleys.Count > 0 ? DistanceFrom(map, valleys) : null,
+                () => fromFjord = fjords.Count > 0 ? DistanceFrom(map, fjords) : null);
             // Distances are looked up a little aside, and the land climbs from them faster in one place
             // than in another: otherwise its contours run in long straight lines and even steps.
             Noise asideX = new Noise(unchecked(seed * 269 + 127), 17), asideY = new Noise(unchecked(seed * 271 + 131), 17),
@@ -180,7 +188,6 @@ namespace UnityTTD.Core
                 double beyond = NeckDistance(x, y, west, east) - TownReach - 2;
                 return 1 + Math.Max(0, beyond - 12 * asideX.At(y, x)) * Ease(y, x);
             }
-            var fromRiver = valleys.Count > 0 ? DistanceFrom(map, valleys) : null;
             double plainWidth = Math.Min(26, 5 + map.ShorterSide / 80.0);
             double ValleyFloor(int x, int y)
             {
@@ -190,7 +197,6 @@ namespace UnityTTD.Core
                 return away < plainEnd ? 1 : 1.6 + (away - plainEnd) * (0.15 + 0.4 * Ease(x, y));
             }
             // The walls of a fjord are at their highest a little way back from the water.
-            var fromFjord = fjords.Count > 0 ? DistanceFrom(map, fjords) : null;
             double wallWidth = peak * 1.3;
             double FjordWall(int x, int y)
             {
@@ -221,7 +227,7 @@ namespace UnityTTD.Core
             for (int more = 0; more < 8 && Highest(anywhere: false) < wanted; more++) start -= 0.08;
 
             var height = new int[map.Width + 1, map.Height + 1];
-            for (int x = 0; x <= map.Width; x++)
+            Parallel.For(0, map.Width + 1, x =>
             {
                 for (int y = 0; y <= map.Height; y++)
                 {
@@ -248,7 +254,7 @@ namespace UnityTTD.Core
                     level = Math.Min(level, ValleyFloor(x, y));
                     height[x, y] = Math.Max(1, Math.Min(peak, (int)Math.Round(level)));
                 }
-            }
+            });
 
             for (int y = 0; y < map.Height; y++)
             {
@@ -259,10 +265,7 @@ namespace UnityTTD.Core
                 }
             }
             LowerSteepCorners(height);
-            for (int y = 0; y <= map.Height; y++)
-            {
-                for (int x = 0; x <= map.Width; x++) map.SetCornerHeight(x, y, height[x, y]);
-            }
+            map.SetCornerHeights(height);
             FloodSeaLevel(map);
         }
 
@@ -335,7 +338,7 @@ namespace UnityTTD.Core
                 stocking = new Noise(unchecked(seed * 283 + 149), 11);
             var random = new GameRandom(unchecked(seed * 193 + 61));
             var wood = new float[map.Area];
-            for (int y = 0; y < map.Height; y++)
+            Parallel.For(0, map.Height, y =>
             {
                 for (int x = 0; x < map.Width; x++)
                 {
@@ -343,7 +346,7 @@ namespace UnityTTD.Core
                     double slopes = 0.3 * Ramp((map.TileHeight(new TileCoord(x, y)) - 5) / 8.0);
                     wood[y * map.Width + x] = (float)(broad.At(x, y) + 0.4 * edge.At(x, y) + 0.15 * fine.At(x, y) + slopes);
                 }
-            }
+            });
             float start = Below((float[])wood.Clone(), wood.Length, 1 - ForestShares[Level(amount)]);
 
             for (int y = 0; y < map.Height; y++)

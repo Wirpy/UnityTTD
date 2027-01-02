@@ -55,6 +55,23 @@ namespace UnityTTD.Core
 
         public bool ContainsCorner(int x, int y) => x >= 0 && y >= 0 && x <= Width && y <= Height;
 
+        /// <summary>
+        /// Gives every corner its height at once, as map making does: what SetCornerHeight would do
+        /// corner by corner, but marking each tile as changed only once.
+        /// </summary>
+        internal void SetCornerHeights(int[,] height)
+        {
+            roadRoutes.Clear();
+            for (int y = 0; y <= Height; y++)
+            {
+                for (int x = 0; x <= Width; x++) heights[y * (Width + 1) + x] = (byte)height[x, y];
+            }
+            for (int y = 0; y < Height; y++)
+            {
+                for (int x = 0; x < Width; x++) changedTiles.Add(new TileCoord(x, y));
+            }
+        }
+
         internal void SetCornerHeight(int x, int y, int height)
         {
             roadRoutes.Clear();
