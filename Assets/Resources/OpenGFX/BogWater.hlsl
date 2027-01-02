@@ -7,7 +7,7 @@
 // bog's edge: both as in BogPools.cs.
 #define BOG_SPAN 32.0
 #define BOG_REACH 0.75
-#define BOG_RAGGED 0.9
+#define BOG_RAGGED 1.4
 #define BOG_SHRINK 3.0
 
 TEXTURE2D(_BogPools);
@@ -21,7 +21,9 @@ float _BogTime;
 float BogShore(float2 place, float reach, float2 across, float2 down)
 {
     float2 pool = SAMPLE_TEXTURE2D_GRAD(_BogPools, sampler_BogPools, place / BOG_SPAN, across / BOG_SPAN, down / BOG_SPAN).rg;
-    return min((pool.r - 0.5) * 2, (reach + (pool.g - 0.5) * BOG_RAGGED - BOG_REACH) * BOG_SHRINK);
+    // Ragged only toward the bog's edge: in the middle it would punch holes in the pools.
+    float ragged = (pool.g - 0.5) * BOG_RAGGED * saturate((1 - reach) * 4);
+    return min((pool.r - 0.5) * 2, (reach + ragged - BOG_REACH) * BOG_SHRINK);
 }
 
 // The height of small waves: two sheets of it that pass each other.

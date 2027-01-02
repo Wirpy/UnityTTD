@@ -20,7 +20,7 @@ namespace UnityTTD.Game
         /// 1 in the middle, give or take a ragged Ragged), and this many tiles of pool go to a step
         /// of 1. As in BogWater.hlsl.
         /// </summary>
-        private const float Reach = 0.75f, Ragged = 0.9f, Shrink = 3f;
+        private const float Reach = 0.75f, Ragged = 1.4f, Shrink = 3f;
 
         private static float[] shores, heights;
         private static Texture2D picture;
@@ -34,7 +34,7 @@ namespace UnityTTD.Game
             Make();
             int column = Mathf.FloorToInt(x * Fine) & Size - 1, row = Mathf.FloorToInt(y * Fine) & Size - 1;
             int at = row * Size + column;
-            return Mathf.Min(shores[at], (reach + (heights[at] - 0.5f) * Ragged - Reach) * Shrink);
+            return Mathf.Min(shores[at], (reach + (heights[at] - 0.5f) * Ragged * Mathf.Clamp01((1f - reach) * 4f) - Reach) * Shrink);
         }
 
         /// <summary>
