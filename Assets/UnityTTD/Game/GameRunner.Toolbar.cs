@@ -84,9 +84,8 @@ namespace UnityTTD.Game
             if (!editing)
             {
                 // Only the host of a shared game sets its speed.
-                buttons.Add(Button("pause", Joined ? "The host sets the speed." : "Pause", _ => speed = speed == 0f ? 1f : 0f, speed == 0f, Joined));
-                buttons.Add(Button("fast", "Fast forward", at => Drop("speed", at,
-                    Array.ConvertAll(Speeds, one => Item($"{one}x speed", () => speed = one))), speed > 1f, Joined));
+                buttons.Add(Button("pause", Joined ? "The host sets the speed." : "Pause", _ => TogglePause(), speed == 0f, Joined));
+                buttons.Add(Button("fast", "Fast forward", _ => ToggleFastForward(), speed > 1f, Joined));
             }
             buttons.Add(Button("menu", "Options", at => Drop("options", at,
                 Item("Game options", () => Show(Screens.Options)),
@@ -304,7 +303,7 @@ namespace UnityTTD.Game
             if (slides) DrawTicker(new Rect(middle.x + 4f, middle.y, middle.width - 8f, middle.height), words, wide);
             if (GUI.Button(money, Money(MyCompany.Money), style) && !simulation.Editing) ToggleCompanyWindow(Window.Finances, localCompany);
 
-            DrawMessage(whole.y);
+            DrawMessage(DrawSpeedBar(whole));
         }
 
         /// <summary>The words now sliding past in the status bar, and when they began.</summary>
