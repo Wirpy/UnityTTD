@@ -477,7 +477,11 @@ namespace UnityTTD.Game
                     bool visible = simulation.CarPosition(train, car, out float x, out float y, out float dx, out float dy);
                     cars[car].gameObject.SetActive(visible);
                     if (!visible) continue;
-                    if (car > 0 && car < train.Cars && !train.Wagons[car - 1].IsCarriage && !train.Wagons[car - 1].IsEngine) ShowLoad(cars[car], train.Wagons[car - 1].Load > 0);
+                    if (car > 0 && car < train.Cars && !train.Wagons[car - 1].IsCarriage && !train.Wagons[car - 1].IsEngine) 
+                    {
+                        var wagon = train.Wagons[car - 1];
+                        ShowLoad(cars[car], WagonNumber(wagon.CargoId), wagon.Load, simulation.WagonCapacity(wagon, train.RailType));
+                    }
                     train.GetCar(car, out var leg, out var fraction);
                     if (leg.Free != null) PlaceOnFreeTrack(cars[car], leg, fraction);
                     else if (leg.Span != null || simulation.Map.SpanAt(leg.Tile) != null)

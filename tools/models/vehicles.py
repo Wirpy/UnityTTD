@@ -7,6 +7,7 @@ import random
 from kit import Model, paint
 
 LOAD = 200000
+STEPS = 4                                   # how many looks a load has, as in CargoPiles.LoadSteps
 DEEP, DARK, LOW, MID, HIGH, LIGHT = '#0c2468', '#14347c', '#1c448c', '#285ca4', '#3878bc', '#4898d8'
 IRON, SOOT, GREY, STEEL, PALE = '#303030', '#202020', '#505050', '#747474', '#9c9c9c'
 GLASS = paint('glass', '#404064', '#505074', '#646488', '#8484a4')
@@ -256,44 +257,60 @@ def body(m, cargo, back, front, half):
                 m.box(x, x + .4, s * (half - .4), s * half, 3, 5.6, PALE)
 
 
-def load(cargo, back, front, half):
-    """What a bed made by `bed` carries, sitting on its floor."""
+def heap(m, what, rnd, back, front, half, floor, edge, top, ridge, jitter):
+    """Something loose: `edge` high along the sides, `top` down the middle and `ridge` more along the spine."""
+    across = [-half, -half * .5, 0, half * .5, half]
+    along = [back + (front - back) * i / 7 for i in range(8)]
+    high = [[edge if i in (0, 7) or j in (0, 4) else max(floor + .1, top + (j == 2) * ridge + rnd.uniform(*jitter)) for j in range(5)] for i in range(8)]
+    for i in range(7):
+        for j in range(4):
+            a, b, c, d = ((along[p], across[q], high[p][q]) for p, q in ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)))
+            m.face([a, b, c], what, (0, 0, 1))
+            m.face([a, c, d], what, (0, 0, 1))
+
+
+# For each loose cargo: its paint, the floor it lies on, and the heights of a full load at the
+# sides and down the middle.
+LOOSE = {
+    'coal': (paint('speckle', '#101010', '#202020', '#181818', '#303030', '#404040'), 3, 5.6, 6.9),
+    'grain': (paint('speckle', '#d8a830', '#c49428', '#e8bc44'), 5, 6.2, 7.4),
+    'iron_ore': (paint('speckle', '#7c3418', '#642810', '#944824', '#541c0c'), 3, 4.6, 5.8),
+}
+
+
+def load(cargo, back, front, half, step=STEPS):
+    """What a bed made by `bed` carries, sitting on its floor, `step` quarters full."""
     m, rnd = Model(), random.Random(cargo)
     back, front, half = back + .5, front - .5, half - .5
-    if cargo == 'coal':
-        coal = paint('speckle', '#101010', '#202020', '#181818', '#303030', '#404040')
-        across = [-half, -half * .5, 0, half * .5, half]
-        along = [back + (front - back) * i / 7 for i in range(8)]
-        high = [[5.6 if i in (0, 7) or j in (0, 4) else 6.9 + (j == 2) * .9 + rnd.uniform(-.45, .5) for j in range(5)] for i in range(8)]
-        for i in range(7):
-            for j in range(4):
-                a, b, c, d = ((along[p], across[q], high[p][q]) for p, q in ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)))
-                m.face([a, b, c], coal, (0, 0, 1))
-                m.face([a, c, d], coal, (0, 0, 1))
+    if cargo in LOOSE:
+        what, floor, edge, top = LOOSE[cargo]
+        part = step / STEPS
+        if step == 1:                                           # a first mound in the middle
+            short = (front - back) * .2
+            back, front, edge, part = back + short, front - short, floor + .05, .5
+        elif step < STEPS:
+            edge = floor + (edge - floor) * part
+        heap(m, what, rnd, back, front, half, floor, edge, floor + (top - floor) * part, (.9 if cargo == 'coal' else .7) * part,
+             (-.45, .5) if cargo == 'coal' else (-.35, .4))
     elif cargo == 'wood':
         bark = [paint('bark', '#603c08', '#4c2c04', '#784c18', '#583410'), paint('bark', '#6c4418', '#583008', '#7c5420', '#4c2c04')]
         cut = paint('speckle', '#c49c5c', '#b88c4c', '#d0ac70')
-        r = 1.05
+        r, left = 1.05, (2, 3, 5, 6)[step - 1]
         for row, count in enumerate((3, 2, 1)):
             for i in range(count):
                 y, z = (i - (count - 1) / 2) * 2 * r, 3.35 + r + row * r * 1.75
-                m.tube('x', (y, z), back - rnd.uniform(0, .5), front - rnd.uniform(0, .6), r, bark[(row + i) % 2], 8, cap=cut)
-    elif cargo in ('grain', 'iron_ore'):
-        what = paint('speckle', '#d8a830', '#c49428', '#e8bc44') if cargo == 'grain' else paint('speckle', '#7c3418', '#642810', '#944824', '#541c0c')
-        base = 6.2 if cargo == 'grain' else 4.6
-        across = [-half, -half * .5, 0, half * .5, half]
-        along = [back + (front - back) * i / 7 for i in range(8)]
-        high = [[base if i in (0, 7) or j in (0, 4) else base + 1.2 + (j == 2) * .7 + rnd.uniform(-.35, .4) for j in range(5)] for i in range(8)]
-        for i in range(7):
-            for j in range(4):
-                a, b, c, d = ((along[p], across[q], high[p][q]) for p, q in ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)))
-                m.face([a, b, c], what, (0, 0, 1))
-                m.face([a, c, d], what, (0, 0, 1))
-    else:                                                        # steel: bars in bundles
+                ends = back - rnd.uniform(0, .5), front - rnd.uniform(0, .6)
+                if left > 0:
+                    m.tube('x', (y, z), *ends, r, bark[(row + i) % 2], 8, cap=cut)
+                left -= 1
+    else:                                                       # steel: bars in bundles
+        left = (2, 4, 5, 7)[step - 1]
         for row, count in enumerate((4, 3)):
             for i in range(count):
                 y = (i - (count - 1) / 2) * half * .5
-                m.box(back + .4 * row, front - .4 * row, y - .55, y + .55, 3 + row * 1.2, 4.1 + row * 1.2, '#7c5834' if (row + i) % 2 else '#8c94a0')
+                if left > 0:
+                    m.box(back + .4 * row, front - .4 * row, y - .55, y + .55, 3 + row * 1.2, 4.1 + row * 1.2, '#7c5834' if (row + i) % 2 else '#8c94a0')
+                left -= 1
     return m
 
 
@@ -624,6 +641,13 @@ def power_car(roof, nose, top=9.4):
 
 
 TRUCK_BED, WAGON_BED = (-10.3, 3.8, 3.6), (-10, 10, 3.7)
+
+
+def load_number(number, step):
+    """The model of a truck's or wagon's load, `step` quarters full, as in WorldView.Models.cs."""
+    return LOAD + (10000 * step if step < STEPS else 0) + number
+
+
 MODELS = {3284: bus, 3092: lambda: bus(2), 3476: lambda: bus(3), 2733: carriage, 2905: jubilee, 2913: streamliner, 2921: tank_engine,
           2929: lambda: diesel(False), 2933: lambda: diesel(True),
           2949: lambda: railcar('#c8ccd0', MID, LOW), 2957: lambda: railcar(MID, PALE, STEEL),
@@ -635,10 +659,12 @@ for _truck, _wagon, _cargo in ((3292, 2737, 'coal'), (3348, 2765, 'wood'), (3300
     for _shape, _step in NEWER.items():
         MODELS[_truck + _step] = lambda c=_cargo, k=_shape: truck(c, k)
         if _cargo not in CLOSED:
-            MODELS[LOAD + _truck + _step] = lambda c=_cargo: load(c, *TRUCK_BED)
+            for _full in range(1, STEPS + 1):
+                MODELS[load_number(_truck + _step, _full)] = lambda c=_cargo, f=_full: load(c, *TRUCK_BED, f)
     MODELS[_wagon] = lambda c=_cargo: wagon(c)
     if _cargo not in CLOSED:
-        MODELS[LOAD + _wagon] = lambda c=_cargo: load(c, *WAGON_BED)
+        for _full in range(1, STEPS + 1):
+            MODELS[load_number(_wagon, _full)] = lambda c=_cargo, f=_full: load(c, *WAGON_BED, f)
 
 # Monorail and maglev cars: the same bodies, without wheels.
 for _base, _kind in ((400000, 'monorail'), (500000, 'maglev')):
