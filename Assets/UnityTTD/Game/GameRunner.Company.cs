@@ -9,7 +9,7 @@ namespace UnityTTD.Game
     /// <summary>The windows for running a big company: vehicles, stations, towns, industries, subsidies and news.</summary>
     public partial class GameRunner
     {
-        private enum Window { None, Vehicles, Stations, Towns, Industries, Subsidies, Graphs, News, Orders, Info, Chain, Keys, Finances, Companies, Goals, Map, Editor, Build, Options, Vehicle, Details, Refit, Replace, Depot, Buy, Music, CargoHistory, SeeThrough, Signs, ExtraView, Performance, Company, Infrastructure, League, Rating }
+        private enum Window { None, Vehicles, Stations, Towns, Industries, Subsidies, Graphs, News, Orders, Info, Chain, Keys, Finances, Companies, Goals, Map, Editor, Build, Options, Vehicle, Details, Refit, Replace, Depot, Buy, Music, CargoHistory, SeeThrough, Signs, ExtraView, Performance, Company, Infrastructure, League, Rating, Authority }
 
         private VehicleKind listKind { get => current.ListKind; set => current.ListKind = value; }
         /// <summary>The group whose vehicles are listed, or 0 for all.</summary>
@@ -304,7 +304,7 @@ namespace UnityTTD.Game
             {
                 any = true;
                 if (showRatings)
-                    FigureRow(T("Passengers"), station.Served ? $"{station.Rating * 100 / StationRating.Maximum}%" : T("not visited"));
+                    FigureRow(T("Passengers"), station.Served ? RatingText(station.Rating) : T("not visited"));
                 else
                 {
                     FigureRow(T("Passengers"), station.Waiting.ToString("N0"));
@@ -317,7 +317,7 @@ namespace UnityTTD.Game
                 {
                     any = true;
                     var type = simulation.Cargo.Content.Cargo(id).name;
-                    if (showRatings) FigureRow(T(type), $"{cargo.Rating(id) * 100 / StationRating.Maximum}%");
+                    if (showRatings) FigureRow(T(type), RatingText(cargo.Rating(id)));
                     else
                     {
                         FigureRow(T(type), cargo.Waiting(id).ToString("N0"));
@@ -328,6 +328,7 @@ namespace UnityTTD.Game
             if (!any) GUILayout.Label(T("- None -"));
 
             GUILayout.Space(8f);
+            DrawExclusiveRights(tile, station != null ? station.Owner : stop.Owner);
             DrawAccepts(tile);
             GUILayout.BeginHorizontal();
             showRatings = GUILayout.Toggle(showRatings, T("Ratings"), GUI.skin.button, GUILayout.ExpandWidth(false));
@@ -336,6 +337,20 @@ namespace UnityTTD.Game
             DrawRenameButton(tile, name);
             GUILayout.EndHorizontal();
             DrawRenameField(tile);
+        }
+
+        /// <summary>How a cargo is rated, in a word and a share of the best, as OpenTTD shows it.</summary>
+        private string RatingText(int rating) => $"{T(CargoRatingWords[Mathf.Clamp(rating >> 5, 0, CargoRatingWords.Length - 1)])} ({rating * 100 / StationRating.Maximum}%)";
+
+        private static readonly string[] CargoRatingWords =
+            { "Appalling", "Very poor", "Poor", "Mediocre", "Good", "Very good", "Excellent", "Outstanding" };
+
+        private void DrawExclusiveRights(TileCoord tile, int owner)
+        {
+            var town = simulation.RightsTownAt(tile);
+            if (town == null || town.ExclusiveMonths == 0) return;
+            GUILayout.Label(town.ExclusiveCompany == owner ? T("This station has exclusive transport rights in this town.")
+                : $"{simulation.Companies[town.ExclusiveCompany].Name} {T("bought exclusive transport rights in this town.")}");
         }
 
         /// <summary>One line naming the few places most of those waiting are going.</summary>
@@ -510,11 +525,6 @@ namespace UnityTTD.Game
         private void DrawTownZone(int t)
         {
             if (Small(shownZone == t ? "Hide area" : "Show area")) shownZone = shownZone == t ? -1 : t;
-            foreach (var company in simulation.Companies)
-            {
-                if (company.Closed || company.Id == localCompany) continue;
-                GUILayout.Label($"{company.Name}: {Town.NameOfRating(simulation.Towns[t].RatingOf(company.Id))}");
-            }
         }
 
         /// <summary>A large map has thousands of industries, too many to list.</summary>
@@ -528,13 +538,32 @@ namespace UnityTTD.Game
             FigureRow(T("Council"), T(Town.NameOfRating(town.RatingOf(localCompany))) + (town.HasStatue(localCompany) ? $". {T("Has your statue")}" : ""));
             DrawTownAccepts(town);
             DrawTownFigures(t);
-            DrawTownZone(t);
             if (town.ExclusiveMonths > 0) GUILayout.Label($"{simulation.Companies[town.ExclusiveCompany].Name} has exclusive transport rights for {town.ExclusiveMonths} more months.");
             if (town.RoadWorkMonths > 0) GUILayout.Label($"Road works for {town.RoadWorkMonths} more months.");
+            if (Small("Local Authority")) Open(Window.Authority, Subject.Town, default, t);
+        }
+
+        /// <summary>
+        /// A town's council, in its own window as in OpenTTD: what it thinks of each company and
+        /// what can be bought from it.
+        /// </summary>
+        private void DrawAuthority(int t)
+        {
+            if (t >= simulation.Towns.Count) return;
+            var town = simulation.Towns[t];
+            DrawTownZone(t);
+            GUILayout.Label(T("Transport company ratings:"));
+            foreach (var company in simulation.Companies)
+            {
+                if (company.Closed) continue;
+                FigureRow(company.Name, T(Town.NameOfRating(town.RatingOf(company.Id))) + (town.HasStatue(company.Id) ? $". {T("Has a statue here")}" : ""));
+            }
+            GUILayout.Space(8f);
+            GUILayout.Label(T("Actions available:"));
             foreach (var action in ActionOrder)
             {
                 GUI.enabled = simulation.Offers(town, action, localCompany).Ok && MyCompany.Money >= Simulation.CostOf(action);
-                if (GUILayout.Button($"{ActionNames[(int)action]}: {Money(simulation.Price(Simulation.CostOf(action)))}"))
+                if (GUILayout.Button($"{T(ActionNames[(int)action])}: {Money(simulation.Price(Simulation.CostOf(action)))}"))
                 {
                     Do(new TownActionCommand(t, action), r => Report(r, "Done."));
                 }
