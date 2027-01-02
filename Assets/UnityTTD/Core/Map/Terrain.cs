@@ -116,6 +116,26 @@ namespace UnityTTD.Core
             return south * (1 - fy) + north * fy;
         }
 
+        /// <summary>
+        /// Whether a tile's ground is drawn folded from its south-west corner to its north-east
+        /// one, which is when those two are level, or else along the other diagonal.
+        /// </summary>
+        public bool FoldsRising(TileCoord c) => SurfaceCorner(c, c.X, c.Y) == SurfaceCorner(c, c.X + 1, c.Y + 1);
+
+        /// <summary>
+        /// The height in levels of what a tile draws under a point: the two flat halves of its
+        /// ground, or of its foundation's top, carried on level beyond its edges. Road, track and
+        /// the rest are laid on this, so that none of them ends up under a foundation.
+        /// </summary>
+        public float DrawnHeight(TileCoord c, float x, float y)
+        {
+            float fx = Math.Max(0f, Math.Min(1f, x - c.X)), fy = Math.Max(0f, Math.Min(1f, y - c.Y));
+            int sw = SurfaceCorner(c, c.X, c.Y), se = SurfaceCorner(c, c.X + 1, c.Y);
+            int nw = SurfaceCorner(c, c.X, c.Y + 1), ne = SurfaceCorner(c, c.X + 1, c.Y + 1);
+            if (FoldsRising(c)) return fx >= fy ? sw + (se - sw) * fx + (ne - se) * fy : sw + (ne - nw) * fx + (nw - sw) * fy;
+            return fx + fy <= 1f ? sw + (se - sw) * fx + (nw - sw) * fy : ne + (nw - ne) * (1f - fx) + (se - ne) * (1f - fy);
+        }
+
         public IReadOnlyList<TileLayer> LayersAt(TileCoord c)
         {
             var list = layers.TryGetValue(c, out var spanLayers) ? spanLayers : NoLayers;
