@@ -11,7 +11,9 @@ public class OpenGfxImporter : AssetPostprocessor
         importer.filterMode = UnityEngine.FilterMode.Point;
         importer.mipmapEnabled = assetPath.EndsWith("/grass.png") || assetPath.EndsWith("/water.png")
             || assetPath.EndsWith("/rough.png") || assetPath.EndsWith("/rocks.png") || assetPath.EndsWith("/stone.png")
-            || assetPath.EndsWith("/crag.png") || assetPath.EndsWith("/bog.png") || assetPath.EndsWith("/heath.png");
+            || assetPath.EndsWith("/crag.png") || assetPath.EndsWith("/bog.png") || assetPath.EndsWith("/heath.png") || (assetPath.EndsWith("/reeds.png") || assetPath.EndsWith("/heather.png"));
+        // Thin leaves would fade away in the smaller copies without this.
+        importer.mipMapsPreserveCoverage = (assetPath.EndsWith("/reeds.png") || assetPath.EndsWith("/heather.png"));
         importer.npotScale = TextureImporterNPOTScale.None;
         importer.textureCompression = TextureImporterCompression.Uncompressed;
         importer.maxTextureSize = 4096;

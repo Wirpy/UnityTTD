@@ -41,7 +41,8 @@ namespace UnityTTD.Game
         }
 
         /// <summary>Three corners and three places on the picture for each bank, facing up.</summary>
-        private void AddBanks(TileCoord tile, int cut, List<Vector3> corners, List<Vector2> uvs, List<int> triangles)
+        private void AddBanks(TileCoord tile, int cut, List<Vector3> corners, List<Vector2> uvs, List<int> triangles,
+            List<int> earth)
         {
             float reach = (cut & cut - 1) == 0 ? BankReach : ShortBankReach;
             float height = simulation.Map.SurfaceCorner(tile, tile.X, tile.Y) * LevelHeight;
@@ -63,6 +64,10 @@ namespace UnityTTD.Game
                         corners.Add(new Vector3(tile.X + spot.x, height, tile.Y + spot.y));
                         uvs.Add(spot);
                     }
+                    // The bank's edge stands over the lower water, seen from out on it.
+                    var low = Vector3.up * (height - WaterSink);
+                    AddWall(new Vector3(tile.X + next.x, 0f, tile.Y + next.y) + low, new Vector3(tile.X + last.x, 0f, tile.Y + last.y) + low,
+                        corners, uvs, earth);
                     last = next;
                 }
             }

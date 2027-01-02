@@ -124,36 +124,70 @@ def dot(ground, y, x, colour, strength=1.):
     ground[at] = ground[at] * (1 - strength) + np.array(colour, float) * strength
 
 
-def reeds(g,rng,spots,n):
-    ys,xs=np.nonzero(spots)
-    for k in rng.choice(len(ys),min(n,len(ys)),replace=False):
-        y,x=ys[k],xs[k]
-        dot(g,y-1,x+1,(24,44,14),.6); dot(g,y-1,x+2,(24,44,14),.4)
-        for dx,h in ((-1,3),(0,5),(1,4)):
-            if rng.random()<.85:
-                for i in range(h): dot(g,y+i,x+dx,(134,140,64) if dx==0 else (104,120,46))
-                if dx==0: dot(g,y+h,x,(122,86,44)); dot(g,y+h-1,x,(122,86,44))
-def ponds(g,rng,level,cells):
-    f=rough(rng,cells)*.75+noise(rng,cells*3)*.25
-    t=np.quantile(f,level); rim=np.quantile(f,level-.035)
-    paint(g,f>rim,(92,80,48),.85)
-    w=f>t
-    paint(g,w,(52,92,140),1)
-    paint(g,w&~np.roll(w,-2,0),(30,56,96),1)      # shaded northern bank
-    glint=w&(rng.random(f.shape)>.985)
-    paint(g,glint,(140,180,210),1); paint(g,np.roll(glint,1,1)&w,(140,180,210),1)
-    return w, f>rim
 def bog():
-    """Wet grass with clear pools, and reeds round their shores."""
-    rng=np.random.default_rng(5); g=grassy()
-    d=rough(rng,9); paint(g,d>.6,(70,96,30),.35)
-    w,rim=ponds(g,rng,.91,7)
-    near=(noise(rng,12)>.45)
-    around=np.zeros_like(w)
-    for dy in (-7,0,7):
-        for dx in (-7,0,7): around|=np.roll(np.roll(rim,dy,0),dx,1)
-    reeds(g,rng,around&~rim&near,90); reeds(g,rng,(d>.8)&~rim,35)
-    sheet('bog',g,rng,.35)
+    """Wet, mossy grass. The pools are not part of it: the game lays them on as it draws (BogPools.cs)."""
+    rng = np.random.default_rng(5)
+    ground = grassy()
+    # Gentle patches and small tufts only: strong dark and light read as humps and hollows.
+    damp = rough(rng, 9)
+    paint(ground, damp > .55, (78, 92, 30), .25)
+    paint(ground, damp > .82, (112, 100, 40), .22)      # straw-coloured moss
+    for y, x in tufts(ground, rng, 260, np.clip((rough(rng, 12) - .35) * 1.3, 0, 1)):
+        dot(ground, y, x, (138, 132, 58), .7)
+        dot(ground, y + 1, x, (168, 156, 80), .45)
+    sheet('bog', ground, rng, .35)
+
+
+def reeds():
+    """Three clumps of reeds side by side, each 16 by 24, for the upright planes in bogs."""
+    rng = np.random.default_rng(8)
+    picture = np.zeros((24, 48, 4), np.uint8)
+    greens = [(96, 112, 44), (128, 134, 56), (156, 148, 72), (80, 100, 36)]
+    for clump in range(3):
+        left = clump * 16
+        for blade in range(11):
+            x = rng.uniform(3, 12)
+            lean = (x - 7.5) * rng.uniform(.01, .05) + rng.uniform(-.08, .08)
+            high = int(rng.uniform(9, 22) - abs(x - 7.5))
+            colour = greens[rng.integers(len(greens))]
+            for i in range(high):
+                at = int(np.clip(round(x + lean * i + lean * i * i / 30), 0, 15)) + left
+                shade = .6 + .5 * i / max(high, 1)
+                picture[23 - i, at] = (*np.clip(np.array(colour) * shade, 0, 255), 255)
+                if i < high * .35 and at + 1 < left + 16:
+                    picture[23 - i, at + 1] = (*np.clip(np.array(colour) * shade * .85, 0, 255), 255)
+        # Cattails stand over the leaves.
+        for x in rng.choice([4, 7, 10], clump % 2 + 1, replace=False):
+            top = int(rng.uniform(1, 5))
+            for i in range(top, 23):
+                picture[i, left + x] = (118, 116, 56, 255)
+            for i in range(top + 2, top + 7):
+                picture[i, left + x] = (128, 82, 40, 255)
+                picture[i, left + x + 1] = (92, 58, 30, 255)
+    Image.fromarray(picture).save(os.path.join(OUT, 'reeds.png'), optimize=True)
+
+
+def heather():
+    """Three low clumps of heather side by side, each 16 by 12, for the upright planes on heaths."""
+    rng = np.random.default_rng(21)
+    picture = np.zeros((12, 48, 4), np.uint8)
+    for clump in range(3):
+        left = clump * 16
+        for stalk in range(16):
+            x = rng.uniform(2, 13)
+            high = int(rng.uniform(6, 12) - abs(x - 7.5) * .5)
+            lean = (x - 7.5) * rng.uniform(.04, .12)
+            bloom = rng.random() < (.75, .6, .25)[clump]
+            for i in range(high):
+                at = int(np.clip(round(x + lean * i), 0, 15)) + left
+                if bloom and i >= high * .45:
+                    colour = (150, 96, 136) if rng.random() < .65 else (178, 126, 164)
+                else:
+                    colour = (56, 78, 34) if i < high * .35 else (88, 106, 46)
+                picture[11 - i, at] = (*colour, 255)
+                if i < high * .4 and at + 1 < left + 16:
+                    picture[11 - i, at + 1] = (50, 70, 30, 255)
+    Image.fromarray(picture).save(os.path.join(OUT, 'heather.png'), optimize=True)
 
 
 def heath():
@@ -175,4 +209,6 @@ def heath():
 if __name__ == '__main__':
     crag()
     bog()
+    reeds()
+    heather()
     heath()

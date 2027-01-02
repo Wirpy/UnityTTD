@@ -75,13 +75,18 @@ namespace UnityTTD.Game
                 trees[i] = new PlantedTree { Model = number, Place = Matrix4x4.TRS(spot, Quaternion.identity, Vector3.one * (size * stature)) };
             }
 
+            List(tile, trees);
+            return true;
+        }
+
+        private void List(TileCoord tile, PlantedTree[] trees)
+        {
             int index = tile.Y * simulation.Map.Width + tile.X;
             planted[index] = trees;
             var at = StandOf(tile);
             if (!stands.TryGetValue(at, out var stand)) stands.Add(at, stand = new Stand());
             stand.Tiles.Add(index);
             stand.Stale = true;
-            return true;
         }
 
         /// <summary>Takes a tile's trees off the lists. False if there were none.</summary>

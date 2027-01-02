@@ -28,6 +28,8 @@ Shader "UnityTTD/Far land"
         TEXTURE2D(_field1); TEXTURE2D(_field2); TEXTURE2D(_field3); TEXTURE2D(_field4);
         TEXTURE2D(_rough); TEXTURE2D(_rocks); TEXTURE2D(_crag); TEXTURE2D(_bog); TEXTURE2D(_heath);
 
+        #include "Assets/Resources/OpenGFX/BogWater.hlsl"
+
         CBUFFER_START(UnityPerMaterial)
             // The tile at the corner of this material's textures, and the tiles along their sides.
             float4 _Page;
@@ -134,7 +136,7 @@ Shader "UnityTTD/Far land"
                 if (kind == 0) colour = grass;
                 else if (kind == 2)
                 {
-                    colour = SAMPLE_TEXTURE2D_GRAD(_Water, sampler_Water, spot, across, down).rgb;
+                    colour = SAMPLE_TEXTURE2D_GRAD(_Water, sampler_Water, spot, across, down).rgb * OpenWaterShade(place);
                     // Banks across the corners, south-west round by north: see WorldView.Banks.cs.
                     int banks = (int)(info.a * 255 + 0.5);
                     if (banks != 0)
@@ -160,6 +162,8 @@ Shader "UnityTTD/Far land"
                 if (kind >= 5)
                 {
                     colour = Pictured(kind - 5, roads, rails, spot, across, down);
+                    // The bog's water is not in its picture.
+                    if (kind - 5 == 7) colour = BogFar(colour, place, across, down);
                     // Those two held which part of the picture.
                     roads = 0;
                     rails = 0;

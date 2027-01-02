@@ -43,6 +43,25 @@ namespace UnityTTD.Game
             return mask;
         }
 
+        /// <summary>
+        /// How far into the wild ground a place on a tile lies: 1 in the middle, 0 at a side with
+        /// other ground. u and v run from 0 to 1 over the tile. As cover() in tools/gfx/wild.py.
+        /// </summary>
+        public static float Reach(GameMap map, TileCoord tile, float u, float v)
+        {
+            var cover = map.CoverAt(tile);
+            float Same(int dx, int dy)
+            {
+                var next = tile.Offset(dx, dy);
+                return !map.Contains(next) || map[next] == TileType.Grass && map.CoverAt(next) == cover ? 1f : 0f;
+            }
+            // The corner of the tile's quarter, counted only where both sides beside it are wild.
+            int x = u < 0.5f ? -1 : 1, y = v < 0.5f ? -1 : 1;
+            float side = Same(x, 0), other = Same(0, y), corner = Same(x, y) * side * other;
+            float across = Mathf.Abs(u - 0.5f) * 2f, up = Mathf.Abs(v - 0.5f) * 2f;
+            return Mathf.Lerp(Mathf.Lerp(1f, side, across), Mathf.Lerp(other, corner, across), up);
+        }
+
         /// <summary>Where the tile's south-west corner lies on the sheet. It is 1 / Across wide.</summary>
         public static Vector2 Place(GameMap map, TileCoord tile)
         {
