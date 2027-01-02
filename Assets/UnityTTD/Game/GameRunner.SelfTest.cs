@@ -14,7 +14,7 @@ namespace UnityTTD.Game
 {
     /// <summary>
     /// The self-test of a built game, started by tools/selftest.ps1 (docs/SELFTEST.md):
-    /// UnityTTD -selftest folder [-selftestbaseline folder] [-selftestparts frames,pictures,scenarios]
+    /// UnityTTD -selftest folder [-selftestbaseline folder] [-selftestparts frames,pictures,scenarios,vehicles]
     /// It goes through fixed maps and views, writes what it found into the folder and quits.
     /// </summary>
     public partial class GameRunner
@@ -111,6 +111,7 @@ namespace UnityTTD.Game
         {
             var parts = (Argument("-selftestparts") ?? "frames,pictures,scenarios").Split(',');
             bool frames = parts.Contains("frames"), pictures = parts.Contains("pictures"), scenarios = parts.Contains("scenarios");
+            bool vehicles = parts.Contains("vehicles");
             QualitySettings.vSyncCount = 0;
             Application.targetFrameRate = -1;
             // The size on the command line is not always taken.
@@ -168,6 +169,7 @@ namespace UnityTTD.Game
                     yield return Picture("scenario-" + name, false);
                 }
             }
+            if (vehicles) yield return TimeVehicles();
             FinishSelfTest(frames, pictures, scenarios);
         }
 
@@ -299,6 +301,13 @@ namespace UnityTTD.Game
             if (frames) report.AppendLine("Frame time, middle / slowest 1%:").Append(testFrames);
             if (pictures) report.AppendLine("Pictures:").Append(testPictures);
             if (scenarios) report.AppendLine("Scenarios:").Append(testScenarios);
+            if (testSteps.Length > 0)
+            {
+                report.AppendLine("Milliseconds for one game step, nothing drawn (normal speed allows 50):");
+                report.AppendLine("  vehicles    whole   trains     road     rest    worst").Append(testSteps);
+                report.AppendLine("On screen near the buses (frames in milliseconds; speed 1.00 is normal):");
+                report.AppendLine("  vehicles   paused  running  updates    speed").Append(testDrawing);
+            }
             report.AppendLine($"Errors logged: {testErrors.Count}");
             foreach (var error in testErrors.Take(10)) report.AppendLine("  " + error);
             File.WriteAllText(Path.Combine(testFolder, "report.txt"), report.ToString());
