@@ -7,6 +7,16 @@ namespace UnityTTD.Tests
     public class CargoPileTests
     {
         [Test]
+        public void ALoadFillsByQuartersAndOnlyAFullOneLooksFull()
+        {
+            Assert.AreEqual(0, CargoPiles.LoadStep(0, 30));
+            Assert.AreEqual(1, CargoPiles.LoadStep(1, 30));
+            Assert.AreEqual(2, CargoPiles.LoadStep(15, 30));
+            Assert.AreEqual(3, CargoPiles.LoadStep(29, 30));
+            Assert.AreEqual(CargoPiles.LoadSteps, CargoPiles.LoadStep(30, 30));
+        }
+
+        [Test]
         public void MoreWaitingShowsMore()
         {
             Assert.AreEqual(0, CargoPiles.At(0));

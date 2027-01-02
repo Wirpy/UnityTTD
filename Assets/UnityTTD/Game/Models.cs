@@ -201,6 +201,14 @@ namespace UnityTTD.Game
             return shape.transform;
         }
 
+        /// <summary>Gives a copy made by <see cref="Add"/> another shape painted with the same material.</summary>
+        public void Change(Transform shape, int number)
+        {
+            var filter = shape.GetComponent<MeshFilter>();
+            var mesh = MeshOf(models[number]);
+            if (filter.sharedMesh != mesh) filter.sharedMesh = mesh;
+        }
+
         private static Mesh MeshOf(Model model)
         {
             if (model.Mesh == null)
