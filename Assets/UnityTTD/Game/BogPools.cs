@@ -16,29 +16,49 @@ namespace UnityTTD.Game
         private const int Size = Span * Fine;
 
         /// <summary>
-        /// Water shows only where a place lies at least this far into the bog (0 at a grassy side,
-        /// 1 in the middle, give or take a ragged Ragged), and this many tiles of pool go to a step
-        /// of 1. As in BogWater.hlsl.
+        /// Water keeps this far into the bog, 0.5 being its border and 1 the middle of a tile of it,
+        /// and this many tiles of pool go to a step of 1. Where that cuts a pool off, the cut wanders
+        /// by up to Wander tiles, which is less than it keeps in by, so that no water leaves the bog
+        /// and no cut runs straight along the tiles. As in BogWater.hlsl.
         /// </summary>
-        private const float Reach = 0.75f, Ragged = 1.4f, Shrink = 3f;
+        private const float Keep = 0.85f, Shrink = 3f, Wander = 0.32f, Thin = 0.14f;
 
         private static float[] shores, heights;
         private static Texture2D picture;
 
         /// <summary>
-        /// Tiles from the shore at a place on the map: above 0 in the water. reach is how far into
-        /// the bog the place is.
+        /// Tiles from the shore at a place on the map: above 0 in the water. bog says of a tile
+        /// whether it is bog, 1 or 0.
         /// </summary>
-        public static float Shore(float x, float y, float reach)
+        public static float Shore(float x, float y, System.Func<int, int, float> bog)
         {
             Make();
-            int column = Mathf.FloorToInt(x * Fine) & Size - 1, row = Mathf.FloorToInt(y * Fine) & Size - 1;
-            int at = row * Size + column;
-            return Mathf.Min(shores[at], (reach + (heights[at] - 0.5f) * Ragged * Mathf.Clamp01((1f - reach) * 4f) - Reach) * Shrink);
+            float pool = shores[At(x, y)], within = Reach(x, y, bog) - Keep;
+            // A pool cut down to less than Thin across is left out: it would be all bank.
+            float sliver = (Mathf.Max(pool, 0f) + within - Thin) * Shrink * 4f;
+            return Mathf.Min(pool, Mathf.Min(within * Shrink, sliver));
         }
 
         /// <summary>
-        /// Red: tiles from the shore, 0.5 at it. Green: noise that makes the edges ragged.
+        /// How far into the bog a place lies: between the middles of the tiles round it, after the
+        /// place has been moved about a little.
+        /// </summary>
+        private static float Reach(float x, float y, System.Func<int, int, float> bog)
+        {
+            float Move(float noise) => Mathf.Clamp((noise - 0.5f) * 3f, -1f, 1f) * Wander;
+            float u = x + Move(heights[At(x * 0.5f, y * 0.5f)]) - 0.5f;
+            float v = y + Move(heights[At(y * 0.5f + 11.3f, x * 0.5f + 5.7f)]) - 0.5f;
+            int left = Mathf.FloorToInt(u), below = Mathf.FloorToInt(v);
+            float over = u - left, up = v - below;
+            return Mathf.Lerp(Mathf.Lerp(bog(left, below), bog(left + 1, below), over),
+                Mathf.Lerp(bog(left, below + 1), bog(left + 1, below + 1), over), up);
+        }
+
+        private static int At(float x, float y) =>
+            (Mathf.FloorToInt(y * Fine) & Size - 1) * Size + (Mathf.FloorToInt(x * Fine) & Size - 1);
+
+        /// <summary>
+        /// Red: tiles from the shore, 0.5 at it. Green: noise that makes the cut edges wander.
         /// Alpha: water or not, which the smaller copies of the picture turn into how much water.
         /// </summary>
         public static Texture2D Picture()

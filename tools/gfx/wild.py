@@ -49,15 +49,13 @@ def cover(mask):
     return rows[:, low] * (1 - part) + rows[:, low + 1] * part
 
 
-def sheet(name, pattern, rng, fade, reach=False):
+def sheet(name, pattern, rng, fade):
     """pattern: colours of the wild ground, row 0 to the south. fade: how wide the edge is."""
     grass = np.asarray(Image.open(os.path.join(OUT, 'grass.png')).convert('RGB'), float)[::-1]
     grass = np.tile(grass, (SPAN, SPAN, 1))
     wander = .14 + .7 * rough(rng, 12)
     grain = rng.uniform(-.5, .5, (SIDE, SIDE)) * fade
     picture = np.tile(grass[:TILE, :TILE], (ACROSS, ACROSS, 1))
-    # With reach, the picture's alpha says how far into the wild ground each pixel lies.
-    alpha = np.zeros(picture.shape[:2])
     number = 0
     for mask in outlines():
         inside = cover(mask)
@@ -69,12 +67,9 @@ def sheet(name, pattern, rng, fade, reach=False):
                 wild = (np.round(wild * 2) / 2)[..., None]
                 row, column = divmod(number, ACROSS)
                 picture[row * TILE:(row + 1) * TILE, column * TILE:(column + 1) * TILE] = grass[part] * (1 - wild) + pattern[part] * wild
-                alpha[row * TILE:(row + 1) * TILE, column * TILE:(column + 1) * TILE] = inside
                 number += 1
     image = Image.fromarray(np.clip(picture[::-1], 0, 255).astype('uint8'))
     image = image.quantize(128, dither=Image.Dither.NONE).convert('RGBA')
-    if reach:
-        image.putalpha(Image.fromarray(np.round(np.clip(alpha[::-1], 0, 1) * 255).astype('uint8')))
     image.save(os.path.join(OUT, name + '.png'), optimize=True)
     print(name, 'average', [round(v / 255, 3) for v in pattern.mean((0, 1))])
 
@@ -130,8 +125,7 @@ def dot(ground, y, x, colour, strength=1.):
 
 
 def bog():
-    """Wet, mossy grass. The pools are not part of it: the game lays them on as it draws (BogPools.cs),
-    and the alpha tells it how far into the bog each place is."""
+    """Wet, mossy grass. The pools are not part of it: the game lays them on as it draws (BogPools.cs)."""
     rng = np.random.default_rng(5)
     ground = grassy()
     # Gentle patches and small tufts only: strong dark and light read as humps and hollows.
@@ -141,7 +135,7 @@ def bog():
     for y, x in tufts(ground, rng, 260, np.clip((rough(rng, 12) - .35) * 1.3, 0, 1)):
         dot(ground, y, x, (138, 132, 58), .7)
         dot(ground, y + 1, x, (168, 156, 80), .45)
-    sheet('bog', ground, rng, .35, reach=True)
+    sheet('bog', ground, rng, .35)
 
 
 def reeds():

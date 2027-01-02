@@ -11,24 +11,24 @@ namespace UnityTTD.Core
         /// <summary>How long one frame may spend on steps before the screen gets its turn.</summary>
         public const double StepMilliseconds = 50;
 
-        /// <summary>The next speed up, and round to normal after the fastest.</summary>
-        public static int Faster(float now)
+        /// <summary>The next fast forward speed up, stopping at the fastest.</summary>
+        public static int Faster(int now)
         {
             foreach (int one in Choices)
             {
                 if (one > now) return one;
             }
-            return Choices[0];
+            return Choices[Choices.Length - 1];
         }
 
-        /// <summary>The next speed down, stopping at normal.</summary>
-        public static int Slower(float now)
+        /// <summary>The next fast forward speed down. Normal speed is not one, so it stops above it.</summary>
+        public static int Slower(int now)
         {
-            for (int i = Choices.Length - 1; i >= 0; i--)
+            for (int i = Choices.Length - 1; i > 0; i--)
             {
                 if (Choices[i] < now) return Choices[i];
             }
-            return Choices[0];
+            return Choices[1];
         }
 
         /// <summary>

@@ -6,15 +6,14 @@ namespace UnityTTD.Tests
     public class GameSpeedTests
     {
         [Test]
-        public void FasterGoesRoundAndSlowerStopsAtNormal()
+        public void FastForwardSpeedStaysBetweenTwoAndSixteen()
         {
-            Assert.AreEqual(1, GameSpeed.Faster(0f));
-            Assert.AreEqual(2, GameSpeed.Faster(1f));
-            Assert.AreEqual(16, GameSpeed.Faster(8f));
-            Assert.AreEqual(1, GameSpeed.Faster(16f));
-            Assert.AreEqual(8, GameSpeed.Slower(16f));
-            Assert.AreEqual(1, GameSpeed.Slower(1f));
-            Assert.AreEqual(1, GameSpeed.Slower(0f));
+            Assert.AreEqual(4, GameSpeed.Faster(2));
+            Assert.AreEqual(16, GameSpeed.Faster(8));
+            Assert.AreEqual(16, GameSpeed.Faster(16));
+            Assert.AreEqual(8, GameSpeed.Slower(16));
+            Assert.AreEqual(2, GameSpeed.Slower(4));
+            Assert.AreEqual(2, GameSpeed.Slower(2));
         }
 
         [Test]
