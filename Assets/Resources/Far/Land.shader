@@ -28,6 +28,8 @@ Shader "UnityTTD/Far land"
         TEXTURE2D(_field1); TEXTURE2D(_field2); TEXTURE2D(_field3); TEXTURE2D(_field4);
         TEXTURE2D(_rough); TEXTURE2D(_rocks); TEXTURE2D(_crag); TEXTURE2D(_bog); TEXTURE2D(_heath);
 
+        #include "Assets/Resources/OpenGFX/BogWater.hlsl"
+
         CBUFFER_START(UnityPerMaterial)
             // The tile at the corner of this material's textures, and the tiles along their sides.
             float4 _Page;
@@ -85,7 +87,7 @@ Shader "UnityTTD/Far land"
             }
 
             // The same picture, and the same part of it, as the tile has when drawn in full.
-            half3 Pictured(int which, int first, int second, float2 spot, float2 across, float2 down)
+            half4 Pictured(int which, int first, int second, float2 spot, float2 across, float2 down)
             {
                 float2 at = spot;
                 if (which >= 6)
@@ -98,7 +100,7 @@ Shader "UnityTTD/Far land"
                 else if (first == 1) at = float2(spot.y, 1 - spot.x);
                 else if (first == 2) at = 1 - spot;
                 else if (first == 3) at = float2(1 - spot.y, spot.x);
-                #define FROM(texture) SAMPLE_TEXTURE2D_GRAD(texture, sampler_Grass, at, across, down).rgb
+                #define FROM(texture) SAMPLE_TEXTURE2D_GRAD(texture, sampler_Grass, at, across, down)
                 [branch] switch (which)
                 {
                     case 0: return FROM(_field1);
@@ -159,7 +161,10 @@ Shader "UnityTTD/Far land"
 
                 if (kind >= 5)
                 {
-                    colour = Pictured(kind - 5, roads, rails, spot, across, down);
+                    float4 picture = Pictured(kind - 5, roads, rails, spot, across, down);
+                    colour = picture.rgb;
+                    // The bog's water is not in its picture.
+                    if (kind - 5 == 7) colour = BogFar(colour, place, picture.a, across, down);
                     // Those two held which part of the picture.
                     roads = 0;
                     rails = 0;

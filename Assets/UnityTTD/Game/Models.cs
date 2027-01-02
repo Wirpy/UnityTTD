@@ -21,6 +21,8 @@ namespace UnityTTD.Game
             public Vector2[] Cells;
             public int[] Triangles;
             public Mesh Mesh;
+            /// <summary>For shapes made by the game itself, which bring their own material.</summary>
+            public Material Own;
         }
 
         private static readonly string[] Textures = { "atlas0", "atlas1", "houses", "palette" };
@@ -180,13 +182,19 @@ namespace UnityTTD.Game
 
         /// <summary>Whether the graphics card can draw many of a model at once: the painted ones can.</summary>
         public bool CanRepeat(int number) =>
-            SystemInfo.supportsInstancing && models.TryGetValue(number, out var model) && materials[model.Texture].enableInstancing;
+            SystemInfo.supportsInstancing && models.TryGetValue(number, out var model) && MaterialOf(model).enableInstancing;
+
+        /// <summary>A shape made by the game, to be drawn many at once. Whoever made it destroys it.</summary>
+        public void AddRepeated(int number, Mesh mesh, Material material) =>
+            models[number] = new Model { Mesh = mesh, Own = material };
+
+        private Material MaterialOf(Model model) => model.Own != null ? model.Own : materials[model.Texture];
 
         public void ToRepeat(int number, out Mesh mesh, out Material material)
         {
             var model = models[number];
             mesh = MeshOf(model);
-            material = materials[model.Texture];
+            material = MaterialOf(model);
         }
 
         /// <summary>Puts a copy of a model under <paramref name="parent"/>, at a place measured from it.</summary>
@@ -220,7 +228,7 @@ namespace UnityTTD.Game
         {
             foreach (var model in models.Values)
             {
-                if (model.Mesh != null) Object.Destroy(model.Mesh);
+                if (model.Mesh != null && model.Own == null) Object.Destroy(model.Mesh);
             }
             foreach (var material in materials)
             {
