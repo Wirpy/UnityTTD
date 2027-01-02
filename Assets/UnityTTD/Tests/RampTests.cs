@@ -83,13 +83,13 @@ namespace UnityTTD.Tests
         }
 
         [Test]
-        public void ACornerPieceThatWouldTiltOrStepIsRefused()
+        public void ACornerPieceClimbingASlopeLiesOnTheGround()
         {
             var (simulation, at) = OneCorner();
-            // From the raised corner's side to a side that lies flat at the bottom.
-            var refused = simulation.BuildRail(at.Offset(1, 0), Track.Joining(Side.North, Side.West));
+            // From the raised corner's side to a side that lies flat at the bottom. OpenTTD
+            // refuses this; here diagonals climb any ground.
+            Ok(simulation.BuildRail(at.Offset(1, 0), Track.Joining(Side.North, Side.West)));
 
-            Assert.IsFalse(refused.Ok);
             Assert.IsFalse(simulation.Map.HasFoundation(at.Offset(1, 0)));
         }
 

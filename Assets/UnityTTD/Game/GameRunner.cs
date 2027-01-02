@@ -332,6 +332,14 @@ namespace UnityTTD.Game
             {
                 rightStill = !OverUi(e.mousePosition);
                 rightDown = e.mousePosition;
+                // While a point is held, the right button bends its stretch instead of removing it.
+                if (ByPoints && movingPoint >= 0 && movingPoint < points.Count)
+                {
+                    FlipHeldPoint();
+                    rightStill = false;
+                    e.Use();
+                    return;
+                }
                 // While a curve is being dragged out, the right button turns it the other way round.
                 if (tool == Tool.Curve && drag.Count > 0)
                 {

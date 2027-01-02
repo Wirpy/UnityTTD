@@ -197,6 +197,51 @@ namespace UnityTTD.Tests
             Assert.IsFalse(simulation.Map.HasFoundation(at.Offset(2, 2)));
         }
 
+        [Test]
+        public void DiagonalsAreNeverRefusedForTheLieOfTheLand()
+        {
+            var game = new Simulation(new GameSettings { startMoney = 100000000, mapSize = 96, hillHeight = 4 });
+            var refused = new List<string>();
+            int tried = 0;
+            for (int y = 2; y < game.Map.Height - 12; y += 5)
+            {
+                for (int x = 2; x < game.Map.Width - 12; x += 5)
+                {
+                    var tiles = new List<TileCoord> { new TileCoord(x, y) };
+                    for (int i = 1; i < 8; i++) tiles.Add(tiles[i - 1].Offset(i % 2, 1 - i % 2));
+                    if (!tiles.TrueForAll(t => game.Map[t] == TileType.Grass || game.Map[t] == TileType.Trees)) continue;
+                    if (tiles.TrueForAll(game.Map.IsFlat)) continue;
+                    tried++;
+                    // Dragged with autorail, which lays only corner pieces.
+                    var copy = game.Copy();
+                    var drag = copy.Autorail(tiles[0], tiles[0].Offset(4, 4), 0.5f, 0.5f);
+                    var run = copy.Execute(new BuildRailRunCommand(drag) { Company = copy.Company.Id });
+                    // Laid as a line, which starts and ends with a straight piece.
+                    var line = game.Copy().BuildRailLine(tiles);
+                    if (!run.Ok && run.Error.Contains("slope")) refused.Add($"{x}:{y} autorail {run.Error}");
+                    if (!line.Ok) refused.Add($"{x}:{y} line {line.Error}");
+                }
+            }
+            Assert.Greater(tried, 20);
+            Assert.IsEmpty(refused, string.Join("\n", refused));
+        }
+
+        [Test]
+        public void ABranchDraggedOntoACurveTurnsIntoItBothWays()
+        {
+            var simulation = Rich();
+            var at = ClearedBlock(simulation, 6, 8).Offset(1, 3);
+            Assert.IsTrue(simulation.BuildCurve(at, Side.East, true, 3).Ok);
+            var middle = simulation.Curves[0].Legs[1];
+            var from = middle.Tile.Offset(0, -3);
+            if (middle.Tile.Offset(0, -1).Equals(simulation.Curves[0].Legs[0].Tile)) from = middle.Tile.Offset(3, 0);
+            var run = simulation.JoinBends(BuildPlan.Autorail(from, middle.Tile, 0.5f, 0.5f));
+            var turns = run.FindAll(p => p.Tile.Equals(middle.Tile));
+            Assert.AreEqual(2, turns.Count);
+            var result = simulation.Execute(new BuildRailRunCommand(run) { Company = simulation.Company.Id });
+            Assert.IsTrue(result.Ok, result.Error);
+        }
+
         private static bool Raise(Simulation simulation, int x, int y, int height)
         {
             if (simulation.Map.CornerHeight(x, y) >= height) return true;

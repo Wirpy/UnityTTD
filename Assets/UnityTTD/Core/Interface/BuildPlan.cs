@@ -236,6 +236,56 @@ namespace UnityTTD.Core
             return turned;
         }
 
+        /// <summary>
+        /// Where a drag of rail starts or ends on a curve or a bend, the turns into it both ways, so
+        /// that a branch follows the curve whichever way a train goes.
+        /// </summary>
+        public List<PlanPiece> JoinBends(List<PlanPiece> pieces)
+        {
+            if (pieces.Count < 2) return pieces;
+            var joined = new List<PlanPiece>(pieces);
+            var last = Turns(pieces[pieces.Count - 1].Tile, pieces[pieces.Count - 2].Tile);
+            if (last.Count > 0)
+            {
+                joined.RemoveAt(joined.Count - 1);
+                joined.AddRange(last);
+            }
+            var first = Turns(pieces[0].Tile, pieces[1].Tile);
+            if (first.Count > 0)
+            {
+                joined.RemoveAt(0);
+                joined.InsertRange(0, first);
+            }
+            return joined;
+        }
+
+        /// <summary>The pieces from the side towards <paramref name="from"/> into the bent track on a tile.</summary>
+        private List<PlanPiece> Turns(TileCoord tile, TileCoord from)
+        {
+            var turns = new List<PlanPiece>();
+            if (!Map.Contains(tile) || tile.ManhattanDistance(from) != 1) return turns;
+            const TrackPieces straight = TrackPieces.WestEast | TrackPieces.SouthNorth;
+            var there = Map.TrackAt(tile);
+            if (!OnCurve(tile) && (there & ~straight) == 0) return turns;
+
+            var entry = Track.Toward(tile, from);
+            var added = TrackPieces.None;
+            foreach (var piece in Track.All)
+            {
+                if ((there & piece) == 0) continue;
+                Track.Ends(piece, out var a, out var b);
+                foreach (var side in new[] { a, b })
+                {
+                    if (side != entry) added |= Track.Joining(entry, side);
+                }
+            }
+            foreach (var piece in Track.All)
+            {
+                if ((added & ~there & piece) != 0) turns.Add(new PlanPiece(tile, piece));
+            }
+            return turns;
+        }
+
         /// <summary>The pieces that dragging rail along these neighbouring tiles would lay.</summary>
         public List<PlanPiece> PlanRailLine(IReadOnlyList<TileCoord> tiles)
         {
