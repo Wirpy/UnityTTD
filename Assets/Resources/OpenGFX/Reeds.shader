@@ -65,7 +65,7 @@ Shader "UnityTTD/Reeds"
             UNITY_TRANSFER_INSTANCE_ID(input, output);
             float3 world = TransformObjectToWorld(input.positionOS.xyz);
             // The foot stays where it is.
-            world.xz += sin(_BogTime * 1.7 + world.x * 2.3 + world.z * 3.1) * 0.014 * input.uv.y * input.uv.y;
+            world.xz += sin(_BogTime * 1.7 + world.x * 2.3 + world.z * 3.1) * 0.008 * input.uv.y * input.uv.y;
             output.positionWS = world;
             output.positionCS = TransformWorldToHClip(world);
             output.uv = input.uv;

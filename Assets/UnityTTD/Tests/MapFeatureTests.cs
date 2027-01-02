@@ -172,6 +172,7 @@ namespace UnityTTD.Tests
                 bogs += Count(map, t => map.CoverAt(t) == GroundCover.Bog);
                 heaths += Count(map, t => map.CoverAt(t) == GroundCover.Heath);
                 Assert.AreEqual(0, Count(map, t => map.CoverAt(t) == GroundCover.Bog && !map.IsFlat(t)));
+                Assert.AreEqual(0, Count(map, t => map.CoverAt(t) == GroundCover.Bog && MapGenerator.OnHillside(map, t)), "a bog on a hillside");
                 Assert.AreEqual(0, Count(map, t => map.CoverAt(t) == GroundCover.Heath && map.TileHeight(t) < (climate == "arctic" ? 2 : 3)));
                 Assert.AreEqual(0, Count(map, t => map.CoverAt(t) >= GroundCover.Bog && (map.IsField(t) || simulation.ZoneAt(t) != Zone.Normal)));
             }

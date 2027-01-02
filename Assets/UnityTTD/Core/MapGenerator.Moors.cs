@@ -12,9 +12,11 @@ namespace UnityTTD.Core
         private static readonly double[] MoorShares = { 0, 0.02, 0.045, 0.08 };
         /// <summary>How far from water the ground is still wet.</summary>
         private const int WetReach = 10;
+        /// <summary>How many tiles round a flat one are looked at to tell a ledge on a hillside.</summary>
+        private const int LedgeReach = 3;
 
         /// <summary>
-        /// Lays bogs on low flat grass, mostly near water, and heath on hills and slopes below the
+        /// Lays bogs on low flat grass, mostly near water and never on the side of a hill, and heath on hills and slopes below the
         /// given height. Call it when everything else is in place: it changes only open grass.
         /// </summary>
         public static void AddBogsAndHeath(GameMap map, int seed, int bogs, int heaths, int below)
@@ -51,7 +53,7 @@ namespace UnityTTD.Core
                     double ragged = 0.25 * edge.At(tile.X, tile.Y);
                     int steps = toWater[index];
                     double wet = steps < 0 ? 0 : Math.Max(0, 1 - steps / (double)WetReach);
-                    if (map.IsFlat(tile)) bog[index] = (float)(damp.At(tile.X, tile.Y) + ragged + 0.35 * wet);
+                    if (map.IsFlat(tile) && !OnHillside(map, tile)) bog[index] = (float)(damp.At(tile.X, tile.Y) + ragged + 0.35 * wet);
                     if (height >= hills) heath[index] = (float)(dry.At(tile.X, tile.Y) + ragged + (map.IsFlat(tile) ? 0 : 0.1));
                 }
                 return counted;
@@ -59,6 +61,27 @@ namespace UnityTTD.Core
             CoverBest(map, bog, (int)(grass * bogShare), GroundCover.Bog);
             CoverBest(map, heath, (int)(grass * heathShare), GroundCover.Heath);
             CloseHoles(map);
+        }
+
+        /// <summary>
+        /// Whether a flat tile is a ledge on a slope: the land close by goes both higher and lower
+        /// than it. A hill's top has only lower land by it, and a valley's floor only higher.
+        /// </summary>
+        public static bool OnHillside(GameMap map, TileCoord tile)
+        {
+            int height = map.TileHeight(tile);
+            bool higher = false, lower = false;
+            for (int y = Math.Max(0, tile.Y - LedgeReach); y <= Math.Min(map.Height, tile.Y + 1 + LedgeReach); y++)
+            {
+                for (int x = Math.Max(0, tile.X - LedgeReach); x <= Math.Min(map.Width, tile.X + 1 + LedgeReach); x++)
+                {
+                    int corner = map.CornerHeight(x, y);
+                    higher |= corner > height;
+                    lower |= corner < height;
+                    if (higher && lower) return true;
+                }
+            }
+            return false;
         }
 
         /// <summary>
@@ -80,7 +103,7 @@ namespace UnityTTD.Core
                     else if (map.CoverAt(next) == GroundCover.Heath) heaths++;
                 }
                 if (bogs + heaths < 3) continue;
-                holes.Add((tile, bogs > heaths && map.IsFlat(tile) ? GroundCover.Bog : GroundCover.Heath));
+                holes.Add((tile, bogs > heaths && map.IsFlat(tile) && !OnHillside(map, tile) ? GroundCover.Bog : GroundCover.Heath));
             }
             foreach (var (tile, cover) in holes)
             {

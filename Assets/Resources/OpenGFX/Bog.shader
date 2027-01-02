@@ -1,5 +1,5 @@
-// The ground of bogs: wet grass with water lying in it. The pools have depth (their bottom shifts
-// with the view, their banks slope and throw shadows) and the water moves. See BogWater.hlsl.
+// The ground of bogs: wet grass with water lying in it. The water is pixel art like the rivers,
+// and reads as deep by darker steps, a shadow and the bank's wall. See BogWater.hlsl.
 // Everything but the forward pass is as in Plain.shader, and stays so.
 Shader "UnityTTD/Bog"
 {
@@ -113,57 +113,29 @@ Shader "UnityTTD/Bog"
                 float3 view = GetWorldSpaceNormalizeViewDir(world);
                 float reach = ground.a;
 
-                // The shore, in squares as fine as the pixels of the game's pictures.
+                // Everything here goes in squares as fine as the pixels of the game's pictures, and
+                // in a few flat shades, to sit with the other water.
                 float2 place = (floor(world.xz * 32) + 0.5) / 32;
                 float shore = BogShore(place, reach, across, down);
-                const float step_ = 0.09;
-                float2 deeper = float2(BogShore(place + float2(step_, 0), reach, across, down) - BogShore(place - float2(step_, 0), reach, across, down),
-                    BogShore(place + float2(0, step_), reach, across, down) - BogShore(place - float2(0, step_), reach, across, down)) / (2 * step_);
 
+                // The moss lies flat; only right at a pool is it wet and dark.
                 half3 albedo = ground.rgb * _Color.rgb;
+                if (shore > -0.07) albedo *= half3(0.55, 0.45, 0.34);
                 float3 normal = normalize(input.normalWS);
-
-                // Hummocks: the moss rises and falls, which the sun picks out.
-                const float2 east = float2(0.06, 0), north = float2(0, 0.06);
-                float2 rise = float2(
-                    SAMPLE_TEXTURE2D_GRAD(_BogPools, sampler_BogPools, (place + east) * 0.17, across * 0.17, down * 0.17).g
-                    - SAMPLE_TEXTURE2D_GRAD(_BogPools, sampler_BogPools, (place - east) * 0.17, across * 0.17, down * 0.17).g,
-                    SAMPLE_TEXTURE2D_GRAD(_BogPools, sampler_BogPools, (place + north) * 0.17, across * 0.17, down * 0.17).g
-                    - SAMPLE_TEXTURE2D_GRAD(_BogPools, sampler_BogPools, (place - north) * 0.17, across * 0.17, down * 0.17).g);
-                float inBog = saturate((reach - 0.4) * 2.5);
-
-                // The bank: wet peat that falls away into the water.
-                float bank = saturate((shore + 0.2) / 0.2);
-                albedo *= lerp(1, half3(0.5, 0.38, 0.27), bank);
-                float3 bumped = normalize(normal + float3(-rise.x, 0, -rise.y) * 2.5 * inBog
-                    + float3(deeper.x, 0, deeper.y) * 0.9 * bank);
-                half3 colour = SunLit(albedo, world, bumped);
+                half3 colour = SunLit(albedo, world, normal);
 
                 if (shore > 0)
                 {
-                    float depth = saturate(shore / 0.45);
-                    // The bottom lies below the ground, so it shifts as the camera moves round.
-                    // The shift follows the smooth shore, and grows gently: otherwise the far side is drawn out into stripes.
-                    float sunk = saturate(BogShore(world.xz, reach, across, down) / 0.9);
-                    float2 below = world.xz - view.xz / max(view.y, 0.35) * sunk * 0.14;
-                    float ripple = BogRipple(below, across, down);
-                    float2 waves = float2(BogRipple(below + float2(0.07, 0), across, down), BogRipple(below + float2(0, 0.07), across, down)) - ripple;
-                    half3 water = BogWaterColour(below + waves * 0.35, across, down);
-                    // A little brown in the shallows, and in the middle much as open water is, to match the rivers.
-                    half3 deep = lerp(water * half3(0.95, 0.85, 0.68) + half3(0.02, 0.012, 0.004), water * 0.85, depth);
-                    float3 surface = normalize(float3(-waves.x * 1.6, 1, -waves.y * 1.6));
-                    half3 wet = SunLit(deep, world, surface);
-                    // The bank on the far side from the light throws its shadow on the water.
-                    float2 sunward = GetMainLight().direction.xz;
-                    float shaded = BogShore(place + sunward * 0.14, reach, across, down) < 0 ? 0.55 : 1;
-                    wet *= shaded;
-                    // The sky and the sun on the water.
-                    float3 half_ = normalize(GetMainLight().direction + view);
-                    wet += pow(saturate(dot(surface, half_)), 180) * 0.7 * shaded;
-                    wet = lerp(wet, SampleSH(float3(0, 1, 0)) * half3(0.5, 0.65, 0.9), pow(1 - saturate(dot(surface, view)), 4) * 0.5);
-                    // A thin line where the water meets the moss.
-                    wet += (1 - saturate(shore / 0.045)) * 0.05;
-                    colour = wet;
+                    // Deeper in steps toward the middle, from the very colour of the rivers.
+                    half shade = shore > 0.36 ? 0.62 : shore > 0.16 ? 0.8 : 1;
+                    half3 water = BogWaterColour(world.xz, across, down) * shade;
+                    // The bank on the side toward the sun throws its shadow on the water.
+                    float2 sunward = normalize(GetMainLight().direction.xz + 0.0001);
+                    if (BogShore(place + sunward * 0.12, reach, across, down) < 0) water *= 0.7;
+                    // Past the far edge, as the camera sees it, the peat wall of the bank shows.
+                    float2 away = -normalize(view.xz + 0.0001);
+                    if (BogShore(place + away * 0.07, reach, across, down) < 0) water = half3(0.1, 0.068, 0.032);
+                    colour = SunLit(water, world, normal);
                 }
 
                 // From far off a pixel takes in much of a pool, which would sparkle.

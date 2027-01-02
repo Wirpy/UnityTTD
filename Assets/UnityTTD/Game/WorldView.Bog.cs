@@ -68,7 +68,7 @@ namespace UnityTTD.Game
         /// <summary>Three upright planes crossed, each with the same clump on it.</summary>
         private static Mesh ReedMesh(int kind)
         {
-            const float half = 0.11f, high = 0.3f;
+            const float half = 0.065f, high = 0.17f;
             var corners = new Vector3[12];
             var uv = new Vector2[12];
             var triangles = new int[18];
@@ -77,7 +77,7 @@ namespace UnityTTD.Game
             {
                 var out_ = Quaternion.Euler(0f, plane * 60f, 0f) * Vector3.right;
                 // A little off the middle, so that the clump has some depth.
-                var off = Quaternion.Euler(0f, plane * 60f, 0f) * Vector3.forward * 0.035f;
+                var off = Quaternion.Euler(0f, plane * 60f, 0f) * Vector3.forward * 0.02f;
                 int first = plane * 4;
                 corners[first] = off - out_ * half;
                 corners[first + 1] = off - out_ * half + Vector3.up * high;
@@ -117,7 +117,7 @@ namespace UnityTTD.Game
                 bool atShore = shore > -0.22f && shore < 0.06f;
                 if (atShore ? chance >= 70 : shore >= -0.22f || chance >= 4) continue;
                 var spot = new Vector3(x, HeightOn(tile, x, y), y);
-                float size = 0.6f + Mix(tile.X, tile.Y, 270 + i) % 100 / 160f;
+                float size = 0.7f + Mix(tile.X, tile.Y, 270 + i) % 100 / 250f;
                 trees.Add(new PlantedTree
                 {
                     Model = FirstReeds - Mix(tile.X, tile.Y, 300 + i) % ReedKinds,

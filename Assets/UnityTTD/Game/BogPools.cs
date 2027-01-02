@@ -38,7 +38,7 @@ namespace UnityTTD.Game
         }
 
         /// <summary>
-        /// Red: tiles from the shore, 0.5 at it. Green: the height of small waves and hummocks.
+        /// Red: tiles from the shore, 0.5 at it. Green: noise that makes the edges ragged.
         /// Alpha: water or not, which the smaller copies of the picture turn into how much water.
         /// </summary>
         public static Texture2D Picture()
