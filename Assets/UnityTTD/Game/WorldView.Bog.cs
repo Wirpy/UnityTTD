@@ -12,7 +12,7 @@ namespace UnityTTD.Game
         /// <summary>Numbers of the reed clumps among the models, which no sprite has.</summary>
         private const int FirstReeds = -10, FirstHeather = -20, ClumpKinds = 3;
         /// <summary>The most clusters of heather on a tile, and the tufts in one.</summary>
-        private const int HeatherClusters = 2, HeatherTufts = 5;
+        private const int HeatherClusters = 3, HeatherTufts = 5;
         private const int MostReeds = 12;
 
         private static readonly int BogPoolsId = Shader.PropertyToID("_BogPools");
@@ -81,17 +81,17 @@ namespace UnityTTD.Game
         /// </summary>
         private void PlantHeather(TileCoord tile)
         {
-            if (!SystemInfo.supportsInstancing || !MakeClumps(heather, "heather", FirstHeather, 0.085f, 0.125f)) return;
+            if (!SystemInfo.supportsInstancing || !MakeClumps(heather, "heather", FirstHeather, 0.11f, 0.14f)) return;
             var tufts = new System.Collections.Generic.List<PlantedTree>(HeatherClusters * HeatherTufts);
-            // None, one or two clusters, so that there are bare stretches between them.
-            int clusters = (Mix(tile.X, tile.Y, 400) % 100 + 30) / (100 / HeatherClusters);
-            for (int cluster = 0; cluster < Mathf.Min(clusters, HeatherClusters); cluster++)
+            // One to three clusters, so that some tiles stand thicker than others.
+            int clusters = 1 + Mix(tile.X, tile.Y, 400) % HeatherClusters;
+            for (int cluster = 0; cluster < clusters; cluster++)
             {
                 int middle = Mix(tile.X, tile.Y, 401 + cluster);
                 var centre = new Vector2(0.15f + (middle & 255) / 364f, 0.15f + (middle >> 8 & 255) / 364f);
                 for (int i = 0; i < HeatherTufts; i++)
                 {
-                    int number = 410 + cluster * HeatherTufts + i;
+                    int number = 500 + cluster * HeatherTufts + i;
                     int mix = Mix(tile.X, tile.Y, number);
                     // Round the middle, each in its own direction.
                     float turn = (i + (mix & 255) / 255f) * Mathf.PI * 2f / HeatherTufts, out_ = i == 0 ? 0f : 0.07f + (mix >> 8 & 255) / 2000f;
@@ -101,7 +101,7 @@ namespace UnityTTD.Game
                     // A little into the ground, so that no corner hangs in the air on a slope.
                     var spot = new Vector3(x, HeightOn(tile, x, y) - 0.012f, y);
                     // The middle one of a cluster stands tallest.
-                    float size = (i == 0 ? 1.1f : 0.65f) + Mix(tile.X, tile.Y, number + 40) % 100 / 220f;
+                    float size = (i == 0 ? 1f : 0.7f) + Mix(tile.X, tile.Y, number + 40) % 100 / 300f;
                     tufts.Add(new PlantedTree
                     {
                         Model = FirstHeather - Mix(tile.X, tile.Y, 460 + cluster) % ClumpKinds,

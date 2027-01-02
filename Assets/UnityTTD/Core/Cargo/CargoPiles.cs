@@ -10,6 +10,21 @@ namespace UnityTTD.Core
         /// <summary>The most heaps an industry shows of one cargo.</summary>
         public const int MostInYard = 8;
 
+        /// <summary>How many looks a truck's or wagon's load has besides empty: each a quarter more.</summary>
+        public const int LoadSteps = 4;
+
+        /// <summary>
+        /// Which look to draw for a load: 0 when empty, <see cref="LoadSteps"/> only when full, and
+        /// otherwise the nearest of those between, the first for anything aboard at all.
+        /// </summary>
+        public static int LoadStep(int load, int capacity)
+        {
+            if (load <= 0) return 0;
+            if (load >= capacity) return LoadSteps;
+            int nearest = (load * LoadSteps + capacity / 2) / capacity;
+            return Math.Max(1, Math.Min(LoadSteps - 1, nearest));
+        }
+
         // The fewest waiting that show one, two, three... of them.
         private static readonly int[] Steps = { 1, 20, 50, 100, 200, 400, 800, 1600 };
 

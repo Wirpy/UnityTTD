@@ -20,11 +20,13 @@ namespace UnityTTD.Game
         {
             { "coal", 3292 }, { "wood", 3348 }, { "mail", 3300 }, { "oil", 3308 }, { "livestock", 3316 },
             { "goods", 3324 }, { "grain", 3340 }, { "iron_ore", 3364 }, { "steel", 3356 }, { "valuables", 3372 },
+            { "wheat", 3340 }, { "maize", 3340 }, { "copper", 3364 },
         };
         private static readonly Dictionary<string, int> Wagons = new Dictionary<string, int>
         {
             { "coal", 2737 }, { "wood", 2765 }, { "mail", 2741 }, { "oil", 2745 }, { "livestock", 2749 },
             { "goods", 2753 }, { "grain", 2761 }, { "iron_ore", 2773 }, { "steel", 2769 }, { "valuables", 2777 },
+            { "wheat", 2761 }, { "maize", 2761 }, { "copper", 2773 },
         };
 
         /// <summary>Added to a truck's or wagon's number for the model of what it carries.</summary>
@@ -272,9 +274,17 @@ namespace UnityTTD.Game
             return holder;
         }
 
-        private static void ShowLoad(Transform truck, bool loaded)
+        /// <summary>The model of the load of truck or wagon <paramref name="number"/>, so many quarters full.</summary>
+        private static int LoadNumber(int number, int step) => Load + (step < CargoPiles.LoadSteps ? 10000 * step : 0) + number;
+
+        /// <summary>Fills an open truck's or wagon's load to match what is aboard.</summary>
+        private void ShowLoad(Transform truck, int number, int aboard, int capacity)
         {
-            if (truck.childCount == 2) truck.GetChild(1).gameObject.SetActive(loaded);
+            if (truck.childCount != 2) return;
+            var load = truck.GetChild(1);
+            int step = CargoPiles.LoadStep(aboard, capacity);
+            load.gameObject.SetActive(step > 0);
+            if (step > 0 && models.Has(LoadNumber(number, step))) models.Change(load, LoadNumber(number, step));
         }
 
         // Electric, monorail and maglev engines, made by tools/models/engines.py.
