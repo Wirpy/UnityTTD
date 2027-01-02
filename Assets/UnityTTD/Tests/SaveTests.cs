@@ -303,7 +303,7 @@ namespace UnityTTD.Tests
             { "Span", "A B Tunnel Road Water Level Bridge" },
             { "RivalAttempt", "Company Kind First Second Left Tried" },
             { "FreeTrack", "Tile Piece A B HeightA HeightB RailType Owner Signal" },
-            { "TrackCurve", "Legs Size Heading Left Added SBend" },
+            { "TrackCurve", "Legs Size Heading Left Added SBend Straight" },
             { "Calendar", "stepsPerDay stepsToday Date EconomyDate carry" },
             { "Company", "Id Name years Money Loan TotalEarned TotalSpent MonthsInTrouble QuarterIncome QuarterRunning QuarterDelivered history Autorenew Computer Closed Colour Headquarters HeadquartersLevel FoundedAs Manager face secondColour liveries QuarterCargo RenewMonthsBefore RenewMoney ReplaceKeepLength" },
             { "Bus", "pace pullingAway Uphill stopAt aboard untilLoad age transferred Type path phase calling leaving servicing replan blocked retry upkeep daysOwned Id Owner Value TileClosed Route IsRoadDepot Condition Position Stopped Orders Number GroupId ProfitThisYear ProfitLastYear Delivered JustServiced SpeedLimit PlanCall Halted StoppingAtDepot FeederCredit passing CallsAt FindNearestDepot OpenToPass Over Ground speedNow passingLeft passingId NoDepotDay bay bayFor FreeStop square turn" },

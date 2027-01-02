@@ -13,11 +13,12 @@ namespace UnityTTD.Game
         private Transform planShown;
         private readonly List<(Vector2 from, Vector2 to)> planLines = new List<(Vector2, Vector2)>();
         private bool planRefused;
+        private IReadOnlyList<TileCoord> planBad;
 
         /// <summary>Lays lines over the ground, in map coordinates: white, or red for what will be refused.</summary>
-        public void ShowPlan(List<(Vector2 from, Vector2 to)> lines, bool refused)
+        public void ShowPlan(List<(Vector2 from, Vector2 to)> lines, bool refused, IReadOnlyList<TileCoord> bad = null)
         {
-            if (planShown != null && refused == planRefused && lines.Count == planLines.Count)
+            if (planShown != null && refused == planRefused && bad == planBad && lines.Count == planLines.Count)
             {
                 bool same = true;
                 for (int i = 0; i < lines.Count && same; i++) same = lines[i] == planLines[i];
@@ -26,13 +27,17 @@ namespace UnityTTD.Game
             HidePlan();
             planLines.AddRange(lines);
             planRefused = refused;
+            planBad = bad;
             planShown = new GameObject("Plan").transform;
             planShown.SetParent(transform, false);
             var was = parent;
             parent = planShown;
             var map = simulation.Map;
+            var inTheWay = bad == null ? null : new HashSet<TileCoord>(bad);
             foreach (var (from, to) in lines)
             {
+                var centre = (from + to) / 2f;
+                bool red = inTheWay == null ? refused : inTheWay.Contains(new TileCoord(Mathf.FloorToInt(centre.x), Mathf.FloorToInt(centre.y)));
                 // In short lengths, so that a long line follows the hills.
                 int parts = Mathf.Max(1, Mathf.CeilToInt(Vector2.Distance(from, to) * 2f));
                 for (int i = 0; i < parts; i++)
@@ -47,7 +52,7 @@ namespace UnityTTD.Game
                     start.y = GroundHeight(Vector3.Lerp(start, end, 0.02f)) + 0.1f;
                     end.y = GroundHeight(Vector3.Lerp(end, new Vector3(a.x, 0f, a.y), 0.02f)) + 0.1f;
                     var strip = Shape(PrimitiveType.Cube, (start + end) / 2f, new Vector3(0.05f, 0.02f, Vector3.Distance(start, end) + 0.02f),
-                        refused ? PlanRed : PlanWhite);
+                        red ? PlanRed : PlanWhite);
                     strip.rotation = Quaternion.LookRotation(end - start);
                     strip.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 }

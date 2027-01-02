@@ -28,6 +28,37 @@ namespace UnityTTD.Core
             return tiles;
         }
 
+        /// <summary>Whether a stretch is partly straight and partly diagonal, so has two ways round.</summary>
+        public static bool HasElbow(TileCoord from, TileCoord to)
+        {
+            int wide = Math.Abs(to.X - from.X), tall = Math.Abs(to.Y - from.Y);
+            return wide != 0 && tall != 0 && wide != tall;
+        }
+
+        /// <summary>
+        /// The points with the corner added to each stretch that has been turned: a value of 1 for
+        /// its end point takes the diagonal first, 2 the straight. <paramref name="source"/> gives,
+        /// for each point returned, the number of the given point it leads to.
+        /// </summary>
+        public static List<TileCoord> Bent(IReadOnlyList<TileCoord> points, IReadOnlyDictionary<TileCoord, int> bends, List<int> source = null)
+        {
+            var through = new List<TileCoord>();
+            for (int i = 0; i < points.Count; i++)
+            {
+                if (i > 0 && bends.TryGetValue(points[i], out int way) && way != 0 && HasElbow(points[i - 1], points[i]))
+                {
+                    TileCoord from = points[i - 1], to = points[i];
+                    int slant = Math.Min(Math.Abs(to.X - from.X), Math.Abs(to.Y - from.Y));
+                    int x = Math.Sign(to.X - from.X) * slant, y = Math.Sign(to.Y - from.Y) * slant;
+                    through.Add(way == 1 ? from.Offset(x, y) : to.Offset(-x, -y));
+                    source?.Add(i);
+                }
+                through.Add(points[i]);
+                source?.Add(i);
+            }
+            return through;
+        }
+
         /// <summary>
         /// The number of the point before which a new one belongs, to lie on the stretch that
         /// passes over this tile, or -1 if the line does not pass over it.

@@ -20,6 +20,9 @@ namespace UnityTTD.Core
 
         protected internal abstract CommandResult Run(Simulation game);
 
+        /// <summary>The tiles that keep a refused line of track from being built, or null.</summary>
+        internal virtual System.Collections.Generic.List<TileCoord> Trouble(Simulation game) => null;
+
         /// <summary>Whether the scenario editor can do this. It has no company of its own to buy with.</summary>
         protected internal virtual bool AllowedInEditor => false;
 

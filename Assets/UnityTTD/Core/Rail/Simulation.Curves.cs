@@ -46,18 +46,144 @@ namespace UnityTTD.Core
             return Lay(TrackCurve.PlanSBend(start, heading, left, length), railType);
         }
 
-        /// <summary>Whether a curve's track lies on the ground without a break, climbing or falling with it.</summary>
-        private bool FollowsGround(TrackCurve curve)
+        /// <summary>One way a leg of a curve can be bedded, and the heights it crosses its sides at.</summary>
+        private struct Footing
         {
-            for (int i = 0; i < curve.Legs.Count; i++)
+            public Bed Bed;
+            public int In, Out;
+        }
+
+        /// <summary>
+        /// The ways one leg can lie: on the ground where it can follow it, and on the ramp or
+        /// foundation that track there would get. A tile with track keeps the bed it has.
+        /// </summary>
+        private List<Footing> Footings(RailLeg leg)
+        {
+            var found = new List<Footing>();
+            var was = BedAt(leg.Tile);
+            var existing = Map.TrackAt(leg.Tile);
+            void Offer(Bed bed)
+            {
+                Lay(leg.Tile, bed);
+                // Nothing tilts sideways, except a corner piece climbing a hillside.
+                bool fits = OnHillside(leg.Tile) ? (leg.Piece & StraightPieces) == 0
+                        || Map.SlopeAt(leg.Tile) == (leg.Piece == TrackPieces.WestEast ? Slope.AlongX : Slope.AlongY)
+                    : Map.SlopeAt(leg.Tile) != Slope.AlongX && Map.SlopeAt(leg.Tile) != Slope.AlongY
+                        ? LevelAsBuilt(leg.Tile, leg.In) && LevelAsBuilt(leg.Tile, leg.Out)
+                        // A ramp.
+                        : Map.SlopeAt(leg.Tile) == (leg.Piece == TrackPieces.WestEast ? Slope.AlongX : Slope.AlongY);
+                if (fits) found.Add(new Footing { Bed = bed, In = Map.EdgeHeight2(leg.Tile, leg.In), Out = Map.EdgeHeight2(leg.Tile, leg.Out) });
+                Lay(leg.Tile, was);
+            }
+            if (existing != TrackPieces.None)
+            {
+                Offer(was);
+                return found;
+            }
+            Offer(new Bed(false));
+            if (TrackBed(leg.Tile, leg.Piece, false) is Bed built && built.Founded) Offer(built);
+            return found;
+        }
+
+        /// <summary>How much worse a step where a curve meets other track is than a foundation.</summary>
+        private const int StepAtEnd = 100;
+
+        private int Steps(RailLeg leg, Side side, int height)
+        {
+            var next = Track.Next(leg.Tile, side);
+            var facing = Track.Opposite(side);
+            return Map.Contains(next) && HasTrackFacing(next, facing) && Map.EdgeHeight2(next, facing) != height ? StepAtEnd : 0;
+        }
+
+        /// <summary>
+        /// The bed for each leg of a curve that leaves no step along it, with as few foundations as
+        /// will do. Null if there is none, and then <paramref name="broken"/> is where it gives out.
+        /// </summary>
+        private Bed[] BedCurve(TrackCurve curve, out TileCoord broken)
+        {
+            int count = curve.Legs.Count;
+            var options = new List<Footing>[count];
+            var cost = new int[count][];
+            var from = new int[count][];
+            broken = curve.Legs[0].Tile;
+            for (int i = 0; i < count; i++)
             {
                 var leg = curve.Legs[i];
-                if (!Map.IsFlat(leg.Tile) && (Map.SlopeAt(leg.Tile) == Slope.Other
-                    || (leg.Piece == TrackPieces.WestEast && Map.SlopeAt(leg.Tile) != Slope.AlongX)
-                    || (leg.Piece == TrackPieces.SouthNorth && Map.SlopeAt(leg.Tile) != Slope.AlongY))) return false;
-                if (i > 0 && EdgeHeight2(curve.Legs[i - 1].Tile, curve.Legs[i - 1].Out) != EdgeHeight2(leg.Tile, leg.In)) return false;
+                broken = leg.Tile;
+                options[i] = Footings(leg);
+                cost[i] = new int[options[i].Count];
+                from[i] = new int[options[i].Count];
+                bool reached = false;
+                for (int j = 0; j < options[i].Count; j++)
+                {
+                    var option = options[i][j];
+                    int best = i == 0 ? Steps(leg, leg.In, option.In) : int.MaxValue;
+                    for (int k = 0; i > 0 && k < options[i - 1].Count; k++)
+                    {
+                        if (cost[i - 1][k] >= best || options[i - 1][k].Out != option.In) continue;
+                        best = cost[i - 1][k];
+                        from[i][j] = k;
+                    }
+                    if (best != int.MaxValue)
+                    {
+                        reached = true;
+                        best += option.Bed.Founded ? 1 : 0;
+                        if (i == count - 1) best += Steps(leg, leg.Out, option.Out);
+                    }
+                    cost[i][j] = best;
+                }
+                if (!reached) return null;
             }
-            return true;
+
+            int at = 0;
+            for (int j = 1; j < options[count - 1].Count; j++)
+            {
+                if (cost[count - 1][j] < cost[count - 1][at]) at = j;
+            }
+            var beds = new Bed[count];
+            for (int i = count - 1; i >= 0; i--)
+            {
+                beds[i] = options[i][at].Bed;
+                at = from[i][at];
+            }
+            return beds;
+        }
+
+        /// <summary>Why one tile cannot take a leg of a curve, whatever the ground does.</summary>
+        private CommandResult TakesCurve(RailLeg leg, RailType railType)
+        {
+            if (!Map.Contains(leg.Tile)) return CommandResult.Fail("The curve would leave the map.");
+            if (!OpenForCompany(leg.Tile) && Map[leg.Tile] != TileType.Rail)
+            {
+                return CommandResult.Fail("A curve needs open ground all the way round.");
+            }
+            if (Map.SpanAt(leg.Tile) != null) return CommandResult.Fail("A bridge or tunnel ends there.");
+            var allowed = MayChange(Map.OwnerAt(leg.Tile));
+            if (!allowed.Ok) return allowed;
+            if (GroundStationAt(leg.Tile) != null) return CommandResult.Fail("A station is in the way.");
+            if (signals.ContainsKey(leg.Tile)) return CommandResult.Fail("Remove the signal first.");
+            if (IsRailWaypoint(leg.Tile)) return CommandResult.Fail("A waypoint is in the way.");
+            if (Map.HasTram(leg.Tile)) return CommandResult.Fail("A tramway is in the way.");
+            if (Map.TrackAt(leg.Tile) != TrackPieces.None && Map.RailTypeAt(leg.Tile) != railType)
+            {
+                return CommandResult.Fail("That tile has another kind of rail. Convert it first.");
+            }
+            return CommandResult.Success;
+        }
+
+        /// <summary>The tiles that keep a drag of the curve tool from being built.</summary>
+        internal List<TileCoord> CurveTrouble(IReadOnlyList<TileCoord> drag, bool flip, RailType railType)
+        {
+            var bad = new List<TileCoord>();
+            var curve = PlanCurveByDrag(drag, out _, flip);
+            if (curve == null) return bad;
+            foreach (var leg in curve.Legs)
+            {
+                if (Map.Contains(leg.Tile) && (!TakesCurve(leg, railType).Ok || Footings(leg).Count == 0)) bad.Add(leg.Tile);
+            }
+            if (bad.Count > 0) return bad;
+            if (BedCurve(curve, out var broken) == null) bad.Add(broken);
+            return bad;
         }
 
         private CommandResult Lay(TrackCurve curve, RailType railType)
@@ -70,45 +196,41 @@ namespace UnityTTD.Core
             int cost = 0, fresh = 0;
             foreach (var leg in curve.Legs)
             {
-                var type = Map[leg.Tile];
-                if (!OpenForCompany(leg.Tile) && type != TileType.Rail)
-                {
-                    return CommandResult.Fail("A curve needs open ground all the way round.");
-                }
-                if (Map.SpanAt(leg.Tile) != null) return CommandResult.Fail("A bridge or tunnel ends there.");
-                var allowed = MayChange(Map.OwnerAt(leg.Tile));
-                if (!allowed.Ok) return allowed;
-                if (GroundStationAt(leg.Tile) != null) return CommandResult.Fail("A station is in the way.");
-                if (signals.ContainsKey(leg.Tile)) return CommandResult.Fail("Remove the signal first.");
-                if (IsRailWaypoint(leg.Tile)) return CommandResult.Fail("A waypoint is in the way.");
-                if (Map.HasTram(leg.Tile)) return CommandResult.Fail("A tramway is in the way.");
-                if (Map.TrackAt(leg.Tile) != TrackPieces.None && Map.RailTypeAt(leg.Tile) != railType)
-                {
-                    return CommandResult.Fail("That tile has another kind of rail. Convert it first.");
-                }
+                var takes = TakesCurve(leg, railType);
+                if (!takes.Ok) return takes.Where(leg.Tile);
                 if ((Map.TrackAt(leg.Tile) & leg.Piece) != 0) continue;
 
                 fresh++;
                 cost += RailCost(railType);
+                var type = Map[leg.Tile];
                 if (type == TileType.Trees) cost += Settings.clearTreesCost;
                 else if (OpenForCompany(leg.Tile)) cost += GrassCost(leg.Tile);
             }
-            if (!FollowsGround(curve)) return CommandResult.Fail("A curve cannot follow the ground there.");
+            var beds = BedCurve(curve, out var broken);
+            if (beds == null) return CommandResult.Fail("A curve cannot follow the ground there.").Where(broken);
             if (fresh == 0) return CommandResult.Fail("There is already track there.");
+            for (int i = 0; i < beds.Length; i++)
+            {
+                if (beds[i].Founded && !BedAt(curve.Legs[i].Tile).Same(beds[i])) cost += Settings.foundationCost;
+            }
 
             var result = Pay(cost);
             if (!result.Ok) return result;
-            foreach (var leg in curve.Legs)
+            for (int i = 0; i < beds.Length; i++)
             {
+                var leg = curve.Legs[i];
                 if ((Map.TrackAt(leg.Tile) & leg.Piece) != 0) continue;
                 if (Map[leg.Tile] == TileType.Trees) TreesCleared(leg.Tile);
+                Lay(leg.Tile, beds[i]);
+                changedTiles.Add(leg.Tile);
                 Map.SetTrack(leg.Tile, Map.TrackAt(leg.Tile) | leg.Piece);
                 Map.SetRailType(leg.Tile, railType);
                 Map[leg.Tile] = TileType.Rail;
                 Map.SetOwner(leg.Tile, acting.Id);
                 curve.Added.Add((leg.Tile, leg.Piece));
             }
-            curves.Add(curve);
+            // A straight run is ordinary track, taken up a piece at a time.
+            if (!curve.Straight) curves.Add(curve);
             return result;
         }
 
@@ -116,45 +238,64 @@ namespace UnityTTD.Core
         /// Lays the curve that a drag across the grid describes: it starts where the drag starts,
         /// goes on from track already leading there or else the way the drag first moved, and
         /// turns towards where the drag ends. The further the drag, the wider the curve.
+        /// <paramref name="flip"/> bends it the other way round.
         /// </summary>
-        public CommandResult BuildCurveByDrag(IReadOnlyList<TileCoord> drag, RailType railType = RailType.Rail)
+        public CommandResult BuildCurveByDrag(IReadOnlyList<TileCoord> drag, RailType railType = RailType.Rail, bool flip = false)
         {
-            var curve = PlanCurveByDrag(drag, out var error);
+            var curve = PlanCurveByDrag(drag, out var error, flip);
             if (curve == null) return CommandResult.Fail(error);
             return Available(railType) ? Lay(curve, railType) : NotYet();
         }
 
-        /// <summary>The curve or S-bend a drag describes, without laying it; null with why not.</summary>
-        public TrackCurve PlanCurveByDrag(IReadOnlyList<TileCoord> drag, out string error)
+        /// <summary>
+        /// The curve, S-bend or straight a drag describes, without laying it; null, with why, only
+        /// for a drag that has not left its first tile.
+        /// </summary>
+        public TrackCurve PlanCurveByDrag(IReadOnlyList<TileCoord> drag, out string error, bool flip = false)
         {
             error = null;
-            if (drag.Count < 2)
+            if (drag.Count < 2 || drag[0].Equals(drag[drag.Count - 1]))
             {
                 error = "Drag from the start of the curve towards its end.";
                 return null;
             }
             var start = drag[0];
             var end = drag[drag.Count - 1];
+            int dx = end.X - start.X, dy = end.Y - start.Y;
+            int Ahead(Side way)
+            {
+                Track.Offset(way, out int x, out int y);
+                return dx * x + dy * y;
+            }
+
             var heading = Track.Toward(start, drag[1]);
+            bool joined = false;
             foreach (var side in Track.Sides)
             {
-                if (Map.Contains(start) && LeadsInto(start, side)) heading = Track.Opposite(side);
+                var way = Track.Opposite(side);
+                if (!Map.Contains(start) || !LeadsInto(start, side) || Ahead(way) <= 0) continue;
+                heading = way;
+                joined = true;
             }
+            var alongX = dx >= 0 ? Side.East : Side.West;
+            var alongY = dy >= 0 ? Side.North : Side.South;
+            // A drag that doubled back heads off the longer way.
+            if (!joined && Ahead(heading) <= 0) heading = Math.Abs(dx) >= Math.Abs(dy) ? alongX : alongY;
+            if (flip && dx != 0 && dy != 0) heading = heading == alongX || heading == Track.Opposite(alongX) ? alongY : alongX;
 
             Track.Offset(heading, out int ux, out int uy);
-            int dx = end.X - start.X, dy = end.Y - start.Y;
-            int ahead = dx * ux + dy * uy;
+            int ahead = Ahead(heading);
             int aside = dy * ux - dx * uy;
-            if (ahead <= 0 || aside == 0)
-            {
-                error = "Drag ahead and to one side to make a curve.";
-                return null;
-            }
+            if (aside == 0) return TrackCurve.PlanStraight(start, heading, Math.Min(ahead + 1, BuildPlan.Longest));
             // Ending just one tile to the side, well ahead, asks for an S-bend.
-            if (Math.Abs(aside) == 1 && ahead >= 2) return TrackCurve.PlanSBend(start, heading, aside > 0, ahead >= 4 ? 5 : 3);
+            if (Math.Abs(aside) == 1 && ahead >= 2)
+            {
+                int length = ahead % 2 == 0 ? ahead + 1 : ahead;
+                return TrackCurve.PlanSBend(start, heading, aside > 0, Math.Min(length, TrackCurve.SBendLengths[TrackCurve.SBendLengths.Length - 1]));
+            }
 
             int reach = Math.Max(ahead, Math.Abs(aside)) + 1;
-            int size = reach <= 2 ? 2 : reach <= 3 ? 3 : 5;
+            int size = Math.Max(TrackCurve.Sizes[0], Math.Min(reach, TrackCurve.Sizes[TrackCurve.Sizes.Length - 1]));
             return TrackCurve.Plan(start, heading, aside > 0, size);
         }
 
