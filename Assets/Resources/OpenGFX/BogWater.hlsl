@@ -4,11 +4,11 @@
 #define UNITYTTD_BOG_WATER_INCLUDED
 
 // Tiles along a side of the square that the pools repeat over, and how water keeps back from the
-// bog's edge: both as in BogPools.cs.
+// bog's border and wanders where it is cut off: all as in BogPools.cs.
 #define BOG_SPAN 32.0
-#define BOG_REACH 0.75
-#define BOG_RAGGED 1.4
+#define BOG_KEEP 0.85
 #define BOG_SHRINK 3.0
+#define BOG_WANDER 0.32
 
 TEXTURE2D(_BogPools);
 SAMPLER(sampler_BogPools);
@@ -16,13 +16,27 @@ TEXTURE2D(_BogWaterPicture);
 // Read with sampler_PointRepeat, which the render pipeline declares.
 float4 _BogSlide;
 
-// Tiles from the nearest shore, above 0 in the water. reach is how far into the bog the place is.
-float BogShore(float2 place, float reach, float2 across, float2 down)
+// Open water: how far the tiles lie from land (red, as WorldView.Water.cs measures it), and
+// which tiles are bog (green).
+TEXTURE2D(_WaterShore);
+SAMPLER(sampler_WaterShore);
+float4 _WaterShoreScale;
+
+// How far into the bog a place lies: 0.5 at its border, 1 in the middle of a tile of it.
+float BogReach(float2 place)
 {
-    float2 pool = SAMPLE_TEXTURE2D_GRAD(_BogPools, sampler_BogPools, place / BOG_SPAN, across / BOG_SPAN, down / BOG_SPAN).rg;
-    // Ragged only toward the bog's edge: in the middle it would punch holes in the pools.
-    float ragged = (pool.g - 0.5) * BOG_RAGGED * saturate((1 - reach) * 4);
-    return min((pool.r - 0.5) * 2, (reach + ragged - BOG_REACH) * BOG_SHRINK);
+    float2 noise = float2(
+        SAMPLE_TEXTURE2D_LOD(_BogPools, sampler_BogPools, place * 0.5 / BOG_SPAN, 0).g,
+        SAMPLE_TEXTURE2D_LOD(_BogPools, sampler_BogPools, (place.yx * 0.5 + float2(11.3, 5.7)) / BOG_SPAN, 0).g);
+    float2 moved = place + clamp((noise - 0.5) * 3, -1, 1) * BOG_WANDER;
+    return SAMPLE_TEXTURE2D_LOD(_WaterShore, sampler_WaterShore, moved * _WaterShoreScale.xy, 0).g;
+}
+
+// Tiles from the nearest shore of a bog's pool, above 0 in the water.
+float BogShore(float2 place, float2 across, float2 down)
+{
+    float pool = (SAMPLE_TEXTURE2D_GRAD(_BogPools, sampler_BogPools, place / BOG_SPAN, across / BOG_SPAN, down / BOG_SPAN).r - 0.5) * 2;
+    return min(pool, (BogReach(place) - BOG_KEEP) * BOG_SHRINK);
 }
 
 // A place moved to the middle of its square of the game's pictures' pixels.
@@ -36,11 +50,6 @@ half WaterStep(float shore, float first, float second)
 {
     return shore > second ? 0.62 : shore > first ? 0.8 : 1;
 }
-
-// Open water: how far the tiles lie from land, as WorldView.Water.cs measures it.
-TEXTURE2D(_WaterShore);
-SAMPLER(sampler_WaterShore);
-float4 _WaterShoreScale;
 
 half OpenWaterShade(float2 world)
 {
@@ -57,10 +66,10 @@ half3 BogWaterColour(float2 place, float2 across, float2 down)
 }
 
 // From far off only how much of the place is water is left.
-half3 BogFar(half3 ground, float2 place, float reach, float2 across, float2 down)
+half3 BogFar(half3 ground, float2 place, float2 across, float2 down)
 {
     float share = SAMPLE_TEXTURE2D_GRAD(_BogPools, sampler_BogPools, place / BOG_SPAN, across / BOG_SPAN, down / BOG_SPAN).a;
-    return lerp(ground, BogWaterColour(place, across, down) * 0.85, share * smoothstep(BOG_REACH - 0.1, BOG_REACH + 0.1, reach));
+    return lerp(ground, BogWaterColour(place, across, down) * 0.85, share * smoothstep(BOG_KEEP - 0.1, BOG_KEEP + 0.1, BogReach(place)));
 }
 
 #endif
