@@ -4,7 +4,7 @@ using System.Collections.Generic;
 
 namespace UnityTTD.Core
 {
-    public enum GameRule { TownGrowth, CouncilTolerance, Breakdowns, ServiceInterval, SubsidyMultiplier, SubsidyYears, FoundingTowns, Autorenew, Recessions, Disasters, PlaneCrashes, AirportNoise, ExclusiveRights, RoadWorks, Inflation, UnlimitedMoney, AllVehicles, Upkeep, ReplaceKeepLength, RenewMonthsBefore, RenewMoney, PassengerSharing, MailSharing, ValuablesSharing, CargoSharing, DistanceEffect, ReturnSize, DestinationAccuracy, Rivals, RivalInterval, EconomyType, MinutesPerYear, FreightWeight, MaxTrains, MaxRoadVehicles, MaxShips, MaxAircraft, TownCargoScale, IndustryCargoScale, CargoAgeing, MagicBulldozer, PerfectRatings, SetProduction, PlaneSpeed, NoElectricRail, TreeGrowth, ReverseAtSignals, StopsOnRivalRoads, CrossRivalTrack, SemaphoresBefore }
+    public enum GameRule { TownGrowth, CouncilTolerance, Breakdowns, ServiceInterval, SubsidyMultiplier, SubsidyYears, FoundingTowns, Autorenew, Recessions, Disasters, PlaneCrashes, AirportNoise, ExclusiveRights, RoadWorks, Inflation, UnlimitedMoney, AllVehicles, Upkeep, ReplaceKeepLength, RenewMonthsBefore, RenewMoney, PassengerSharing, MailSharing, ValuablesSharing, CargoSharing, DistanceEffect, ReturnSize, DestinationAccuracy, Rivals, RivalInterval, EconomyType, MinutesPerYear, FreightWeight, MaxTrains, MaxRoadVehicles, MaxShips, MaxAircraft, TownCargoScale, IndustryCargoScale, CargoAgeing, MagicBulldozer, PerfectRatings, SetProduction, PlaneSpeed, NoElectricRail, TreeGrowth, ReverseAtSignals, StopsOnRivalRoads, CrossRivalTrack, SemaphoresBefore, ServiceInPercent }
 
     /// <summary>The news, the figures for the graphs, and the rules that can change during a game.</summary>
     public partial class Simulation
@@ -109,6 +109,7 @@ namespace UnityTTD.Core
                 case GameRule.CouncilTolerance: return Settings.townCouncilTolerance;
                 case GameRule.Breakdowns: return Settings.vehicleBreakdowns;
                 case GameRule.ServiceInterval: return Settings.serviceIntervalDays;
+                case GameRule.ServiceInPercent: return Settings.serviceIntervalsArePercent ? 1 : 0;
                 case GameRule.SubsidyMultiplier: return Settings.subsidyMultiplier;
                 case GameRule.SubsidyYears: return Settings.subsidyYears;
                 case GameRule.FoundingTowns: return Settings.foundingTowns ? 1 : 0;
@@ -199,7 +200,19 @@ namespace UnityTTD.Core
                 case GameRule.CouncilTolerance: Settings.townCouncilTolerance = Within(3); break;
                 case GameRule.Breakdowns: Settings.vehicleBreakdowns = Within(2); break;
                 case GameRule.ServiceInterval:
-                    Settings.serviceIntervalDays = Settings.shipServiceDays = Settings.aircraftServiceDays = Within(800);
+                    int every = Settings.serviceIntervalsArePercent && value > 0
+                        ? Math.Max(LeastServicePercent, Within(MostServicePercent)) : Within(800);
+                    Settings.serviceIntervalDays = Settings.shipServiceDays = Settings.aircraftServiceDays = every;
+                    break;
+                case GameRule.ServiceInPercent:
+                    if (Settings.serviceIntervalsArePercent == (value != 0)) break;
+                    Settings.serviceIntervalsArePercent = value != 0;
+                    // The numbers mean something else now, so each goes back to its usual one, as in OpenTTD.
+                    if (Settings.serviceIntervalDays <= 0) break;
+                    var usual = new GameSettings();
+                    Settings.serviceIntervalDays = value != 0 ? UsualServicePercent : usual.serviceIntervalDays;
+                    Settings.shipServiceDays = value != 0 ? UsualServicePercent : usual.shipServiceDays;
+                    Settings.aircraftServiceDays = value != 0 ? UsualServicePercent : usual.aircraftServiceDays;
                     break;
                 case GameRule.SubsidyMultiplier: Settings.subsidyMultiplier = Within(3); break;
                 case GameRule.SubsidyYears: Settings.subsidyYears = Within(100); break;

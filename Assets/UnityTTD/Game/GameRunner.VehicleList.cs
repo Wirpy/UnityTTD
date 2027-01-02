@@ -11,7 +11,9 @@ namespace UnityTTD.Game
     /// </summary>
     public partial class GameRunner
     {
-        private static readonly string[] VehicleSorts = { "Number", "Profit this year", "Profit last year", "Age", "Reliability", "Value", "Top speed", "Name", "Capacity", "Aboard", "Running cost", "Shared orders" };
+        private static readonly string[] VehicleSorts = { "Number", "Profit this year", "Profit last year", "Age", "Reliability", "Value", "Top speed", "Name", "Capacity", "Aboard", "Running cost", "Shared orders", "Model", "Remaining lifetime", "Timetable delay", "Length" };
+
+        private const int LengthSort = 15;
 
         /// <summary>The id of the group being given another name, or 0.</summary>
         private int renamingGroup;
@@ -47,6 +49,8 @@ namespace UnityTTD.Game
                 var items = new List<Choosable>();
                 for (int i = 0; i < VehicleSorts.Length; i++)
                 {
+                    // Only trains differ in length.
+                    if (i == LengthSort && list.ListKind != VehicleKind.Train) continue;
                     int which = i;
                     items.Add(Item(VehicleSorts[i], () => list.Sort = which, list.Sort == i));
                 }
@@ -78,8 +82,9 @@ namespace UnityTTD.Game
 
             if (group != null && renamingGroup == group.Id)
             {
+                bool enter = EnterIn("text group");
                 groupName = TextBoxAt(new Rect(left, y + 1f, width - 90f, line - 2f), "text group", groupName, 30);
-                if (GUI.Button(new Rect(left + width - 90f, y, 90f, line), T("Save name"), style))
+                if (GUI.Button(new Rect(left + width - 90f, y, 90f, line), T("Save name"), style) | enter)
                 {
                     Do(new RenameGroupCommand(group.Id, groupName), r => Report(r, "Renamed."));
                     renamingGroup = 0;
@@ -128,7 +133,8 @@ namespace UnityTTD.Game
             foreach (var vehicle in simulation.Vehicles)
             {
                 if (vehicle.Owner == localCompany && Simulation.SameFleet(vehicle.Kind, listKind) && (listGroup == 0 || (listGroup < 0 ? vehicle.GroupId == 0 : simulation.InGroup(vehicle, listGroup)))
-                    && (current.Cargo == "" || Carries(vehicle, current.Cargo))) listed.Add(vehicle);
+                    && (current.Cargo == "" || Carries(vehicle, current.Cargo))
+                    && (current.CallingAt == null || CallsAt(vehicle, current.CallingAt.Value))) listed.Add(vehicle);
             }
             int sort = current.Sort;
             return Listing.Apply(listed, v => $"{T(v.Kind.ToString())} {v.Number} {v.Name} {Describe(v)}", current.Filter, v =>
@@ -146,6 +152,10 @@ namespace UnityTTD.Game
                     case 9: return simulation.FactsOf(v).Load;
                     case 10: return simulation.FactsOf(v).RunningCostPerYear;
                     case 11: return SharedWith(v);
+                    case 12: return simulation.FactsOf(v).Model;
+                    case 13: return simulation.LifeDaysLeft(v);
+                    case 14: return OrdersOf(v).LateSeconds;
+                    case LengthSort: return v is Train train ? train.Length : 0f;
                     default: return v.Number;
                 }
             }, current.Descending);
@@ -175,9 +185,18 @@ namespace UnityTTD.Game
                 if (GUI.Button(area, GUIContent.none, shopRow)) ClickVehicle(vehicle);
                 if (Event.current.type != EventType.Repaint) continue;
                 DrawFlag(flag, Runs(vehicle));
-                GUI.Label(new Rect(22f, area.y + 2f, 40f, 20f), vehicle.Number.ToString(), oneLine);
-                DrawVehicleStrip(new Rect(62f, area.y + 2f, across - 66f, picture), vehicle);
-                string name = vehicle.Name != null ? vehicle.Name + ", " : "";
+                // As in OpenTTD, the number is blue in a depot and red in the last year of its life.
+                var number = new Rect(22f, area.y + 2f, 40f, 20f);
+                if (Inside(vehicle)) Shadowed(number, vehicle.Number.ToString(), new Color(0.45f, 0.65f, 1f), oneLine, false);
+                else if (simulation.LifeDaysLeft(vehicle) < 366f) Shadowed(number, vehicle.Number.ToString(), StoppedColour, oneLine, false);
+                else GUI.Label(number, vehicle.Number.ToString(), oneLine);
+                var strip = new Rect(62f, area.y + 2f, across - 66f, picture);
+                DrawVehicleStrip(strip, vehicle);
+                // Held down, Ctrl and Shift show what each part carries.
+                if (Event.current.shift && CtrlHeld) DrawCargoOverlay(strip, vehicle);
+                // A vehicle with no name of its own shows its group's, as in OpenTTD.
+                var member = vehicle.Name == null && vehicle.GroupId != 0 ? simulation.Group(vehicle.GroupId) : null;
+                string name = vehicle.Name != null ? vehicle.Name + ", " : member != null ? member.Name + ", " : "";
                 if (current.Sort == 11 && SharedWith(vehicle) != IdOf(vehicle)) name = $"{T("Shares orders")}, {name}";
                 GUI.Label(new Rect(22f, area.y + picture + 2f, across - 24f, 18f), name + Describe(vehicle), oneLine);
                 GUI.Label(new Rect(22f, area.y + picture + 16f, across - 24f, 18f),
@@ -185,6 +204,32 @@ namespace UnityTTD.Game
             }
             GUI.EndScrollView();
             DrawGroupTargets(view);
+        }
+
+        /// <summary>The picture of each part's cargo, over that part.</summary>
+        private void DrawCargoOverlay(Rect strip, IVehicle vehicle)
+        {
+            if (!HasIcons) return;
+            var pictures = PicturesOf(vehicle);
+            float x = strip.x;
+            for (int i = 0; i < pictures.Count && x < strip.xMax; i++)
+            {
+                float width = PictureSize(pictures[i]).x;
+                string cargo = CargoOfPart(vehicle, i);
+                if (cargo != null) DrawIcon(new Rect(x + width / 2f - 9f, strip.center.y - 8f, 18f, 16f), "cargo_" + cargo);
+                x += width + 1f;
+            }
+        }
+
+        private static string CargoOfPart(IVehicle vehicle, int part)
+        {
+            if (vehicle is Truck truck) return truck.CargoId;
+            if (vehicle is Craft craft) return craft.CargoId ?? PeopleCargo;
+            if (!(vehicle is Train train)) return PeopleCargo;
+            // The first picture is the leading engine's.
+            if (part == 0 || train.Wagons[part - 1].IsEngine) return null;
+            var wagon = train.Wagons[part - 1];
+            return wagon.IsCarriage ? PeopleCargo : wagon.CargoId;
         }
 
         private void DrawVehicleListFoot(GameWindow list, Rect area)
@@ -210,7 +255,9 @@ namespace UnityTTD.Game
             var kind = list.ListKind;
             var listed = list.Listed;
             var items = new List<Choosable>();
-            if (kind != VehicleKind.Tram) items.Add(Item("Replace vehicles", () => OpenReplace(kind, list.ListGroup)));
+            // A station's list takes orders for those in it, but is no fleet or group to change.
+            bool station = list.CallingAt.HasValue;
+            if (kind != VehicleKind.Tram && !station) items.Add(Item("Replace vehicles", () => OpenReplace(kind, list.ListGroup)));
             items.Add(Item("All to depot", () => SendAllHome(listed)));
             items.Add(Item("All for servicing", () =>
             {
@@ -219,6 +266,7 @@ namespace UnityTTD.Game
                     if (!Inside(vehicle)) Do(new SendToServiceCommand(Simulation.VehicleId(vehicle)), r => Report(r, "On their way."));
                 }
             }));
+            if (station) return items;
             items.Add(Item("Renew old vehicles", () => Do(new SetRuleCommand(GameRule.Autorenew, MyCompany.Autorenew ? 0 : 1)), MyCompany.Autorenew));
             items.Add(Item("New group", () => Do(new CreateGroupCommand(kind), r => Report(r, "Group made."))));
             int group = list.ListGroup;

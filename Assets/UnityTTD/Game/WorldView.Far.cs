@@ -299,7 +299,7 @@ namespace UnityTTD.Game
                     block.Stale = true;
                 }
             }
-            FarThingsStale(tile.X, tile.Y);
+            FarThingsStale(tile.X, tile.Y, urgent: true);
         }
 
         private void FindFarBridges()
@@ -471,10 +471,11 @@ namespace UnityTTD.Game
             Shader.SetGlobalTexture("_FarDrawn", farDrawn);
             Shader.SetGlobalFloat("_FarNow", Time.unscaledTime);
             Shader.SetGlobalVector("_FarSquares", new Vector4(farSquaresAcross, farSquaresUp, Chunk, 0f));
-            Shader.SetGlobalVector("_FarRange", new Vector4(FarThingsFrom, FarThingsTo, 0f, 0f));
+            Shader.SetGlobalVector("_FarRange", new Vector4(FarThingsFrom, FarThingsTo, ThingTiles, 0f));
+            TellThingShaders();
             Shader.SetGlobalColor("_FarCanopy", (Color)farCanopy);
             float Shown(SeeKind kind) => see[kind] == SeeMode.Solid ? 1f : 0f;
-            Shader.SetGlobalVector("_FarShown", new Vector4(Shown(SeeKind.Trees), Shown(SeeKind.Houses), 0f, 0f));
+            Shader.SetGlobalVector("_FarShown", new Vector4(Shown(SeeKind.Trees), Shown(SeeKind.Houses), Shown(SeeKind.Buildings), Shown(SeeKind.Structures)));
         }
 
         private void DestroyFar()

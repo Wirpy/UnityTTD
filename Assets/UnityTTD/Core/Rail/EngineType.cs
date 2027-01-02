@@ -19,6 +19,11 @@ namespace UnityTTD.Core
         /// <summary>In horsepower, and its own weight in tonnes. They decide how fast it climbs.</summary>
         public int power;
         public int weight;
+        /// <summary>
+        /// How much of its weight it can pull with, in 256ths, as OpenTTD counts tractive effort;
+        /// all of OpenTTD's own engines have 76.
+        /// </summary>
+        public int tractiveEffort = 76;
         /// <summary>An engine at each end, as multiple units have. Power and weight are those of both.</summary>
         public bool dualHeaded;
         /// <summary>People and bags of mail it carries itself, both ends together.</summary>

@@ -29,6 +29,8 @@ namespace UnityTTD.Game
         /// <summary>The map of the last copy, for the next to be written over.</summary>
         private GameMap spareMap;
         private StationReach previewReach;
+        /// <summary>The tiles that station would stand on.</summary>
+        private (TileCoord, TileCoord)? previewSite;
         /// <summary>The station whose window asked for its reach to be shown.</summary>
         private TileCoord? shownReach;
 
@@ -106,6 +108,25 @@ namespace UnityTTD.Game
             }
         }
 
+        /// <summary>The corners of the ground the station this tool builds would take.</summary>
+        private (TileCoord, TileCoord)? SiteFor(TileCoord from, TileCoord to)
+        {
+            switch (tool)
+            {
+                case Tool.Stop:
+                case Tool.TruckStop:
+                case Tool.Dock: return (to, to);
+                case Tool.Station:
+                    var (first, last, _) = StationCorners(from, to);
+                    return (new TileCoord(Mathf.Min(first.X, last.X), Mathf.Min(first.Y, last.Y)),
+                        new TileCoord(Mathf.Max(first.X, last.X), Mathf.Max(first.Y, last.Y)));
+                case Tool.Airport:
+                    var type = AirportType.All[airportType];
+                    return (to, to.Offset(type.Width - 1, type.Depth - 1));
+                default: return null;
+            }
+        }
+
         private void DrawPreview()
         {
             if (Event.current.type != EventType.Repaint) return;
@@ -142,6 +163,7 @@ namespace UnityTTD.Game
                 priced = false;
                 ForgetGroundFix();
                 previewReach = ReachFor(from, to);
+                previewSite = SiteFor(from, to);
             }
             ShowReach();
             // The coverage area has its own switch, and is shown with or without prices.
@@ -272,8 +294,8 @@ namespace UnityTTD.Game
         /// <summary>Outlines what the station being placed would reach, or else the one asked about.</summary>
         private void ShowReach()
         {
-            if (previewReach != null && playerOptions.coverageHighlight) world.ShowReach(previewReach.Low, previewReach.High);
-            else if (shownReach.HasValue && AskedAbout(shownReach.Value) && ReachOfStation(shownReach.Value, out var low, out var high)) world.ShowReach(low, high);
+            if (previewReach != null && playerOptions.coverageHighlight) world.ShowReach(previewReach.Low, previewReach.High, previewSite);
+            else if (shownReach.HasValue && AskedAbout(shownReach.Value) && ReachOfStation(shownReach.Value, out var low, out var high, out var site)) world.ShowReach(low, high, site);
             else if (shownZone >= 0 && shownZone < simulation.Towns.Count && windows.Exists(w => !w.Closed && (w.Kind == Window.Towns || w.Subject == Subject.Town)))
             {
                 ZoneOf(simulation.Towns[shownZone], out var from, out var to);
@@ -285,17 +307,19 @@ namespace UnityTTD.Game
         /// <summary>Whether the station's window is still open.</summary>
         private bool AskedAbout(TileCoord tile) => windows.Exists(w => !w.Closed && w.Kind == Window.Info && w.Tile.Equals(tile));
 
-        private bool ReachOfStation(TileCoord tile, out TileCoord low, out TileCoord high)
+        private bool ReachOfStation(TileCoord tile, out TileCoord low, out TileCoord high, out (TileCoord, TileCoord) site)
         {
             var station = simulation.StationAt(tile);
             var cargo = station is RailStation rail ? rail.Cargo : (station as HubStation)?.Cargo ?? simulation.TruckStopAt(tile)?.Cargo;
             if (cargo != null)
             {
+                site = (cargo.Low, cargo.High);
                 low = cargo.Low.Offset(-cargo.Reach, -cargo.Reach);
                 high = cargo.High.Offset(cargo.Reach, cargo.Reach);
                 return true;
             }
             int reach = simulation.Settings.stopCatchmentTiles;
+            site = (tile, tile);
             low = tile.Offset(-reach, -reach);
             high = tile.Offset(reach, reach);
             return station != null;

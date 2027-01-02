@@ -141,6 +141,27 @@ namespace UnityTTD.Tests
         }
 
         [Test]
+        public void AWholeTrainIsSoldAtOnce()
+        {
+            var simulation = New();
+            var line = TrainTests.Line(simulation);
+            var depot = line[0].Offset(-1, 0);
+            var train = Buy(simulation, depot, 0, "coal", "coal");
+            Ok(simulation.BuyExtraEngine(train, simulation.Settings.engines[1]));
+
+            Ok(simulation.Execute(new SellVehiclesOfTrainCommand(train.Id, 0, true)));
+            Assert.AreEqual(0, simulation.Trains.Count);
+            Assert.AreEqual(0, simulation.LooseWagons(depot).Count);
+        }
+
+        [Test]
+        public void TheHeaviestTrainUpAHillGrowsWithThePull()
+        {
+            // 0.034 of the weight holds a train on a slope, so a kilonewton takes about three tonnes.
+            Assert.AreEqual(300f, Simulation.HeaviestUpHill(100f), 1f);
+        }
+
+        [Test]
         public void ATrainIsOnlyChangedWhileStoppedInItsDepot()
         {
             var simulation = New();

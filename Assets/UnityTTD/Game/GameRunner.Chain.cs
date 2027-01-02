@@ -21,6 +21,16 @@ namespace UnityTTD.Game
             }
             GUILayout.Label(T("Click a box to see what goes in and out of it."));
 
+            // Always there, so that picking a box does not move the boxes.
+            bool enabled = GUI.enabled;
+            GUILayout.BeginHorizontal();
+            GUI.enabled = enabled && chainPick != null && chainPick != IndustryChain.TownId;
+            if (GUILayout.Button(T("Show this industry on the map"), GUILayout.ExpandWidth(false))) ShowIndustriesOnMap(chainPick, false);
+            GUI.enabled = enabled && chainPick != null;
+            if (GUILayout.Button(T("Show its whole chain on the map"), GUILayout.ExpandWidth(false))) ShowIndustriesOnMap(chainPick, true);
+            GUILayout.EndHorizontal();
+            GUI.enabled = enabled;
+
             var space = GUILayoutUtility.GetRect(chain.Columns * (ChainBoxWidth + ChainGapX), chain.Rows * (ChainBoxHeight + ChainGapY),
                 GUILayout.ExpandWidth(false));
             Rect Box(IndustryChain.Node node) => new Rect(space.x + node.Column * (ChainBoxWidth + ChainGapX),

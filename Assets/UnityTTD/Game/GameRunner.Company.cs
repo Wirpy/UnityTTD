@@ -9,7 +9,7 @@ namespace UnityTTD.Game
     /// <summary>The windows for running a big company: vehicles, stations, towns, industries, subsidies and news.</summary>
     public partial class GameRunner
     {
-        private enum Window { None, Vehicles, Stations, Towns, Industries, Subsidies, Graphs, News, Orders, Info, Chain, Keys, Finances, Companies, Goals, Map, Editor, Build, Options, Vehicle, Details, Refit, Replace, Depot, Buy, Music, CargoHistory, SeeThrough, Signs, ExtraView, Performance, Company, Infrastructure, League, Rating }
+        private enum Window { None, Vehicles, Stations, Towns, Industries, Subsidies, Graphs, News, Orders, Info, Chain, Keys, Finances, Companies, Goals, Map, Editor, Build, Options, Vehicle, Details, Refit, Replace, Depot, Buy, Music, CargoHistory, SeeThrough, Signs, ExtraView, Performance, Company, Infrastructure, League, Rating, Authority }
 
         private VehicleKind listKind { get => current.ListKind; set => current.ListKind = value; }
         /// <summary>The group whose vehicles are listed, or 0 for all.</summary>
@@ -77,8 +77,9 @@ namespace UnityTTD.Game
             GUILayout.BeginHorizontal();
             if (renaming == vehicle)
             {
+                bool enter = EnterIn("vehicle name");
                 newName = TextBox("vehicle name", newName, Simulation.MaxVehicleName, GUILayout.Width(150f));
-                if (Small("Save name"))
+                if (Small("Save name") | enter)
                 {
                     Do(new RenameVehicleCommand(vehicle, newName), r => Report(r, "Renamed."));
                     renaming = null;
@@ -89,22 +90,41 @@ namespace UnityTTD.Game
                 renaming = vehicle;
                 newName = vehicle.Name ?? "";
             }
-            int own = vehicle.ServiceIntervalDays;
-            var rules = simulation.Settings;
-            int days = own > 0 ? own : rules.serviceIntervalDays <= 0 ? 0 : vehicle is Ship ? rules.shipServiceDays
-                : vehicle is Aircraft ? rules.aircraftServiceDays : rules.serviceIntervalDays;
-            GUILayout.Label($"{T("Service every")} {simulation.Duration(days).Replace("days", T("days"))}{(own > 0 ? "" : $" ({T("as the game")})")}", GUILayout.ExpandWidth(false));
+            GUILayout.EndHorizontal();
+
+            bool own = vehicle.ServiceIntervalDays > 0;
+            var (every, percent) = simulation.ServiceIntervalOf(vehicle);
+            var interval = every <= 0 ? T("Never") : percent ? $"{every}%" : simulation.Duration(every).Replace("days", T("days"));
+            GUILayout.BeginHorizontal();
+            GUILayout.Label($"{T("Servicing interval")}: {interval}{(own ? "" : $" ({T("as the game")})")}", GUILayout.ExpandWidth(false));
             int step = 0;
-            // As in OpenTTD, ten days at a time, or five with Ctrl.
+            // As in OpenTTD, ten at a time, or five with Ctrl.
             int by = Event.current.control || Event.current.command ? 5 : 10;
-            if (Small("-")) step = -by;
-            if (Small("+")) step = by;
+            if (every > 0 && Small("-")) step = -by;
+            if (every > 0 && Small("+")) step = by;
             if (step != 0)
             {
-                int next = Mathf.Clamp((days > 0 ? days : 90) + step, Simulation.ShortestServiceInterval, Simulation.LongestServiceInterval);
-                Do(new SetServiceIntervalCommand(vehicle, next), r => Report(r, ""));
+                int next = percent ? Mathf.Clamp(every + step, Simulation.LeastServicePercent, Simulation.MostServicePercent)
+                    : Mathf.Clamp(every + step, Simulation.ShortestServiceInterval, Simulation.LongestServiceInterval);
+                Do(new SetServiceIntervalCommand(vehicle, next, percent), r => Report(r, ""));
             }
-            if (own > 0 && Small("As the game")) Do(new SetServiceIntervalCommand(vehicle, 0), r => Report(r, ""));
+            GUILayout.EndHorizontal();
+
+            // OpenTTD's three choices: as the game says, or this vehicle's own in days or percent.
+            GUILayout.BeginHorizontal();
+            if (own && Small("As the game")) Do(new SetServiceIntervalCommand(vehicle, 0), r => Report(r, ""));
+            if ((!own || percent) && Small("In days"))
+            {
+                int days = percent || every <= 0 ? simulation.Settings.serviceIntervalDays : every;
+                if (percent || days <= 0) days = new GameSettings().serviceIntervalDays;
+                days = Mathf.Clamp(days, Simulation.ShortestServiceInterval, Simulation.LongestServiceInterval);
+                Do(new SetServiceIntervalCommand(vehicle, days), r => Report(r, ""));
+            }
+            if ((!own || !percent) && Small("In percent"))
+            {
+                int share = percent && every > 0 ? every : Simulation.UsualServicePercent;
+                Do(new SetServiceIntervalCommand(vehicle, share, true), r => Report(r, ""));
+            }
             GUILayout.EndHorizontal();
             Figure("Last service", $"{simulation.LastServiceOf(vehicle):d MMM yyyy}");
         }
@@ -304,7 +324,7 @@ namespace UnityTTD.Game
             {
                 any = true;
                 if (showRatings)
-                    FigureRow(T("Passengers"), station.Served ? $"{station.Rating * 100 / StationRating.Maximum}%" : T("not visited"));
+                    FigureRow(T("Passengers"), station.Served ? RatingText(station.Rating) : T("not visited"));
                 else
                 {
                     FigureRow(T("Passengers"), station.Waiting.ToString("N0"));
@@ -317,7 +337,7 @@ namespace UnityTTD.Game
                 {
                     any = true;
                     var type = simulation.Cargo.Content.Cargo(id).name;
-                    if (showRatings) FigureRow(T(type), $"{cargo.Rating(id) * 100 / StationRating.Maximum}%");
+                    if (showRatings) FigureRow(T(type), RatingText(cargo.Rating(id)));
                     else
                     {
                         FigureRow(T(type), cargo.Waiting(id).ToString("N0"));
@@ -328,6 +348,7 @@ namespace UnityTTD.Game
             if (!any) GUILayout.Label(T("- None -"));
 
             GUILayout.Space(8f);
+            DrawExclusiveRights(tile, station != null ? station.Owner : stop.Owner);
             DrawAccepts(tile);
             GUILayout.BeginHorizontal();
             showRatings = GUILayout.Toggle(showRatings, T("Ratings"), GUI.skin.button, GUILayout.ExpandWidth(false));
@@ -336,6 +357,20 @@ namespace UnityTTD.Game
             DrawRenameButton(tile, name);
             GUILayout.EndHorizontal();
             DrawRenameField(tile);
+        }
+
+        /// <summary>How a cargo is rated, in a word and a share of the best, as OpenTTD shows it.</summary>
+        private string RatingText(int rating) => $"{T(CargoRatingWords[Mathf.Clamp(rating >> 5, 0, CargoRatingWords.Length - 1)])} ({rating * 100 / StationRating.Maximum}%)";
+
+        private static readonly string[] CargoRatingWords =
+            { "Appalling", "Very poor", "Poor", "Mediocre", "Good", "Very good", "Excellent", "Outstanding" };
+
+        private void DrawExclusiveRights(TileCoord tile, int owner)
+        {
+            var town = simulation.RightsTownAt(tile);
+            if (town == null || town.ExclusiveMonths == 0) return;
+            GUILayout.Label(town.ExclusiveCompany == owner ? T("This station has exclusive transport rights in this town.")
+                : $"{simulation.Companies[town.ExclusiveCompany].Name} {T("bought exclusive transport rights in this town.")}");
         }
 
         /// <summary>One line naming the few places most of those waiting are going.</summary>
@@ -369,6 +404,14 @@ namespace UnityTTD.Game
         /// </summary>
         private void DrawTowns()
         {
+            long people = 0;
+            foreach (var town in simulation.Towns) people += town.Population;
+            GUILayout.BeginHorizontal();
+            GUILayout.FlexibleSpace();
+            GUILayout.Label($"{T("World population")}: {people:N0}", GUILayout.ExpandWidth(false));
+            GUILayout.FlexibleSpace();
+            GUILayout.EndHorizontal();
+
             DrawSortAndFilter("Name", "Houses", "Rating", "Population");
             bool cities = GUILayout.Toggle(current.Cities, T("Cities only"));
             current.Cities = cities;
@@ -382,9 +425,6 @@ namespace UnityTTD.Game
             townList.Draw(rows, t => simulation.Towns[t], DrawTownRow, current.Scroll.y, Screen.height / uiScale);
             if (rows.Count == 0) GUILayout.Label(T("- None -"));
 
-            long people = 0;
-            foreach (var town in simulation.Towns) people += town.Population;
-            FigureRow(T("World population"), people.ToString("N0"));
 
             if (!simulation.Settings.foundingTowns) return;
             DrawFounding();
@@ -510,11 +550,6 @@ namespace UnityTTD.Game
         private void DrawTownZone(int t)
         {
             if (Small(shownZone == t ? "Hide area" : "Show area")) shownZone = shownZone == t ? -1 : t;
-            foreach (var company in simulation.Companies)
-            {
-                if (company.Closed || company.Id == localCompany) continue;
-                GUILayout.Label($"{company.Name}: {Town.NameOfRating(simulation.Towns[t].RatingOf(company.Id))}");
-            }
         }
 
         /// <summary>A large map has thousands of industries, too many to list.</summary>
@@ -528,13 +563,32 @@ namespace UnityTTD.Game
             FigureRow(T("Council"), T(Town.NameOfRating(town.RatingOf(localCompany))) + (town.HasStatue(localCompany) ? $". {T("Has your statue")}" : ""));
             DrawTownAccepts(town);
             DrawTownFigures(t);
-            DrawTownZone(t);
             if (town.ExclusiveMonths > 0) GUILayout.Label($"{simulation.Companies[town.ExclusiveCompany].Name} has exclusive transport rights for {town.ExclusiveMonths} more months.");
             if (town.RoadWorkMonths > 0) GUILayout.Label($"Road works for {town.RoadWorkMonths} more months.");
+            if (Small("Local Authority")) Open(Window.Authority, Subject.Town, default, t);
+        }
+
+        /// <summary>
+        /// A town's council, in its own window as in OpenTTD: what it thinks of each company and
+        /// what can be bought from it.
+        /// </summary>
+        private void DrawAuthority(int t)
+        {
+            if (t >= simulation.Towns.Count) return;
+            var town = simulation.Towns[t];
+            DrawTownZone(t);
+            GUILayout.Label(T("Transport company ratings:"));
+            foreach (var company in simulation.Companies)
+            {
+                if (company.Closed) continue;
+                FigureRow(company.Name, T(Town.NameOfRating(town.RatingOf(company.Id))) + (town.HasStatue(company.Id) ? $". {T("Has a statue here")}" : ""));
+            }
+            GUILayout.Space(8f);
+            GUILayout.Label(T("Actions available:"));
             foreach (var action in ActionOrder)
             {
                 GUI.enabled = simulation.Offers(town, action, localCompany).Ok && MyCompany.Money >= Simulation.CostOf(action);
-                if (GUILayout.Button($"{ActionNames[(int)action]}: {Money(simulation.Price(Simulation.CostOf(action)))}"))
+                if (GUILayout.Button($"{T(ActionNames[(int)action])}: {Money(simulation.Price(Simulation.CostOf(action)))}"))
                 {
                     Do(new TownActionCommand(t, action), r => Report(r, "Done."));
                 }

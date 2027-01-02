@@ -242,7 +242,7 @@ namespace UnityTTD.Core
             for (int tries = Map.Area; tries > 0 && built.Count < wanted; tries--)
             {
                 var tile = RandomTile();
-                if (!IsGrassland(tile) || !Map.IsFlat(tile) || Map.TileHeight(tile) != 0 || !ByTheSea(tile)) continue;
+                if (Map[tile] != TileType.Grass || !ByTheSea(tile) || Map.TileHeight(tile) != 0 || !Map.IsFlat(tile) || Map.UnderBridge(tile)) continue;
                 if (built.Exists(other => other.ManhattanDistance(tile) < LighthousesApart)) continue;
                 Map[tile] = TileType.Lighthouse;
                 built.Add(tile);
@@ -274,7 +274,7 @@ namespace UnityTTD.Core
             for (int tries = Map.Area; tries > 0 && built.Count < wanted; tries--)
             {
                 var tile = RandomTile();
-                if (!IsGrassland(tile) || !Map.IsFlat(tile) || Map.TileHeight(tile) < high) continue;
+                if (Map[tile] != TileType.Grass || Map.TileHeight(tile) < high || !Map.IsFlat(tile) || Map.UnderBridge(tile)) continue;
                 if (built.Exists(other => other.ManhattanDistance(tile) < apart)) continue;
                 Map[tile] = TileType.Transmitter;
                 built.Add(tile);

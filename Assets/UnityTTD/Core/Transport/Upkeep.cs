@@ -26,6 +26,7 @@ namespace UnityTTD.Core
         private int reliability = NewReliability;
         private int daysSinceService;
         private int breakdownRisk;
+        private int breakdowns;
         private float dayTimer;
         private float untilBreakdown;
         private float repairTime;
@@ -35,6 +36,9 @@ namespace UnityTTD.Core
         internal string Name;
         /// <summary>Days between services for this vehicle alone; 0 follows the game's setting.</summary>
         internal int Interval;
+        /// <summary>Whether <see cref="Interval"/> is a share of reliability lost, and not days.</summary>
+        internal bool IntervalIsPercent;
+        internal int BreakdownsSinceService => breakdowns;
         /// <summary>What a service restores it to: how reliable its model is just now.</summary>
         private int best = NewReliability;
         /// <summary>Set while it has yet to be given its model's reliability, as when new.</summary>
@@ -51,8 +55,11 @@ namespace UnityTTD.Core
         /// <param name="usual">The days for this kind of vehicle, where not those of trains and road vehicles.</param>
         internal bool Due(GameSettings settings, int? usual = null)
         {
-            int days = Interval > 0 ? Interval : settings.serviceIntervalDays > 0 ? usual ?? settings.serviceIntervalDays : 0;
-            return days > 0 && daysSinceService > days;
+            int every = Interval > 0 ? Interval : settings.serviceIntervalDays > 0 ? usual ?? settings.serviceIntervalDays : 0;
+            if (every <= 0) return false;
+            // As in OpenTTD, a percentage is how far below its best a vehicle may fall first.
+            bool percent = Interval > 0 ? IntervalIsPercent : settings.serviceIntervalsArePercent;
+            return percent ? reliability < best * (100 - every) / 100 : daysSinceService > every;
         }
 
         /// <summary>Notes how reliable the model is, as a share of 65535. A new vehicle takes it on at once.</summary>
@@ -64,12 +71,17 @@ namespace UnityTTD.Core
         }
 
         /// <summary>It has been exchanged for a new one.</summary>
-        internal void Exchanged() => fresh = true;
+        internal void Exchanged()
+        {
+            fresh = true;
+            breakdowns = 0;
+        }
 
         internal void Service(GameSettings settings)
         {
             reliability = best;
             daysSinceService = 0;
+            breakdowns = 0;
             breakdownRisk = settings.vehicleBreakdowns == 1 ? 0 : breakdownRisk / 4;
         }
 
@@ -99,7 +111,11 @@ namespace UnityTTD.Core
             if (untilBreakdown > 0f && !held)
             {
                 untilBreakdown -= seconds;
-                if (untilBreakdown <= 0f) brokenFor = repairTime;
+                if (untilBreakdown <= 0f)
+                {
+                    brokenFor = repairTime;
+                    breakdowns = Math.Min(255, breakdowns + 1);
+                }
             }
 
             dayTimer += seconds;

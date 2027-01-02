@@ -30,6 +30,15 @@ namespace UnityTTD.Game
             return found;
         }
 
+        /// <summary>Where each vehicle in sight stands, and whose it is. A train gives one place for each car.</summary>
+        public IEnumerable<(Vector3 At, int Owner)> VehiclePlaces()
+        {
+            foreach (var (vehicle, shape) in DrawnVehicles())
+            {
+                if (shape != null && shape.gameObject.activeInHierarchy) yield return (shape.position, vehicle.Owner);
+            }
+        }
+
         private IEnumerable<(IVehicle, Transform)> DrawnVehicles()
         {
             // Road vehicles in a depot are inside it, so a click there is for the depot.

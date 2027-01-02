@@ -116,6 +116,31 @@ namespace UnityTTD.Tests
         }
 
         [Test]
+        public void AnIndustrysOwnChainLeavesOutThoseThatOnlyShareABuyer()
+        {
+            var chain = IndustryChain.Of(CargoTests.TestContent());
+            foreach (var node in chain.Nodes)
+            {
+                var around = chain.Around(node.Id);
+                Assert.IsTrue(around.Contains(node.Id));
+                foreach (var link in chain.Links)
+                {
+                    if (link.From.Id == node.Id) Assert.IsTrue(around.Contains(link.To.Id), link.To.Name);
+                    if (link.To.Id == node.Id) Assert.IsTrue(around.Contains(link.From.Id), link.From.Name);
+                }
+            }
+            // Two raw industries supplying one buyer are each not in the other's chain.
+            foreach (var first in chain.Links)
+            {
+                foreach (var second in chain.Links)
+                {
+                    if (first.To != second.To || first.From == second.From || first.From.Column != 0 || second.From.Column != 0) continue;
+                    Assert.IsFalse(chain.Around(first.From.Id).Contains(second.From.Id), $"{first.From.Name}, {second.From.Name}");
+                }
+            }
+        }
+
+        [Test]
         public void EveryMapViewPaintsTheWholeMap()
         {
             var game = Game();

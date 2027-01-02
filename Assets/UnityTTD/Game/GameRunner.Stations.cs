@@ -62,8 +62,9 @@ namespace UnityTTD.Game
         {
             if (!renamingStation.HasValue || !renamingStation.Value.Equals(tile)) return;
             GUILayout.BeginHorizontal();
+            bool enter = EnterIn("station name");
             stationName = TextBox("station name", stationName, Simulation.MaxStationNameLength);
-            if (Small("Save name"))
+            if (Small("Save name") | enter)
             {
                 Do(new RenameStationCommand(tile, stationName), r => Report(r, "Renamed."));
                 renamingStation = null;
