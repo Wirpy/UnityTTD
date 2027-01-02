@@ -239,9 +239,13 @@ namespace UnityTTD.Game
             Rule("Town growth", GameRule.TownGrowth, new[] { "None", "Slow", "Normal", "Fast", "Very fast" }, new[] { 0, 1, 2, 3, 4 });
             Rule("Town councils", GameRule.CouncilTolerance, new[] { "Lenient", "Neutral", "Hostile", "Allow all" }, new[] { 0, 1, 2, 3 });
             Rule("Vehicle breakdowns", GameRule.Breakdowns, NewGameChoices.BreakdownNames, new[] { 0, 1, 2 });
-            var intervals = new[] { 0, 30, 90, 150 };
-            Rule(simulation.Settings.timeInMinutes ? "Time between services" : "Days between services", GameRule.ServiceInterval,
-                Array.ConvertAll(intervals, days => days == 0 ? "Never" : simulation.Settings.timeInMinutes ? simulation.Duration(days) : days.ToString()), intervals);
+            bool percent = simulation.Settings.serviceIntervalsArePercent;
+            Rule("Service intervals", GameRule.ServiceInPercent, new[] { "Days", "Percent" }, new[] { 0, 1 });
+            var intervals = percent ? new[] { 0, 20, 50, 70 } : new[] { 0, 30, 90, 150 };
+            Rule(percent ? "Reliability lost before service" : simulation.Settings.timeInMinutes ? "Time between services" : "Days between services",
+                GameRule.ServiceInterval,
+                Array.ConvertAll(intervals, every => every == 0 ? "Never" : percent ? $"{every}%"
+                    : simulation.Settings.timeInMinutes ? simulation.Duration(every) : every.ToString()), intervals);
             Rule("Subsidy pays", GameRule.SubsidyMultiplier, new[] { "1.5x", "2x", "3x", "4x" }, new[] { 0, 1, 2, 3 });
             Rule("Subsidy lasts", GameRule.SubsidyYears, new[] { "Off", "1 year", "2 years", "5 years" }, new[] { 0, 1, 2, 5 });
             Rule("Founding towns", GameRule.FoundingTowns, new[] { "Off", "On" }, new[] { 0, 1 });

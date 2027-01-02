@@ -256,6 +256,20 @@ namespace UnityTTD.Core
             return power;
         }
 
+        /// <summary>
+        /// The hardest its engines can pull on this rail, in kilonewtons: as in OpenTTD, a share of
+        /// the weight that rests on the driven wheels, so wagons add nothing.
+        /// </summary>
+        public float TractiveEffortOn(RailType track)
+        {
+            float effort = 0f;
+            foreach (var engine in Engines)
+            {
+                if (RailTypes.Runs(engine.railType, track)) effort += engine.weight * engine.tractiveEffort;
+            }
+            return effort * 9.8f / 256f;
+        }
+
         internal Train(EngineType engine, int price, TileCoord depot)
         {
             Engine = engine;
