@@ -9,6 +9,7 @@
 #define BOG_KEEP 0.85
 #define BOG_SHRINK 3.0
 #define BOG_WANDER 0.32
+#define BOG_THIN 0.14
 
 TEXTURE2D(_BogPools);
 SAMPLER(sampler_BogPools);
@@ -36,7 +37,10 @@ float BogReach(float2 place)
 float BogShore(float2 place, float2 across, float2 down)
 {
     float pool = (SAMPLE_TEXTURE2D_GRAD(_BogPools, sampler_BogPools, place / BOG_SPAN, across / BOG_SPAN, down / BOG_SPAN).r - 0.5) * 2;
-    return min(pool, (BogReach(place) - BOG_KEEP) * BOG_SHRINK);
+    float within = BogReach(place) - BOG_KEEP;
+    // A pool cut down to less than BOG_THIN across is left out: it would be all bank.
+    float sliver = (max(pool, 0) + within - BOG_THIN) * BOG_SHRINK * 4;
+    return min(pool, min(within * BOG_SHRINK, sliver));
 }
 
 // A place moved to the middle of its square of the game's pictures' pixels.

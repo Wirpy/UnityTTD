@@ -21,7 +21,7 @@ namespace UnityTTD.Game
         /// by up to Wander tiles, which is less than it keeps in by, so that no water leaves the bog
         /// and no cut runs straight along the tiles. As in BogWater.hlsl.
         /// </summary>
-        private const float Keep = 0.85f, Shrink = 3f, Wander = 0.32f;
+        private const float Keep = 0.85f, Shrink = 3f, Wander = 0.32f, Thin = 0.14f;
 
         private static float[] shores, heights;
         private static Texture2D picture;
@@ -33,7 +33,10 @@ namespace UnityTTD.Game
         public static float Shore(float x, float y, System.Func<int, int, float> bog)
         {
             Make();
-            return Mathf.Min(shores[At(x, y)], (Reach(x, y, bog) - Keep) * Shrink);
+            float pool = shores[At(x, y)], within = Reach(x, y, bog) - Keep;
+            // A pool cut down to less than Thin across is left out: it would be all bank.
+            float sliver = (Mathf.Max(pool, 0f) + within - Thin) * Shrink * 4f;
+            return Mathf.Min(pool, Mathf.Min(within * Shrink, sliver));
         }
 
         /// <summary>
