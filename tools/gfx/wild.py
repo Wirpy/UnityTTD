@@ -173,6 +173,29 @@ def reeds():
     Image.fromarray(picture).save(os.path.join(OUT, 'reeds.png'), optimize=True)
 
 
+def heather():
+    """Three low clumps of heather side by side, each 16 by 12, for the upright planes on heaths."""
+    rng = np.random.default_rng(21)
+    picture = np.zeros((12, 48, 4), np.uint8)
+    for clump in range(3):
+        left = clump * 16
+        for stalk in range(16):
+            x = rng.uniform(2, 13)
+            high = int(rng.uniform(6, 12) - abs(x - 7.5) * .5)
+            lean = (x - 7.5) * rng.uniform(.04, .12)
+            bloom = rng.random() < (.75, .6, .25)[clump]
+            for i in range(high):
+                at = int(np.clip(round(x + lean * i), 0, 15)) + left
+                if bloom and i >= high * .45:
+                    colour = (150, 96, 136) if rng.random() < .65 else (178, 126, 164)
+                else:
+                    colour = (56, 78, 34) if i < high * .35 else (88, 106, 46)
+                picture[11 - i, at] = (*colour, 255)
+                if i < high * .4 and at + 1 < left + 16:
+                    picture[11 - i, at + 1] = (50, 70, 30, 255)
+    Image.fromarray(picture).save(os.path.join(OUT, 'heather.png'), optimize=True)
+
+
 def heath():
     """Loose clumps of heather on the grass as it is, some of them in bloom."""
     rng = np.random.default_rng(12)
@@ -193,4 +216,5 @@ if __name__ == '__main__':
     crag()
     bog()
     reeds()
+    heather()
     heath()

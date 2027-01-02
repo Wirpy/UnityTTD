@@ -1,4 +1,4 @@
-// Reeds on upright planes: leaves out the see-through pixels, is lit and shaded like the ground
+// Reeds and heather on upright planes: leaves out the see-through pixels, is lit and shaded like the ground
 // it stands on, and sways a little at the top.
 Shader "UnityTTD/Reeds"
 {
