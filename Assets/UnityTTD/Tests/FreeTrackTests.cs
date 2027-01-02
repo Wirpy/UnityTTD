@@ -357,8 +357,12 @@ namespace UnityTTD.Tests
             var free = simulation.Map.FreeTrackAt(tile)[0];
             while (free.Signal.Value.Facing != Side.West) Assert.IsTrue(simulation.BuildSignal(tile).Ok);
             var train = TrainTests.Start(simulation, at, far);
-            for (int i = 0; i < 1000; i++) simulation.Step();
-            Assert.AreEqual(TrainState.InDepot, train.State, "It went past the back of " + near);
+            // It has no way there, so it drives about, but never past the signal.
+            for (int i = 0; i < 1000; i++)
+            {
+                simulation.Step();
+                if (train.GetCar(0, out var leg, out _)) Assert.Less(leg.Tile.X, tile.X, "It went past the back of " + near);
+            }
         }
 
         [Test]

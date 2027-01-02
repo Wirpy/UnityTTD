@@ -1463,6 +1463,7 @@ namespace UnityTTD.Core
             node.Set("forced", Forced);
             node.Set("stuckSeconds", StuckSeconds);
             node.Set("backingOff", BackingOff);
+            node.Set("held", Held);
             node.Set("reckless", Reckless);
             node.Set("servicing", Servicing);
             node.Set("wreck", Wreck);
@@ -1523,6 +1524,7 @@ namespace UnityTTD.Core
                 Forced = node.GetBool("forced"),
                 StuckSeconds = node.GetFloat("stuckSeconds"),
                 BackingOff = node.GetBool("backingOff"),
+                Held = node.GetBool("held"),
                 Reckless = node.GetBool("reckless"),
                 Servicing = node.GetBool("servicing"),
                 Wreck = node.GetFloat("wreck"),

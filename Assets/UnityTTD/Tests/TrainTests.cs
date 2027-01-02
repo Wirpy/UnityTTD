@@ -251,8 +251,12 @@ namespace UnityTTD.Tests
             Assert.IsTrue(simulation.BuildSignal(line[5]).Ok);
             Assert.AreEqual(Side.West, simulation.Signals[line[5]].Facing);
             var train = Start(simulation, line[0].Offset(-1, 0), line[11]);
-            Run(simulation, 30f);
-            Assert.AreEqual(TrainState.InDepot, train.State);
+            // It has no way there, so it drives about, but never past the signal.
+            for (int i = 0; i < 600; i++)
+            {
+                simulation.Step();
+                if (train.GetCar(0, out var leg, out _)) Assert.Less(leg.Tile.X, line[5].X);
+            }
 
             Assert.IsTrue(simulation.BuildSignal(line[5]).Ok);
             Assert.IsFalse(simulation.Signals[line[5]].OneWay);
@@ -426,8 +430,11 @@ namespace UnityTTD.Tests
             Assert.IsTrue(simulation.BuildDepot(at.Offset(-1, 0)).Ok);
             Assert.IsTrue(simulation.BuildRailStation(path[5], path[5]).Ok);
             var train = Start(simulation, at.Offset(-1, 0), path[5]);
-            Run(simulation, 30f);
-            Assert.AreEqual(TrainState.InDepot, train.State);
+            for (int i = 0; i < 600; i++)
+            {
+                simulation.Step();
+                if (train.GetCar(0, out var leg, out _)) Assert.AreNotEqual(path[5], leg.Tile);
+            }
         }
 
         [Test]

@@ -14,8 +14,11 @@ namespace UnityTTD.Core
         private static readonly Wagon[] NoWagons = new Wagon[0];
         private readonly SortedDictionary<TileCoord, List<Wagon>> loose = new SortedDictionary<TileCoord, List<Wagon>>(TileOrder.ByRow);
 
-        /// <summary>The most vehicles in a train, engines included.</summary>
-        public int MaxVehicles => Settings.maxCarriages + 1;
+        /// <summary>
+        /// A train may be as long as the player likes. This only stops a command asking for
+        /// millions of vehicles.
+        /// </summary>
+        public const int MaxVehicles = 10000;
 
         /// <summary>The carriages and wagons in a depot that belong to no train.</summary>
         public IReadOnlyList<Wagon> LooseWagons(TileCoord depot) => loose.TryGetValue(depot, out var list) ? list : (IReadOnlyList<Wagon>)NoWagons;

@@ -369,7 +369,7 @@ namespace UnityTTD.Game
             {
                 // It goes on the end of the train bought here last, while that still stands here.
                 var train = shop.Train == 0 ? null : VehicleOf(shop.Train) as Train;
-                bool joins = train != null && simulation.CanRearrange(train) && train.Depot.Equals(depot) && train.Units < simulation.MaxVehicles;
+                bool joins = train != null && simulation.CanRearrange(train) && train.Depot.Equals(depot) && train.Units < Simulation.MaxVehicles;
                 Do(new BuyWagonCommand(depot, model.Cargo, joins ? train.Id : 0), r =>
                 {
                     PlayResult(r, SoundId.Click);

@@ -42,8 +42,7 @@ namespace UnityTTD.Tests
             Assert.AreEqual(simulation.Settings.engines[1].price + slow.price + simulation.Settings.carriagePrice + simulation.Cargo.Content.Cargo("coal").wagonCost, train.Price);
             SaveTests.AssertSame(simulation, SaveGame.Read(SaveGame.Write(simulation)));
 
-            while (train.Cars < simulation.MaxVehicles) Ok(simulation.BuyWagon(train, "coal"));
-            Assert.IsFalse(simulation.BuyWagon(train, "coal").Ok, "Too long.");
+            while (train.Cars < 40) Ok(simulation.BuyWagon(train, "coal"));
         }
 
         [Test]
