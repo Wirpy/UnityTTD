@@ -156,15 +156,22 @@ namespace UnityTTD.Game
 
         private static readonly Vector2Int[] SideStep = { new Vector2Int(-1, 0), new Vector2Int(0, 1), new Vector2Int(1, 0), new Vector2Int(0, -1) };
 
-        /// <summary>Walls up the land sides of a tile of water, as its corners are given round it.</summary>
-        private static void AddWaterWalls(int sides, Vector3[] round, System.Collections.Generic.List<Vector3> corners,
+        /// <summary>
+        /// Walls up the land sides of a tile of water, as its corners are given round it: as much of
+        /// each side as the banks across the corners leave over.
+        /// </summary>
+        private static void AddWaterWalls(int sides, int banks, Vector3[] round, System.Collections.Generic.List<Vector3> corners,
             System.Collections.Generic.List<Vector2> uvs, System.Collections.Generic.List<int> triangles)
         {
             // Corners go south-west, north-west, north-east, south-east, so side n runs from corner n.
+            float reach = (banks & banks - 1) == 0 ? BankReach : ShortBankReach;
             for (int side = 0; side < 4; side++)
             {
                 if ((sides & 1 << side) == 0) continue;
-                AddWall(round[side], round[(side + 1) % 4], corners, uvs, triangles);
+                int after = (side + 1) % 4;
+                float start = (banks & 1 << side) != 0 ? reach : 0f, end = (banks & 1 << after) != 0 ? 1f - reach : 1f;
+                if (start >= end) continue;
+                AddWall(Vector3.Lerp(round[side], round[after], start), Vector3.Lerp(round[side], round[after], end), corners, uvs, triangles);
             }
         }
 

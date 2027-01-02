@@ -48,11 +48,6 @@ namespace UnityTTD.Game
             var uv = GroundCorners(tile, picture);
             int banks = wet ? Banks(tile) : 0;
             int walls = wet && map[tile] != TileType.ShipDepot ? LandSides(tile) : 0;
-            // A bank across a corner takes the place of the walls of its two sides.
-            for (int i = 0; i < 4; i++)
-            {
-                if ((banks & 1 << i) != 0) walls &= ~(1 << i | 1 << (i + 3) % 4);
-            }
             bool shared = !founded && banks == 0;
             var foot = Vector3.zero;
             Mesh mesh = null;
@@ -85,7 +80,7 @@ namespace UnityTTD.Game
                 var surface = mesh.triangles;
                 var land = new List<int>();
                 var earth = new List<int>();
-                if (walls != 0) AddWaterWalls(walls, new[] { southWest, northWest, northEast, southEast }, corners, uvs, earth);
+                if (walls != 0) AddWaterWalls(walls, banks, new[] { southWest, northWest, northEast, southEast }, corners, uvs, earth);
                 if (banks != 0) AddBanks(tile, banks, corners, uvs, land, earth);
                 mesh.SetVertices(corners);
                 mesh.SetUVs(0, uvs);
