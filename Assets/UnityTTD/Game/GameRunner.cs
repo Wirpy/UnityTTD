@@ -141,7 +141,7 @@ namespace UnityTTD.Game
             if (!keepView)
             {
                 // A large map opens close up, and can be left until all of it is in sight.
-                if (world.Streamed) orbit.Frame(middle, 64f, Mathf.Max(size.Width, size.Height) * 1.3f);
+                if (world.Streamed) orbit.Frame(middle, 64f, Mathf.Max(size.Width, size.Height) * 1.6f);
                 else orbit.Frame(middle, Mathf.Max(size.Width, size.Height));
             }
             camera.farClipPlane = Mathf.Max(2000f, Mathf.Max(size.Width, size.Height) * 3f);
