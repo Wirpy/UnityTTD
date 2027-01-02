@@ -103,11 +103,6 @@ namespace UnityTTD.Game
             else PickTool(playerOptions.openTtdKeys && which == tool && railLock == DragLock.None && roadLock == DragLock.None ? Tool.Look : which);
         }
 
-        private void TogglePause()
-        {
-            if (!Joined) speed = speed > 0f ? 0f : 1f;
-        }
-
         private void ToggleVehicleList(VehicleKind kind)
         {
             var open = Find(Window.Vehicles, id: ListId(kind));
@@ -187,7 +182,8 @@ namespace UnityTTD.Game
             yield return new Shortcut(KeyCode.Delete, "Close pinned windows too", () => CloseAll(true), true);
             yield return new Shortcut(KeyCode.Backspace, "Close pinned windows too", () => CloseAll(true), true);
             yield return new Shortcut(KeyCode.Pause, "Pause", TogglePause);
-            yield return new Shortcut(KeyCode.Tab, "Fast forward", () => { if (!Joined) speed = NextSpeed(speed); });
+            yield return new Shortcut(KeyCode.Tab, "Fast forward", () => KeySpeed(GameSpeed.Faster(speed)));
+            yield return new Shortcut(KeyCode.Tab, "Slow down", () => KeySpeed(GameSpeed.Slower(speed)), true);
             yield return new Shortcut(KeyCode.S, "Screenshot", () => TakeScreenshot(withPanels: true), ctrl: true);
             yield return new Shortcut(KeyCode.S, "Screenshot without panels", () => TakeScreenshot(withPanels: false), true, true);
             yield return new Shortcut(KeyCode.M, ReportName, AskForReport, ctrl: true);

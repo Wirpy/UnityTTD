@@ -754,3 +754,7 @@ tiles=cases
 Total cargo capacity of this train:=Capacité totale de ce train :
 from=de
 capacity=capacité
+Slow down=Ralentir
+Game speed=Vitesse du jeu
+Tab: faster. Shift+Tab: slower.=Tab : plus vite. Maj+Tab : moins vite.
+Only running at=Seulement à

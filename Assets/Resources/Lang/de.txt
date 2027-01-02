@@ -754,3 +754,7 @@ tiles=Felder
 Total cargo capacity of this train:=Gesamte Ladekapazität dieses Zuges:
 from=aus
 capacity=Kapazität
+Slow down=Langsamer
+Game speed=Spieltempo
+Tab: faster. Shift+Tab: slower.=Tab: schneller. Umschalt+Tab: langsamer.
+Only running at=Läuft nur mit

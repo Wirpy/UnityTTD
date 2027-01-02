@@ -16,18 +16,6 @@ namespace UnityTTD.Game
         private WorldView world;
         private float pending;
         private float speed = 1f;
-        /// <summary>The speeds a game can be run at; Tab goes round them.</summary>
-        private static readonly int[] Speeds = { 1, 2, 4, 8, 16 };
-
-        private static float NextSpeed(float now)
-        {
-            foreach (int one in Speeds)
-            {
-                if (one > now) return one;
-            }
-            return Speeds[0];
-        }
-
         private enum Tool { Look, Road, Remove, Stop, Bus, Rail, Station, Signal, Depot, Train, TruckStop, Truck, RoadDepot, Curve, Raise, Lower, RoadBridge, RailBridge, RoadTunnel, RailTunnel, Waypoint, OneWay, Convert, Orders, Tramway, TramDepot, Tram, Canal, Lock, Dock, ShipDepot, Buoy, Ship, Airport, Aircraft, Level, Trees, BuyLand, Sign, Headquarters, Query, JoinStations, Aqueduct, Demolish, Water, House, Industry }
         private static readonly string[] ToolNames = { "Look", "Road", "Remove", "Bus stop", "Bus", "Rail", "Station", "Signal", "Rail depot", "Train", "Truck stop", "Truck", "Road depot", "Curve", "Raise land", "Lower land", "Road bridge", "Rail bridge", "Road tunnel", "Rail tunnel", "Waypoint", "One-way", "Convert rail", "Orders", "Tramway", "Tram depot", "Tram", "Canal", "Lock", "Dock", "Ship depot", "Buoy", "Ship", "Airport", "Aircraft", "Level land", "Plant trees", "Buy land", "Sign", "HQ, colour", "Query", "Join stations", "Aqueduct", "Demolish", "Water", "House", "Industry" };
         /// <summary>The last tools belong to the scenario editor alone.</summary>
@@ -173,13 +161,16 @@ namespace UnityTTD.Game
             PollNetwork();
             PollDownload();
             if (Hosting != null && Hosting.Paused) pending = 0f;
-            else if (Running && !TakingMapShot && !frozen) pending += Mathf.Min(Time.deltaTime, 0.1f) * (inGame ? speed : 1f);
+            else if (Running && !TakingMapShot && !frozen) pending += Mathf.Min(Time.deltaTime, GameSpeed.LongestFrame) * (inGame ? speed : 1f);
+            long stepping = FrameTimings.Now;
             while (pending >= Simulation.StepSeconds)
             {
                 // A host steps the game for everyone; a player who has joined waits to be told.
                 if (Hosting != null) Hosting.Step();
                 else if (!Joined) simulation.Step();
                 pending -= Simulation.StepSeconds;
+                // A game too heavy for the speed asked for runs slower, and the screen stays usable.
+                if (FrameTimings.Since(stepping) > GameSpeed.StepMilliseconds) pending %= Simulation.StepSeconds;
             }
             world.ShowCompanyColour(MyCompany.Colour, MyCompany.SecondColour);
             world.ShowEffects = playerOptions.effects;

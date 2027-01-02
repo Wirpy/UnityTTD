@@ -754,3 +754,7 @@ tiles=rutor
 Total cargo capacity of this train:=Tågets totala lastkapacitet:
 from=från
 capacity=kapacitet
+Slow down=Sakta ner
+Game speed=Spelhastighet
+Tab: faster. Shift+Tab: slower.=Tab: snabbare. Skift+Tab: långsammare.
+Only running at=Går bara i
