@@ -1,5 +1,5 @@
 // The ground of bogs: wet grass with water lying in it. The water is pixel art like the rivers,
-// and reads as deep by darker steps, a shadow and the bank's wall. See BogWater.hlsl.
+// and reads as deep by darker steps and the bank's wall. See BogWater.hlsl.
 // Everything but the forward pass is as in Plain.shader, and stays so.
 Shader "UnityTTD/Bog"
 {
@@ -126,12 +126,9 @@ Shader "UnityTTD/Bog"
 
                 if (shore > 0)
                 {
-                    // Deeper in steps toward the middle, from the very colour of the rivers.
-                    half shade = shore > 0.36 ? 0.62 : shore > 0.16 ? 0.8 : 1;
-                    half3 water = BogWaterColour(world.xz, across, down) * shade;
-                    // The bank on the side toward the sun throws its shadow on the water.
-                    float2 sunward = normalize(GetMainLight().direction.xz + 0.0001);
-                    if (BogShore(place + sunward * 0.12, reach, across, down) < 0) water *= 0.7;
+                    // Deeper in steps toward the middle, from the very colour of the rivers. The
+                    // steps are narrow enough that small pools have them all, and even all round.
+                    half3 water = BogWaterColour(world.xz, across, down) * WaterStep(shore, 0.1, 0.24);
                     // Past the far edge, as the camera sees it, the peat wall of the bank shows.
                     float2 away = -normalize(view.xz + 0.0001);
                     if (BogShore(place + away * 0.07, reach, across, down) < 0) water = half3(0.1, 0.068, 0.032);

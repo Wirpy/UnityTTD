@@ -84,9 +84,8 @@ namespace UnityTTD.Game
             if (!editing)
             {
                 // Only the host of a shared game sets its speed.
-                buttons.Add(Button("pause", Joined ? "The host sets the speed." : "Pause", _ => speed = speed == 0f ? 1f : 0f, speed == 0f, Joined));
-                buttons.Add(Button("fast", "Fast forward", at => Drop("speed", at,
-                    Array.ConvertAll(Speeds, one => Item($"{one}x speed", () => speed = one))), speed > 1f, Joined));
+                buttons.Add(Button("pause", Joined ? "The host sets the speed." : "Pause", _ => TogglePause(), speed == 0f, Joined));
+                buttons.Add(Button("fast", "Fast forward", _ => ToggleFastForward(), speed > 1f, Joined));
             }
             buttons.Add(Button("menu", "Options", at => Drop("options", at,
                 Item("Game options", () => Show(Screens.Options)),
@@ -297,10 +296,37 @@ namespace UnityTTD.Game
             GUI.Box(date, $"{simulation.Calendar.Date:d MMM yyyy}", style);
             string words = speed == 0f && !Joined ? T("Paused") : Watching ? T("You are watching.")
                 : LatestNews() ?? (simulation.Economy.InRecession ? T("Recession: industries send out half as much.") : "");
-            if (GUI.Button(middle, words, style) && !simulation.Editing) Toggle(Window.News);
+            // Words too long for their place go past sideways, as on the television news.
+            float wide = style.CalcSize(new GUIContent(words)).x;
+            bool slides = wide > middle.width - 8f;
+            if (GUI.Button(middle, slides ? "" : words, style) && !simulation.Editing) Toggle(Window.News);
+            if (slides) DrawTicker(new Rect(middle.x + 4f, middle.y, middle.width - 8f, middle.height), words, wide);
             if (GUI.Button(money, Money(MyCompany.Money), style) && !simulation.Editing) ToggleCompanyWindow(Window.Finances, localCompany);
 
-            DrawMessage(whole.y);
+            DrawMessage(DrawSpeedBar(whole));
+        }
+
+        /// <summary>The words now sliding past in the status bar, and when they began.</summary>
+        private string tickerWords;
+        private float tickerSince;
+        private GUIStyle tickerStyle;
+        /// <summary>How fast they go, how long the start stands still first, and the room before they come round again.</summary>
+        private const float TickerSpeed = 45f, TickerRest = 1.5f, TickerGap = 60f;
+
+        private void DrawTicker(Rect area, string words, float wide)
+        {
+            if (Event.current.type != EventType.Repaint) return;
+            if (words != tickerWords)
+            {
+                tickerWords = words;
+                tickerSince = Time.unscaledTime;
+            }
+            if (tickerStyle == null) tickerStyle = new GUIStyle(oneLine) { alignment = TextAnchor.MiddleLeft, wordWrap = false, clipping = TextClipping.Overflow };
+            float round = wide + TickerGap;
+            float slid = Mathf.Repeat(Mathf.Max(0f, Time.unscaledTime - tickerSince - TickerRest) * TickerSpeed, round);
+            GUI.BeginGroup(area);
+            for (float x = -slid; x < area.width; x += round) GUI.Label(new Rect(x, 0f, wide, area.height), words, tickerStyle);
+            GUI.EndGroup();
         }
 
         /// <summary>What the last action had to say, above the status bar for a few seconds.</summary>

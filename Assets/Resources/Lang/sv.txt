@@ -804,3 +804,7 @@ New capacity=Ny kapacitet
 Cost of refit=Kostnad för ombyggnad
 Refit train=Bygg om tåget
 Industry chains: Ctrl+click an industry below to see only it, with this on its whole chain=Industrikedjor: Ctrl+klicka på en industri nedan för att bara se den, med detta på hela dess kedja
+Slow down=Sakta ner
+Game speed=Spelhastighet
+Tab: faster. Shift+Tab: slower.=Tab: snabbare. Skift+Tab: långsammare.
+Only running at=Går bara i

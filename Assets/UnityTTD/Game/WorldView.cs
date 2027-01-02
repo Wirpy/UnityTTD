@@ -34,6 +34,7 @@ namespace UnityTTD.Game
             simulation.TakeChangedTiles();
             simulation.TakeChangedWoods();
             RememberIndustries();
+            BuildWaterShore();
 
             if (Streamed) BuildFar();
             else
@@ -51,6 +52,7 @@ namespace UnityTTD.Game
         {
             var map = simulation.Map;
             stale.Remove(tile);
+            UpdateWaterShore(tile);
             if (!IsDrawn(tile)) return;
             Unmerge(new Vector2Int(tile.X / Chunk, tile.Y / Chunk));
             Uproot(tile);
@@ -669,6 +671,7 @@ namespace UnityTTD.Game
             foreach (var mesh in sharedGrounds.Values) Destroy(mesh);
             DestroyMerged();
             DestroyBog();
+            DestroyWaterShore();
             DestroyFar();
             DestroyEffects();
             models?.Destroy();

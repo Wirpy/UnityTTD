@@ -28,6 +28,22 @@ namespace UnityTTD.Game
         /// <summary>How far ahead of a moving camera squares are wanted first, as the seconds it takes to get there.</summary>
         private const float LookAheadSeconds = 0.7f;
         private Vector2 lastFocus, heading;
+        /// <summary>The most the drawn squares are moved ahead of what is looked at, as more lies beyond it on screen than before it.</summary>
+        private const float MostForward = 32f;
+        /// <summary>Added to how far off a square counts while it is out of view, so that those in view come first.</summary>
+        private const float OutOfViewLater = 64f;
+        /// <summary>What the main camera sees just now, or nothing known.</summary>
+        private readonly Plane[] viewSides = new Plane[6];
+        private bool viewKnown;
+
+        /// <summary>Whether a square of the map is in view. What is out of view can appear at once, unseen.</summary>
+        private bool InView(Vector2Int block, int side)
+        {
+            if (!viewKnown) return true;
+            float high = GameMap.MaxHeight * LevelHeight + 3f;
+            return GeometryUtility.TestPlanesAABB(viewSides, new Bounds(
+                new Vector3((block.x + 0.5f) * side, high / 2f, (block.y + 0.5f) * side), new Vector3(side + 2f, high, side + 2f)));
+        }
         /// <summary>Seen from farther than this, tiles are too small for the drawing in full to tell.</summary>
         private const float DetailWithin = 230f;
         /// <summary>
@@ -64,7 +80,28 @@ namespace UnityTTD.Game
                 looks.Add((new Vector2(Mathf.Clamp(at.x, 0f, map.Width), Mathf.Clamp(at.z, 0f, map.Height)), Mathf.Clamp(from * 1.1f + 20f, 40f, 88f)));
             drewDetail = distance <= (drewDetail ? DetailWithin + DetailSlack : DetailWithin);
             bool detail = drewDetail || Underground;
-            if (detail) Look(focus, distance);
+            var view = Camera.main;
+            viewKnown = view != null && !allAtOnce;
+            if (viewKnown) GeometryUtility.CalculateFrustumPlanes(view, viewSides);
+            if (!allAtOnce && Time.unscaledDeltaTime > 0f)
+            {
+                var now = (new Vector2(focus.x, focus.z) - lastFocus) / Time.unscaledDeltaTime;
+                // A jump to another place is not a movement.
+                heading = now.magnitude > 400f ? Vector2.zero : Vector2.Lerp(heading, now, 0.2f);
+            }
+            lastFocus = new Vector2(focus.x, focus.z);
+            var ahead = lastFocus + Vector2.ClampMagnitude(heading * LookAheadSeconds, Chunk * 3);
+            if (detail)
+            {
+                // The view reaches farther beyond what is looked at than this side of it.
+                var forward = view != null ? focus - view.transform.position : Vector3.zero;
+                forward.y = 0f;
+                var shifted = focus + forward.normalized * Mathf.Min(distance * 0.4f, MostForward);
+                Look(shifted, distance);
+                // While moving, the squares about to be reached are made before they are.
+                if ((ahead - lastFocus).sqrMagnitude > Chunk * Chunk / 4f)
+                    Look(shifted + new Vector3(ahead.x - lastFocus.x, 0f, ahead.y - lastFocus.y), distance);
+            }
             for (int i = 0; also != null && i < also.Count; i++) Look(also[i].Focus, also[i].Distance);
             // How far a square is beyond the reach of the look nearest to reaching it.
             float Away(Vector2Int chunk)
@@ -83,7 +120,8 @@ namespace UnityTTD.Game
             {
                 bool leaving = Away(chunk) > Chunk * 2;
                 float share = FarDrawnShare(chunk);
-                if (chunk != drawing) FarDrawn(chunk, leaving ? share - step : share + step);
+                float by = InView(chunk, Chunk) ? step : 1f;
+                if (chunk != drawing) FarDrawn(chunk, leaving ? share - by : share + by);
                 if (leaving && (FarDrawnShare(chunk) <= 0f || Underground)) (gone ?? (gone = new List<Vector2Int>())).Add(chunk);
             }
             // Taking down is work too, so a few at a time; the rest wait their turn.
@@ -108,15 +146,7 @@ namespace UnityTTD.Game
                 }
             }
             // Of the squares equally far off, those the camera is moving towards come first.
-            if (!allAtOnce && Time.unscaledDeltaTime > 0f)
-            {
-                var now = (new Vector2(focus.x, focus.z) - lastFocus) / Time.unscaledDeltaTime;
-                // A jump to another place is not a movement.
-                heading = now.magnitude > 400f ? Vector2.zero : Vector2.Lerp(heading, now, 0.2f);
-            }
-            lastFocus = new Vector2(focus.x, focus.z);
-            var ahead = lastFocus + Vector2.ClampMagnitude(heading * LookAheadSeconds, Chunk * 3);
-            float Wanted(Vector2Int chunk) => Away(chunk)
+            float Wanted(Vector2Int chunk) => Away(chunk) + (InView(chunk, Chunk) ? 0f : OutOfViewLater)
                 + Vector2.Distance(ahead, new Vector2((chunk.x + 0.5f) * Chunk, (chunk.y + 0.5f) * Chunk)) - Vector2.Distance(lastFocus, new Vector2((chunk.x + 0.5f) * Chunk, (chunk.y + 0.5f) * Chunk));
             missing.Sort((a, b) => Wanted(a).CompareTo(Wanted(b)));
             var taken = Stopwatch.StartNew();
@@ -146,8 +176,11 @@ namespace UnityTTD.Game
                     if (Away(chunk) <= Chunk * 2) FarDrawn(chunk, 1f);
                 }
             }
-            UpdateFar(focus, detail, allAtOnce);
-            UpdateFarThings(focus, allAtOnce);
+            // The far land and its things take less of a frame that has already gone long on squares,
+            // as the three together are felt as a stutter.
+            bool busy = taken.Elapsed.TotalMilliseconds > DrawMillisecondsEachFrame;
+            UpdateFar(focus, detail, allAtOnce, busy);
+            UpdateFarThings(focus, allAtOnce, busy);
             SyncFades();
             TellFarShaders();
         }

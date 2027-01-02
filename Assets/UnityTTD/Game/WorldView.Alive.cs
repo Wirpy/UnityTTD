@@ -204,6 +204,7 @@ namespace UnityTTD.Game
             WorkCrossings();
             Ripple();
             MoveBogWater();
+            UploadWaterShore();
             Spark();
             RefreshPassing();
         }

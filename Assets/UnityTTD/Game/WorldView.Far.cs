@@ -24,7 +24,7 @@ namespace UnityTTD.Game
         /// <summary>Tiles painted before the clock is looked at again. A whole row of a large map is too many.</summary>
         private const int FarPaintRun = 128;
         /// <summary>Seconds for a square drawn in full to take the sheet's place.</summary>
-        private const float FadeSeconds = 0.25f;
+        private const float FadeSeconds = 0.12f;
 
         // What the land shader takes a tile to be, beside its colour.
         private const byte KindGrass = 0, KindPlain = 1, KindWater = 2, KindTrees = 3, KindBuilt = 4;
@@ -228,7 +228,7 @@ namespace UnityTTD.Game
         /// Keeps the sheet up with the view: finer near it, repainted bit by bit, and cut away as
         /// squares come to be drawn.
         /// </summary>
-        private void UpdateFar(Vector3 focus, bool detail, bool allAtOnce)
+        private void UpdateFar(Vector3 focus, bool detail, bool allAtOnce, bool busy = false)
         {
             var view = Camera.main;
             var eye = view != null ? view.transform.position : focus;
@@ -246,7 +246,7 @@ namespace UnityTTD.Game
                     focus.z - Mathf.Clamp(focus.z, block.Y, block.Y + block.High));
                 if (detail && off.magnitude < 130f) step = 1;
                 if (step == block.Step && !block.Stale) continue;
-                if (!allAtOnce && taken.Elapsed.TotalMilliseconds > FarMeshMilliseconds) break;
+                if (!allAtOnce && taken.Elapsed.TotalMilliseconds > (busy ? FarMeshMilliseconds / 3 : FarMeshMilliseconds)) break;
                 Shape(block, step);
             }
 
@@ -414,7 +414,8 @@ namespace UnityTTD.Game
             if (type == TileType.Water || type == TileType.ShipDepot || type == TileType.Aqueduct
                 || type == TileType.Industry && simulation.Cargo.At(tile)?.Type.place == "sea")
             {
-                colour = farWater;
+                // As dark as it comes out up close, where all but the edge is deep.
+                colour = Color32.Lerp(farWater, new Color32(0, 0, 0, farWater.a), 0.16f);
                 return KindWater;
             }
             if (type == TileType.House || type == TileType.Industry)
