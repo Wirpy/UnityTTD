@@ -64,6 +64,12 @@ namespace UnityTTD.Core
         public static string Power(int horsepower, SpeedUnit unit) =>
             unit == SpeedUnit.Mph ? $"{horsepower} hp" : $"{Math.Round(horsepower * 0.7457)} kW";
 
+        /// <summary>A pull, in OpenTTD's unit for each way of showing speed.</summary>
+        public static string Force(float kilonewtons, SpeedUnit unit) =>
+            unit == SpeedUnit.Mph ? $"{Math.Round(kilonewtons * 224.809f)} lbf"
+            : unit == SpeedUnit.Metric ? $"{Math.Round(kilonewtons)} kN"
+            : $"{Math.Round(kilonewtons * 101.972f)} kgf";
+
         private static readonly Regex Need = new Regex(@"You need (\d+) money");
 
         /// <summary>Rewrites the sum in a refusal such as "You need 150 money for that."</summary>

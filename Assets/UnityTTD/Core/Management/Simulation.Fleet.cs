@@ -216,6 +216,7 @@ namespace UnityTTD.Core
             }
             SetGroupId(copy, vehicle.GroupId);
             UpkeepOf(copy).Interval = vehicle.ServiceIntervalDays;
+            UpkeepOf(copy).IntervalIsPercent = UpkeepOf(vehicle).IntervalIsPercent;
             return CommandResult.Success;
         }
 

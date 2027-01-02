@@ -15,6 +15,9 @@ namespace UnityTTD.Core
         /// <summary>Trains only.</summary>
         public int Horsepower;
         public int Weight;
+        /// <summary>Trains only, in kilonewtons; 0 for a maglev, whose wheels cannot slip.</summary>
+        public float TractiveEffort;
+        public int BreakdownsSinceService;
     }
 
     public partial class Simulation
@@ -54,6 +57,8 @@ namespace UnityTTD.Core
                     running += engine.runningCostPerYear;
                 }
                 facts.Value = train.Value;
+                var track = train.Engine.railType;
+                if (track != RailType.Maglev) facts.TractiveEffort = train.TractiveEffortOn(track);
             }
             else if (vehicle is Craft craft)
             {
@@ -89,6 +94,7 @@ namespace UnityTTD.Core
                 }
             }
             facts.RunningCostPerYear = running * RunningFactor;
+            facts.BreakdownsSinceService = UpkeepOf(vehicle).BreakdownsSinceService;
             return facts;
         }
     }

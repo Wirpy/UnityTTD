@@ -46,15 +46,25 @@ namespace UnityTTD.Core
         {
             int power = PowerAtFront(train);
             if (power <= 0) return QuickestStart;
-            float pull = Pull * power / Weight(train, Settings.freightWeight) / Math.Max(0.5f, train.Pace);
+            float pace = Math.Max(0.5f, train.Pace);
+            float pull = Pull * power / Weight(train, Settings.freightWeight) / pace;
+            // At low speed an engine cannot use all its power: its wheels would slip.
+            var track = TrackAtFront(train);
+            if (track != RailType.Maglev)
+            {
+                float wanted = power * 746f / (pace * MetresPerTile), most = train.TractiveEffortOn(track) * 1000f;
+                if (wanted > most) pull *= most / wanted;
+            }
             return Math.Max(SlowestStart, Math.Min(QuickestStart, pull));
         }
 
         /// <summary>Engines give what they can on the rail the front is on.</summary>
-        private int PowerAtFront(Train train)
+        private int PowerAtFront(Train train) => train.PowerOn(TrackAtFront(train));
+
+        private RailType TrackAtFront(Train train)
         {
             var front = train.Path[Math.Max(0, Math.Min(train.Path.Count - 1, (int)train.Head))];
-            return train.PowerOn(front.Free != null ? front.Free.RailType : Map.RailTypeAt(front.Span != null ? front.Span.A : front.Tile));
+            return front.Free != null ? front.Free.RailType : Map.RailTypeAt(front.Span != null ? front.Span.A : front.Tile);
         }
 
         /// <summary>Tonnes of the whole train with what is aboard.</summary>
@@ -87,6 +97,9 @@ namespace UnityTTD.Core
             if (power <= 0) return float.MaxValue;
 
             float holding = Weight(train, Settings.freightWeight) * 1000f * 9.81f * (Rolling + Climbing * climbing / train.Units);
+            var track = TrackAtFront(train);
+            // Too heavy for its engines to grip: it crawls, whatever their power.
+            if (track != RailType.Maglev && holding > train.TractiveEffortOn(track) * 1000f) return SlowestClimb;
             float speed = power * 746f / holding / MetresPerTile;
             return Math.Max(SlowestClimb, speed);
         }

@@ -47,6 +47,7 @@ namespace UnityTTD.Core
         /// <summary>Months a company is passed over after leaving an offered model unbought.</summary>
         private const int PassedOverMonths = 60;
         public const int MaxVehicleName = 30, ShortestServiceInterval = 30, LongestServiceInterval = 800;
+        public const int LeastServicePercent = 5, MostServicePercent = 90, UsualServicePercent = 50;
 
         private readonly List<ModelOffer> offers = new List<ModelOffer>();
         private readonly SortedDictionary<int, int> passedOver = new SortedDictionary<int, int>();
@@ -295,16 +296,35 @@ namespace UnityTTD.Core
             return CommandResult.Success;
         }
 
-        /// <summary>Sets how often one vehicle is serviced; 0 goes back to the game's setting.</summary>
-        public CommandResult SetServiceInterval(IVehicle vehicle, int days)
+        /// <summary>
+        /// Sets how often one vehicle is serviced, in days or as a percentage of its best
+        /// reliability lost; 0 goes back to the game's setting.
+        /// </summary>
+        public CommandResult SetServiceInterval(IVehicle vehicle, int every, bool percent = false)
         {
             if (vehicle.Owner != acting.Id) return NotYours(vehicle.Owner);
-            if (days != 0 && (days < ShortestServiceInterval || days > LongestServiceInterval))
+            if (percent && every != 0 && (every < LeastServicePercent || every > MostServicePercent))
+            {
+                return CommandResult.Fail($"A vehicle is serviced after losing {LeastServicePercent} to {MostServicePercent} percent.");
+            }
+            if (!percent && every != 0 && (every < ShortestServiceInterval || every > LongestServiceInterval))
             {
                 return CommandResult.Fail($"A vehicle is serviced every {ShortestServiceInterval} to {LongestServiceInterval} days.");
             }
-            UpkeepOf(vehicle).Interval = days;
+            var upkeep = UpkeepOf(vehicle);
+            upkeep.Interval = every;
+            upkeep.IntervalIsPercent = percent && every != 0;
             return CommandResult.Success;
+        }
+
+        /// <summary>How often a vehicle is serviced, whether its own figure or the game's.</summary>
+        public (int every, bool percent) ServiceIntervalOf(IVehicle vehicle)
+        {
+            var upkeep = UpkeepOf(vehicle);
+            if (upkeep.Interval > 0) return (upkeep.Interval, upkeep.IntervalIsPercent);
+            int every = Settings.serviceIntervalDays <= 0 ? 0 : vehicle is Ship ? Settings.shipServiceDays
+                : vehicle is Aircraft ? Settings.aircraftServiceDays : Settings.serviceIntervalDays;
+            return (every, Settings.serviceIntervalsArePercent);
         }
 
         private void ModelsToSave(SaveNode node)

@@ -252,15 +252,19 @@ namespace UnityTTD.Game
             var age = $"{facts.AgeYears} {T("years")} ({T("lifetime")}: {life} {T("years")})";
             AgeFigures(age, facts.AgeYears + 1 >= life, $"{Money(facts.RunningCostPerYear)}/{T("year")}");
             if (train != null)
+            {
                 Figures(("Weight", Units.Weight(facts.Weight, playerOptions.weightUnit)), ("Power", Units.Power(facts.Horsepower, playerOptions.speedUnit)),
                     ("Max. speed", Units.Speed(facts.TopSpeedKmh, playerOptions.speedUnit)));
+                if (facts.TractiveEffort > 0f) Figures(("Max. T.E.", Units.Force(facts.TractiveEffort, playerOptions.speedUnit)));
+            }
             else Figures(("Max. speed", Units.Speed(facts.TopSpeedKmh, playerOptions.speedUnit)));
             Figures(("Profit this year", $"{Money(vehicle.ProfitThisYear)} ({T("last year")}: {Money(vehicle.ProfitLastYear)})"));
             if (train != null) Figures(("Min. performance", $"{simulation.MinPerformanceOf(train):0.0} hp/t"));
             var reliability = $"{facts.Reliability}% ({T("max")}: {simulation.BestReliabilityOf(vehicle)}%)";
             // A single vehicle's value stands with the year it was built, below.
-            if (train != null) Figures(("Reliability", reliability), ("Value", Money(facts.Value)));
-            else Figures(("Reliability", reliability));
+            Figures(("Reliability", reliability));
+            Figures(("Breakdowns since last service", facts.BreakdownsSinceService.ToString()));
+            if (train != null) Figures(("Value", Money(facts.Value)));
             GUILayout.Space(4f);
 
             if (train == null)

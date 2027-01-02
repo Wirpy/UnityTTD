@@ -89,22 +89,41 @@ namespace UnityTTD.Game
                 renaming = vehicle;
                 newName = vehicle.Name ?? "";
             }
-            int own = vehicle.ServiceIntervalDays;
-            var rules = simulation.Settings;
-            int days = own > 0 ? own : rules.serviceIntervalDays <= 0 ? 0 : vehicle is Ship ? rules.shipServiceDays
-                : vehicle is Aircraft ? rules.aircraftServiceDays : rules.serviceIntervalDays;
-            GUILayout.Label($"{T("Service every")} {simulation.Duration(days).Replace("days", T("days"))}{(own > 0 ? "" : $" ({T("as the game")})")}", GUILayout.ExpandWidth(false));
+            GUILayout.EndHorizontal();
+
+            bool own = vehicle.ServiceIntervalDays > 0;
+            var (every, percent) = simulation.ServiceIntervalOf(vehicle);
+            var interval = every <= 0 ? T("Never") : percent ? $"{every}%" : simulation.Duration(every).Replace("days", T("days"));
+            GUILayout.BeginHorizontal();
+            GUILayout.Label($"{T("Servicing interval")}: {interval}{(own ? "" : $" ({T("as the game")})")}", GUILayout.ExpandWidth(false));
             int step = 0;
-            // As in OpenTTD, ten days at a time, or five with Ctrl.
+            // As in OpenTTD, ten at a time, or five with Ctrl.
             int by = Event.current.control || Event.current.command ? 5 : 10;
-            if (Small("-")) step = -by;
-            if (Small("+")) step = by;
+            if (every > 0 && Small("-")) step = -by;
+            if (every > 0 && Small("+")) step = by;
             if (step != 0)
             {
-                int next = Mathf.Clamp((days > 0 ? days : 90) + step, Simulation.ShortestServiceInterval, Simulation.LongestServiceInterval);
-                Do(new SetServiceIntervalCommand(vehicle, next), r => Report(r, ""));
+                int next = percent ? Mathf.Clamp(every + step, Simulation.LeastServicePercent, Simulation.MostServicePercent)
+                    : Mathf.Clamp(every + step, Simulation.ShortestServiceInterval, Simulation.LongestServiceInterval);
+                Do(new SetServiceIntervalCommand(vehicle, next, percent), r => Report(r, ""));
             }
-            if (own > 0 && Small("As the game")) Do(new SetServiceIntervalCommand(vehicle, 0), r => Report(r, ""));
+            GUILayout.EndHorizontal();
+
+            // OpenTTD's three choices: as the game says, or this vehicle's own in days or percent.
+            GUILayout.BeginHorizontal();
+            if (own && Small("As the game")) Do(new SetServiceIntervalCommand(vehicle, 0), r => Report(r, ""));
+            if ((!own || percent) && Small("In days"))
+            {
+                int days = percent || every <= 0 ? simulation.Settings.serviceIntervalDays : every;
+                if (percent || days <= 0) days = new GameSettings().serviceIntervalDays;
+                days = Mathf.Clamp(days, Simulation.ShortestServiceInterval, Simulation.LongestServiceInterval);
+                Do(new SetServiceIntervalCommand(vehicle, days), r => Report(r, ""));
+            }
+            if ((!own || !percent) && Small("In percent"))
+            {
+                int share = percent && every > 0 ? every : Simulation.UsualServicePercent;
+                Do(new SetServiceIntervalCommand(vehicle, share, true), r => Report(r, ""));
+            }
             GUILayout.EndHorizontal();
             Figure("Last service", $"{simulation.LastServiceOf(vehicle):d MMM yyyy}");
         }
