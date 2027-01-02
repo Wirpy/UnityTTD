@@ -1280,6 +1280,8 @@ namespace UnityTTD.Core
             node.Set("best", best);
             node.Set("fresh", fresh);
             if (Interval > 0) node.Set("serviceEvery", Interval);
+            if (IntervalIsPercent) node.Set("servicePercent", IntervalIsPercent);
+            if (breakdowns > 0) node.Set("breakdowns", breakdowns);
             if (Lost) node.Set("lost", Lost);
             if (NewlyParked) node.Set("newlyParked", NewlyParked);
             if (LostTold) node.Set("lostTold", LostTold);
@@ -1294,6 +1296,8 @@ namespace UnityTTD.Core
             best = node.GetInt("best", NewReliability);
             fresh = node.GetBool("fresh");
             Interval = node.GetInt("serviceEvery");
+            IntervalIsPercent = node.GetBool("servicePercent");
+            breakdowns = node.GetInt("breakdowns");
             Lost = node.GetBool("lost");
             NewlyParked = node.GetBool("newlyParked");
             LostTold = node.GetBool("lostTold");

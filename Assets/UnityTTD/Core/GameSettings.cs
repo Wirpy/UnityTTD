@@ -272,6 +272,11 @@ namespace UnityTTD.Core
         public int serviceIntervalDays = 150;
         public int shipServiceDays = 360;
         public int aircraftServiceDays = 100;
+        /// <summary>
+        /// The three intervals above are how much of its best reliability a vehicle may lose, in
+        /// percent, before it goes to be serviced, and not days.
+        /// </summary>
+        public bool serviceIntervalsArePercent;
         public float newIndustriesPerDecade = 3.5f;
         /// <summary>What it costs to change the cargo a truck carries.</summary>
         public int truckRefitCost = 82;

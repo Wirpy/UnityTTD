@@ -201,18 +201,21 @@ namespace UnityTTD.Core
 
     public sealed class SetServiceIntervalCommand : FleetCommand
     {
+        /// <summary>Days, or percent where <see cref="Percent"/> is set.</summary>
         public int Days;
+        public bool Percent;
 
         public SetServiceIntervalCommand()
         {
         }
 
-        public SetServiceIntervalCommand(IVehicle vehicle, int days) : base((IHasOrders)vehicle)
+        public SetServiceIntervalCommand(IVehicle vehicle, int days, bool percent = false) : base((IHasOrders)vehicle)
         {
             Days = days;
+            Percent = percent;
         }
 
-        private protected override CommandResult Run(Simulation game, IVehicle vehicle) => game.SetServiceInterval(vehicle, Days);
+        private protected override CommandResult Run(Simulation game, IVehicle vehicle) => game.SetServiceInterval(vehicle, Days, Percent);
     }
 
     public sealed class AcceptOfferCommand : Command
