@@ -48,7 +48,8 @@ Shader "UnityTTD/Bog"
         struct Varyings
         {
             float4 positionCS : SV_POSITION;
-            float2 uv : TEXCOORD0;
+            // The centre of what is covered, so that a tile's edge does not read the next picture on the sheet.
+            centroid float2 uv : TEXCOORD0;
             float3 positionWS : TEXCOORD1;
             float3 normalWS : TEXCOORD2;
             UNITY_VERTEX_INPUT_INSTANCE_ID
@@ -142,7 +143,9 @@ Shader "UnityTTD/Bog"
                 {
                     float depth = saturate(shore / 0.45);
                     // The bottom lies below the ground, so it shifts as the camera moves round.
-                    float2 below = world.xz - view.xz / max(view.y, 0.35) * depth * 0.14;
+                    // The shift follows the smooth shore, and grows gently: otherwise the far side is drawn out into stripes.
+                    float sunk = saturate(BogShore(world.xz, reach, across, down) / 0.9);
+                    float2 below = world.xz - view.xz / max(view.y, 0.35) * sunk * 0.14;
                     float ripple = BogRipple(below, across, down);
                     float2 waves = float2(BogRipple(below + float2(0.07, 0), across, down), BogRipple(below + float2(0, 0.07), across, down)) - ripple;
                     half3 water = BogWaterColour(below + waves * 0.35, across, down);
