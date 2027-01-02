@@ -8,7 +8,7 @@ powershell -ExecutionPolicy Bypass -File tools\selftest.ps1 -Only scenarios -NoB
 #>
 param(
     # Which parts to run. The build is always first unless -NoBuild is given.
-    [ValidateSet('frames', 'pictures', 'scenarios')]
+    [ValidateSet('frames', 'pictures', 'scenarios', 'vehicles')]
     [string[]] $Only = @('frames', 'pictures', 'scenarios'),
     # Use the player built last time.
     [switch] $NoBuild,
@@ -91,6 +91,8 @@ function Wait-Or-Stop($process, [int] $minutes) {
 function Finish([string[]] $lines, [int] $code) {
     $lines | Set-Content -Path $summary -Encoding UTF8
     $lines | Write-Output
+    # The speed test's result is short enough to paste into a message.
+    if ($Only -contains 'vehicles') { try { Set-Clipboard -Value $lines; Write-Output 'The result is copied. Paste it where you want it.' } catch { } }
     Write-Output "Summary: $summary"
     exit $code
 }

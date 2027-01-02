@@ -16,6 +16,17 @@ namespace UnityTTD.Tests
         }
 
         [Test]
+        public void TheSpeedTestsVehiclesAllGetGoing()
+        {
+            var game = SpeedTestFleet.Build(100, out _);
+            Assert.AreEqual(80, game.Buses.Count);
+            Assert.AreEqual(20, game.Trains.Count);
+            for (int i = 0; i < 400; i++) game.Step();
+            Assert.IsTrue(game.Buses.All(bus => !bus.IsInDepot));
+            Assert.IsTrue(game.Trains.All(train => train.State != TrainState.InDepot && train.State != TrainState.Crashed));
+        }
+
+        [Test]
         public void FrameTimesAreSummedUpAndReadBack()
         {
             var result = FrameResult.Of(Enumerable.Range(1, 200).Select(i => (double)i));
