@@ -68,9 +68,9 @@ Shader "UnityTTD/Far things"
             {
                 // The distant layer comes as the nearer one goes, and stays until that one is there.
                 float made = _FarMade.Load(int3(floor(input.foot / _FarRange.z), 0)).r;
-                output.keep = 1 - stays * saturate((_FarNow - made) * 4);
+                output.keep = 1 - stays * saturate((_FarNow - made) * 8);
             }
-            else output.keep = stays * saturate((_FarNow - _Born) * 4);
+            else output.keep = stays * saturate((_FarNow - _Born) * 8);
             bool gone = output.keep <= 0 || (tree ? _FarShown.x : input.colour.a > 0.9 ? _FarShown.y
                 : input.colour.a > 0.7 ? _FarShown.z : _FarShown.w) < 0.5;
             if (tree)

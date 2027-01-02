@@ -25,7 +25,7 @@ namespace UnityTTD.Game
         /// <summary>Tiles along a side of the blocks of the distant layer, which covers the whole map.</summary>
         private const int DistantTiles = 128;
         /// <summary>Seconds between making distant blocks again for trees that have grown or spread.</summary>
-        private const float DistantEvery = 0.25f;
+        private const float DistantEvery = 0.5f;
         /// <summary>As large as on a tile drawn in full, so that one takes the other's place unseen.</summary>
         private const float FarTreeSize = 0.85f;
 
@@ -173,7 +173,7 @@ namespace UnityTTD.Game
         /// Makes the distant layer, all of it at first, and afterwards the blocks that have changed,
         /// one at a time.
         /// </summary>
-        private void UpdateDistantThings(bool allAtOnce)
+        private void UpdateDistantThings(bool allAtOnce, bool busy)
         {
             var map = simulation.Map;
             Vector2Int? next = null;
@@ -197,19 +197,19 @@ namespace UnityTTD.Game
                     }
                 }
             }
-            if (next == null || !urgent && Time.unscaledTime < distantNext) return;
+            if (next == null || !urgent && (busy || Time.unscaledTime < distantNext)) return;
             distantNext = Time.unscaledTime + DistantEvery;
             MakeThings(next.Value, true, true);
         }
 
         /// <summary>Makes the blocks within sight of the camera, nearest first, as time allows.</summary>
-        private void UpdateFarThings(Vector3 focus, bool allAtOnce)
+        private void UpdateFarThings(Vector3 focus, bool allAtOnce, bool busy = false)
         {
             if (farThingsMaterial == null) return;
             var view = Camera.main;
             var eye = view != null ? view.transform.position : focus;
             var map = simulation.Map;
-            UpdateDistantThings(allAtOnce);
+            UpdateDistantThings(allAtOnce, busy);
             float Away(Vector2Int block) =>
                 Vector3.Distance(eye, new Vector3((block.x + 0.5f) * ThingTiles, 0f, (block.y + 0.5f) * ThingTiles));
 
@@ -234,12 +234,14 @@ namespace UnityTTD.Game
                     if (Away(block) <= MakeThingsWithin && (!things.TryGetValue(block, out var had) || had.Stale)) wanted.Add(block);
                 }
             }
-            wanted.Sort((a, b) => Away(a).CompareTo(Away(b)));
+            float Wanted(Vector2Int block) => Away(block) + (InView(block, ThingTiles) ? 0f : OutOfViewLater);
+            wanted.Sort((a, b) => Wanted(a).CompareTo(Wanted(b)));
+            double allowed = busy ? FarThingsMilliseconds / 3 : FarThingsMilliseconds;
             var taken = Stopwatch.StartNew();
             foreach (var block in wanted)
             {
                 MakeThings(block, allAtOnce, false);
-                if (!allAtOnce && taken.Elapsed.TotalMilliseconds > FarThingsMilliseconds) break;
+                if (!allAtOnce && taken.Elapsed.TotalMilliseconds > allowed) break;
             }
         }
 
@@ -304,7 +306,7 @@ namespace UnityTTD.Game
             if (!layer.TryGetValue(block, out var made))
             {
                 layer.Add(block, made = new Things());
-                if (!far) MadeAt(block, allAtOnce ? -10f : Time.unscaledTime);
+                if (!far) MadeAt(block, allAtOnce || !InView(block, side) ? -10f : Time.unscaledTime);
             }
             made.Stale = false;
             made.Urgent = false;
@@ -318,9 +320,9 @@ namespace UnityTTD.Game
                 var shown = made.Holder.AddComponent<MeshRenderer>();
                 shown.sharedMaterial = far ? distantMaterial : farThingsMaterial;
                 shown.shadowCastingMode = far ? ShadowCastingMode.Off : ShadowCastingMode.On;
-                // New ones fade in; those made again, as a tree grows, stay as they are.
+                // New ones in view fade in; those made again, as a tree grows, stay as they are.
                 var born = new MaterialPropertyBlock();
-                born.SetFloat(Born, allAtOnce ? -10f : Time.unscaledTime);
+                born.SetFloat(Born, allAtOnce || !InView(block, side) ? -10f : Time.unscaledTime);
                 shown.SetPropertyBlock(born);
             }
             made.Mesh.Clear();
