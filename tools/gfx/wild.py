@@ -134,14 +134,13 @@ def bog():
     and the alpha tells it how far into the bog each place is."""
     rng = np.random.default_rng(5)
     ground = grassy()
+    # Gentle patches and small tufts only: strong dark and light read as humps and hollows.
     damp = rough(rng, 9)
-    paint(ground, damp > .55, (78, 92, 30), .45)
-    paint(ground, damp > .8, (112, 100, 40), .45)      # straw-coloured moss
-    paint(ground, rough(rng, 7) < .22, (44, 50, 24), .5)   # soaked peat
-    for y, x in tufts(ground, rng, 420, np.clip((rough(rng, 12) - .35) * 1.3, 0, 1)):
-        dot(ground, y, x, (138, 132, 58))
-        dot(ground, y + 1, x, (168, 156, 80), .8)
-        dot(ground, y - 1, x + 1, (24, 40, 14), .6)
+    paint(ground, damp > .55, (78, 92, 30), .25)
+    paint(ground, damp > .82, (112, 100, 40), .22)      # straw-coloured moss
+    for y, x in tufts(ground, rng, 260, np.clip((rough(rng, 12) - .35) * 1.3, 0, 1)):
+        dot(ground, y, x, (138, 132, 58), .7)
+        dot(ground, y + 1, x, (168, 156, 80), .45)
     sheet('bog', ground, rng, .35, reach=True)
 
 
