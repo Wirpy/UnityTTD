@@ -381,7 +381,7 @@ namespace UnityTTD.Game
                         DrawStation(station);
                         DrawReachButton(subjectTile);
                         DrawAirportClosure(station);
-                        DrawCallers(subjectTile);
+                        DrawCallerButtons(subjectTile, station.Owner);
                     }
                     break;
                 case Subject.TruckStop:
@@ -392,7 +392,7 @@ namespace UnityTTD.Game
                         DrawOwner(stop.Owner);
                         DrawTruckStop(stop);
                         DrawReachButton(subjectTile);
-                        DrawCallers(subjectTile);
+                        DrawCallerButtons(subjectTile, stop.Owner);
                     }
                     break;
                 case Subject.Industry: DrawIndustryInfo(); break;

@@ -16,6 +16,9 @@ namespace UnityTTD.Core
         /// <summary>The year something this many days old was bought.</summary>
         private int YearBought(float ageDays) => Calendar.Date.AddDays(-(int)ageDays).Year;
 
+        /// <summary>How long until a vehicle reaches the end of its life; less than nothing once past it.</summary>
+        public float LifeDaysLeft(IVehicle vehicle) => LifeYearsOf(vehicle) * 365f - AgeInDays(vehicle);
+
         /// <summary>The year a vehicle was bought; of a train, its leading engine.</summary>
         public int BuiltYearOf(IVehicle vehicle) => YearBought(AgeInDays(vehicle));
 

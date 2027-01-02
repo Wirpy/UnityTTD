@@ -235,7 +235,8 @@ namespace UnityTTD.Game
                 return $"{T("Jump to order")} {order.JumpTo + 1} {test}";
             }
             string place = PlaceName(vehicle, order);
-            string go = T(!(vehicle is Craft) && !order.CallsOnTheWay ? "Go non-stop to" : "Go to");
+            bool nonStop = !(vehicle is Craft) && !order.CallsOnTheWay;
+            string go = T(order.Kind == OrderKind.Waypoint ? (nonStop ? "Go non-stop via" : "Go via") : nonStop ? "Go non-stop to" : "Go to");
             var notes = new List<string>();
             if (order.IsDepot)
             {
