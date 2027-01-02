@@ -77,8 +77,9 @@ namespace UnityTTD.Game
             GUILayout.BeginHorizontal();
             if (renaming == vehicle)
             {
+                bool enter = EnterIn("vehicle name");
                 newName = TextBox("vehicle name", newName, Simulation.MaxVehicleName, GUILayout.Width(150f));
-                if (Small("Save name"))
+                if (Small("Save name") | enter)
                 {
                     Do(new RenameVehicleCommand(vehicle, newName), r => Report(r, "Renamed."));
                     renaming = null;
@@ -403,6 +404,14 @@ namespace UnityTTD.Game
         /// </summary>
         private void DrawTowns()
         {
+            long people = 0;
+            foreach (var town in simulation.Towns) people += town.Population;
+            GUILayout.BeginHorizontal();
+            GUILayout.FlexibleSpace();
+            GUILayout.Label($"{T("World population")}: {people:N0}", GUILayout.ExpandWidth(false));
+            GUILayout.FlexibleSpace();
+            GUILayout.EndHorizontal();
+
             DrawSortAndFilter("Name", "Houses", "Rating", "Population");
             bool cities = GUILayout.Toggle(current.Cities, T("Cities only"));
             current.Cities = cities;
@@ -416,9 +425,6 @@ namespace UnityTTD.Game
             townList.Draw(rows, t => simulation.Towns[t], DrawTownRow, current.Scroll.y, Screen.height / uiScale);
             if (rows.Count == 0) GUILayout.Label(T("- None -"));
 
-            long people = 0;
-            foreach (var town in simulation.Towns) people += town.Population;
-            FigureRow(T("World population"), people.ToString("N0"));
 
             if (!simulation.Settings.foundingTowns) return;
             DrawFounding();

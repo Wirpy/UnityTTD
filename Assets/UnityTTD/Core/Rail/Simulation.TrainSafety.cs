@@ -81,6 +81,15 @@ namespace UnityTTD.Core
         }
 
         /// <summary>
+        /// The heaviest train, in tonnes, that this pull in kilonewtons takes up a slope with all of
+        /// it on the slope. A heavier one crawls, whatever the power.
+        /// </summary>
+        public static float HeaviestUpHill(float kilonewtons) => kilonewtons / (9.81f * (Rolling + Climbing));
+
+        /// <summary>Tonnes of a train as this game counts them on a climb.</summary>
+        public float LoadedWeight(Train train) => Weight(train, Settings.freightWeight);
+
+        /// <summary>
         /// The most an engine's power can do with this much of the train on the way up. A train
         /// with nothing on a slope has no limit.
         /// </summary>

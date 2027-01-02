@@ -79,8 +79,9 @@ namespace UnityTTD.Game
         private bool DrawNameField(string control, out bool save)
         {
             GUILayout.BeginHorizontal();
+            bool enter = EnterIn(control);
             placeText = TextBox(control, placeText, Simulation.MaxPlaceNameLength);
-            save = Small("Save name");
+            save = Small("Save name") | enter;
             bool cancel = Small("Cancel");
             GUILayout.EndHorizontal();
             return save || cancel;
