@@ -396,13 +396,15 @@ namespace UnityTTD.Game
             Do(command, r => Report(r, "Sold."));
         }
 
-        /// <summary>Dropped on the button that sells everything, only what it belongs to is sold.</summary>
+        /// <summary>Dropped on the button that sells everything, all of the train it belongs to is sold.</summary>
         private void SellWhole(TileCoord tile, Carried sold)
         {
             if (sold.What.Kind == VehicleKind.Train && sold.What.Vehicle != 0)
             {
                 Do(new SellVehiclesOfTrainCommand(sold.What.Vehicle, 0, true), r => Report(r, "Sold."));
             }
+            // Wagons with no engine stand together, and go together.
+            else if (sold.What.Kind == VehicleKind.Train) Do(new SellLooseCommand(tile, 0, true), r => Report(r, "Sold."));
             else SellSpot(tile, sold);
         }
 

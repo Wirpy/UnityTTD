@@ -38,6 +38,10 @@ namespace UnityTTD.Game
             public bool Cities;
             /// <summary>The order picked in a list of orders, or -1.</summary>
             public int Picked = -1;
+            /// <summary>The first and last car picked in a refit window, -1 for the whole train; the cargo picked, and how far the train is slid.</summary>
+            public int RefitFrom = -1, RefitTo = -1;
+            public string RefitCargo;
+            public float RefitSlid;
             /// <summary>Whether a station's or order window also lists vehicles.</summary>
             public bool Callers;
             public bool Closed;
@@ -159,7 +163,7 @@ namespace UnityTTD.Game
                 case Window.League: return new Vector2(440f, 300f);
                 case Window.Authority: return new Vector2(420f, 420f);
                 case Window.Rating: return new Vector2(400f, 340f);
-                case Window.Refit: return new Vector2(340f, 320f);
+                case Window.Refit: return new Vector2(360f, 480f);
                 case Window.Replace: return new Vector2(360f, 340f);
                 case Window.Depot: return new Vector2(480f, 260f);
                 case Window.Buy: return new Vector2(340f, 500f);
@@ -175,6 +179,7 @@ namespace UnityTTD.Game
             {
                 case Window.Vehicle: return new Vector2(220f, 196f);
                 case Window.Depot: return new Vector2(330f, 180f);
+                case Window.Details: return new Vector2(360f, 380f);
                 case Window.Buy: return new Vector2(280f, 380f);
                 case Window.Vehicles: return new Vector2(320f, 200f);
                 case Window.ExtraView: return new Vector2(300f, 180f);
@@ -309,6 +314,8 @@ namespace UnityTTD.Game
                 current = null;
                 var style = owner >= 0 ? OwnedWindow(owner) : windowStyles[(int)PaintOf(shown.Kind)];
                 // Those laid out by hand need no layout, which would only stretch them.
+                // The title stands in the middle of its bar. The pixel letters sit higher in their line.
+                style.contentOffset = new Vector2(0f, -CaptionHeight + (skin.font != null ? 3f : 0f));
                 var area = shown.Area;
                 if (shown.Rolled) area.height = CaptionHeight + 2f;
                 var moved = shown.Rolled || OwnLayout(shown.Kind)
@@ -439,28 +446,73 @@ namespace UnityTTD.Game
             shown.Rolled = !shown.Rolled;
         }
 
-        /// <summary>The pencil beside the close box of a depot or vehicle of one's own.</summary>
-        private void DrawRenameBox(GameWindow shown, Rect area)
+        /// <summary>What renaming a window's subject would begin with, or null if it cannot be renamed.</summary>
+        private Action RenamingOf(GameWindow shown)
         {
-            if (shown.Rolled) return;
-            var vehicle = shown.Kind == Window.Vehicle ? SubjectVehicle() : null;
-            // A hangar goes by its airport's name.
-            bool depot = shown.Kind == Window.Depot && simulation.DepotKindAt(shown.Tile).HasValue
-                && simulation.DepotKindAt(shown.Tile) != DepotKind.Hangar && simulation.DepotOwner(shown.Tile) == localCompany;
-            if (!depot && (vehicle == null || vehicle.Owner != localCompany)) return;
-            if (GUI.Button(area, new GUIContent("", T("Rename")), closeBox))
+            var tile = shown.Tile;
+            if (shown.Kind == Window.Depot)
             {
-                if (depot)
+                // A hangar goes by its airport's name.
+                var kind = simulation.DepotKindAt(tile);
+                if (!kind.HasValue || kind == DepotKind.Hangar || simulation.DepotOwner(tile) != localCompany) return null;
+                return () =>
                 {
-                    renamingPlace = shown.Tile;
-                    placeText = simulation.PlaceNameAt(shown.Tile);
-                }
-                else
+                    renamingPlace = tile;
+                    placeText = simulation.PlaceNameAt(tile);
+                };
+            }
+            if (shown.Kind == Window.Vehicle)
+            {
+                var vehicle = SubjectVehicle();
+                if (vehicle == null || vehicle.Owner != localCompany) return null;
+                return () =>
                 {
                     renaming = vehicle;
                     newName = vehicle.Name ?? "";
-                }
+                };
             }
+            if (shown.Kind != Window.Info) return null;
+            if (shown.Subject == Subject.Town)
+            {
+                int town = shown.Id;
+                if (localCompany != 0 || town < 0 || town >= simulation.Towns.Count) return null;
+                return () =>
+                {
+                    renamingTown = town;
+                    placeText = simulation.Towns[town].Name;
+                    // The name field is at the foot of the window.
+                    shown.Scroll.y = 10000f;
+                };
+            }
+            var station = shown.Subject == Subject.Station ? simulation.StationAt(tile) : null;
+            if (station == null || station.Owner != localCompany) return null;
+            return () =>
+            {
+                renamingStation = tile;
+                stationName = simulation.StationName(station);
+            };
+        }
+
+        /// <summary>
+        /// The pencil beside the close box of a depot or vehicle of one's own. A double click on
+        /// the title renames too, there and on towns and stations.
+        /// </summary>
+        private void DrawRenameBox(GameWindow shown, Rect area)
+        {
+            if (shown.Rolled) return;
+            current = shown;
+            var rename = RenamingOf(shown);
+            if (rename == null) return;
+            var e = Event.current;
+            // Between the boxes at the left and those at the right.
+            var title = new Rect(area.xMax + 2f, 0f, shown.Area.width - area.xMax - 70f, CaptionHeight);
+            if (e.type == EventType.MouseDown && e.button == 0 && e.clickCount == 2 && title.Contains(e.mousePosition))
+            {
+                rename();
+                e.Use();
+            }
+            if (shown.Kind != Window.Depot && shown.Kind != Window.Vehicle) return;
+            if (GUI.Button(area, new GUIContent("", T("Rename")), closeBox)) rename();
             if (Event.current.type == EventType.Repaint) GUI.DrawTexture(new Rect(area.center.x - 5f, area.center.y - 5f, 9f, 9f), Pencil);
         }
 
@@ -552,6 +604,8 @@ namespace UnityTTD.Game
             else if (shown.Kind == Window.Vehicles) DrawVehicles();
             else if (shown.Kind == Window.ExtraView) DrawExtraView();
             else if (shown.Kind == Window.Map) DrawMap();
+            // A train's parts scroll by themselves, between the figures and the servicing.
+            else if (shown.Kind == Window.Details && SubjectVehicle() is Train) DrawDetails();
             else
             {
                 shown.Scroll = GUILayout.BeginScrollView(shown.Scroll);
