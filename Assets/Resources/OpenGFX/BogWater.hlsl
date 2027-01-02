@@ -25,6 +25,32 @@ float BogShore(float2 place, float reach, float2 across, float2 down)
     return min((pool.r - 0.5) * 2, (reach + ragged - BOG_REACH) * BOG_SHRINK);
 }
 
+// A place moved to the middle of its square of the game's pictures' pixels.
+float2 PixelPlace(float2 world)
+{
+    return (floor(world * 32) + 0.5) / 32;
+}
+
+// The steps of depth, by the tiles from the shore: the colour of the water itself at the edge.
+half WaterStep(float shore, float first, float second)
+{
+    return shore > second ? 0.62 : shore > first ? 0.8 : 1;
+}
+
+// Open water: how far the tiles lie from land, as WorldView.Water.cs measures it.
+TEXTURE2D(_WaterShore);
+SAMPLER(sampler_WaterShore);
+float4 _WaterShoreScale;
+
+half OpenWaterShade(float2 world)
+{
+    float2 place = PixelPlace(world);
+    float shore = SAMPLE_TEXTURE2D_LOD(_WaterShore, sampler_WaterShore, place * _WaterShoreScale.xy, 0).r * 255 / 64 - 0.5;
+    // Uneven, so that the steps do not follow the tiles too closely.
+    shore += (SAMPLE_TEXTURE2D_LOD(_BogPools, sampler_BogPools, place / BOG_SPAN, 0).g - 0.5) * 0.3;
+    return WaterStep(shore, 0.14, 0.34);
+}
+
 half3 BogWaterColour(float2 place, float2 across, float2 down)
 {
     return SAMPLE_TEXTURE2D_GRAD(_BogWaterPicture, sampler_PointRepeat, frac(place + _BogSlide.xy), across, down).rgb;
