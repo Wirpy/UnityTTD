@@ -246,31 +246,52 @@ namespace UnityTTD.Game
             }
             var facts = simulation.FactsOf(vehicle);
             var train = vehicle as Train;
-            Figures(("Age", $"{facts.AgeYears} {T("years")}"), ("Running cost", $"{Money(facts.RunningCostPerYear)}/{T("year")}"));
+            // The lines at the top are those of OpenTTD's window.
+            int life = simulation.LifeYearsOf(vehicle);
+            // Red in its last year and after, as in OpenTTD.
+            var age = $"{facts.AgeYears} {T("years")} ({T("lifetime")}: {life} {T("years")})";
+            AgeFigures(age, facts.AgeYears + 1 >= life, $"{Money(facts.RunningCostPerYear)}/{T("year")}");
             if (train != null)
                 Figures(("Weight", Units.Weight(facts.Weight, playerOptions.weightUnit)), ("Power", Units.Power(facts.Horsepower, playerOptions.speedUnit)),
                     ("Max. speed", Units.Speed(facts.TopSpeedKmh, playerOptions.speedUnit)));
             else Figures(("Max. speed", Units.Speed(facts.TopSpeedKmh, playerOptions.speedUnit)));
             Figures(("Profit this year", $"{Money(vehicle.ProfitThisYear)} ({T("last year")}: {Money(vehicle.ProfitLastYear)})"));
-            Figures(("Reliability", $"{facts.Reliability}%"), ("Value", Money(facts.Value)));
+            if (train != null) Figures(("Min. performance", $"{simulation.MinPerformanceOf(train):0.0} hp/t"));
+            var reliability = $"{facts.Reliability}% ({T("max")}: {simulation.BestReliabilityOf(vehicle)}%)";
+            // A single vehicle's value stands with the year it was built, below.
+            if (train != null) Figures(("Reliability", reliability), ("Value", Money(facts.Value)));
+            else Figures(("Reliability", reliability));
             GUILayout.Space(4f);
 
             if (train == null)
             {
-                if (facts.Model != "") GUILayout.Label(ModelName(facts.Model));
+                // Trams have no model to name.
+                var built = ("Built", simulation.BuiltYearOf(vehicle).ToString());
+                var worth = ("Value", Money(facts.Value));
+                if (facts.Model != "") Figures((ModelName(facts.Model), ""), built, worth);
+                else Figures(built, worth);
                 DrawVehicleStrip(GUILayoutUtility.GetRect(10f, 30f, GUILayout.ExpandWidth(true)), vehicle);
+                var names = simulation.NameStations();
+                bool second = false;
                 foreach (var (cargo, load, room) in Holds(vehicle))
                 {
                     Figures(("Capacity", $"{room} {cargo}"));
-                    Figures(("Cargo", load == 0 ? T("Nothing") : $"{load} {cargo}"));
+                    var from = load == 0 ? null : Simulation.SourceOf(vehicle, second);
+                    Figures(("Cargo", load == 0 ? T("Nothing") : $"{load} {cargo}{From(names, from)}"));
+                    // A craft's second hold is its mail.
+                    second = true;
                 }
+                Figures(("Transfer credits", Money(simulation.TransferCreditsOf(vehicle))));
             }
             else
             {
                 current.Sort = GUILayout.Toolbar(Mathf.Clamp(current.Sort, 0, 2), Translated(DetailTabs));
                 if (current.Sort == 2)
                 {
+                    Figures(("Length", $"{Mathf.Ceil(train.Length * 10f) / 10f:0.0} {T("tiles")}"));
+                    GUILayout.Label(T("Total cargo capacity of this train:"));
                     foreach (var (cargo, load, room) in Holds(train)) Figures((cargo, $"{load} / {room}"));
+                    Figures(("Transfer credits", Money(simulation.TransferCreditsOf(train))));
                 }
                 else DrawTrainParts(train, current.Sort == 1);
             }
@@ -287,6 +308,30 @@ namespace UnityTTD.Game
             GUILayout.EndHorizontal();
         }
 
+        /// <summary>" from" the station a load began at, or nothing where that is not known.</summary>
+        private string From(Simulation.StationNames names, TileCoord? source)
+        {
+            if (!source.HasValue) return "";
+            var station = simulation.StationAt(source.Value);
+            var stop = simulation.TruckStopAt(source.Value);
+            var name = station != null ? names.Of(station) : stop != null ? names.Of(stop) : simulation.PlaceNameAt(source.Value);
+            return string.IsNullOrEmpty(name) ? "" : $" {T("from")} {name}";
+        }
+
+        /// <summary>The first line: the age, in red when it is near the end of its life, and the running cost.</summary>
+        private void AgeFigures(string age, bool old, string running)
+        {
+            var line = GUILayoutUtility.GetRect(100f, 16f, GUILayout.ExpandWidth(true));
+            var label = $"{T("Age")}: ";
+            GUI.Label(line, label, oneLine);
+            float x = line.x + oneLine.CalcSize(new GUIContent(label)).x - oneLine.padding.right;
+            float wide = oneLine.CalcSize(new GUIContent(age)).x;
+            Shadowed(new Rect(x, line.y, Mathf.Max(0f, Mathf.Min(wide, line.xMax - x)), line.height), age,
+                old ? new Color(1f, 0.3f, 0.25f) : ValueColour, oneLine, false);
+            x += wide + 10f;
+            Figure(new Rect(x, line.y, Mathf.Max(0f, line.xMax - x), line.height), T("Running cost"), running);
+        }
+
         /// <summary>A line of figures side by side, their names in black and they in colour.</summary>
         private void Figures(params (string name, string value)[] figures)
         {
@@ -296,16 +341,23 @@ namespace UnityTTD.Game
             {
                 var label = T(name);
                 float wide = oneLine.CalcSize(new GUIContent($"{label}: {value}")).x + 10f;
-                Figure(new Rect(x, line.y, Mathf.Max(0f, Mathf.Min(wide, line.xMax - x)), line.height), label, value);
+                var area = new Rect(x, line.y, Mathf.Max(0f, Mathf.Min(wide, line.xMax - x)), line.height);
+                // A figure with nothing to it is only a name.
+                if (value.Length == 0) GUI.Label(area, label, oneLine);
+                else Figure(area, label, value);
                 x += wide;
             }
         }
 
-        /// <summary>A line for each engine and wagon: its picture, then its load or what it is.</summary>
+        /// <summary>
+        /// A line for each engine and wagon, with its picture: on the cargo tab what it carries and
+        /// from where, and on the information tab its model, year and value.
+        /// </summary>
         private void DrawTrainParts(Train train, bool information)
         {
             var pictures = new List<int>(PicturesOf(train));
             var livery = LiveryOf(train.Owner, train.Kind);
+            var names = information ? null : simulation.NameStations();
             for (int i = 0; i < train.Cars; i++)
             {
                 var wagon = i == 0 ? null : train.Wagons[i - 1];
@@ -316,11 +368,17 @@ namespace UnityTTD.Game
                 var words = new Rect(line.x + 46f, line.y + 2f, line.width - 46f, 18f);
                 string text;
                 if (information)
-                    text = engine != null ? ModelName(engine.name) : T(WagonName(wagon.CargoId));
+                {
+                    double value = wagon == null ? simulation.EngineValueOf(train) : simulation.ValueOf(train, wagon);
+                    string built = engine == null ? "" : $"   {T("Built")}: {(wagon == null ? simulation.BuiltYearOf(train) : simulation.BuiltYearOf(wagon))}";
+                    string model = engine != null ? ModelName(engine.name) : T(WagonName(wagon.CargoId));
+                    text = $"{model}{built}   {T("Value")}: {Money(value)}";
+                }
                 else if (engine != null) text = "";
                 else if (wagon.IsCarriage) text = T("Passengers");
-                else text = wagon.Load == 0 ? $"{T("Empty")} ({CargoWord(wagon.CargoId)})" : $"{wagon.Load} {CargoWord(wagon.CargoId)}";
-                GUI.Label(words, text, oneLine);
+                else if (wagon.Load == 0) text = $"{T("Empty")} ({CargoWord(wagon.CargoId)}) {T("capacity")} {simulation.WagonCapacity(wagon, train.RailType)}";
+                else text = $"{wagon.Load}/{simulation.WagonCapacity(wagon, train.RailType)} {CargoWord(wagon.CargoId)}{From(names, Simulation.SourceOf(wagon))}";
+                GUI.Label(words, new GUIContent(text, text), oneLine);
             }
         }
 

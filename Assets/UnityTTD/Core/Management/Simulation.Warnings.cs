@@ -75,12 +75,6 @@ namespace UnityTTD.Core
             : vehicle is Train train ? (int)(train.Age / Settings.daySeconds)
             : ((Craft)vehicle).AgeDays;
 
-        private int LifeYearsOf(IVehicle vehicle) =>
-            vehicle is RoadVehicle ? Settings.roadVehicleLifeYears
-            : vehicle is Train ? Settings.trainLifeYears
-            : vehicle is Ship ? Settings.shipLifeYears
-            : Settings.aircraftLifeYears;
-
         private bool Running(IVehicle vehicle) =>
             vehicle is RoadVehicle road ? !road.Parked && !road.Halted
             : vehicle is Train train ? train.Started && train.State != TrainState.Crashed

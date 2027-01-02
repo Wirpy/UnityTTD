@@ -52,6 +52,13 @@ ICONS = {
     'resize': ('gui', 44), 'pin_up': ('gui', 51), 'pin_down': ('gui', 52), 'shade': ('gui', 151), 'unshade': ('gui', 152),
     'save': 724, 'zoom_in': 735, 'zoom_out': 736, 'road_vehicles': 732, 'build_rail': 727, 'build_road': 728,
     'build_tram': ('gui', 179), 'build_water': 729, 'build_air': 730, 'landscaping': 4083, 'music': 713,
+    # The little picture of each cargo, shown beside its name.
+    **{'cargo_' + name: 4297 + number for number, name in enumerate([
+        'passengers', 'coal', 'mail', 'oil', 'livestock', 'goods', 'grain', 'wood', 'iron_ore', 'steel', 'valuables',
+        'fruit', 'copper', 'water', 'diamonds', 'food', 'paper', 'rubber', 'sweets', 'sugar', 'toys', 'candyfloss',
+        'fizzy_drinks', 'toffee', 'bubbles', 'plastic', 'batteries'])},
+    # Cargoes of another climate that share a picture.
+    'cargo_wheat': 4303, 'cargo_maize': 4303, 'cargo_gold': 4307, 'cargo_cola': 4310,
 }
 
 # The picture of each kind of bridge, in the game's order, and the colour it is painted in:

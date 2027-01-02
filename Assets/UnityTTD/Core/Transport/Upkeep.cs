@@ -43,6 +43,7 @@ namespace UnityTTD.Core
         internal int BestPercent => best * 100 / FullReliability;
 
         public bool BrokenDown => brokenFor > 0f;
+        internal int DaysSinceService => daysSinceService;
         /// <summary>0 to 100.</summary>
         public int ReliabilityPercent => reliability * 100 / FullReliability;
 

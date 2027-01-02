@@ -75,6 +75,56 @@ namespace UnityTTD.Tests
         }
 
         [Test]
+        public void TheLeagueGoesByTheLastRatingAndGivesItATitle()
+        {
+            Assert.AreEqual("Engineer", Simulation.PerformanceTitle(0));
+            Assert.AreEqual("Traffic Manager", Simulation.PerformanceTitle(128));
+            Assert.AreEqual("President", Simulation.PerformanceTitle(959));
+            Assert.AreEqual("Tycoon", Simulation.PerformanceTitle(1000));
+
+            var simulation = new Simulation(new GameSettings { daySeconds = 1f }, CargoTests.TestContent());
+            Assert.AreEqual(0, Simulation.LastRating(simulation.Company), "before the first quarter");
+            Run(simulation, 300f);
+            Assert.AreEqual(simulation.Company.History.Last().Score, Simulation.LastRating(simulation.Company));
+            CollectionAssert.AreEqual(new[] { simulation.Company }, simulation.PerformanceLeague());
+        }
+
+        [Test]
+        public void WhatOneShipHandsOnShowsAsTransferCreditsInTheNext()
+        {
+            var simulation = TransportTests.Rich();
+            var (a, b, depot) = TransportTests.Canal(simulation);
+            Ok(simulation.BuildDock(a.Tile.Offset(6, 0)));
+            var c = simulation.Docks[2];
+            foreach (int x in new[] { 6, 7 }) simulation.Map[a.Tile.Offset(x, 2)] = TileType.House;
+            foreach (int x in new[] { 0, 1 }) simulation.Map[a.Tile.Offset(x, 2)] = TileType.Grass;
+            var feeder = TransportTests.Sail(simulation, depot, null, a.Tile, b.Tile);
+            feeder.Orders.All[0].FullLoad = false;
+            Ok(simulation.Execute(new SetOrderUnloadCommand(feeder.Id, 1, UnloadChoice.Transfer)));
+            Run(simulation, 30f);
+            a.Generate(20, 100);
+            Run(simulation, 60f);
+            var onward = TransportTests.Sail(simulation, depot, null, b.Tile, c.Tile);
+            onward.Orders.All[0].FullLoad = false;
+
+            double most = 0;
+            TileCoord? source = null;
+            for (int i = 0; i < (int)(120f / Simulation.StepSeconds); i++)
+            {
+                simulation.Step();
+                double credits = simulation.TransferCreditsOf(onward);
+                if (credits <= most) continue;
+                most = credits;
+                source = Simulation.SourceOf(onward);
+            }
+            Assert.Greater(most, 0);
+            Assert.AreEqual(a.Tile, source, "where they began, not where they changed ships");
+            Assert.AreEqual(simulation.Calendar.Date.Year, simulation.BuiltYearOf(onward));
+            Assert.LessOrEqual(simulation.LastServiceOf(onward), simulation.Calendar.Date);
+            Assert.GreaterOrEqual(simulation.BestReliabilityOf(onward), onward.ReliabilityPercent);
+        }
+
+        [Test]
         public void UpkeepIsOffUntilSwitchedOnAndGrowsWithTheNetwork()
         {
             var simulation = TransportTests.Rich();

@@ -31,6 +31,8 @@ namespace UnityTTD.Game
             public bool Descending;
             /// <summary>The cargo a list is narrowed to, or empty for all.</summary>
             public string Cargo = "";
+            /// <summary>The accepted cargo the industry directory is narrowed to; <see cref="Cargo"/> is the produced one.</summary>
+            public string Accepted = "";
             public bool Cities;
             /// <summary>The order picked in a list of orders, or -1.</summary>
             public int Picked = -1;
@@ -151,7 +153,9 @@ namespace UnityTTD.Game
                 case Window.Build: return new Vector2(360f, CaptionHeight + ToolButton + 7f);
                 case Window.Options: return new Vector2(340f, 100f);
                 case Window.Vehicle: return new Vector2(300f, 214f);
-                case Window.Details: return new Vector2(360f, 420f);
+                case Window.Details: return new Vector2(440f, 460f);
+                case Window.League: return new Vector2(440f, 300f);
+                case Window.Rating: return new Vector2(400f, 340f);
                 case Window.Refit: return new Vector2(340f, 320f);
                 case Window.Replace: return new Vector2(360f, 340f);
                 case Window.Depot: return new Vector2(400f, 230f);
@@ -468,6 +472,8 @@ namespace UnityTTD.Game
                 case Window.Map: return Tint.Brown;
                 case Window.News: return Tint.White;
                 case Window.Companies:
+                case Window.League:
+                case Window.Rating:
                 case Window.Goals: return Tint.Cream;
                 default: return Tint.Grey;
             }
@@ -483,6 +489,10 @@ namespace UnityTTD.Game
             if (open.Kind == Window.CargoHistory) return $"{T(HistoryTitle())}: {T("Cargo history")}";
             if (open.Kind == Window.Graphs) return T(GraphTitles[graph]);
             if (open.Kind == Window.Towns) return $"{T("Towns")} ({townsListed:N0} {T("of")} {simulation.Towns.Count:N0})";
+            if (open.Kind == Window.Industries) return $"{T("Industries")} ({industriesListed:N0} {T("of")} {simulation.Cargo.Industries.Count:N0})";
+            if (open.Kind == Window.Companies) return T("Your company");
+            if (open.Kind == Window.League) return T("Company League Table");
+            if (open.Kind == Window.Rating) return T("Detailed Performance Rating");
             if (open.Kind == Window.Info || open.Kind == Window.Depot) return T(InfoTitle());
             if (open.Kind == Window.Vehicle || open.Kind == Window.Details || open.Kind == Window.Refit)
             {
@@ -560,7 +570,9 @@ namespace UnityTTD.Game
                     case Window.Finances: DrawFinances(); break;
                     case Window.Company: DrawCompanyView(); break;
                     case Window.Infrastructure: DrawInfrastructure(); break;
-                    case Window.Companies: DrawLeague(); break;
+                    case Window.Companies: DrawYourCompany(); break;
+                    case Window.League: DrawLeagueTable(); break;
+                    case Window.Rating: DrawRating(); break;
                     case Window.Goals: DrawGoals(); break;
                     case Window.Music: DrawMusic(); break;
                     case Window.Editor: DrawEditor(); break;
